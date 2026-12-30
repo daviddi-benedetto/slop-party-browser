@@ -2,6 +2,8 @@
 
 A first-person party shooter for 1 to 6 people on one screen. It runs from a web page or as its own Windows app. Plain JavaScript modules and three.js, no build step.
 
+**[Play it in your browser](https://daviddi-benedetto.github.io/slop-party-browser/)**, no account and no download. Best in Chrome or Edge on a computer with a graphics card. A first start takes a moment.
+
 **Modes:** Rounds (every knockout deals the loser a power-up card), Zombies (everybody together against endless nights) and Playground (any gun, any card, no score).
 **Maps:** Castle, Suburb, Neon Yard, Frost Line, Stadium, and Slop Palace for Zombies.
 
