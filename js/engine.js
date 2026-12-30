@@ -336,9 +336,11 @@ export class Engine{
   try{cam.layers.mask=3;r.toneMapping=THREE.NoToneMapping;r.autoClear=true;this.sunLive.shadow.needsUpdate=true;r.setRenderTarget(rt);r.render(S,cam)}catch(e){console.warn('upload',e.message)}
   finally{for(const o of lod)o.autoUpdate=true;for(const o of hid)o.visible=false;for(const o of cull)o.frustumCulled=true;for(const d of dark)d[0].visible=d[1];cam.layers.mask=mask;r.toneMapping=tm;r.autoClear=ac;r.setRenderTarget(null);for(const o of extra)S.remove(o)}
   this._shadowKinds();this._finishes();this._drawn=1}
+ /** Phones, Zombies: machines that never move cost 400,000 triangles in the shadow map, mostly under a roof. */
+ _still(){if(G.mode==='zombies')for(const o of this.scene.children)if(/^(drink |zpower|prizebox|barriers)/.test(o.name))o.traverse(m=>{m.castShadow=false})}
  /** PHONES. An iPhone closes the page without a word when too much is asked of its graphics chip at once, and upload() above asks for everything in one picture. So here only what can really be seen goes to the card, a handful of things at a time: their shaders first (idle() waits until those are made), then their shapes and pictures, then a pause in which the card finishes and the phone can sweep up.
   *  idle(kind) = wait for 'shaders' or for the 'card'; seen(done, of) for the loading bar. */
- async gently(idle,seen,size=26){const r=this.renderer,S=this.scene,cam=this.camera,rt=this._thumb||=new THREE.WebGLRenderTarget(64,64,{type:THREE.HalfFloatType}),L=7,all=[],lamps=[];S.updateMatrixWorld();
+ async gently(idle,seen,size=26){const r=this.renderer,S=this.scene,cam=this.camera,rt=this._thumb||=new THREE.WebGLRenderTarget(64,64,{type:THREE.HalfFloatType}),L=7,all=[],lamps=[];this._still();S.updateMatrixWorld();
   S.traverseVisible(o=>{if(o.isLight){if(!o.layers.isEnabled(L)){o.layers.enable(L);lamps.push(o)}}else if((o.isMesh||o.isPoints||o.isLine||o.isSprite)&&o.material)all.push(o)});
   const id=o=>[].concat(o.material)[0].id;all.sort((a,b)=>id(a)-id(b));                                                    // the same paint together: then a handful needs few new shaders
   const mode=f=>{const tm=r.toneMapping,ac=r.autoClear,mask=cam.layers.mask,was=r.getRenderTarget();r.toneMapping=THREE.NoToneMapping;r.autoClear=true;try{f()}catch(e){console.warn('gently',e.message)}finally{r.toneMapping=tm;r.autoClear=ac;cam.layers.mask=mask;r.setRenderTarget(was)}};
@@ -392,7 +394,7 @@ export class Engine{
   const hp=me&&me.alive&&G.phase==='play'?me.hp/(me.maxHp||100):1,low=G.mode==='practice'?0:clamp((.35-hp)/.35,0,1);b.low=damp(b.low||0,low,5,k);b.grey=damp(b.grey,me&&!me.alive&&G.phase==='play'?.45:low*.22,4,k);
   const l=this.lens.uniforms,f=this.film.uniforms;b.pull=damp(b.pull||0,b.dash*b.dash,34,k);l.get('uBlur').value=b.pull*this.rush;l.get('uHurt').value=b.hurt*.55;const lift=me?.alive?1-b.pop:1;l.get('uLow').value=b.low*lift*(.32+.1*Math.sin(performance.now()*.006));f.get('uGrey').value=b.grey*lift;b.cool=damp(b.cool||0,this.night?.3+.7*clamp((.9-hp)/.6,0,1):0,3,k);f.get('uCool').value=b.cool;this.haze.uniforms.get('uMist').value.z=G.time;   /* your own knockout never darkens: it lifts the red edge and the grey of low health for a moment */
   f.get('uPop').value=b.pop*b.pop*.5;
-  if(PH&&G.mode==='zombies'&&this._n%60===0)for(const o of S.children)if(/^(drink |zpower|prizebox|barriers)/.test(o.name))o.traverse(m=>{m.castShadow=false});                   // machines that never move cost a phone 400,000 triangles in the shadow map, mostly under a roof
+  if(PH&&this._n%60===0)this._still();
   if(!cam.parent)S.add(cam);cam.updateMatrixWorld();this.sky.update(cam,seat===G.seats[0]?k:0);if(n>1)this.sky.group.updateMatrixWorld();this.haze.aim(cam);
   const gun=G.vm?.gun;if(gun!==seat._gun||this._n%90===0){seat._gun=gun;for(const c of seat.camera.children)c.traverse(o=>{if(o.castShadow&&o.isMesh)o.castShadow=false});       // your own gun is too close to the eye for the shadow map
    if(G.vm?.guns)for(const e of G.vm.guns.values())if(e.g&&!e.g._lazy){e.g._lazy=true;e.g.updateMatrixWorld=lazyMatrix}}                                              // the 27 guns you are not holding need no sums either
