@@ -79,7 +79,7 @@ toyMat.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <comm
  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vS;').replace('#include <roughnessmap_fragment>','float roughnessFactor=vS.x;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vS.y;').replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=vColor.rgb*(vS.z+.10);')};toyMat.customProgramCacheKey=()=>'wallgun1';
 const plain=m=>m.isMeshStandardMaterial&&!m.map&&!m.normalMap&&!m.roughnessMap&&!m.emissiveMap&&!m.bumpMap&&!m.alphaMap&&!m.transparent&&!m.flatShading&&!Object.hasOwn(m,'onBeforeCompile');
 /** The same shape with far fewer corners, for across the room: everything within one cell melts together. */
-function coarse(g,cell){const A=g.attributes,p=A.position,ix=g.index,n=ix?ix.count:p.count,at=new Map(),keep=[],I=[],t=[0,0,0],N=A.normal,C=A.color;
+export function coarse(g,cell){const A=g.attributes,p=A.position,ix=g.index,n=ix?ix.count:p.count,at=new Map(),keep=[],I=[],t=[0,0,0],N=A.normal,C=A.color;
  for(let i=0;i<n;i++){const k=ix?ix.getX(i):i,key=Math.round(p.getX(k)/cell)+','+Math.round(p.getY(k)/cell)+','+Math.round(p.getZ(k)/cell)+','+(N.getX(k)>.5?1:N.getX(k)<-.5?2:0)+(N.getY(k)>.5?1:N.getY(k)<-.5?2:0)+(C?(C.getX(k)*7|0)*64+(C.getY(k)*7|0)*8+(C.getZ(k)*7|0):'');let v=at.get(key);if(v===undefined){at.set(key,v=keep.length);keep.push(k)}t[i%3]=v;if(i%3===2&&t[0]!==t[1]&&t[1]!==t[2]&&t[0]!==t[2])I.push(...t)}
  const o=new THREE.BufferGeometry();for(const k in A){const a=A[k],z=a.itemSize,d=new Float32Array(keep.length*z);keep.forEach((v,i)=>{for(let j=0;j<z;j++)d[i*z+j]=a.array[v*z+j]});o.setAttribute(k,new THREE.BufferAttribute(d,z))}o.setIndex(I);return o}
 const guns=new Map();

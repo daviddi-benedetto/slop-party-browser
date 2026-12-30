@@ -1,7 +1,7 @@
 // Zombies: eight drink machines. Each one is the thing it sells (a can on tank tracks, a lemon press, two gum globes, a rocket, milk bottles, a barrel in dungarees, a diving bell, an owl).
 // Pay, a can rolls out, your gun sinks, your head tips back, gulp, burp: from then on you are better at one thing until you go down. Numbers change through a.mods, see mod().
 // For other parts: DRINKS, ICONS[id], model(k,id), has(a,id), give(a,id), loseAll(a), helpSpeed(a) (2 = helps twice as fast), pickup(a) (alone with Buddy Brew: may stand up by themselves).
-import * as THREE from 'three';import * as K from '../../kit.js';
+import * as THREE from 'three';import * as K from '../../kit.js';import {coarse} from './armory.js';
 import {Z,G,bus,RULES,addUse,dropUse,team,seatOf,V} from './state.js';import {refreshStats} from '../stats.js';import {explode} from '../combat.js';
 import {burst,beforeView} from '../../fx/particles.js';import {playFn} from '../../audio.js';import {clamp,lerp,smooth,rand,TAU} from '../../util.js';
 const {rbox,cyl,ball,cap,torus,cone,lathe,extrude,tube,mesh,bake}=K,HALF=Math.PI/2,INK=0x23262e,CREAM=0xfff1d6,BRASS=0xf0b64a,CHROME=0xd5dce6;
@@ -148,6 +148,7 @@ const BUILD={
 /** One finished machine, facing -Z as the game wants it. lit 0..1. Its userData.m moves and lights it. */
 function machine(id,lit=1){const k=kitOf(id),b=BUILD[id](k),face=K.group(b.o.flat(9)),body=bake(face),g=new THREE.Group(),back=b.back||.64;
  for(const m of body.children){const p=m.geometry?.attributes,c=p?.color;if(!c||m.material===k.lamp)continue;for(let i=0;i<c.count;i++){const s=lerp(.6,1,smooth(clamp(p.position.getY(i)/.7,0,1)));c.setXYZ(i,c.getX(i)*s,c.getY(i)*s,c.getZ(i)*s)}}   // darker towards the floor: it stands, it doesn't hover
+ if(G.phone)for(const m of body.children)if(m.isMesh&&!m.isInstancedMesh&&m.material!==k.lamp&&!m.geometry.groups.length)m.geometry=coarse(m.geometry,.03);                                       // eight of them at 25,000 triangles are too much for a pocket
  const f=new THREE.PlaneGeometry(3.4,2.9).rotateX(-HALF).translate(0,.025,.85),w=new THREE.PlaneGeometry(3.6,3.9).translate(0,1.5,-back),light=new THREE.Group();light.add(new THREE.Mesh(f,k.halo),new THREE.Mesh(w,k.halo));light.children.forEach(m=>{m.renderOrder=2;m.userData.light=1});
  body.rotation.y=light.rotation.y=Math.PI;g.add(body,light);g.name='drink '+id;const hue=new THREE.Color(k.d.color);
  const m={id,g,body,light,k,back,on:-1,move:b.move,light1(v){if(Math.abs(v-m.on)<.004)return;m.on=v;k.lamp.color.setScalar(lerp(.1,1.9,v));k.sign.color.setScalar(lerp(.16,1.05,v));k.halo.color.copy(hue).multiplyScalar(v*.42);light.visible=v>.02}};

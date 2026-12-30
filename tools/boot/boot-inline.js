@@ -34,7 +34,7 @@ self.__boot.fail=e=>{if(B.classList.contains('bad')||!B.isConnected)return;calm(
  let was=1;setInterval(()=>{const a=[...navigator.getGamepads?.()||[]].some(g=>g?.buttons[0]?.pressed);if(a&&!was)b.click();was=a},60)};
 if(old)self.__boot.fail(Error('no import maps in '+navigator.userAgent));
 // The worker (sw.js) keeps the game on this phone: next time it starts at once, also without a network. Not in the Windows app, not in a frame (claude.ai's viewer), not on a test computer unless asked with ?sw=1; ?sw=0 throws it away.
-const q=new URLSearchParams(location.search).get('sw'),sw=navigator.serviceWorker,on=q!=='0'&&!self.desktop&&self===self.top&&(q==='1'||location.protocol==='https:'&&!/(^|\.)(claude|anthropic|claudeusercontent)\./.test(location.hostname));
+const q=new URLSearchParams(location.search).get('sw'),sw=navigator.serviceWorker,on=q!=='0'&&!self.desktop&&self===self.top&&(q==='1'||location.protocol==='https:'&&!/(^|\.)(claude|anthropic|claudeusercontent|githack)\./.test(location.hostname));
 if(sw&&q==='0')sw.getRegistration().then(async r=>{if(r){await r.unregister();await caches.delete('slop-files')}}).catch(()=>{});
 if(sw&&on){const t0=Date.now(),t=setInterval(async()=>{if(!self.__ready&&Date.now()-t0<40000)return;clearInterval(t);   // first the game, then the copy: they would fight for the same line. A start that failed or hangs looks for a newer version too
  try{const r=await sw.register('./sw.js',{scope:'./',updateViaCache:'none'});await sw.ready;r.active?.postMessage({hello:document.documentElement.dataset.v,thrifty:!!navigator.connection?.saveData})}catch(e){console.warn('worker',e.message)}},500)}
