@@ -9,12 +9,15 @@ const inMatch=()=>G.phase==='play'||G.phase==='countdown';
 
 // ---------------------------------------------------------------- the page died last time: a note in the tab that only a clean goodbye removes
 const PARTS=['shadows','ao','aa','bloom','dof','effects','resScale'],STEPS=['low','medium','high','ultra'];
-let where='boot';const note=()=>{if(phone)put('run',document.hidden?null:{where,t:Date.now()})};
-/** Tell the note where we are: 'boot', 'menu', 'match'. */
-export const at=w=>{where=w;note()};
+let where='boot',part='',since=Date.now();const note=()=>{if(!phone)return;const i=G.renderer?.info,n=document.hidden?null:{where,part,t:Date.now(),s:Math.round((Date.now()-since)/1e3),k:i?[i.programs?.length||0,i.memory.textures,i.memory.geometries]:[]};put('run',n);try{n?localStorage.setItem('slop.run',JSON.stringify(n)):localStorage.removeItem('slop.run')}catch{}};
+/** Tell the note where we are: 'boot', 'menu', 'match', and in which step of it. If the phone closes the page, the next start knows. */
+export const at=(w,p='')=>{if(w!==where)since=Date.now();where=w;part=p;note()};
+/** What the page was doing when the phone closed it (null: it was never closed). */
+export let lost=null;
 /** Runs before the settings are read. A phone closes a page that takes too much memory without a word: then the graphics go one step down from what they were (chosen by hand, or found by the engine: phoneTier) and stay there, and the menu says so. */
-export const news=(()=>{const back=get('back'),run=get('run');put('back',null);if(!phone)return back?'back':'';const died=run&&Date.now()-run.t<36e5;if(!died)return back?'back':'';
- const s=load('settings',null)||{},was=s.autoQuality===false?s.quality||'medium':load('phoneTier',s.quality||'medium'),i=STEPS.indexOf(was);if(was!=='low'){const n={...s,quality:i>0?STEPS[i-1]:'low',autoQuality:false};for(const k of PARTS)delete n[k];save('settings',n);save('phoneTier',n.quality);return'simpler'}return'died'})();
+export const news=(()=>{let run=get('run');try{run||=JSON.parse(localStorage.getItem('slop.run')||'null')}catch{}const back=get('back');put('back',null);if(!phone)return back?'back':'';const died=run&&Date.now()-run.t<36e5&&!back;if(!died)return back?'back':'';lost=run;
+ const s=load('settings',null)||{},was=s.autoQuality===false?s.quality||'medium':load('phoneTier',s.quality||'medium'),i=STEPS.indexOf(was);if(was!=='low'){const n={...s,quality:i>0?STEPS[i-1]:'low',autoQuality:false};for(const k of PARTS)delete n[k];save('settings',n);save('phoneTier',n.quality);return'simpler'}
+ if(s.quality!=='custom'||s.resScale>.7){save('settings',{...s,quality:'custom',autoQuality:false,shadows:'off',ao:'off',aa:'off',bloom:0,dof:false,effects:'low',resScale:.7});return'simpler'}return'died'})();   // simple was still too much: the barest picture there is
 note();
 
 // ---------------------------------------------------------------- the screen stays awake while there is a match
@@ -31,6 +34,9 @@ let sheet=null;
 function cover(head,text,press){if(!head){const s=sheet;if(!s)return;sheet=null;s.classList.add('off');setTimeout(()=>s.remove(),350);return}
  if(!sheet){const c=document.createElement('style');c.textContent=CSS;sheet=document.createElement('div');sheet.className='al';sheet.setAttribute('role','status');sheet.append(c,document.createElement('div'));document.body.append(sheet)}
  const b=sheet.lastChild,h=document.createElement('h1'),p=document.createElement('p');h.textContent=head;p.textContent=text;b.replaceChildren(h,p);if(press){const k=document.createElement('button');k.type='button';k.textContent=press[0];k.onclick=press[1];b.append(k)}}
+/** The last match was closed by the phone: say so once, with the numbers somebody needs to repair it (one screenshot is enough). */
+export function report(){const r=lost;if(!r)return;const [a,b,c]=r.k||[],build='1.5.1';cover('The phone stopped that match','It ran out of room, so the picture is simpler now. Please try again. If it stops once more, a screenshot of this page helps us fix it.',['OK',()=>cover()]);
+ const p=document.createElement('p');p.style.cssText='font-size:14px;opacity:.75;margin-top:.8em';p.textContent=[`Report ${build}: ${r.part||r.where} after ${r.s||0} s`,a?`${a} shaders, ${b} pictures, ${c} shapes`:'',`${innerWidth}x${innerHeight} at ${devicePixelRatio}`,load('phoneTier','medium')].filter(Boolean).join(' · ');sheet.lastChild.append(p)}
 /** Start the page again. More than twice in three minutes helps nobody: then the person decides. */
 function fresh(){const L=(get('fresh')||[]).filter(t=>Date.now()-t<18e4),go=()=>{put('fresh',[...L,Date.now()]);put('back',1);put('run',null);location.reload()};if(L.length>1)cover('The picture won\'t come back','Close a few other apps, then try again.',['Try again',go]);else go()}
 /** canvas = the game's, again() = build everything the graphics card has forgotten; it throws when there is still no picture. In the menu there is nothing to lose: it starts again. */
@@ -45,7 +51,7 @@ export function guard(canvas,again){let gone=false,turn=0,t=0;
 function away(){note();if(phone)sleepAudio();stay()}
 function here(){note();if(phone)wakeAudio();stay()}
 document.addEventListener('visibilitychange',()=>document.hidden?away():here());
-addEventListener('pagehide',()=>{put('run',null);if(phone){sleepAudio();if(inMatch()&&!G.paused)bus.emit('pause',{on:true})}});addEventListener('pageshow',e=>{if(e.persisted)here()});
+addEventListener('pagehide',()=>{put('run',null);try{localStorage.removeItem('slop.run')}catch{}if(phone){sleepAudio();if(inMatch()&&!G.paused)bus.emit('pause',{on:true})}});addEventListener('pageshow',e=>{if(e.persisted)here()});
 
 if(phone){
  for(const e of['touchend','click'])addEventListener(e,()=>{if(!lock)stay();arm()},{capture:true,passive:true});

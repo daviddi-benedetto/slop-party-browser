@@ -249,6 +249,8 @@ function arrive(){if(!S.seen){S.seen=true;here().sort((a,b)=>a.i-b.i).forEach((f
 export function enterStage(){const r=G.renderer;if(!r||on)return;old={pr:r.getPixelRatio(),sh:r.shadowMap.enabled};on=true;cam.ready=false;mouse.at=0;pace.skip=2.5;pace.t=pace.n=0;pace.was=0;for(const f of folk){f.y=f.vy=0;f.fall=false;f.act.name=''}for(const f of folk.filter(f=>f.bye>=0))gone(f);if(made?.done)arrive();else prepare()}
 /** Close it and give the renderer back as it was. The people stay as they are, ready for the next visit. */
 export function leaveStage(){if(!on)return;on=false;drag.who=null;foc.clear();const r=G.renderer;rt?.dispose();rt=null;r.setRenderTarget(null);r.setPixelRatio(old.pr);r.setSize(innerWidth,innerHeight,false);G.engine?.resize?.()}
+/** For phones: the scenes of the menu, so that a match can take them off the graphics card. */
+export const scenes=()=>S?[S.sc,S.qs].filter(Boolean):[];
 /** Moves everything one step without drawing. */
 export function stepStage(dt){if(!on||!S||!made?.done)return;T+=dt;const next=folk.find(f=>f.dirty&&f.bye<0);if(next)dress(next);                                    // at most one new set of clothes per picture
  isle.k.update(dt);isle.dip.update(dt);isle.tilt.update(dt);for(const f of folk.slice())stepPerson(f,dt);S.isle.scale.set(isle.k.x,isle.k.x**.7,isle.k.x);S.isle.position.y=DECK*(1-isle.k.x**.7);S.float.position.y=isle.dip.x+sin(T*.7)*.018;S.float.rotation.z=isle.tilt.x+sin(T*.43)*.004;

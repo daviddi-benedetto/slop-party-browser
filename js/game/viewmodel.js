@@ -129,7 +129,7 @@ export class ViewModel{
   const p=e.low.set(-e.axis.x*e.at.k,e.at.p.y,e.at.p.z);_q.identity();for(let i=0;i<4;i++){fence(e.P,p,_q,e.at.k,asp,-9,FRAME.top+.03,_f);p.y-=_f.y}}
  /** Build guns behind the loading screen and let them be drawn once there, so no swap ever stutters. */
  warm(){const t0=performance.now(),want=[...(this.me?.slots||[]).map(i=>WEAPONS[i]),this.me?.weapon?.def,...Object.values(WEAPONS)];   // seat 0 sews them all, the others get twins, which takes a blink
-  for(const d of want){if(!d)continue;if(!this.guns.has(d)){const twin=FIRST.has(d);this.get(d).g.visible=!twin}if(performance.now()-t0>1600)break}
+  for(const d of want){if(!d)continue;if(!this.guns.has(d)){const twin=FIRST.has(d);this.get(d).g.visible=!twin&&!G.phone}if(performance.now()-t0>(G.phone?250:1600))break}if(G.phone){const g=this.guns.get(this.me?.weapon?.def);if(g)g.g.visible=true}   // phones: only the gun in your hand goes to the graphics card
   if(this.me)this.shieldFor(this.me.team).visible=true;this.attach();this.root.visible=true;this.warming=true}   // the shield too: carving it when it is first raised took 25 ms
  attach(){const c=this.seat.camera;if(!c||this.cam===c)return;this.cam=c;c.add(this.root);if(!c.parent)G.scene?.add(c)}
  makeSwoosh(){const n=this.N=18,g=new THREE.BufferGeometry(),ix=[];this.sPos=new Float32Array(n*6);this.sCol=new Float32Array(n*8);

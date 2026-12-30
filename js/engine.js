@@ -336,6 +336,19 @@ export class Engine{
   try{cam.layers.mask=3;r.toneMapping=THREE.NoToneMapping;r.autoClear=true;this.sunLive.shadow.needsUpdate=true;r.setRenderTarget(rt);r.render(S,cam)}catch(e){console.warn('upload',e.message)}
   finally{for(const o of lod)o.autoUpdate=true;for(const o of hid)o.visible=false;for(const o of cull)o.frustumCulled=true;for(const d of dark)d[0].visible=d[1];cam.layers.mask=mask;r.toneMapping=tm;r.autoClear=ac;r.setRenderTarget(null);for(const o of extra)S.remove(o)}
   this._shadowKinds();this._finishes();this._drawn=1}
+ /** PHONES. An iPhone closes the page without a word when too much is asked of its graphics chip at once, and upload() above asks for everything in one picture. So here only what can really be seen goes to the card, a handful of things at a time: their shaders first (idle() waits until those are made), then their shapes and pictures, then a pause in which the card finishes and the phone can sweep up.
+  *  idle(kind) = wait for 'shaders' or for the 'card'; seen(done, of) for the loading bar. */
+ async gently(idle,seen,size=26){const r=this.renderer,S=this.scene,cam=this.camera,rt=this._thumb||=new THREE.WebGLRenderTarget(64,64,{type:THREE.HalfFloatType}),L=7,all=[],lamps=[];S.updateMatrixWorld();
+  S.traverseVisible(o=>{if(o.isLight){if(!o.layers.isEnabled(L)){o.layers.enable(L);lamps.push(o)}}else if((o.isMesh||o.isPoints||o.isLine||o.isSprite)&&o.material)all.push(o)});
+  const id=o=>[].concat(o.material)[0].id;all.sort((a,b)=>id(a)-id(b));                                                    // the same paint together: then a handful needs few new shaders
+  const mode=f=>{const tm=r.toneMapping,ac=r.autoClear,mask=cam.layers.mask,was=r.getRenderTarget();r.toneMapping=THREE.NoToneMapping;r.autoClear=true;try{f()}catch(e){console.warn('gently',e.message)}finally{r.toneMapping=tm;r.autoClear=ac;cam.layers.mask=mask;r.setRenderTarget(was)}};
+  try{for(let i=0;i<all.length;i+=size){const some=all.slice(i,i+size),few={traverse(f){some.forEach(f)},traverseVisible(){}};mode(()=>{r.setRenderTarget(this.composer.inputBuffer);r.compile(few,cam,S)});await idle('shaders');
+    const cull=some.map(o=>o.frustumCulled);for(const o of some){o.layers.enable(L);o.frustumCulled=false}
+    mode(()=>{cam.layers.set(L);this.sunLive.shadow.needsUpdate=true;r.setRenderTarget(rt);r.render(S,cam)});some.forEach((o,k)=>{o.layers.disable(L);o.frustumCulled=cull[k]});await idle('card');seen?.(Math.min(all.length,i+size),all.length)}}
+  finally{for(const o of lamps)o.layers.disable(L)}this._drawn=1;return all.length}
+ /** PHONES. Take everything of these scenes off the graphics card. three.js puts back by itself whatever is drawn again. */
+ forget(...roots){const T=new Set(),M=new Set(),g=new Set(),see=t=>{if(t?.isTexture&&!t.isRenderTargetTexture&&!t.isDepthTexture)T.add(t)};for(const R of roots)R?.traverse(o=>{if(o.geometry)g.add(o.geometry);for(const m of[].concat(o.material||[])){M.add(m);for(const k in m){const t=m[k];see(t)}if(m.uniforms)for(const k in m.uniforms)see(m.uniforms[k]?.value)}});
+  for(const x of[...T,...M,...g])x.dispose();return[T.size,M.size,g.size]}
  /** The shadow shaders of _casters(), and nothing but them: they stand where the sun's shadow camera sees them, while the picture is taken by a camera that looks at nothing. Their own 24 looks are never compiled. */
  _shadowKinds(){if(!this.q.live)return;const K=this._casters(),S=this.scene;S.add(K);K.position.copy(this.sunLive.target.position);K.updateMatrixWorld(true);try{this._shadowOnly()}catch(e){console.warn('casters',e.message)}finally{S.remove(K)}}
  /** Keeps the frame rate by changing the sharpness, seldom and only when that helps (class Pacer). G.clock.budget is the time the screen really gives a picture. */
@@ -345,11 +358,11 @@ export class Engine{
  /** Phones only: may the game choose the quality itself? Yes until somebody picks one by hand (settings: autoQuality; without that switch: as long as it stands on the default). */
  _byItself(q){const S=G.settings||{};return PH&&q!=='custom'&&(typeof S.autoQuality==='boolean'?S.autoQuality:q==='medium')}
  /** Phones hide what they are, so ask with the real thing: behind the loading picture the first view of the match is drawn six times and the card must hand back one dot, which it can only do when all is finished.
-  *  Too slow for 60 with some air: one step simpler, or softer. Bored: one step nicer, if that fits too. The answer is kept for the next start. E.tried = what it found. */
+  *  Too slow for 60 with some air: one step simpler, or softer. Never nicer by itself: a phone that is bored may still have no room (an iPhone closes the page), so 'high' is picked by hand. The answer is kept for the next start. E.tried = what it found. */
  _choose(dt){const r=this.renderer,g=r.getContext(),px=new Uint8Array(4),dot=()=>{r.setRenderTarget(null);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px)},look=n=>{this.render(dt);this.render(dt);dot();const t=performance.now();for(let i=0;i<n;i++)this.render(dt);dot();return(performance.now()-t)/n},
    T=this.tried=[],own=this._byItself(G.settings?.quality),go=t=>{this.phoneTier=t;this.setQuality(G.settings?.quality)};let ms=look(4);T.push([this.base,Math.round(ms*10)/10]);
   if(own){if(ms>14.5&&this.base!=='low'){go(this.base==='high'?'medium':'low');ms=look(4);T.push([this.base,Math.round(ms*10)/10])}
-   else if(ms<6.5&&this.base==='medium'){go('high');const m=look(4);T.push(['high',Math.round(m*10)/10]);if(m>11)go('medium');else ms=m}
+   else if(ms<6.5&&this.base==='medium'&&!PH){go('high');const m=look(4);T.push(['high',Math.round(m*10)/10]);if(m>11)go('medium');else ms=m}
    save('phoneTier',this.phoneTier)}
   if(ms>14.5&&this.opt.adaptive!==false){this.pacer.scale=Math.max(this._floor(),Math.round(Math.sqrt(12.5/ms)*50)/50);T.push(['sharpness',this.pacer.scale])}this.pacer.clear();this.pacer.hold=1.5}
  _floor(){return clamp(num(this.opt.adaptiveMin,.7),.5,.9)}

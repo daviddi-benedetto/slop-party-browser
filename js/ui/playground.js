@@ -63,7 +63,7 @@ const cost=n=>String(n).replace(/\B(?=(\d{3})+$)/g,',');
 /** The pages of a night need 7 zombies, the drinks and the power-ups as photos, and none of them lies on a sheet: taken when the page opened, it stood there empty for seconds. Now they are taken once, behind the loading picture of the first night.
     One at a time, and never in a fight: what is left when the night starts waits for the next pause or the menu. */
 let film=null;function develop(){if(film||G.mode!=='zombies'||G.phase!=='loading')return;film=[];for(const k of['zombies','drinks','drops'])try{for(const x of PAGES[k].list())if(x.pic)film.push(x.pic)}catch(e){console.warn('book photos: '+k,e.message)}
- let now=null,t=0;const next=()=>{const calm=G.phase==='loading'||G.phase==='menu'||G.paused;if(calm&&(!now||now.classList.contains('ready')||++t>240)){if(!film.length)return;now=cardImage(film.shift(),256);t=0}requestAnimationFrame(next)};next()}
+ let now=null,t=0;const next=()=>{const calm=G.phase==='loading'&&!G.phone||G.phase==='menu'||G.paused;if(calm&&(!now||now.classList.contains('ready')||++t>240)){if(!film.length)return;now=cardImage(film.shift(),256);t=0}requestAnimationFrame(next)};next()}
 /** Facts for the right side: [label, value]. */
 const FACTS={drinks:x=>{const me=G.me,c=typeof x.cost==='function'?x.cost():x.cost??x.price;return[c!=null&&['Price',cost(c)+' tickets'],['You have it',me?.drinks?.includes?.(x.id)?'Yes':'No']]},
  drops:x=>{const t=x.time??x.secs??x.dur,left=G.Z?.drops?.[x.id];return[t>0&&['Lasts',num(t)+' s'],left>0&&['Running now',Math.ceil(left)+' s left'],['Works for','Everybody']]},
