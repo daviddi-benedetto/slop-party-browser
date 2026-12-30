@@ -60,13 +60,13 @@ The mode lives in `js/game/zombies/`. **Read `state.js` first (60 lines): the ru
 - **Walls that open**: `const g=G.world.gate(x,y,z,w,h,d,ry)`, later `g.set(false)`; for routes `G.nav.shut(id,{x,y,z,w,d,h,ry})` and `G.nav.open(id)`.
 - **Night**: `night.js` exports `sky(map)`; the level is then built with `L.night===true`, so a map may light its lamps.
 ### Test without a browser (do this first, and mostly)
-`tools/tests/nodegame.mjs` runs the real game in Node, two minutes of play in half a second: `import {boot} from '/home/user/slop-party/web/tools/tests/nodegame.mjs';const g=await boot({map:'SlopPalace',bots:2,people:1});g.run(60);` then look at `g.G.Z`, `g.G.actors`, `g.errors`; end with `process.exit()`. Write your test to `/tmp/<you>/`.
+`tools/tests/nodegame.mjs` runs the real game in Node, two minutes of play in half a second: `import {boot} from '/home/user/slop-party-browser/tools/tests/nodegame.mjs';const g=await boot({map:'SlopPalace',bots:2,people:1});g.run(60);` then look at `g.G.Z`, `g.G.actors`, `g.errors`; end with `process.exit()`. Write your test to `/tmp/<you>/`.
 ### Pictures
 - one model: `tools/shot.sh out.jpg "view.html?kind=zombie&id=guest" 700 500` (all looks; `&look=1` one alone) or `view.html?kind=obj&file=game/zombies/drinks.js&fn=model&arg=tank` (any exported function that returns an Object3D; `&night=1`). Cheap, about 3 s. Export such a function for every object you build.
 - the running game: `node tools/zshot.mjs /tmp/<you>/a.jpg --round 4 --sec 6 [--cam x,y,z --look x,y,z] [--people 4] [--js "…"]` (options in its first lines). **It costs the whole machine 40 s and there are 25 of you: two or three of these per agent, not more.** If a picture takes more than 4 minutes, carry on without it and say so.
 
 ## Looking at your work
-A shared browser is already running. `tools/shot.sh out.jpg "<page>" [w] [h]` (run it in `/home/user/slop-party/web`), then Read the picture. Save to `/tmp/<your-id>/`.
+A shared browser is already running. `tools/shot.sh out.jpg "<page>" [w] [h]` (run it in `/home/user/slop-party-browser`), then Read the picture. Save to `/tmp/<your-id>/`.
 For anything else POST JSON to 127.0.0.1:8123 (see tools/shotd.mjs): {"url","w","h","steps":[{"js":"..."},{"wait":300},{"shot":"/tmp/x/1.jpg"}]}; `js` results come back in `res`. Software rendering: 1 to 8 s a picture, so keep pictures at 960x600 or less and few.
 It prints page errors, triangle and draw-call counts. Pages:
 - `view.html?kind=weapon&id=PewPistol[&fire=1][&spin=1][&reload=0.4][&t=0.3]`: 3/4, side, rear; below: hip view, aiming view

@@ -7,10 +7,9 @@ A first-person party shooter for 1 to 6 people on one screen. It runs from a web
 
 ## Play it from this folder
 
-A web page cannot load modules from a double click, so start any small web server here and open the address:
+A web page cannot load modules from a double click, so start any small web server in this folder and open the address:
 
 ```
-cd web
 python3 -m http.server 8000
 ```
 
