@@ -2,7 +2,7 @@
 // While the Mode row is selected, one line about it lies over the map picture. A small P1..P6 tag hangs at each person (back row: over the head): A on your own tag opens the wardrobe (customize.js) for you alone, X deals a random look.
 // The map is picked on its own picture. Text sizes are the --t of style.css; a window that is low for its letters gets the class `low` (two columns).
 // The match rows and Play listen to player 1 only. Emits `play` {mode,map,bots,difficulty,target,char,team,look}. Built once, nothing is measured per frame.
-import {h,button,stepper,focusable,panel,icon,focusScope,onTop,setDevice,device,hex,replay} from './kit.js';
+import {fullButton} from './full.js';import {h,button,stepper,focusable,panel,icon,focusScope,onTop,setDevice,device,hex,replay} from './kit.js';
 import {bus,save,load} from '../util.js';import {G} from '../game/state.js';import {seats,COLORS,MAX} from '../game/seats.js';import {MODES,modeOf,targetWord,targetFor} from '../game/modes.js';
 import * as stage from './stage.js';import * as wardrobe from './customize.js';
 // [id, name, rivals that fill it in Rounds until you pick a number yourself]
@@ -109,7 +109,7 @@ export async function init(root){const [logo]=await Promise.all([mark(),document
  ui.tags=h('div.mn-tags');ui.join=h('div.mn-join',{hidden:true});
  cz=wardrobe.create({stage,change:(s,how)=>people(how,s),
   close(s){calm.set(s,.25);sync();people();if(s===seats[0]&&scope)(back?.isConnected&&!back.hidden?back:ui.cz).focus({preventScroll:true})}});
- el=h('div.mn',{hidden:true},catcher,ui.tags,ui.col=h('div.mn-col',logo,ui.play,ui.cz,panel({class:'mn-set',screws:false},ui.mode,ui.kills,ui.map,ui.bots,ui.diff),h('div.mn-two',gear,quit)),ui.join,cz.el);root.append(el);
+ el=h('div.mn',{hidden:true},catcher,ui.tags,ui.col=h('div.mn-col',logo,ui.play,ui.cz,panel({class:'mn-set',screws:false},ui.mode,ui.kills,ui.map,ui.bots,ui.diff),h('div.mn-two',gear,quit)),ui.join,fullButton(),cz.el);root.append(el);
  for(const s of seats)seatUp(s);picture();sync();people();
  bus.on('join',({seat})=>{seatUp(seat);calm.set(seat,.4);if(el.hidden)return;sync();people('join')});bus.on('leave',({seat})=>{if(el.hidden)return;sync();people('leave')});
  bus.on('device',e=>{save('lastDevice',e.device==='pad'?'pad':'');if(!el.hidden)joinHint()});for(const n of['gamepadconnected','gamepaddisconnected'])addEventListener(n,()=>el.hidden||joinHint());addEventListener('resize',()=>el.hidden||layout());bus.on('play',hide);bus.on('sheet',e=>{sheet=e.el;el.classList.toggle('aside',!!sheet);if(!el.hidden)layout()});   // settings are open: the column makes room, the toys step out from behind the panel

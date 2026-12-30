@@ -1,5 +1,5 @@
 // Pause menu, settings (seven tabs), "click to play" plate and the frame counter. Exports the live `settings` object (saved in the browser) and PRESETS.
-import {bus,clamp,load,save} from '../util.js';import {G} from '../game/state.js';import {withSeat,join,leave as getUp} from '../game/seats.js';import {volumes,setVolume,playFn} from '../audio.js';
+import {isFull,setFull} from './full.js';import {bus,clamp,load,save} from '../util.js';import {G} from '../game/state.js';import {withSeat,join,leave as getUp} from '../game/seats.js';import {volumes,setVolume,playFn} from '../audio.js';
 import {h,icon,button,stepper,slider,toggle,tabs,panel,keycap,focusable,focusScope,show,hide,replay,toast,hex,setDevice} from './kit.js';
 
 const phone=matchMedia?.('(hover:none) and (pointer:coarse)').matches,desk=()=>self.desktop||null;
@@ -149,9 +149,7 @@ const look=()=>{if(!watch){gaps.length=0;lastT=performance.now();watch=requestAn
 function screenHz(){const d=desk()?.screenHz,v=typeof d==='number'?d:0;if(v>0)return{hz:Math.round(v),sure:true};const g=G.engine?.gpu,c=G.clock;return{hz,sure:hz>=50||(!!c?.steady&&Math.abs(c.hz-hz)<1)||(!!hz&&!soft()&&!!g?.x&&g.ms>0&&g.ms<1000/hz*.6)}}
 const lines=()=>Math.round((self.innerHeight||1080)*(self.devicePixelRatio||1)),wide=()=>(self.innerWidth||16)/(self.innerHeight||9);
 const dots=n=>Math.round(n*wide()/2)*2+' x '+n;
-const isFull=()=>!!document.fullscreenElement||!!matchMedia?.('(display-mode:fullscreen)').matches||(innerWidth>=screen.width-1&&innerHeight>=screen.height-1);
-async function setFull(on){try{if(desk()?.setFullscreen)await desk().setFullscreen(on);else if(on)await document.documentElement.requestFullscreen({navigationUI:'hide'});else await document.exitFullscreen?.()}
- catch{toast({text:on?'Press F11 for full screen':'Press F11 to leave full screen',sub:'The browser only listens to a key or a click here',icon:'grow',time:4})}setTimeout(()=>R.win?.set(isFull()),350)}
+const setWin=async on=>{await setFull(on);setTimeout(()=>R.win?.set(isFull()),350)};
 let info=null;
 /** The plate on top of the Display page: card, screen, and what is really being drawn. */
 function facts(){if(!info?.isConnected)return;const s=screenHz(),P=G.engine?.picture,w=P?.size?.[0],slow=s.hz&&s.hz<50;info.className='st-plate'+(slow?' warn':'');
@@ -183,7 +181,7 @@ const K={
  invertY:{label:'Invert up and down',ic:'restart',why:'Push forward to look down, like in a plane.'},
  rawMouse:{label:'Exact mouse',ic:'mouse',why:'Takes the mouse as it is, without the speed-up of your system.'},
  // display
- win:{label:'Window',ic:'grow',o:ops([false,'In a window'],[true,'Full screen']),def:true,get:isFull,set:setFull,why:'Full screen gives the most even picture. F11 does the same.'},
+ win:{label:'Window',ic:'grow',o:ops([false,'In a window'],[true,'Full screen']),def:true,get:isFull,set:setWin,why:phone?'Nothing but the game on your screen.':'Full screen gives the most even picture. F11 does the same.'},
  resolution:{label:'Resolution',ic:'eye',cost:3,o:()=>{const n=lines();return ops(['native','Automatic'],...['2160','1440','1080','900','720'].filter(v=>+v<n+8||v===settings.resolution).map(v=>[v,dots(+v)]))},why:'How many dots the world is drawn with. The blue plate shows the true size.'},
  resScale:{label:'Scale',ic:'grow',f:pct,st:.05,cost:3,why:'Lower is softer and faster. Over 100% is extra smooth.'},
  adaptive:{label:'Adaptive resolution',ic:'speed',cost:0,why:'A little softer in heavy moments, so the motion stays smooth.'},

@@ -393,7 +393,7 @@ class TouchPad{
   el.addEventListener('pointerdown',e=>this.start(e));el.addEventListener('pointermove',e=>this.move(e));for(const n of['pointerup','pointercancel'])el.addEventListener(n,e=>this.end(e));
   for(const n of['touchstart','touchmove'])el.addEventListener(n,e=>e.preventDefault(),{passive:false});this.home()}
  /** Phones: fill the screen and stay in landscape, once, on the first tap in a match. */
- full(){if(this.asked)return;this.asked=true;const d=document.documentElement;if(!document.fullscreenElement)d.requestFullscreen?.({navigationUI:'hide'}).then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})}
+ full(){if(this.asked)return;this.asked=true;const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;if(!document.fullscreenElement&&!document.webkitFullscreenElement&&f)try{f.call(d,{navigationUI:'hide'})?.then?.(()=>screen.orientation?.lock?.('landscape'))?.catch?.(()=>{})}catch{}}
  home(){this.base.style.left='calc(env(safe-area-inset-left,0px) + 1.9*var(--u))';this.base.style.top='calc(100% - 1.75*var(--u))';this.knob.style.transform='';this.base.classList.remove('on','run')}
  start(e){if(e.pointerType==='mouse')return;e.preventDefault();try{this.el.setPointerCapture(e.pointerId)}catch{}
   const b=e.target.closest('[data-b]'),f={x:e.clientX,y:e.clientY,b,stick:false};this.f.set(e.pointerId,f);
