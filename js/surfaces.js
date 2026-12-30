@@ -1,17 +1,22 @@
 // Tiling world materials. surface('stone',0xddd0b8) -> cached material with that texture set and tint.
 // Each texture lives in js/surfaces/<name>.js (default export {size, rough, build(THREE,canvasTex)->{map,normalMap?,roughnessMap?}}).
-import {THREE,canvasTex,C} from './kit.js';
+import {THREE,canvasTex,C} from './kit.js';import {PHONE} from './util.js';
 export const SURFACES=['grass','dirt','sand','snow','cobble','stone','brick','plaster','planks','woodboard','rooftile','metalpanel','grate','rubber','concrete','carpet','tiles','ice','hazard','asphalt','marble','fabric'];
 const defs={},cache=new Map();
 /** Loads every surface file. Missing ones fall back to plain colour. */
 export async function loadSurfaces(){await Promise.all(SURFACES.map(n=>import(`./surfaces/${n}.js`).then(m=>{defs[n]=m.default}).catch(()=>{})))}
 const texs={};
+/** Phones get every world picture at half its width: a quarter of the memory, and on a small screen nobody can tell. The big original is let go. */
+const half=t=>{const i=t?.image;if(!(i?.width>256)||!i.getContext)return;const c=document.createElement('canvas');c.width=i.width>>1;c.height=i.height>>1;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(i,0,0,c.width,c.height);t.image=c;i.width=i.height=1};
+/** A freshly painted set of pictures, made fit for this machine. Maps that paint a surface of their own pass it through here too. */
+export function fit(t){if(PHONE)for(const k of['map','normalMap','roughnessMap'])half(t[k]);return t}
+const painted=n=>fit(defs[n].build(THREE,canvasTex));
 /** Paint the next world texture that has not been painted yet; false when all are done. The first map spends most of its building time on these: call it now and then while somebody is still in the menu. names: only these. */
-export function paintAhead(names=SURFACES){const n=names.find(n=>defs[n]&&!texs[n]);if(!n)return false;texs[n]=defs[n].build(THREE,canvasTex);return true}
+export function paintAhead(names=SURFACES){const n=names.find(n=>defs[n]&&!texs[n]);if(!n)return false;texs[n]=painted(n);return true}
 /** o: {rough, metal, scale} scale multiplies the tile size. UVs are in metres (the level builder does that). */
 export function surface(name,color=C.white,o={}){const k=name+color+JSON.stringify(o);let m=cache.get(k);if(m)return m;
  const d=defs[name];m=new THREE.MeshStandardMaterial({color,roughness:o.rough??d?.rough??.85,metalness:o.metal??d?.metal??0});
- if(d){const t=texs[name]||=d.build(THREE,canvasTex),r=1/(d.size||4)/(o.scale||1);for(const p of['map','normalMap','roughnessMap'])if(t[p]){const x=t[p].clone();x.wrapS=x.wrapT=THREE.RepeatWrapping;x.repeat.set(r,r);x.anisotropy=8;x.needsUpdate=true;if(p!=='map')x.colorSpace=THREE.NoColorSpace;m[p]=x}
+ if(d){const t=texs[name]||=painted(name),r=1/(d.size||4)/(o.scale||1);for(const p of['map','normalMap','roughnessMap'])if(t[p]){const x=t[p].clone();x.wrapS=x.wrapT=THREE.RepeatWrapping;x.repeat.set(r,r);x.anisotropy=PHONE?4:8;x.needsUpdate=true;if(p!=='map')x.colorSpace=THREE.NoColorSpace;m[p]=x}
   if(t.normalMap)m.normalScale=new THREE.Vector2(d.bump??1,d.bump??1)}
  m.name='surf_'+name;m.userData.surf={name,o};cache.set(k,m);return m}
 /** The same surface without a colour of its own: the colour comes from the corners, so all tints in a map are one draw call (level.js uses it). */

@@ -1,4 +1,6 @@
 // Shared maths helpers and the event bus. No three.js here.
+/** Are we on a phone or a tablet? (iPads say they are Macs, but no Mac has a touch screen.) ?phone=0 or 1 in the address decides otherwise, for tests. Everybody else asks G.phone. */
+export const PHONE=(()=>{const g=globalThis,q=/[?&]phone=([01])/.exec(g.location?.search||''),n=g.navigator;return q?q[1]==='1':!!(g.matchMedia?.('(hover:none) and (pointer:coarse)').matches||n?.platform==='MacIntel'&&n.maxTouchPoints>1)})();
 export const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 export const lerp=(a,b,t)=>a+(b-a)*t;
 export const damp=(a,b,k,dt)=>lerp(a,b,1-Math.exp(-k*dt));      // frame-rate independent lerp

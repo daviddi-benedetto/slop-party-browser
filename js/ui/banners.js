@@ -3,7 +3,7 @@
 // And the loading picture: the same blue sky as the boot screen and the menu. It moves with CSS animations of transform and opacity only, which run beside the main thread, so it stays even while the map is built.
 // Every class here starts with wd- or wl-: an older name, 'st', was also the settings screen's, and every double knockout borrowed its dark backdrop.
 import {bus,clamp,pick,save,load} from '../util.js';import {G} from '../game/state.js';import {h,hex,icon,iconSVG} from './kit.js';import {weaponImage} from './cardpics.js';import {WEAPONS} from '../weapons/index.js';
-import {seatOf,layout,join,grid} from '../game/seats.js';import {modeOf,MODES} from '../game/modes.js';import {pick as joke} from './jokes.js';import {hudFor} from './hud.js';
+import {seatOf,layout,join,grid} from '../game/seats.js';import {modeOf,MODES} from '../game/modes.js';import {pick as joke} from './jokes.js';import {hudFor,thumbs} from './hud.js';
 const reach=(r,y,c,n=14)=>Array.from({length:n},(_,i)=>`${(r*Math.cos(i*6.2832/n)).toFixed(3)}em ${(y+r*Math.sin(i*6.2832/n)).toFixed(3)}em 0 ${c}`).join(',');
 const edge=n=>`text-shadow:0 .025em 0 var(--bs),0 .05em 0 var(--bs),0 .075em 0 var(--bs),${reach(.085,0,'#1d2129',n)},${reach(.085,.075,'#1d2129',n)}`;   // no soft shadow behind the letters: nothing may darken the view
 const CSS=`
@@ -36,7 +36,7 @@ const CSS=`
 .wd-medal{position:relative;width:4em;height:4em}.wd-medal svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.wd-medal .wd-t{position:absolute;inset:0;justify-content:center;align-items:center;font-size:1.54em;rotate:-9deg}
 .wd-who{display:flex;flex-direction:column;align-items:flex-start;transform-origin:0 50%}.wd-who em{font:600 1.04em/1.15 var(--font);font-style:normal;color:var(--cream-hi);text-shadow:var(--edge);white-space:nowrap}.wd-who .wd-t{font-size:1.8em;margin:-.04em 0 .04em}
 .wd-bits{position:absolute;left:50%;top:50%;width:0;height:0}.wd-bits i{position:absolute;width:1.1em;height:1.1em;margin:-.55em;opacity:0;will-change:transform,opacity}.wd-bits svg{display:block;width:100%;height:100%;overflow:visible}.wd-bits i:first-child{width:5em;height:5em;margin:-2.5em;border-radius:50%;border:.42em solid var(--c)}
-.wd-seat[data-n="2"] .wd-ko{bottom:20.5%}.wd-ko.tight{bottom:31.5%}.tight .wd-medal{width:3.2em;height:3.2em}.tight .wd-medal .wd-t{font-size:1.25em}.tight .wd-who .wd-t{font-size:1.6em;margin:0}.tight .wd-who .wd-word{font-size:1.5em}
+.wd-seat[data-n="2"] .wd-ko{bottom:20.5%}.wd-seat:not([data-n="1"]) .wd-ko.tight{bottom:31.5%}.tight .wd-medal{width:3.2em;height:3.2em}.tight .wd-medal .wd-t{font-size:1.25em}.tight .wd-who .wd-t{font-size:1.6em;margin:0}.tight .wd-who .wd-word{font-size:1.5em}
 /* who got you */
 .wd-got{left:50%;bottom:10%;display:flex;align-items:center;gap:.25em;padding:.35em 1.15em .5em .5em;translate:-50% 0;border-radius:1em;background:linear-gradient(#4d5563,#353b46 46%);box-shadow:inset 0 .1em 0 #6d7687,inset .42em 0 0 var(--c),0 .26em 0 #171a20;white-space:nowrap}
 .wd-pic{width:3.5em;height:3.5em;margin:-.3em .1em -.25em .4em}.wd-pic canvas{width:100%;height:100%;display:block}.wd-pic svg{width:62%;height:62%;margin:19%}
@@ -67,6 +67,19 @@ const CSS=`
 .wl-load h1{display:flex;align-items:baseline;margin:.3em 0 0;font:400 var(--t5)/1.05 var(--num);color:#1f2a47;white-space:nowrap}.wl-load h1>span{display:flex;gap:.18em;margin-left:.3em}.wl-load h1 i{width:.24em;height:.24em;border-radius:50%;background:#ef5b4c;will-change:transform;animation:wl-dot 1s linear infinite}.wl-load h1 i:nth-child(2){background:#ffb52e;animation-delay:.14s}.wl-load h1 i:nth-child(3){background:#3f9be4;animation-delay:.28s}
 @keyframes wl-dot{0%,55%,to{transform:none;animation-timing-function:cubic-bezier(.2,.7,.4,1)}26%{transform:translate3d(0,-150%,0);animation-timing-function:cubic-bezier(.6,0,.8,.4)}}.wl-load p{margin:.1em 0 0;font-size:var(--t2);line-height:1.15;text-wrap:balance;color:#3d4a6b}
 @media (max-aspect-ratio:1/1){.wl{--b:min(2.1vw,14px)}.wl-card,.wl-load{left:6vw;right:6vw;width:auto}.wl-card{bottom:calc(6vh + 5em)}.wl-c{scale:1.8}}
+/* PHONES. In a match (body.touch, set by input.js): nothing under 14 px; your knockout stands low above the caps of the HUD (--hud-low, hud.js), or under the race while something is on offer there; "got you" clears the thumbs */
+body.touch .wd-seat[data-n="1"]{font-size:max(14px,min(calc(var(--vh,1vh)*2.3),calc(var(--vw,1vw)*1.7))*var(--text,1))}body.touch .wd[data-n="1"] .wd-top{font-size:max(14px,var(--t2))}
+body.touch .wd-seat[data-n="1"] .wd-ko{left:var(--hud-x,50%);right:auto;translate:-50% 0;bottom:var(--hud-low,15%);width:max-content}body.touch .wd-seat[data-n="1"].offer .wd-ko{bottom:auto;top:calc(var(--race) + 3em)}
+body.touch .wd-seat[data-n="1"] .wd-got{left:var(--hud-x,50%);bottom:max(10%,calc(env(safe-area-inset-bottom) + 10px));max-width:min(62vw,30em)}body.touch .wd[data-n="1"] .wd-got b{font-size:1.36em}
+body.touch .wd[data-n="1"] .wd-feed{font-size:max(14px,calc(var(--t2)*.98))}body.touch .wd-fr span{max-width:7.6em}body.touch .wd:has(.wd-top .wd-big) .wd-feed{opacity:0!important}@media (max-width:760px){body.touch .wd:has(.wd-top>*) .wd-feed{opacity:0!important}}   /* a phone is too narrow for both: the feed waits */body.touch .wd.zom .wd-feed{top:calc(5vh + 42px)}body.touch .wd[data-n="1"].zom>.wd-top{top:26vh}
+body.touch .wd-mid .wd-t{font-size:min(10rem,28vh)}body.touch .wd-mid .wd-pill{top:min(6.8rem,19vh);font-size:max(16px,var(--t3))}
+@media (orientation:portrait){body.touch :is(.wd,.wd-seat){visibility:hidden!important}}
+/* the loading picture on a low, wide screen: logo left over the joke, mode right over the map's name. Upright: one under the other, below the notch */
+.wl-card{left:max(5vw,calc(env(safe-area-inset-left) + 8px))}.wl-load{right:max(5vw,calc(env(safe-area-inset-right) + 8px))}
+@media (max-height:520px) and (min-aspect-ratio:1/1){.wl-card,.wl-load{bottom:max(5vh,calc(env(safe-area-inset-bottom) + 6px))}.wl-card{width:43vw}.wl-card,.wl-card .wl-tag{font-size:max(15px,min(var(--t3),4.8vh))}.wl-load{width:33vw}
+ .wl-logo{left:calc(max(5vw,env(safe-area-inset-left) + 8px) + 21.5vw);top:33vh;width:min(43vw,66vh);height:58vh;margin:-29vh 0 0 max(-21.5vw,-33vh)}.wl-logo .bt-logo,.wl-logo>*{zoom:var(--lz,1)}
+ .wl-mode{left:auto;right:max(5vw,calc(env(safe-area-inset-right) + 8px));top:15vh;width:33vw;align-items:flex-start;gap:.7em}.wl-mode p{background:none;padding:0;text-align:left;font-size:max(16px,min(var(--t3),5.4vh))}}
+@media (max-aspect-ratio:1/1){.wl-mode{top:max(5vh,calc(env(safe-area-inset-top) + 12px))}.wl-mode p{max-width:86vw}.wl-card{bottom:calc(max(6vh,env(safe-area-inset-bottom) + 12px) + 6.4em)}.wl-load{bottom:max(6vh,calc(env(safe-area-inset-bottom) + 12px))}.wl-card,.wl-load{left:6vw;right:6vw}}
 @media (prefers-reduced-motion:reduce){.wl-own b,.wl-load h1 i{animation:none}}`;
 
 const STREAK=[,,'DOUBLE KO','TRIPLE KO','FOURPLAY','HIGH FIVE','SIX APPEAL','OH SHIP','GET A ROOM'],HUE=[,,'#ffb52e','#ff8a2b','#ff6a4a','#ff5fa8','#b06be8','#3b9df0','#35c46a'];
@@ -95,7 +108,7 @@ const picture=c=>{if(c[0]){const v=h('canvas');v.width=v.height=160;photo(v,c[0]
 
 // ---- one set of messages per person, inside their view
 const STAR='<svg viewBox="0 0 32 32"><path d="M16 2l4 9 10 1-7.500 6.500L25 29l-9-5-9 5 2.500-10.500L2 12l10-1z" fill="var(--c)" stroke="#1d2129" stroke-width="3" stroke-linejoin="round"/></svg>';
-function panel(s){let p=s._words;if(!p){p=s._words={ko:h('div.wd-ko'),got:h('div.wd-got',{hidden:true}),top:h('div.wd-top'),bits:Array.from({length:13},(_,i)=>h('i',i?{html:STAR}:null)),q:[],now:null,pend:null};p.el=h('div.wd-seat',p.top,p.ko,p.got)}
+function panel(s){let p=s._words;if(!p){p=s._words={seat:s,ko:h('div.wd-ko'),got:h('div.wd-got',{hidden:true}),top:h('div.wd-top'),bits:Array.from({length:13},(_,i)=>h('i',i?{html:STAR}:null)),q:[],now:null,pend:null};p.el=h('div.wd-seat',p.top,p.ko,p.got)}
  const home=s.el||E.el;if(p.el.parentNode!==home)home.append(p.el);return p}
 const panels=f=>{for(const s of G.seats)if(s._words)f(s._words)};
 
@@ -124,7 +137,7 @@ function close(L,o,ms=150){drop(o.tm);if(L.now===o)L.now=null;o.el.style.positio
 const BURST=(()=>{let d='';for(let i=0;i<28;i++){const r=i%2?39:48,a=i*Math.PI/14;d+=(i?'L':'M')+(50+r*Math.cos(a)).toFixed(1)+' '+(50+r*Math.sin(a)).toFixed(1)}return d+'z'})();
 const MEDAL=`<svg viewBox="0 0 100 100"><g stroke-linejoin="round"><path d="${BURST}" transform="translate(0 7)" fill="color-mix(in srgb,var(--m),#1d0a04 45%)" stroke="#1d2129" stroke-width="9"/><path d="${BURST}" fill="var(--m)" stroke="#1d2129" stroke-width="9"/><path d="${BURST}" fill="var(--m)" stroke="color-mix(in srgb,var(--m),#fff 40%)" stroke-width="2.500"/><circle cx="50" cy="50" r="31" fill="color-mix(in srgb,var(--m),#3a0a04 18%)"/><circle cx="50" cy="51.500" r="31" fill="none" stroke="color-mix(in srgb,var(--m),#fff 45%)" stroke-width="2"/></g></svg>`;
 function stamp(P,e,n){const c=cause(e),v=e.v;let verbs=VERB[c[2]]||VERB.any,verb=pick(verbs);if(verb===M.lastV)verb=verbs[(verbs.indexOf(verb)+1)%verbs.length];M.lastV=verb;
- const k=Math.min(n,8),hue=HUE[k]||'#ef4b3f';const tight=G.seats.length>2;P.ko.replaceChildren();free(P.ko);P.ko.classList.toggle('tight',tight);drop(P.koT);const medal=h('div.wd-medal',{html:MEDAL,style:{'--m':hue}},toy('KO','#fff1d6')),name=toy(v.name,v.team);
+ const k=Math.min(n,8),hue=HUE[k]||'#ef4b3f';const tight=G.seats.length>2||thumbs();P.ko.replaceChildren();P.el.classList.toggle('offer',!!(e.a?.isMe&&(P.seat?.near?.ready||P.seat?.prompt)));free(P.ko);P.ko.classList.toggle('tight',tight);drop(P.koT);const medal=h('div.wd-medal',{html:MEDAL,style:{'--m':hue}},toy('KO','#fff1d6')),name=toy(v.name,v.team);
  const held=c[0]&&c[0]===e.a?.weapon?.def?.id;                       // the gun in your hands needs no caption
  const wall=e.bank>0&&(e.bank>1?`off ${e.bank} walls`:'off the wall'),how=wall||(held?'':c[0]?'with '+gun(WEAPONS[c[0]].name):c[2]==='melee'?'with a knife':c[2]==='fall'?'off the map':''),who=h('div.wd-who',!(tight&&(n>1||G.seats.length>4))&&h('em',verb),name,!tight&&how&&h('em',how)),row=h('div.wd-row',medal,who);
  if(n>=2){const st=toy(STREAK[k]+(n>8?' x'+n:'')+'!',hue,'wd-word'),L=[...st.children],m=(L.length-1)/2;if(!tight)st.style.setProperty('--sz',1.95+.13*k+'em');L.forEach((b,i)=>{const q=(i-m)/m;if(tight)return;b.style.setProperty('--y',(q*q*.3).toFixed(3)+'em');b.style.setProperty('--r',(q*9).toFixed(1)+'deg')});tight?who.prepend(st):P.ko.append(st);hop(st,22);

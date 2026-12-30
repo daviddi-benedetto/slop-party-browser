@@ -2,6 +2,8 @@
 // It shows when the stick moves, sticks a little to buttons, scrolls lists at their edge, pulses on every click and fades after 3 s. The D-pad and left stick still move the focus and put it away.
 // input.js talks to it through seat.cursor {on, press, release}. The plate for a gamepad that went silent lives here too.
 import {bus,clamp} from '../util.js';import {G} from '../game/state.js';import {seats} from '../game/seats.js';import {setDevice} from './kit.js';
+/** Is a finger the pointer now? Wardrobe, shelf and news turn on big buttons and drop key names then (class `fingers`). ?fingers in the address pretends, for test pages. */
+export const fingers=()=>/[?&]fingers\b/.test(location.search)||(G.input?G.input.device==='touch':!!matchMedia?.('(hover:none) and (pointer:coarse)').matches);
 const CSS=`#rings{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:95}
 #rings *{pointer-events:none}
 .ring{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .28s;will-change:transform}.ring.on{opacity:1;transition-duration:.08s}

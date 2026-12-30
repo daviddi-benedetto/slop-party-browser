@@ -7,7 +7,7 @@ import {G,makeActor} from '../game/state.js';
 import {seats,seatOf,layout,join} from '../game/seats.js';
 import {WEAPONS,WEAPON_IDS} from '../weapons/index.js';
 import {h,icon,stepper,focusable,focusScope,setDevice,replay,hex,RARITY_UI,TIER_UI} from './kit.js';
-import {cardImage,weaponImage,pictureBox,ART} from './cardpics.js';
+import {cardImage,weaponImage,pictureBox,ART} from './cardpics.js';import {fingers} from './cursor.js';
 import * as THREE from 'three';
 const M={};const opt=(k,p)=>import(p).then(m=>M[k]=m).catch(e=>console.warn('playground: '+p,e.message));   // soft: a broken game module must not kill the shelf
 const LEVELS=[['easy','Easy'],['normal','Normal'],['hard','Hard'],['brutal','Brutal']];
@@ -95,7 +95,7 @@ class Shelf{
  count(id){let n=0;for(const c of this.cards)n+=c===id;return n}
  /** Is a gamepad in this person's hands? */
  pad(){const k=this.seat.device?.kind;return seats.length>1&&k!=='any'?k==='pad':G.input?.device==='pad'||!G.input&&document.documentElement.dataset.device==='pad'}
- touch(){return seats.length<2&&G.input?.device==='touch'}
+ touch(){return seats.length<2&&fingers()}
  /** The key or button for something, by its action in the game: A = jump, X = reload, Y = next ... so PlayStation names come out right. */
  cap(kb,act,pad){const p=this.pad(),t=p?ask(act,this.seat)||pad:kb;return t&&!this.touch()&&!this.knows(LESSON[kb])?h('kbd.pg-k',{class:p?'pad p'+pad:''},t):null}
  knows(what){return known(what,this.pad()?'pad':'kb')}
@@ -105,19 +105,20 @@ class Shelf{
   this.title=h('h2');this.tag=h('span.pg-tag');this.again=h('span.pg-again');this.who=h('span.pg-who');
   this.mine=h('div.pg-mine');this.clear=act('Clear all',()=>this.clearAll(),{class:'pg-clear'});
   this.tabs=Object.keys(PAGES).map(v=>{const t=focusable(h('button.pg-tab',{type:'button',role:'tab'},PAGES[v].name,h('small')),{click:()=>this.go(v),sfx:'none'});t._v=v;return t});
-  this.find=h('input.pg-find',{type:'text',placeholder:'Search',spellcheck:false,autocomplete:'off',maxLength:24,'aria-label':'Search',oninput:()=>{this.filter();snd('tick')},onkeydown:e=>{if(e.pad){if(this.key(e)){e.preventDefault();e.stopPropagation()}return}e.stopPropagation();if(['Enter','ArrowDown','Tab'].includes(e.key)){e.preventDefault();this.home()}}});
+  this.find=h('input.pg-find',{type:'text',placeholder:'Search',spellcheck:false,autocomplete:'off',autocapitalize:'off',enterkeyhint:'search',maxLength:24,'aria-label':'Search',onblur:()=>scrollTo(0,0),oninput:()=>{this.filter();snd('tick')},onkeydown:e=>{if(e.pad){if(this.key(e)){e.preventDefault();e.stopPropagation()}return}e.stopPropagation();if(['Enter','ArrowDown','Tab'].includes(e.key)){e.preventDefault();this.home()}}});
+  this.rule=focusable(h('button.pg-tab.pg-rule',{type:'button',role:'tab'},icon('gear'),'Rules'),{click:()=>this.rules(true),sfx:'none'});this.fin=h('button.pg-fin',{type:'button',onclick:()=>this.hide()},h('b','Done'));   // fingers: the bots and the difficulty have a page of their own on a small phone, and the way out is always at the bottom right
   this.lb=h('span');this.rb=h('span');this.fk=h('span');this.sk=h('span');this.chips=h('div.pg-chips');
   this.body=h('div.pg-body');this.none=h('div.pg-none',{hidden:true});
   this.bots=stepper({label:'Bots',options:[0,1,2,3,4,5,6,7],value:5,wrap:false,onChange:n=>setBots(n,this.me)});this.skill=stepper({label:'Difficulty',options:LEVELS.map(([value,label])=>({value,label})),value:'normal',onChange:setLevel});
-  this.zones=[h('div.pg-row.pg-own',h('b','Your cards'),this.mine,this.clear),h('div.pg-row.pg-tabs',{role:'tablist'},this.lb,...this.tabs,this.rb,h('label.pg-search',this.find,this.sk)),h('div.pg-row.pg-filter',this.fk,this.chips),this.body,this.foot=h('div.pg-row.pg-foot',this.bots,this.skill)];
+  this.zones=[h('div.pg-row.pg-own',h('b','Your cards'),this.mine,this.clear),h('div.pg-row.pg-tabs',{role:'tablist'},this.lb,...this.tabs,this.rule,this.rb,h('label.pg-search',this.find,this.sk)),h('div.pg-row.pg-filter',this.fk,this.chips),this.body,this.foot=h('div.pg-row.pg-foot',this.bots,this.skill)];
   const[own,tabs,fil,body,foot]=this.zones,x=h('button.pg-x',{type:'button','aria-label':'Close',onclick:()=>this.hide()},icon('close'));
   this.left=h('section.sp-panel.pg-left',h('header.pg-head',this.title,this.tag,this.who,this.again,x),own,h('div.pg-bar2',tabs,fil),h('div.pg-wrap',body,this.none),foot);this.right=h('aside.sp-panel.pg-right');
-  this.el=h('div.pg',{hidden:true,oncontextmenu:e=>e.preventDefault()},this.left,this.right);
+  this.el=h('div.pg',{hidden:true,oncontextmenu:e=>e.preventDefault()},this.left,this.right,this.fin);this.el.addEventListener('touchstart',()=>{},{passive:true});   // iPhones show a pressed button only when somebody listens
   for(const n of['pointerover','pointerdown','pointerup','click'])this.el.addEventListener(n,e=>{const s=e.seat;if(s&&typeof s==='object'&&s!==this.seat&&!G.paused){e.stopPropagation();e.preventDefault()}},true);   // a neighbour's cursor may not shop for you
   this.el.addEventListener('focusin',e=>{const f=e.target.closest?.('[data-f]');if(f&&f!==this.cur)this.mark(f)})}
  tile(kind,id,name,q){const w=kind==='weapons',n=h('b.pg-n'),less=!w&&h('span.pg-less',{title:'One less',onclick:e=>{e.stopPropagation();this.drop(id,t)}},icon('minus'));
   const t=h('div.pg-t',{class:w?'gun':'card',role:'button','aria-label':name,style:{'--c':q.color,'--d':q.dark}},h('span.pg-pic',w?weaponImage(id,192):cardImage(id,192)),h('span.pg-name',{class:name.length>16?'long':''},name),n,less,w&&h('span.pg-in',icon('check')));
-  Object.assign(t,{_id:id,_kind:kind,_n:n});if(w)fit(t,id,2.2,1.5);t.addEventListener('contextmenu',e=>{e.preventDefault();if(!w)this.drop(id,t)});t.addEventListener('pointerenter',()=>this.detail(kind,id));
+  Object.assign(t,{_id:id,_kind:kind,_n:n});if(w)fit(t,id,2.2,1.5);t.addEventListener('contextmenu',e=>{e.preventDefault();if(!w&&!this.touch())this.drop(id,t)});t.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')this.detail(kind,id)});
   focusable(t,{click:()=>w?this.take(id,t):this.add(id,t),sfx:'none'});this.tiles[kind].set(id,t);return t}
  /** Which pages are in the book now. */
  get kinds(){return G.mode==='zombies'&&this.book?Object.keys(PAGES).filter(k=>!PAGES[k].list||PAGES[k].list().length):['weapons','cards']}
@@ -129,7 +130,7 @@ class Shelf{
    Object.assign(t,{_id:x.id,_kind:kind,_n:h('b'),_x:x});t.addEventListener('pointerenter',()=>this.detail(kind,x.id));focusable(t,{click:()=>{replay(t,'pg-hit');snd('tick');this.detail(kind,x.id)},sfx:'none'});M.set(x.id,t);P.append(t)}this.body.append(P)}
 
  // ---- doing things: always at once, always answered. In the book nothing can be taken: the tag shakes its head
- locked(t){if(!this.book)return false;snd('error');replay(t,'sp-no');replay(this.tag,'pg-pop');return true}
+ locked(t){if(!this.book)return false;if(this.touch()){snd('tick');replay(t,'pg-hit');return true}snd('error');replay(t,'sp-no');replay(this.tag,'pg-pop');return true}
  take(id,t){this.detail('weapons',id);if(this.locked(t))return;const me=this.me;if(!me)return;this.learn('take');replay(t,'pg-hit');if(this.held?.id===id)snd('tick');else{snd('click');try{M.combat?.giveWeapon?.(me,id);me.gun=id}catch(e){console.error('playground equip',e)}}this.sync();this.detail('weapons',id,true)}
  add(id,t){this.detail('cards',id);if(this.locked(t))return;const me=this.me,c=cardInfo(id);if(!me||!c)return;if(this.count(id)>=(c.max||99)){snd('error');replay(t,'sp-no');replay(this.right.querySelector('.pg-note')||this.right,'pg-pop');return}
   this.learn('take');replay(t,'pg-hit');snd('confirm');let ok=false;try{ok=M.match?.pickCard?.(me,id)}catch(e){console.error('playground card',e)}if(!ok){me.cards.push(id);try{M.stats.refreshStats(me)}catch{}}
@@ -148,14 +149,14 @@ class Shelf{
    ROWS.forEach(([l,f,u,low],i)=>{const v=f(s),y=o?f(o):NaN,ok=Number.isFinite(v),oy=Number.isFinite(y),d=ok&&oy&&num(v)!==num(y)?(low?v<y:v>y)?'up':'down':'',k=x=>Math.sqrt(clamp(x/top[i],0,1))*100+'%';
     out.push(h('div.pg-r',h('span',say(l,s)),h('b',{class:d},ok?word(v,u,i):'none'),o&&h('i',oy?word(y,u,i):'none'),h('u',ok&&h('s',{class:d,style:{width:k(v)}}),oy&&h('em',{style:{left:k(y)}}))))});
    out.push(h('p.pg-small','Knockout: body hits, up close'+(s.burn?', plus fire':'')));
-   act=same?h('span.pg-note','In your hand'):this.book||this.knows('take')?null:h('span.pg-do',this.cap('Enter','jump','A'),'Take it')}
+   act=same?h('span.pg-note','In your hand'):this.book||this.touch()||this.knows('take')?null:h('span.pg-do',this.cap('Enter','jump','A'),'Take it')}
   else{const c=cardInfo(id);if(!c)return;q=RARITY_UI[c.rarity]||RARITY_UI.common;name=c.name;desc=M.draft?.cardInfo?.(id)?.line||c.desc.replace(/\n/g,' ');const own=this.count(id),full=own>=(c.max||99);sub=q.name+(c.max===1?' · one is enough':c.max<99?' · up to '+c.max:' · stacks');
    const A=stat(def,full?without(mine,id):mine),B=stat(def,full?mine:[...mine,id]);let n=0;
    if(A&&B)for(const[l,f,u,low]of FIELDS){const x=f(A),y=f(B);if(!(Math.abs(x-y)>1e-4)||num(x)===num(y)||n>5)continue;if(!n++)out.push(h('div.pg-r.head',h('span',def?'With the '+def.name:''),h('b',full?'With it':own?'One more':'With it'),h('i',full?'Without':'Now')));
      out.push(h('div.pg-r',h('span',say(l,A)),h('b',{class:(low&&l!=='Bubble returns in'?y<x:y>x)?'up':'down'},num(y)+u),h('i',x?num(x)+u:'none')))}
    if(!n&&c.needs&&def)out.push(h('p.pg-small','Does little for the '+def.name+'.'));
-   if(own)out.push(h('span.pg-note',full&&c.max>1?'You have all '+c.max+' that help':full?'You have it':'You have '+own));
-   act=this.book?null:h('span.pg-do',!full&&!this.knows('take')&&[this.cap('Enter','jump','A'),own?'One more':'Take it'],own>0&&!this.knows('less')&&[this.cap('X','reload','X'),'One less'])}
+   if(own&&(this.book||!this.touch()))out.push(h('span.pg-note',full&&c.max>1?'You have all '+c.max+' that help':full?'You have it':'You have '+own));
+   const T=()=>this.tiles.cards.get(id),pm=(i,l,f,off)=>h('button.pg-pm',{type:'button','aria-label':l,class:off?'off':'',onclick:f},icon(i));act=this.book?null:this.touch()?h('div.pg-count',pm('minus','One less',()=>this.drop(id,T()),!own),h('b',own?'x'+own:'None'),pm('plus','One more',()=>this.add(id,T()),full)):h('span.pg-do',!full&&!this.knows('take')&&[this.cap('Enter','jump','A'),own?'One more':'Take it'],own>0&&!this.knows('less')&&[this.cap('X','reload','X'),'One less'])}
   R.classList.toggle('card',kind==='cards');R.style.setProperty('--c',q.color);R.style.setProperty('--d',q.dark);R.replaceChildren(h('div.pg-face',kind==='weapons'?fit(h('span.pg-big.gun',weaponImage(id,384)),id,2.1,1.4):h('span.pg-big',cardImage(id,384))),h('div.pg-txt',h('h3',name),h('small',{class:'pg-sub'},h('i.pg-dot'),sub),h('p',desc),act),h('div.pg-facts',out))}
 
  /** The right side for a drink, a power-up or a zombie. */
@@ -171,7 +172,9 @@ class Shelf{
  sign(){const L=this.cards;return(this.held?.id||'')+'|'+L.length+'|'+L[L.length-1]}
  labels(){this.lb.replaceChildren(this.cap('Q','shield','LB')||'');this.rb.replaceChildren(this.cap('E','dash','RB')||'');this.fk.replaceChildren(this.pad()?this.cap('','next','Y'):'');this.sk.replaceChildren(this.pad()?'':this.cap('F')||'');this.el.classList.toggle('pads',this.pad());this.el.classList.toggle('fingers',this.touch());
   const p=playing()&&!this.book&&!this.touch()&&!this.knows('open');this.again.replaceChildren(...(p?[this.cap('Tab','playground','VIEW'),'opens this again']:[]))}
- go(v,quiet){const moved=this.tab!==v;this.tab=v;this.page(v);for(const k in this.pages)this.pages[k].hidden=k!==v;const K=this.kinds;this.tabs.forEach(t=>{const on=t._v===v;t.hidden=!K.includes(t._v);t.classList.toggle('on',on);t.setAttribute('aria-selected',on)});this.zones[2].hidden=!!PAGES[v].list;
+ /** The page with the bots, the difficulty and your cards (small phones only). */
+ rules(on){this.el.classList.toggle('rules',on);this.rule.classList.toggle('on',on);if(on){for(const t of this.tabs)t.classList.remove('on');snd('click')}}
+ go(v,quiet){this.rules(false);const moved=this.tab!==v;this.tab=v;this.page(v);for(const k in this.pages)this.pages[k].hidden=k!==v;const K=this.kinds;this.tabs.forEach(t=>{const on=t._v===v;t.hidden=!K.includes(t._v);t.classList.toggle('on',on);t.setAttribute('aria-selected',on)});this.zones[2].hidden=!!PAGES[v].list;
   this.chips.replaceChildren(...FILTERS[v].map(([k,l,c],i)=>{const b=focusable(h('button.pg-f',{type:'button',style:c?{'--c':c}:{}},c&&h('i'),l),{click:()=>this.pick(k),sfx:'none'});b._k=k;return b}));this.filter();this.sync();if(!quiet){snd('click');this.home()}else if(moved)this.home()}
  pick(k,keep){this.want[this.tab]=k;snd('click');this.body.scrollTop=0;this.filter();const b=[...this.chips.children].find(b=>b._k===k);replay(b,'pg-hit');if(!keep)this.focus(b);else this.home(true)}
  filter(){const kind=this.tab,q=this.find.value.trim().toLowerCase().split(/\s+/).filter(Boolean),want=this.want[kind];for(const b of this.chips.children)b.classList.toggle('on',b._k===want);
@@ -302,6 +305,26 @@ const CSS=`
 .pg-sign{position:absolute;left:5%;top:5%;display:flex;align-items:center;gap:.5em;padding:.32em .7em .36em .4em!important;border-radius:.7em;pointer-events:auto;font:600 var(--h2,2.6vh)/1.2 var(--font)!important;color:#fff!important;background:rgba(24,38,58,.62)!important;opacity:.9;transition:opacity .3s}.pg-sign .pg-k{font-size:.86em}.pg-sign:hover{opacity:1}.pg-sign.new{background:rgba(24,38,58,.8)!important;opacity:1;animation:pg-new 1.1s ease-in-out 6 alternate}@keyframes pg-new{to{transform:scale(1.07)}}
 @media (prefers-reduced-motion:reduce){.pg *,.pg-sign{animation-duration:.01s!important}}
 .pg.short .pg-head{position:absolute;right:.9rem;top:.75rem;min-height:2.4rem;z-index:1}.pg.short .pg-head h2,.pg.short .pg-again{display:none}.pg.short .pg-own{margin-right:3.2rem}.pg.short.book .pg-own{margin-right:13rem}.pg.short.several .pg-own{margin-right:10rem}
+/* fingers: nothing under 44 px, rows roll sideways, Done at the bottom right as in the wardrobe */
+.pg-fin,.pg-rule{display:none!important}.pg.fingers{--t1:max(14px,calc(1.12rem*var(--text)*var(--k)));--t2:max(15px,calc(1.34rem*var(--text)*var(--k)));--fl:max(8px,env(safe-area-inset-left));--fr:max(8px,env(safe-area-inset-right));--fb:max(8px,env(safe-area-inset-bottom))}
+.pg.fingers .pg-x,.pg.fingers .pg-again,.pg.fingers .pg-bar2 .pg-row>span{display:none!important}#ui .pg.fingers .pg-fin{display:grid!important;place-items:center;position:absolute;right:var(--gx);bottom:max(var(--gy),env(safe-area-inset-bottom));width:calc(27rem*var(--z));height:52px;border-radius:1rem;background:linear-gradient(var(--amber-hi),var(--amber) 45%)!important;color:#3b2204;box-shadow:inset 0 .1rem 0 #ffeab8,0 .28rem 0 var(--amber-side),0 .6rem 1rem rgba(24,48,84,.24)}.pg-fin b{font:400 var(--t3)/1 var(--num)}
+.pg.fingers .pg-right{max-height:calc(100% - 2*var(--gy) - 66px);overflow:hidden auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:none}.pg.fingers .pg-right>*{flex-shrink:0}
+.pg.fingers .pg-tab,.pg.fingers .pg-f,.pg.fingers .pg-b{min-height:44px;align-items:center}.pg.fingers .pg-chips,.pg.fingers .pg-tabs{flex-wrap:nowrap;gap:8px;overflow:auto hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:4px;margin-bottom:-4px}.pg.fingers .pg-chips{flex:1;min-width:0}.pg.fingers .pg-tab,.pg.fingers .pg-f{flex:none}.pg.fingers .pg-chips::-webkit-scrollbar,.pg.fingers .pg-tabs::-webkit-scrollbar,.pg.fingers .pg-body::-webkit-scrollbar,.pg.fingers .pg-right::-webkit-scrollbar{display:none}
+.pg.fingers .pg-search{min-height:44px}#ui .pg.fingers .pg-find{font-size:max(16px,var(--t2));min-height:44px}.pg.fingers .pg-chip{width:44px;height:44px}.pg.fingers .pg-mine{touch-action:pan-x;overscroll-behavior:contain}.pg.fingers .pg-body{scrollbar-width:none}
+.pg.fingers .pg-foot .sp-step-btn{width:46px;height:44px}.pg.fingers .pg-foot .sp-row{min-height:54px}.pg.fingers .pg-foot .sp-stepper .sp-row-ctl{flex:0 1 200px}.pg.fingers .pg-foot .sp-step-val{font-size:var(--t2)}.pg.fingers .pg-f{min-width:48px;justify-content:center}
+.pg.fingers .pg-less{width:30px;height:30px}.pg.fingers .pg-less::after{inset:-9px}
+.pg.fingers button:active,.pg.fingers .pg-t:active{transform:scale(.94);filter:brightness(.94);transition-duration:.03s}.pg.fingers .pg-t:hover,.pg.fingers .pg-t.cur{transform:none}.pg.fingers .pg-t:active{transform:scale(.95)}
+.pg-count{display:flex;align-items:center;gap:8px;margin-top:.5rem}.pg-count b{flex:1;text-align:center;font:400 var(--t4)/1 var(--num)}.pg-pm{display:grid;place-items:center;width:64px;height:44px;border-radius:12px;font-size:20px!important;background:linear-gradient(var(--amber-hi),var(--amber) 50%)!important;box-shadow:0 .2rem 0 var(--amber-side)}.pg-pm:first-child{color:#fff;background:var(--red)!important;box-shadow:0 .2rem 0 var(--red-side)}.pg-pm.off{opacity:.35}
+/* a phone on its side: tabs and search, filters, toys; what you chose stands at the right, always whole */
+.pg.fingers.short{--gx:0px;--gy:0px;--rw:clamp(220px,30vw,270px)}.pg.fingers.short .pg-left{left:var(--fl);top:8px;bottom:var(--fb);width:auto;right:calc(var(--fr) + var(--rw) + 10px);gap:8px;padding:8px 10px 10px!important}
+.pg.fingers.short .pg-right{right:var(--fr);top:8px;width:var(--rw);bottom:calc(var(--fb) + 62px);max-height:none;padding-bottom:8px!important}#ui .pg.fingers.short .pg-fin{right:var(--fr);bottom:var(--fb);width:var(--rw)}
+.pg.fingers.short .pg-head,.pg.fingers:is(.short,.narrow) .pg-own,.pg.fingers:is(.short,.narrow) .pg-foot{display:none}.pg.fingers.short .pg-bar2{order:-1;gap:8px;flex-direction:column;flex-wrap:nowrap}.pg.fingers:is(.short,.narrow):not(.book) .pg-rule{display:flex!important}.pg.fingers.narrow .pg-tab{padding:0 .8rem!important;font-size:16px!important}.pg.fingers.narrow .pg-tab small,.pg.fingers.narrow .pg-sub{display:none}.pg.fingers.narrow .pg-search{flex:1 1 5rem;min-width:5rem}.pg.fingers.narrow .pg-txt h3{font-size:var(--t3)}.pg.fingers.narrow .pg-count{gap:4px}.pg.fingers.narrow .pg-pm{width:48px}.pg.fingers.short .pg-tab{padding:0 .8rem!important;font-size:max(16px,calc(var(--t2)*1.08))!important}.pg.fingers.short .pg-tab small{display:none}
+.pg.fingers.short .pg-search{flex:1 1 6rem;min-width:6rem;margin-left:0}.pg.fingers.short .pg-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px 9px}.pg.fingers.short .pg-grid.big{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.pg.fingers.short .pg-face{--ph:clamp(76px,24vh,112px);height:var(--ph);flex:none}.pg.fingers.short .pg-big:not(.gun) canvas{width:var(--ph);height:var(--ph);margin:calc(var(--ph)*-.5)}.pg.fingers.short .pg-txt{padding:7px 12px 0}.pg.fingers.short .pg-txt h3{font-size:var(--t3)}.pg.fingers.short .pg-txt p{margin-top:2px;font-size:var(--t1);line-height:1.2}.pg.fingers.short .pg-facts{padding:4px 12px 0}
+.pg.fingers.short .pg-r:has(i){grid-template-columns:minmax(0,1fr) 3.3em 2.9em;gap:3px}.pg.fingers.short .pg-r>span{white-space:normal}.pg.fingers.short .pg-name{font-size:var(--t1);letter-spacing:-.02em}.pg.fingers.short .pg-r>span{font-size:var(--t1)}.pg.fingers.short .pg-r>b{font-size:calc(var(--t1)*1.12)}.pg.fingers.short .pg-r>i{font-size:var(--t1)}.pg.fingers.short .pg-note{margin-top:4px;font-size:var(--t1)}
+.pg.fingers:is(.short,.narrow).rules .pg-own{display:flex;order:1;margin:0;min-height:58px}.pg.fingers:is(.short,.narrow).rules .pg-foot{display:flex;order:0;flex-direction:column;align-items:stretch;border:0;padding:0;gap:8px}.pg.fingers.rules .pg-foot .sp-row{flex:none;min-height:58px}.pg.fingers.rules .pg-foot .sp-stepper .sp-row-ctl{flex:0 1 230px}.pg.fingers.rules .pg-filter,.pg.fingers.rules .pg-wrap,.pg.fingers.rules .pg-search{display:none}
+/* upright: what you chose lies below, Done under it */
+.pg.fingers.narrow{--gx:10px}.pg.fingers.narrow .pg-left{top:max(10px,env(safe-area-inset-top));bottom:calc(var(--fb) + 62px + var(--dh) + 10px)}.pg.fingers.narrow .pg-right{bottom:calc(var(--fb) + 62px);max-height:none}#ui .pg.fingers.narrow .pg-fin{left:var(--gx);right:var(--gx);bottom:var(--fb);width:auto}
 `;
 
 /** view.html?kind=ui&file=playground&state=weapons|cards|book|search|two|six|auto, and in Zombies zombies|drinks|drops|zcards : fakes a player with four cards. */

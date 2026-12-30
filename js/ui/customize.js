@@ -5,7 +5,7 @@
 // A seat always has seat.look (its race is look.race) and seat.char='Person': that one builder makes every race, and everything that draws a 'Person' draws the look.
 import * as kit from '../kit.js';import {THREE,TEAMS} from '../kit.js';import {G} from '../game/state.js';import {bus,save,load,clamp} from '../util.js';import {playFn} from '../audio.js';
 import {OPTIONS,SLOT,PRESETS,NAMES,DEALT,DEFAULT_LOOK,RACES,RACE_IDS,slotsFor,asRace,charOf,defaultOf,hexOf,randomLook,sanitize,lookKey} from '../characters/look.js';export {lookKey};import {RoomEnvironment} from '../../vendor/addons/RoomEnvironment.js';
-import {h,icon,keycap,focusScope,replay,hex} from './kit.js';
+import {h,icon,keycap,focusScope,replay,hex} from './kit.js';import {fingers} from './cursor.js';
 
 // ---- the photo booth ------------------------------------------------------------------------------------------------------
 const PX=192,BIG=192,pics=new Map(),queue=[];let booth=null,busy=false,turn=0;
@@ -139,7 +139,11 @@ export function shuffle(seat){if(!seat.look)recall(seat);seat.look=deal(seat,'an
 const all=new Set(),B=(cls,at,...k)=>h('button.'+cls,{type:'button',tabIndex:-1,...at},k),now=()=>performance.now();
 class Panel{
  constructor(W,seat){this.W=W;this.seat=seat;this.el=h('div.cz',{hidden:true});this.group='race';this.slot='race';this.last={};this.past=[];this.rows=[];this.r=this.c=0;this.navT=0;this.navD='';this.src='';this.srcT=0;this.on=false;this.wait=0;
-  this.el.addEventListener('pointermove',e=>{if(!e.seat||e.seat===seat)this.el.classList.remove('keys')})}
+  this.el.addEventListener('pointermove',e=>{if(!e.seat||e.seat===seat)this.el.classList.remove('keys')});this.el.addEventListener('touchstart',()=>{},{passive:true});/* iPhones show a pressed button only when somebody listens */this.el.addEventListener('scroll',hush,{capture:true,passive:true})}
+ /** Fingers on the glass: big buttons, a rail of drawers, Done at the bottom right. Only for one person alone. */
+ hands(){this.touch=!this.list&&fingers();this.el.classList.toggle('fingers',this.touch)}
+ /** What you wear is in sight in every list that scrolls. */
+ see(){if(!this.touch||!this.body)return;for(const b of this.body.children){const c=b.querySelector('.on');if(!c)continue;const r=c.getBoundingClientRect(),q=b.getBoundingClientRect(),row=b.classList.contains('cz-chips');if(row&&this.chipX)b.scrollLeft=this.chipX;const x=r.left+r.width/2-q.left-q.width/2;row?b.scrollTo({left:x,behavior:this.chipX==null?'instant':'smooth'}):b.scrollLeft+=x;b.scrollTop+=r.top+r.height/2-q.top-q.height/2}}
  open(){if(this.on)return;const s=this.seat;this.on=true;if(!s.look||s.char!=='Person')recall(s);this.look=s.look;this.was=this.sum();this.typing=false;s.busy=true;this.past.length=0;this.el.hidden=false;all.add(this);this.group=this.slot='race';this.build();this.list?this.enter(0):this.home(1,1);replay(this.el,'in');bus.emit('ui',{name:'open'})}
  /** Everything that counts as "you changed something". */
  sum(){return lookKey(this.look)+this.look.name+this.seat.team}
@@ -153,9 +157,9 @@ class Panel{
  named(k){const n=k==='team'?'Colour':this.def(k)?.name||'';return SHORT[k]&&!(k==='beard'&&this.look.race!=='human')?SHORT[k]:n}
 
  // -- drawing. rows = what the d-pad walks through; every cell is {el,pick(),on(),go?} and go = choosing by walking over it
- build(){const alone=this.list===false;this.list=G.seats.length>1;if(this.list&&alone)this.W.stage?.focus?.('all',this.seat);/* somebody joined while the camera was close to me: step back, everybody has to fit */this.el.classList.toggle('list',this.list);this.el.classList.toggle('full',!this.list);this.el.style.setProperty('--tc',hex(this.seat.team));
+ build(){const alone=this.list===false;this.list=G.seats.length>1;if(this.list&&alone)this.W.stage?.focus?.('all',this.seat);/* somebody joined while the camera was close to me: step back, everybody has to fit */this.el.classList.toggle('list',this.list);this.el.classList.toggle('full',!this.list);this.hands();this.el.style.setProperty('--tc',hex(this.seat.team));
   this.scope?.release();this.scope=null;if(this.seat.device.kind!=='pad')this.scope=focusScope(this.el,{key:e=>this.key(e),back:()=>this.leave()});
-  this.rows=[];this.el.replaceChildren();if(this.list&&this.group==='race'){this.group='wear';this.slot='top'}this.list?this.drawList():this.drawFull();this.mark();this.place()}
+  this.rows=[];this.el.replaceChildren();if(this.list&&this.group==='race'){this.group='wear';this.slot='top'}this.list?this.drawList():this.drawFull();this.mark();this.place();this.chipX=null;this.see()}
  cell(el,o){const c={el,...o};el.addEventListener('click',e=>{if(e.seat&&e.seat!==this.seat)return;const at=this.find(c);if(at){this.r=at[0];this.c=at[1];this.ring()}c.pick?.()});
   el.addEventListener('pointerenter',e=>{if(e.pointerType==='touch'||e.seat&&e.seat!==this.seat)return;bus.emit('ui',{name:'hover'});if(c.say)this.say(c.say)});el.addEventListener('pointerleave',()=>c.say&&this.say());return c}
  find(c){for(let r=0;r<this.rows.length;r++){const i=this.rows[r].cells.indexOf(c);if(i>=0)return[r,i]}return null}
@@ -177,7 +181,7 @@ class Panel{
   if(k==='race'){for(const r of RACE_IDS)tile(raceName(r),{race:r,pick:()=>this.species(r),on:()=>this.look.race===r});const left=(cols-this.cells.length%cols)%cols;if(left)tile('Surprise me',{pick:()=>this.roll('any')},icon('dice')).el.style.gridColumn='span '+left}
   else if(k==='looks'){const pick=l=>()=>this.wear(l,'random',l.name);if(!this.typing)for(const l of saved)tile(l.name,{look:l,mine:true,pick:pick(l)});if(!this.typing)for(const l of MIXED)tile(l.name,{look:l,pick:pick(l)});
    for(const c of this.cells){c.on=()=>lookKey(c.look)===lookKey(this.look)&&c.look.name===this.look.name;if(c.mine){const x=h('span.cz-x',{title:'Remove'},icon('close'));x.addEventListener('click',e=>{e.stopPropagation();this.drop(c.look)});c.el.append(x)}}
-   this.input=h('input',{type:'text',maxLength:16,value:this.look.name,spellcheck:false,tabIndex:-1,'aria-label':'Name',autocomplete:'off'});this.input.addEventListener('focus',()=>this.fresh1=true);this.input.addEventListener('input',()=>{if(this.fresh1){this.fresh1=false;this.remember()}this.rename(this.input.value)});this.input.addEventListener('keydown',e=>{if(['Enter','NumpadEnter','ArrowDown','ArrowUp','Tab'].includes(e.code)){e.preventDefault();e.stopPropagation();this.input.blur();if(/Enter/.test(e.code))this.keep()}});
+   this.input=h('input',{type:'text',maxLength:16,value:this.look.name,spellcheck:false,tabIndex:-1,'aria-label':'Name',autocomplete:'off',autocapitalize:'words',enterkeyhint:'done'});this.input.addEventListener('blur',()=>scrollTo(0,0));/* an iPhone leaves the page pushed up after typing */this.input.addEventListener('focus',()=>this.fresh1=true);this.input.addEventListener('input',()=>{if(this.fresh1){this.fresh1=false;this.remember()}this.rename(this.input.value)});this.input.addEventListener('keydown',e=>{if(['Enter','NumpadEnter','ArrowDown','ArrowUp','Tab'].includes(e.code)){e.preventDefault();e.stopPropagation();this.input.blur();if(/Enter/.test(e.code))this.keep()}});
    const nm=this.nameCell=this.cell(h('label.cz-name',this.input,!this.typing&&h('span.cz-hint.for-pad',keycap({pad:'A'}),'Write')),{pick:()=>{if(this.src==='kb'||!this.el.classList.contains('keys'))this.input.focus({preventScroll:true});else this.type(!this.typing)}}),sv=this.cell(B('cz-b.cz-save',{},icon('plus'),h('span','Keep')),{pick:()=>this.keep()});this.rows.push({cells:[nm,sv],get home(){return document.documentElement.dataset.device==='pad'?0:1}});out.push(h('div.cz-line',nm.el,sv.el))}
   else for(const it of def.items)tile(it.name,{id:it.id,hex:it.hex,pick:()=>this.choose(k,it.id),on:()=>this.look[k]===it.id},none(def,it.id)&&icon('close'));
   if(this.typing){const L=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ- '].map(l=>this.cell(B('cz-key',{'aria-label':l===' '?'Space':l},l===' '?h('i.cz-gap'):l),{pick:()=>this.letter(l)}));for(let n=0;n<L.length;n+=7)this.rows.push({block:'letters',cells:L.slice(n,n+7)});grid.classList.add('keys7');grid.append(...L.map(c=>c.el))}
@@ -216,7 +220,7 @@ class Panel{
  choose(k,id){const S=this.def(k),colour=S.kind==='color',how=colour?'colour':id==='backpack'||id==='cape'?'back':FEEL[k]||'face';if(this.look[k]===id){ring(how);this.W.stage?.react?.(how,this.seat);return}this.wear({...this.look,[k]:id},how,colour?S.items.find(i=>i.id===id).name:'')}
  species(r){const l=this.look;voice(r);if(l.race===r){this.W.stage?.react?.('random',this.seat);return}this.remember();if(l.race!=='human')this.bare=l.shoes==='none';this.look=turnInto(this.seat,r,l);if(l.race==='human'&&this.bare&&this.look.shoes==='sneakers')this.look.shoes='none';/* a human puts shoes on; back as an animal they come off again */this.apply('build',true)}
  colour(c){const s=this.seat;if(this.taken(c)){bus.emit('ui',{name:'error'});return}if(near(s.team)===c){ring('colour');return}this.remember();s.team=c;this.apply('colour')}
- section(g,slot){if(this.typing){this.typing=false;this.drawer(true)}const S=this.slots(g);if(this.group===g&&(!slot||slot===this.slot))return;const deeper=this.group===g;this.last[this.group]=this.slot;this.group=g;this.slot=slot||(S.includes(this.last[g])?this.last[g]:S[0]);bus.emit('ui',{name:'click'});if(this.list){this.build();this.ring();return}this.drawer();this.mark();this.look_();this.wait=.001;this.how='peek';/* the hat comes off or goes back on: a small nod, no party */if(deeper)this.ring()}
+ section(g,slot){if(this.typing){this.typing=false;this.drawer(true)}const S=this.slots(g);if(this.group===g&&(!slot||slot===this.slot))return;const deeper=this.group===g;this.chipX=deeper?this.body?.querySelector('.cz-chips')?.scrollLeft:null;this.last[this.group]=this.slot;this.group=g;this.slot=slot||(S.includes(this.last[g])?this.last[g]:S[0]);bus.emit('ui',{name:'click'});if(this.list){this.build();this.ring();return}this.drawer();this.mark();this.see();this.look_();this.wait=.001;this.how='peek';/* the hat comes off or goes back on: a small nod, no party */if(deeper)this.ring()}
  look_(){if(!this.list)this.W.stage?.focus?.(VIEW[this.slot]||'face',this.seat)}
  /** The dice: the race stays, except where races or whole looks are chosen. */
  roll(race){if(this.typing){if(this.text===null)this.remember();this.text=null;this.rename(deal(this.seat,'any','').name,true);return}this.remember();replay(this.dice.el,'roll');const was=this.look.race;this.look=deal(this.seat,race||(this.group==='race'||this.group==='looks'?'any':was),was&&this.look.name);this.apply('random');if(this.look.race!==was)setTimeout(voice,430,this.look.race,.6)}
@@ -285,6 +289,21 @@ const CSS=`.cz{position:absolute;pointer-events:none;font:600 var(--t2)/1.15 var
 .cz.list .cz-foot{gap:.4rem}#ui .cz.list .cz-b{min-height:2.7rem;padding:.2rem .7rem;border-radius:.8rem}#ui .cz.slim .cz-b{padding:.2rem .45rem}.cz.slim .cz-done .sp-ico{display:none}.cz.tiny .cz-done b{font-size:var(--t2)}
 @media (max-height:592px) and (min-aspect-ratio:1/1){.cz.full{left:var(--mx);top:.4rem;bottom:.5rem;width:32rem}#ui .cz.full .cz-opt{height:7.4rem}#ui .cz.full .cz-sec .sp-ico{display:none}}
 @media (max-aspect-ratio:1/1){.cz.full{left:50%;translate:-50% 0;top:auto;bottom:max(1rem,env(safe-area-inset-bottom));height:58vh;width:min(94vw,40rem);justify-content:flex-end}}
+/* fingers: nothing under 44 px, lists roll with the thumb, no key names. Lying phones: drawers as a rail at the left, buttons under the toy at the right */
+.cz.fingers{--t1:max(14px,calc(1.12rem*var(--text)*var(--k)));--t2:max(15px,calc(1.34rem*var(--text)*var(--k)));--fl:max(8px,env(safe-area-inset-left));--fr:max(8px,env(safe-area-inset-right));--fb:max(8px,env(safe-area-inset-bottom))}.cz.fingers .sp-key,.cz.fingers .sp-tab-key,.cz.fingers .cz-turn,.cz.fingers .cz-hint{display:none!important}
+.fingers .cz-secs{gap:6px;padding:0;background:none;box-shadow:none}#ui .fingers .cz-sec{min-height:48px;justify-content:center}#ui .fingers .cz-sec:not(.on){background:#f3e0b8}
+.fingers .cz-chips,.fingers .cz-dyes{display:flex;gap:8px;overflow:auto hidden;flex:none;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none}.fingers .cz-chips::-webkit-scrollbar,.fingers .cz-dyes::-webkit-scrollbar,.fingers .cz-grid::-webkit-scrollbar{display:none}
+#ui .fingers .cz-chip{flex:1 0 auto;min-height:44px;padding:0 .9rem;background:#f8e9c9}#ui .fingers .cz-chip.on{background:#3a404c;color:var(--cream-hi);box-shadow:none}.fingers .cz-dyes{padding:5px;margin:-5px}#ui .fingers .cz-dot{flex:none;width:46px;height:44px;border-radius:12px}
+.fingers .cz-grid{gap:8px;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:none;flex:1}#ui .fingers .cz-name input{min-height:46px;font-size:max(16px,var(--t3))}#ui .cz.fingers .cz-save{min-height:46px}
+.fingers .cz-x{opacity:1;width:28px;height:28px;right:2px;top:2px}.fingers .cz-x::after{content:"";position:absolute;inset:-8px}#ui .cz.fingers button:active{transform:scale(.94);filter:brightness(.94);transition-duration:.03s}.fingers .cz-opt:hover canvas{transform:none}
+#ui .cz.fingers .cz-foot .cz-b{min-height:52px;min-width:56px}
+@media (min-aspect-ratio:1/1){.cz.full.fingers{inset:0;width:auto;max-width:none;display:block}.fingers .cz-box{position:absolute;left:max(var(--mx,5vw),var(--fl));top:var(--my,5vh);bottom:max(var(--my,5vh),var(--fb));width:34rem}.fingers .cz-body{flex:1}.fingers .cz-foot{position:absolute;right:max(var(--mx,5vw),var(--fr));bottom:max(var(--my,5vh),var(--fb));width:27rem}}
+@media (max-height:592px) and (min-aspect-ratio:1/1){
+.fingers .cz-box{left:var(--fl);top:8px;bottom:var(--fb);width:max(380px,52vw);display:grid;grid-template:minmax(0,1fr)/82px minmax(0,1fr);gap:10px;padding:8px 10px 9px 8px}.fingers .cz-top{display:none}.fingers .cz-tabs{align-self:stretch}.fingers .cz-secs{height:100%;display:flex;flex-direction:column}#ui .fingers .cz-sec{flex:1;min-height:44px;padding:0;border-radius:12px}.fingers .cz-body{gap:8px}#ui .cz.full.fingers .cz-sec .sp-ico{display:block;font-size:1.35rem}
+#ui .cz.full.fingers .cz-opt{height:106px;padding:.2rem .2rem .35rem}.fingers .cz-grid.race{grid-auto-rows:98px}#ui .cz.full.fingers .cz-grid.race .cz-opt{height:auto}
+.fingers .cz-foot{left:calc(var(--fl) + max(380px,52vw) + 12px);right:var(--fr);bottom:var(--fb);width:auto;gap:8px}.fingers .cz-dice span,.fingers .cz-done .sp-ico{display:none}#ui .cz.fingers .cz-foot .cz-b{padding:0 .4rem}.fingers .cz-dice .sp-ico,.fingers .cz-undo .sp-ico{font-size:1.5rem}}
+@media (max-height:372px) and (min-aspect-ratio:1/1){.fingers .cz-box{top:6px;bottom:max(6px,env(safe-area-inset-bottom));padding:6px 8px 7px 6px}.fingers .cz-secs{gap:4px}}
+@media (max-aspect-ratio:1/1){.cz.full.fingers{bottom:max(10px,env(safe-area-inset-bottom))}.fingers .cz-box{flex:1;padding:8px 8px 10px;gap:8px}.fingers .cz-body{flex:1;gap:8px}#ui .fingers .cz-sec .sp-ico{font-size:1.35rem}}
 @media (prefers-reduced-motion:reduce){.cz,.cz *{animation:none!important}}`;
 
 // ---- everybody's panels --------------------------------------------------------------------------------------------------------------
@@ -295,7 +314,7 @@ export function create(o){if(!document.getElementById('cz-css'))document.head.ap
   open(s=G.seats[0]){let p=panels.get(s);if(!p){p=new Panel(W,s);panels.set(s,p);el.append(p.el)}p.open();p.look_();return p},
   close(s=G.seats[0]){const p=panels.get(s);if(!p?.on)return;p.close();o.close?.(s)},
   update(dt){for(const p of panels.values())if(p.on||p.wait)p.update(dt)}};
- bus.on('leave',e=>W.close(e.seat));bus.on('play',()=>{for(const p of panels.values())if(p.on)W.close(p.seat)});bus.on('seats',()=>{if([...panels.values()].some(p=>p.on&&(p.list||G.seats.length>1)))for(const p of panels.values())if(p.on){p.build();p.ring()}});
+ bus.on('device',()=>{for(const p of panels.values())if(p.on)p.hands()});bus.on('leave',e=>W.close(e.seat));bus.on('play',()=>{for(const p of panels.values())if(p.on)W.close(p.seat)});bus.on('seats',()=>{if([...panels.values()].some(p=>p.on&&(p.list||G.seats.length>1)))for(const p of panels.values())if(p.on){p.build();p.ring()}});
  return W}
 export const open=s=>W?.open(s),close=s=>W?.close(s);
 /** Test page: view.html?kind=ui&file=customize&state=1..6 (how many people); state=bear:wear:hat opens that drawer for one person of that race (any part may be left out: bear, :face, human:looks). */

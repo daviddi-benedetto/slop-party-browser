@@ -4,10 +4,24 @@
 import * as THREE from 'three';
 import {EffectComposer,RenderPass,EffectPass,Effect,EffectAttribute,BlendFunction,BloomEffect,SMAAEffect,SMAAPreset,EdgeDetectionMode,FXAAEffect} from 'postprocessing';
 import {N8AOPostPass} from 'n8ao';
-import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG} from './util.js';import {Blur} from './fx/blur.js';import {Sky,SKY_GLSL,lookOf,dropSkies} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
+import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,PHONE as ON_PHONE} from './util.js';import {Blur} from './fx/blur.js';import {Sky,SKY_GLSL,lookOf,dropSkies} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
+
+/* ---------- 0. Phones and tablets (util.js decides which these are; everybody can ask G.phone) ---------- */
+const PH=G.phone=ON_PHONE;
+if(PH){                                                       // no second layer of lacquer and no fuzz: both make every dot work out the light and the mirrored sky once more. kit.js makes plastic a little shinier instead
+ const P=THREE.MeshPhysicalMaterial.prototype,C=THREE.ShaderChunk,at='struct PhysicalMaterial {';for(const k of['clearcoat','sheen'])Object.defineProperty(P,k,{configurable:true,get(){return 0},set(v){this['_'+k]=v}});
+ C.lights_physical_pars_fragment=C.lights_physical_pars_fragment.replace(at,at+`
+#ifndef USE_CLEARCOAT
+ float clearcoat;float clearcoatRoughness;
+#endif
+#ifndef USE_SHEEN
+ vec3 sheenColor;float sheenRoughness;
+#endif
+`)}
 
 /* ---------- 1. Sun rig shader: switched on only in scenes with exactly three shadow lights (ours); menus and card pictures keep stock lighting ---------- */
 const RIG='defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 3',SC=THREE.ShaderChunk;
+const LOOK=PH?4:6,SOFT=PH?6:12;                       // looks into the shadow map: first to find what throws the shadow, then to soften its edge. A phone's dots are so small that fewer are enough
 const SUN_GLSL=`
 #if ${RIG}
  float sunNoise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -19,11 +33,11 @@ const SUN_GLSL=`
   float z=c.z-bias,a=sunNoise(gl_FragCoord.xy)*6.2831853;
   if(maxR<=0.){float s=0.;for(int i=0;i<4;i++){vec2 o=sunDisk(float(i),4.,a)*texel*1.6;s+=step(z+dot(o,g),unpackRGBAToDepth(texture2D(m,c.xy+o)));}return s*.25;}
   float n=0.,sum=0.;
-  for(int i=0;i<6;i++){vec2 o=sunDisk(float(i),6.,a)*maxR;float d=unpackRGBAToDepth(texture2D(m,c.xy+o));if(d<z+dot(o,g)){n+=1.;sum+=d;}}
-  if(n<.5)return 1.;if(n>5.5)return 0.;
+  for(int i=0;i<${LOOK};i++){vec2 o=sunDisk(float(i),${LOOK}.,a)*maxR;float d=unpackRGBAToDepth(texture2D(m,c.xy+o));if(d<z+dot(o,g)){n+=1.;sum+=d;}}
+  if(n<.5)return 1.;if(n>${LOOK-.5})return 0.;
   float r=clamp((z-sum/n)*pen,texel*1.5,maxR),s=0.;
-  for(int i=0;i<12;i++){vec2 o=sunDisk(float(i),12.,a)*r;s+=step(z+dot(o,g),unpackRGBAToDepth(texture2D(m,c.xy+o)));}
-  return s/12.;}
+  for(int i=0;i<${SOFT};i++){vec2 o=sunDisk(float(i),${SOFT}.,a)*r;s+=step(z+dot(o,g),unpackRGBAToDepth(texture2D(m,c.xy+o)));}
+  return s/${SOFT}.;}
  // 0 = roofed over, 1 = open sky. The map holds blurred height and height squared; z is the height of this point in metres.
  float skyOpen(){vec3 c=vDirectionalShadowCoord[2].xyz;vec2 e=smoothstep(vec2(.5),vec2(.46),abs(c.xy-.5));vec2 m=texture2D(directionalShadowMap[2],c.xy).rg;
   float d=m.x-c.z-.35;if(d<=0.)return 1.;float v=max(m.y-m.x*m.x,.02);return mix(1.,v/(v+d*d),e.x*e.y);}
@@ -103,6 +117,11 @@ class LensEffect extends Effect{constructor(){super('Lens',`uniform float uBlur,
 export const STEPS={low:{shadows:'low',ao:'off',aa:'fxaa',bloom:.7,dof:false,resScale:.8},medium:{shadows:'medium',ao:'low',aa:'smaa',bloom:1,dof:true,resScale:.9},
  high:{shadows:'high',ao:'high',aa:'smaa',bloom:1,dof:true,resScale:1},ultra:{shadows:'ultra',ao:'high',aa:'smaaultra',bloom:1,dof:true,resScale:1}},ORDER=['low','medium','high','ultra'];
 const SHADOWS={off:{sun:0,live:0,every:1,soft:0},low:{sun:2048,live:1024,every:2,soft:0},medium:{sun:3072,live:1024,every:2,soft:1},high:{sun:4096,live:2048,every:1,soft:1},ultra:{sun:6144,live:3072,every:1,soft:1}};   // sun: the arena, drawn once. live: moving things. every: how many pictures one live map serves
+/** The same four steps on a phone or tablet: a tenth of a PC's strength, dots a third the size. No contact shadows and no lens blur below 'high', smaller shadow maps, moving shadows every second picture. */
+export const PHONE={low:{shadows:'low',ao:'off',aa:'fxaa',bloom:.7,dof:false,effects:'low',resScale:1},medium:{shadows:'medium',ao:'off',aa:'fxaa',bloom:.9,dof:false,effects:'medium',resScale:1},
+ high:{shadows:'high',ao:'low',aa:'smaa',bloom:1,dof:true,effects:'high',resScale:1},ultra:{shadows:'ultra',ao:'low',aa:'smaa',bloom:1,dof:true,effects:'high',resScale:1}};
+const SHADOWS_PH={off:SHADOWS.off,low:{sun:1536,live:512,every:2,soft:0},medium:{sun:2048,live:1024,every:2,soft:1},high:{sun:2560,live:1024,every:2,soft:1},ultra:{sun:3072,live:1536,every:1,soft:1}},
+ DOTS_PH={low:.8e6,medium:1.15e6,high:1.5e6,ultra:2.2e6};       // dots of the whole picture; a tablet, whose page is up to three times as large, gets up to half as many again
 const CAP={low:1,medium:1.25,high:1.5,ultra:2},DOTS={low:2.1e6,medium:3.7e6,high:5e6,ultra:8.3e6};   // resolution 'native' has a limit, or a 4K TV would draw four times as much as the eye can see from the sofa. A chosen number of lines ignores it
 /** Picture dots per page dot. On a 4K screen the finished picture has a limit, whatever Windows' scale says; on phones and laptops (small screen, tiny dots) the page dot has one. */
 export const density=(w,h,d,base,screenDots=w*h*d*d)=>screenDots>7e6?Math.min(d,Math.sqrt(DOTS[base]/(w*h))):Math.min(d,CAP[base]);
@@ -113,7 +132,7 @@ const num=(v,d)=>Number.isFinite(+v)&&v!==null&&v!==''?+v:d,GAP=0x141a24,SPARE=0
 /** Adaptive sharpness: decides from many pictures, never from one, jumps straight to the size that fits, then waits. It only acts when pictures really come late AND the graphics card is the reason.
  *  A bored card lowers its own clock and then looks busy, and a slow screen makes every picture look late: neither is a reason to blur the game. */
 export class Pacer{
- constructor(){this.iv=new Float32Array(60);this.g=new Float32Array(31);this.sort=new Float32Array(60);this.scale=1;this.relief=0;this.changes=0;this.rest=20;this.forget();this.clear();this.hold=2}
+ constructor(quick=false){this.quick=quick;this.few=quick?18:45;this.iv=new Float32Array(60);this.g=new Float32Array(31);this.sort=new Float32Array(60);this.scale=1;this.relief=0;this.changes=0;this.rest=quick?12:20;this.forget();this.clear();this.hold=2}
  clear(){this.n=this.gn=0;this.calm=this.slow=0;this.test=null;this.up=null}
  /** Another map, window or quality: what was too much before may fit now. */
  forget(){this.fails=null;this.wall=2}
@@ -121,25 +140,42 @@ export class Pacer{
  _failed(s,l){const F=this.fails||=[],o=F.find(f=>Math.abs(f.s-s)>.03);if(o){const b=(l-o.l)/(s*s-o.s*o.s),a=l-b*s*s;this.wall=b>0&&a<.9?Math.min(Math.sqrt((.95-a)/b),s-.04):s-.04}else this.wall=s/Math.sqrt(Math.max(l,1))-.04;this.fails=[{s,l},...o?[o]:[]]}
  _median(a,n){const s=this.sort.subarray(0,n);s.set(a.subarray(0,n));s.sort();return s[n>>1]}
  _to(v,hold){this.scale=v;this.changes++;this.n=this.gn=0;this.calm=0;this.hold=hold;return true}
+ /** Phones do not say how long their graphics card worked, so go by the time alone, in at most two steps: a fifth softer, then the floor. A step up that proved too much goes back to where it came from and is never tried again in this match: no pumping. */
+ _drop(late,usual,want,floor,more){if(this.up&&this.up.t<20){const v=this.wall=this.up.from;this.up=null;return this._to(v,.5)}
+  if(this.scale<=floor+.005){if(more&&this.relief<2&&usual>want*1.3){this.relief++;return this._to(this.scale,1)}return false}
+  if(!this.test)this.test={scale:this.scale,relief:this.relief,late,usual,t:0};const far=usual>want*2.2;return this._to(Math.max(floor,this.test.t>0||far?floor:Math.round(this.scale*40)/50,this.scale>.99&&far?Math.round(Math.sqrt(want/usual)*48.5)/50:0),.25)}
  /** ms since the last picture, gpu = what the card needed (ms, 0 = unknown), want = time one picture may take, floor = lowest sharpness, more = may simpler effects help too? True when scale or relief changed. */
  step(ms,gpu,want,floor=.7,more=true){if(!(ms>0)||ms>1500){this.clear();this.hold=Math.max(this.hold,1);return false}
-  this.iv[this.n++%60]=ms;if(gpu>0)this.g[this.gn++%31]=gpu;const s=Math.min(ms,250)/1000;this.hold-=s;if(this.up)this.up.t+=s;if(this.n<45||this.hold>0)return false;
-  const N=Math.min(this.n,60),usual=this._median(this.iv,N),know=this.gn>=15,load=know?this._median(this.g,Math.min(this.gn,31))/want:0;let late=0,even=0;for(let i=0;i<N;i++){if(this.iv[i]>want*1.4)late++;if(Math.abs(this.iv[i]/usual-1)<.08)even++}late/=N;even/=N;
+  this.iv[this.n++%60]=ms;if(gpu>0)this.g[this.gn++%31]=gpu;const s=Math.min(ms,250)/1000;this.hold-=s;if(this.up)this.up.t+=s;if(this.n<this.few||this.hold>0)return false;
+  const N=Math.min(this.n,60),usual=this._median(this.iv,N),know=this.gn>=(this.quick?6:15),load=know?this._median(this.g,Math.min(this.gn,31))/want:0;let late=0,even=0;for(let i=0;i<N;i++){if(this.iv[i]>want*1.4)late++;if(Math.abs(this.iv[i]/usual-1)<.08)even++}late/=N;even/=N;
   const screen=even>.85&&usual>want*1.25,busy=late>.2&&(know?load>1||(load>.88&&!screen):true);this.load=load;this.late=late;     // screen: evenly late, so somebody else sets the beat
-  if(this.test&&(this.test.t+=s)>2.5){const o=this.test;this.test=null;if(late>o.late*.75&&usual>o.usual*.9){this.relief=o.relief;this.rest=Math.min(this.rest*3,900);this.block=this.rest;return this._to(o.scale,3)}}      // smaller did not help: something else is slow. Back to the nice picture
+  if(this.test&&(this.test.t+=s)>(this.quick?.25:2.5)&&(!this.quick||this.scale<=floor+.005||late<.1)){const o=this.test;this.test=null;if(late>o.late*.75&&usual>o.usual*.9){this.relief=o.relief;this.rest=Math.min(this.rest*3,900);this.block=this.rest;return this._to(o.scale,3)}}      // smaller did not help: something else is slow. Back to the nice picture
   if(this.block>0){this.block-=s;return false}
-  if(busy){this.calm=0;if((this.slow+=s)<.8)return false;this.slow=0;
+  if(busy){this.calm=0;if((this.slow+=s)<(this.quick?.3:.8))return false;this.slow=0;
    if(know&&load>1)this._failed(this.scale,load);
+   if(this.quick&&!know)return this._drop(late,usual,want,floor,more);
    if(this.up&&this.up.t<20){this.rest=Math.min(this.rest*2,900);this.up=null}
    if(this.scale<=floor+.005){if(more&&this.relief<2&&(know?load>1.05:usual>want*1.5)){this.relief++;return this._to(this.scale,4)}return false}
    if(!this.test)this.test={scale:this.scale,relief:this.relief,late,usual,t:0};
    return this._to(Math.max(floor,Math.round(this.scale*Math.min(.94,know?Math.sqrt(.82/load):Math.sqrt(want/usual)*.97)*50)/50),2)}
   this.slow=Math.max(0,this.slow-s*2);this.calm+=s;if(this.scale>=1&&!this.relief||late>.05)return false;
   if(this.calm<(know?8:this.rest))return false;
-  if(this.scale>=1){if(know&&load>.55||this.calm<this.rest)return false;this.relief--;this.up={t:0};return this._to(1,2)}
+  if(this.scale>=1){if(know&&load>.55||this.calm<this.rest)return false;this.relief--;this.up={t:0,from:1};return this._to(1,2)}
   const fit=know?Math.min(1,this.scale*Math.sqrt(.78/Math.max(load,.05))):Math.min(1,this.scale+.1);this.up&&=this.up.t<20?this.up:null;if(know&&fit>this.wall+.08)this.forget();const try1=this.calm>=this.rest,to=Math.min(this.wall,try1?Math.min(1,Math.max(fit,this.scale+.1)):fit);if(to<this.scale+.03&&to<1)return false;if(!try1&&fit<this.scale+.04&&fit<1)return false;   // a bored card always looks busy: every so often just try a little more
-  this.up={t:0};return this._to(Math.floor(to*50+.01)/50,2)}}
-const FULL={x:0,y:0,w:1,h:1},LIVE=31,UP=new THREE.Vector3(0,1,0);                       // LIVE: metres either side covered by the moving-things shadow map (reaches 49 m ahead of you, 13 m behind)
+  this.up={t:0,from:this.scale};return this._to(Math.floor(to*50+.01)/50,this.quick?.5:2)}}
+/** What the graphics card has to remember: adds up every picture, drawing surface and shape the moment it is made and takes it off when it is thrown away. Megabytes in E.memory(). Only in tests (?phone=1, ?memory=1, ?bench=30). */
+const BYTES={0x8058:4,0x8C43:4,0x881A:8,0x8814:16,0x8229:1,0x822B:2,0x822D:2,0x822F:4,0x8C3A:4,0x81A5:2,0x81A6:4,0x8CAC:4,0x88F0:4,0x8D48:1,0x1908:4,0x1907:4,0x1903:1,0x8051:3,0x8C41:3,0x8230:8,0x822E:4,0x8815:12};
+class Ledger{
+ constructor(gl){this.tex=new Map();this.buf=new Map();this.geo=new Map();const T=this.tex,B=this.buf,V=this.geo,on=(n,f)=>{const was=gl[n];if(was)gl[n]=function(...a){try{f(...a)}catch{}return was.apply(gl,a)}};
+  const cube=t=>t===gl.TEXTURE_CUBE_MAP||t>=0x8515&&t<=0x851A,held=t=>gl.getParameter(cube(t)?gl.TEXTURE_BINDING_CUBE_MAP:t===gl.TEXTURE_3D?gl.TEXTURE_BINDING_3D:t===gl.TEXTURE_2D_ARRAY?gl.TEXTURE_BINDING_2D_ARRAY:gl.TEXTURE_BINDING_2D),put=(M,k,b,s)=>{if(k)M.set(k,{b,s})};
+  on('texStorage2D',(t,l,f,w,h)=>put(T,held(t),w*h*(BYTES[f]||4)*(l>1?4/3:1)*(cube(t)?6:1),`${w}x${h}`));on('texStorage3D',(t,l,f,w,h,d)=>put(T,held(t),w*h*d*(BYTES[f]||4)*(l>1?8/7:1),`${w}x${h}x${d}`));
+  on('texImage2D',(t,l,f,w,h,...r)=>{if(l||!r.length)return;put(T,held(t),w*h*(BYTES[f]||4)*(cube(t)?6:1),`${w}x${h}`)});on('generateMipmap',t=>{const e=T.get(held(t));if(e&&!e.m&&e.s){e.m=1;if(!e.f)e.b*=4/3}});
+  on('renderbufferStorage',(t,f,w,h)=>put(B,gl.getParameter(gl.RENDERBUFFER_BINDING),w*h*(BYTES[f]||4),`${w}x${h}`));on('renderbufferStorageMultisample',(t,n,f,w,h)=>put(B,gl.getParameter(gl.RENDERBUFFER_BINDING),w*h*n*(BYTES[f]||4),`${w}x${h} x${n}`));
+  on('bufferData',(t,d)=>put(V,gl.getParameter(t===gl.ELEMENT_ARRAY_BUFFER?gl.ELEMENT_ARRAY_BUFFER_BINDING:t===gl.UNIFORM_BUFFER?gl.UNIFORM_BUFFER_BINDING:gl.ARRAY_BUFFER_BINDING),typeof d==='number'?d:d.byteLength,''));
+  on('deleteTexture',k=>T.delete(k));on('deleteRenderbuffer',k=>B.delete(k));on('deleteBuffer',k=>V.delete(k))}
+ sum(){const f=M=>{let b=0;for(const e of M.values())b+=e.b;return Math.round(b/1048576)},by={};for(const M of[this.tex,this.buf])for(const e of M.values()){const q=by[e.s]||=[0,0];q[0]++;q[1]+=e.b/1048576}
+  return{pictures:f(this.tex),surfaces:f(this.buf),shapes:f(this.geo),total:f(this.tex)+f(this.buf),top:Object.entries(by).sort((a,b)=>b[1][1]-a[1][1]).slice(0,9).map(([k,v])=>`${v[0]}x ${k} = ${v[1].toFixed(0)}`)}}}
+const FULL={x:0,y:0,w:1,h:1},LIVE=PH?21:31,UP=new THREE.Vector3(0,1,0);                       // LIVE: metres either side covered by the moving-things shadow map (reaches 49 m ahead of you, 13 m behind; phones: 33 and 9, on a small screen a toy's shadow further off is a few dots)
 const _v2=new THREE.Vector2(),X=new THREE.Vector3(),Y=new THREE.Vector3(),Z=new THREE.Vector3(),c0=new THREE.Vector3();
 
 /** Solid things are drawn from near to far in five rough steps, and only within a step sorted by material (three.js sorts by material first): what a wall or your gun hides is then never shaded. Same picture, a fifth to two fifths less work for the graphics card in this pass. */
@@ -150,7 +186,7 @@ function lazyMatrix(force){if(!this.visible){this._stale=true;return}THREE.Objec
 
 export class Engine{
  constructor(canvas){
-  const r=this.renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false,alpha:false});this.canvas=canvas;
+  const r=this.renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false,alpha:false});this.canvas=canvas;if(navigator.webdriver||/[?&](phone|memory|bench)=/.test(location.search)){this.ledger=new Ledger(r.getContext());r.resetState()}
   r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;      // only for scenes others draw straight to the screen (menu stage, card pictures)
   r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.setOpaqueSort(nearFirst);
   const S=this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(75,1,.03,900);this.camera.rotation.order='YXZ';S.add(this.camera);
@@ -172,7 +208,7 @@ export class Engine{
   this.aaPasses={};this.lensPass=new EffectPass(this.camera,this.lens);C.addPass(this.lensPass);
   r.autoClear=true;                    // the composer turns this off; the menu stage needs it
   G.renderer=r;G.scene=S;G.engine=this;
-  this.pacer=new Pacer();this.autoScale=!navigator.webdriver;this.fps=60;this._n=0;this._t=performance.now();this.base='high';this.views=0;this.cell=new THREE.Vector2(4,4);this._cc=new THREE.Color();
+  this.pacer=new Pacer(PH);this.autoScale=!navigator.webdriver;this.fps=60;this._n=0;this._t=performance.now();this.base='high';this.views=0;this.cell=new THREE.Vector2(4,4);this._cc=new THREE.Color();
   bus.on('seats',()=>this._place());this.gpu=new GpuClock(r.getContext());this._statics=[];
   this.setSky({});this.setQuality(G.settings?.quality||'high');
   const of=(n,f)=>bus.on(n,e=>{const s=seatOf(n==='hit'?e.v:e.a);if(s)f(s.fb,e)});
@@ -193,14 +229,18 @@ export class Engine{
  nightMood(moon,all){if(this._calm){this.sun.intensity=this._calm.sun*moon;this.hemi.intensity=this._calm.hemi*all}}
  /** What shiny things reflect: the sky as it is now. Drawn again when the clouds are ready. */
  _env(){const old=this.env;this.env=this.pmrem.fromScene(this.sky.envScene,.025,1,900);this.scene.environment=this.env.texture;this.scene.environmentIntensity=this.envK;old?.dispose()}
+ /** Phones close a page that grows too fat. So the pictures of the arena we leave come off the card (three.js puts them back by itself when somebody returns), and once shaders have piled up, every one that was made for the lamps of older arenas goes too: the new arena makes its own behind the loading picture. */
+ _letGo(root){const T=new Set(),M=new Set(),see=(o,pics)=>{for(const m of[].concat(o.material||[])){M.add(m);if(pics)for(const k in m){const t=m[k];if(t?.isTexture&&!t.isRenderTargetTexture)T.add(t)}}};root?.traverse(o=>see(o,true));for(const t of T)t.dispose();
+  if(this.renderer.info.programs.length>240){this.scene.traverse(o=>see(o,false));for(const m of M)m.dispose()}}
  /** Called once per map, after Level.finish(): takes the map's sky and bakes the shadows of everything that never moves. */
- setLevel(L){if(!L)return;this.pacer.forget();const old=this.level;if(old&&old!==L&&old.root?.parent===this.scene)this.scene.remove(old.root);this.level=L;if(L.root&&!L.root.parent)this.scene.add(L.root);
+ setLevel(L){if(!L)return;this.pacer.forget();const old=this.level;if(old&&old!==L&&old.root?.parent===this.scene)this.scene.remove(old.root);if(PH&&old&&old!==L)this._letGo(old.root);this.level=L;if(L.root&&!L.root.parent)this.scene.add(L.root);
   this.setSky(L.sky||{},L.map?.id);
   // the part people play in: spawns and pick-ups plus a margin, not the hills behind it
   const b=this.area=new THREE.Box3();for(const p of[...L.spawns||[],...L.pads||[],...L.shrines||[],...L.healths||[]])b.expandByPoint(X.set(p.x,p.y,p.z));if(b.isEmpty())b.set(X.set(-22,0,-22),Y.set(22,6,22));
   b.min.x-=8;b.min.z-=8;b.max.x+=8;b.max.z+=8;b.min.y-=1.5;b.max.y=Math.max(b.max.y+7,12);
   const far=clamp(Math.hypot(b.max.x-b.min.x,b.max.z-b.min.z)-78,0,40);if(far&&!this.night){const f=this.haze.uniforms.get('uFogR').value;f.x+=far*.7;f.y+=far*.7}      // maps grew: the far wall keeps the clear air it had when it stood nearer
-  this._statics.length=0;const base=L.root?.children[0];base?.traverse(m=>{if(m.isMesh&&m.castShadow)this._statics.push(m)});for(const m of L.dynamic?.children||[])if(m.isInstancedMesh&&m.castShadow)this._statics.push(m);
+  const base=old===L&&this._statics.length?null:(this._statics.length=0,L.root?.children[0]);   // the same arena again (the graphics card was away): its walls no longer say that they throw shadows, so keep the list
+  base?.traverse(m=>{if(m.isMesh&&m.castShadow)this._statics.push(m)});for(const m of L.dynamic?.children||[])if(m.isInstancedMesh&&m.castShadow)this._statics.push(m);
   this._bakeSun();this._bakeHeight();this.blur.setLevel(L,G.nav,this.area);
   this._fx=null;L.root.traverse(o=>{if(o.isLight)o.layers.enable(1)})}                                    // the map's own lamps in both passes from the first picture on, or every effect would need a second set of shaders
  /** The menu's toy studio draws itself (ui/stage.js) into its own picture, then grades it. Slip in between the two: give that picture a depth map and blur its background. */
@@ -209,7 +249,7 @@ export class Engine{
    if(on&&!t.depthTexture){t.dispose();t.depthTexture=new THREE.DepthTexture(t.width,t.height,THREE.UnsignedIntType);r.setRenderTarget(t)}
    draw.call(r,s,c);if(on){try{this.blur.stage(r,t,c,this.dof)}catch(e){if(!this._bad){this._bad=1;console.error('menu blur',e)}}r.setRenderTarget(t)}}}
  _aim(l,center,half,depth,up=UP){const s=l.shadow,c=s.camera;c.up.copy(up);l.target.position.copy(center);l.position.copy(center).addScaledVector(this.sunDir,depth*.6);l.updateMatrixWorld();l.target.updateMatrixWorld();c.left=c.bottom=-half;c.right=c.top=half;c.near=.5;c.far=depth;c.updateProjectionMatrix();
-  const W=half*2,D=depth-.5,soft=this.q.soft;s.radius=soft?(l===this.sun?.34:.2)/W:0;s.intensity=.05*D/W;s.bias=.02/D;s.normalBias=.035}      // for our shader: radius = widest blur, intensity = blur per depth
+  const W=half*2,D=depth-.5,soft=this.q.soft&&!(PH&&l===this.sunLive);s.radius=soft?(l===this.sun?PH?.22:.34:.2)/W:0;s.intensity=.05*D/W;s.bias=.02/D;s.normalBias=.035}      // for our shader: radius = widest blur, intensity = blur per depth
  /** Draw the arena's shadow map once. Afterwards its meshes stop casting, so per-frame shadow work is toys only. */
  _bakeSun(){const L=this.level,b=this.area;if(!L)return;if(!this.q.sun){this._noSun();return}const c=b.getCenter(new THREE.Vector3());X.set(0,1,0).cross(this.sunDir).normalize();Y.copy(this.sunDir).cross(X);
   // turn the square map until the arena fits it best: an oblong arena seen at a slant would waste a fifth of its sharpness
@@ -240,21 +280,23 @@ export class Engine{
   r.setRenderTarget(null);r.setClearColor(cc,ca);T.children=[];
   const w=1/(h*2);this.haze.uniforms.get('uRoof').value=this._hB.texture;this.haze.uniforms.get('uRoofR').value.set(w,.5-c.x*w,.5+c.z*w);this.skyLight.shadow.matrix.set(w,0,0,.5-c.x*w, 0,0,-w,.5+c.z*w, 0,1,0,0, 0,0,0,1)}
  /** Options changed: read them all from G.settings. q: 'low' | 'medium' | 'high' | 'ultra' = that step's values, 'custom' = every option as it is set. Live, only what changed is built again. */
- setQuality(q){const S=G.settings||{},P={...STEPS,...self.M?.settings?.PRESETS};if(q!=='custom'&&!STEPS[q])q='high';if(q!=='custom')this.base=q;if(q!==this.wanted){this.wanted=q;this.pacer.relief=0;this.pacer.scale=1;this.pacer.forget();this.pacer.clear()}
-  const o=this.opt={...STEPS[this.base],...S,...(q==='custom'?null:P[q])};if(S.dof===false)o.dof=false;if(q!=='custom'&&q===S.quality&&S.resScale)o.resScale=S.resScale;
+ setQuality(q){const S=G.settings||{},P=PH?PHONE:{...STEPS,...self.M?.settings?.PRESETS};if(this._byItself(q))q=this.phoneTier||=load('phoneTier','medium');if(q!=='custom'&&!STEPS[q])q='high';if(q!=='custom')this.base=q;if(q!==this.wanted){this.wanted=q;this.pacer.relief=0;this.pacer.scale=1;this.pacer.forget();this.pacer.clear()}
+  const o=this.opt={...STEPS[this.base],...S,...(q==='custom'?null:P[q])};if(S.dof===false)o.dof=false;if(!PH&&q!=='custom'&&q===S.quality&&S.resScale)o.resScale=S.resScale;
   if(S.adaptive===false){this.pacer.scale=1;this.pacer.relief=0}
   this._place();this._apply();this.resize()}
  /** Sharpness the frame rate allows right now, 1 = full. */
  get scale(){return this.pacer.scale}
+ /** Megabytes on the graphics card, for tests and the benchmark (null where nobody counts). */
+ memory(){return this.ledger?this.ledger.sum():null}
  set scale(v){this.pacer.scale=v}
  get tier(){return this.wanted==='custom'?'custom':this.wanted}
  /** What is really on the screen, for the settings page and the benchmark: dots of the window, of the picture, of one person's view. */
  get picture(){const r=this.renderer,d=devicePixelRatio||1;r.getDrawingBufferSize(_v2);return{window:[Math.round(this.canvas.clientWidth*d),Math.round(this.canvas.clientHeight*d)],size:[_v2.x,_v2.y],view:[this.composer.inputBuffer.width,this.composer.inputBuffer.height],views:this.views||1,scale:this.pacer.scale,relief:this.pacer.relief,changes:this.pacer.changes,load:this.pacer.load||0,gpuMs:this.gpu.ms}}
- _apply(n=this._nv||1){const o=this.opt,C=this.composer,k=SPLIT(n),R=this.pacer.relief,sh=SHADOWS[o.shadows]||SHADOWS.high,old=this.q,q=this.q={...sh};
+ _apply(n=this._nv||1){const o=this.opt,C=this.composer,k=SPLIT(n),R=this.pacer.relief,T=PH?SHADOWS_PH:SHADOWS,sh=T[o.shadows]||T.high,old=this.q,q=this.q={...sh};
   if(n>1)q.live=q.live&&Math.max(1536,n<3?Math.min(3072,sh.live*1.5):sh.live);
-  const ao=Math.max(0,Math.min({off:0,low:1,high:2}[o.ao]??2,k.ao)-R*2),aoFull=this.base==='ultra'&&ao===2&&n===1,A=ao+(aoFull?.5:0);if(A!==this._ao){this._ao=A;this.ao.enabled=ao>0;if(ao){const w=(ao>1?'Medium':'Performance')+aoFull;if(w!==this._aoMode){this._aoMode=w;this.ao.configuration.halfRes=!aoFull;this.ao.configuration.depthAwareUpsampling=true;this.ao.setQualityMode(ao>1?'Medium':'Performance')}}}
-  this.dof=o.dof!==false&&k.dof&&R<2?(this.base==='ultra'?'ultra':this.base==='high'?'high':'medium'):'';
-  const aa=o.aa==='off'?'':o.aa==='fxaa'?'fxaa':o.aa==='smaaultra'&&n<3?'ultra':this.base==='medium'&&this.wanted!=='custom'?'low':'medium';
+  const ao=Math.max(0,Math.min({off:0,low:1,high:2}[o.ao]??2,PH?1:2,k.ao)-R*2),aoFull=this.base==='ultra'&&ao===2&&n===1,A=ao+(aoFull?.5:0);if(A!==this._ao){this._ao=A;this.ao.enabled=ao>0;if(ao){const w=(ao>1?'Medium':'Performance')+aoFull;if(w!==this._aoMode){this._aoMode=w;this.ao.configuration.halfRes=!aoFull;this.ao.configuration.depthAwareUpsampling=true;this.ao.setQualityMode(ao>1?'Medium':'Performance')}}}
+  if(PH&&R)q.every=R+1;this.dof=o.dof!==false&&k.dof&&R<2?PH?'medium':(this.base==='ultra'?'ultra':this.base==='high'?'high':'medium'):'';
+  const aa=o.aa==='off'?'':o.aa==='fxaa'||PH&&R?'fxaa':PH?'low':o.aa==='smaaultra'&&n<3?'ultra':this.base==='medium'&&this.wanted!=='custom'?'low':'medium';
   this.aa=aa?this._smooth(aa):null;
   const glow=clamp(num(o.bloom,1),0,1.5);this.bloom.blendMode.opacity.value=1;this.bloom.intensity=.75*glow;this.glow=glow>0;if(this.bloom.mipmapBlurPass.levels!==k.glow){this.bloom.mipmapBlurPass.levels=k.glow;this.views=0}const br=o.shadows==='low'||o.shadows==='off'?.35:.5;if(this.bloom.resolution.scale!==br){this.bloom.resolution.scale=br;this.views=0}
   this.rush=k.rush*clamp(num(o.speedBlur,o.shake??1),0,1);this.lens.uniforms.get('uSharp').value=clamp(num(o.sharpen,.4),0,1)*.875;this.lens.uniforms.get('uVig').value=clamp(num(o.vignette,.5),0,1)*.6;
@@ -272,7 +314,7 @@ export class Engine{
  _place(){const L=G.seats;if(L.length!==2)return;const up=G.settings?.splitLayout==='stacked';if((L[1].view.y>0)===up)return;
   L.forEach((s,i)=>{Object.assign(s.view,up?{x:0,y:i/2,w:1,h:.5}:{x:i/2,y:0,w:.5,h:1});const v=s.view,e=s.el;if(e){e.style.left=v.x*100+'%';e.style.top=v.y*100+'%';e.style.width=v.w*100+'%';e.style.height=v.h*100+'%';e.style.setProperty('--vw',innerWidth*v.w/100+'px');e.style.setProperty('--vh',innerHeight*v.h/100+'px')}});this.views=0;bus.emit('seats',{n:2})}
  /** The canvas: lines from the resolution option times resScale. Adaptive sharpness does not touch it (only the pictures before the last pass), so the screen never flickers and the lines between views stay crisp. */
- resize(){const c=this.canvas,w=Math.max(2,c.clientWidth||innerWidth),h=Math.max(2,c.clientHeight||innerHeight),o=this.opt,d=devicePixelRatio||1,lines=+o.resolution||0,pr=clamp((lines?Math.min(lines/h,d*2):density(w,h,d,this.base,Math.max(w*h,(self.screen?.width||0)*(self.screen?.height||0))*d*d))*clamp(num(o.resScale,1),.4,1.5),.2,8192/Math.max(w,h));
+ resize(){const c=this.canvas,w=Math.max(2,c.clientWidth||innerWidth),h=Math.max(2,c.clientHeight||innerHeight),o=this.opt,d=devicePixelRatio||1,lines=+o.resolution||0,pr=clamp((lines?Math.min(lines/h,d*2):PH?Math.min(d,Math.sqrt(DOTS_PH[this.base]*clamp(Math.sqrt(w*h/335e3),1,1.5)/(w*h))):density(w,h,d,this.base,Math.max(w*h,(self.screen?.width||0)*(self.screen?.height||0))*d*d))*clamp(num(o.resScale,1),.4,1.5),.2,8192/Math.max(w,h));
   const r=this.renderer;if(this._w!==w||this._h!==h||this._pr!==pr||r.getPixelRatio()!==pr){if(this._w!==w||this._h!==h||this._pr!==pr)this.pacer?.forget();this._w=w;this._h=h;this._pr=pr;r.setPixelRatio(1);r.setSize(w,h,false);r.setPixelRatio(pr)}this.views=0;r.autoClear=true}
  /** Size of one view and of all pictures behind it. Cheap when nothing changed. */
  _fit(n,v){const r=this.renderer,s=this.pacer.scale;r.getDrawingBufferSize(_v2);const W=_v2.x,H=_v2.y;if(n===this.views&&s===this._s&&W===this._W&&H===this._H)return;if(n!==this._nv){this._nv=n;this._apply(n)}
@@ -293,17 +335,28 @@ export class Engine{
   S.traverse(o=>{if(!o.visible&&!o.isLight){o.visible=true;hid.push(o)}if(o.isMesh&&o.frustumCulled){o.frustumCulled=false;cull.push(o)}});for(const d of dark)d[0].visible=false;S.traverse(o=>{if(o.isLOD&&o.autoUpdate){o.autoUpdate=false;o.whole?.();lod.push(o)}});      // both the near and the far shape of everything
   try{cam.layers.mask=3;r.toneMapping=THREE.NoToneMapping;r.autoClear=true;this.sunLive.shadow.needsUpdate=true;r.setRenderTarget(rt);r.render(S,cam)}catch(e){console.warn('upload',e.message)}
   finally{for(const o of lod)o.autoUpdate=true;for(const o of hid)o.visible=false;for(const o of cull)o.frustumCulled=true;for(const d of dark)d[0].visible=d[1];cam.layers.mask=mask;r.toneMapping=tm;r.autoClear=ac;r.setRenderTarget(null);for(const o of extra)S.remove(o)}
-  this._shadowKinds();this._finishes()}
+  this._shadowKinds();this._finishes();this._drawn=1}
  /** The shadow shaders of _casters(), and nothing but them: they stand where the sun's shadow camera sees them, while the picture is taken by a camera that looks at nothing. Their own 24 looks are never compiled. */
  _shadowKinds(){if(!this.q.live)return;const K=this._casters(),S=this.scene;S.add(K);K.position.copy(this.sunLive.target.position);K.updateMatrixWorld(true);try{this._shadowOnly()}catch(e){console.warn('casters',e.message)}finally{S.remove(K)}}
  /** Keeps the frame rate by changing the sharpness, seldom and only when that helps (class Pacer). G.clock.budget is the time the screen really gives a picture. */
  _pace(){const t=performance.now(),ms=t-this._t,got=this.gpu.poll(probe.gpu);this._t=t;if(document.hidden){this.pacer.clear();return}if(ms>0&&ms<1500)this.fps=damp(this.fps,1000/ms,1.5,ms/1000);
   if(!this.autoScale||this.opt.adaptive===false||G.phase!=='play'||G.paused){this.pacer.n=this.pacer.gn=0;return}
-  const P=this.pacer,R=P.relief;if(P.step(ms,got?this.gpu.ms:0,G.clock?.budget||1000/60,clamp(num(this.opt.adaptiveMin,.7),.5,.9),this.wanted!=='custom')&&P.relief!==R)this._apply()}
+  const P=this.pacer,R=P.relief;if(P.step(ms,got?this.gpu.ms:0,G.clock?.budget||1000/60,this._floor(),this.wanted!=='custom')&&P.relief!==R)this._apply()}
+ /** Phones only: may the game choose the quality itself? Yes until somebody picks one by hand (settings: autoQuality; without that switch: as long as it stands on the default). */
+ _byItself(q){const S=G.settings||{};return PH&&q!=='custom'&&(typeof S.autoQuality==='boolean'?S.autoQuality:q==='medium')}
+ /** Phones hide what they are, so ask with the real thing: behind the loading picture the first view of the match is drawn six times and the card must hand back one dot, which it can only do when all is finished.
+  *  Too slow for 60 with some air: one step simpler, or softer. Bored: one step nicer, if that fits too. The answer is kept for the next start. E.tried = what it found. */
+ _choose(dt){const r=this.renderer,g=r.getContext(),px=new Uint8Array(4),dot=()=>{r.setRenderTarget(null);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px)},look=n=>{this.render(dt);this.render(dt);dot();const t=performance.now();for(let i=0;i<n;i++)this.render(dt);dot();return(performance.now()-t)/n},
+   T=this.tried=[],own=this._byItself(G.settings?.quality),go=t=>{this.phoneTier=t;this.setQuality(G.settings?.quality)};let ms=look(4);T.push([this.base,Math.round(ms*10)/10]);
+  if(own){if(ms>14.5&&this.base!=='low'){go(this.base==='high'?'medium':'low');ms=look(4);T.push([this.base,Math.round(ms*10)/10])}
+   else if(ms<6.5&&this.base==='medium'){go('high');const m=look(4);T.push(['high',Math.round(m*10)/10]);if(m>11)go('medium');else ms=m}
+   save('phoneTier',this.phoneTier)}
+  if(ms>14.5&&this.opt.adaptive!==false){this.pacer.scale=Math.max(this._floor(),Math.round(Math.sqrt(12.5/ms)*50)/50);T.push(['sharpness',this.pacer.scale])}this.pacer.clear();this.pacer.hold=1.5}
+ _floor(){return clamp(num(this.opt.adaptiveMin,.7),.5,.9)}
  /** Glows, smoke, tracers and shields leave no depth, so over a blurred sky they would melt with it: they get their own layer and are drawn after the blur. */
  _sortFx(){const L=this._fx||=[];L.length=0;for(const c of this.scene.children)if(!c.isCamera&&c!==this.sky.group)c.traverse(o=>{if(o.isLight){o.layers.enable(1);return}const m=o.material;if(o.isMesh&&m&&m.transparent&&!m.depthWrite&&!m.polygonOffset&&(m.isShaderMaterial||m.isMeshBasicMaterial)){o.layers.set(1);L.push(o)}})}
  /** One picture: every person's view, each drawn with this.camera (the lens), which borrows that person's eyes. After the match the winner gets one big picture. */
- render(dt=1/60){const r=this.renderer,S=this.scene,all=G.seats,one=all.length>1&&G.phase==='over',n=one?1:all.length,W=()=>this._W,H=()=>this._H;this._pace();this._n++;this._fit(n,one?FULL:all[0].view);this.gpu.begin(this._n);r.info.autoReset=false;r.info.reset();
+ render(dt=1/60){if(PH&&this._drawn&&this.level!==this._asked&&G.phase!=='menu'&&++this._drawn>2){this._asked=this.level;try{this._choose(dt)}catch(e){console.warn('choose',e.message)}}const r=this.renderer,S=this.scene,all=G.seats,one=all.length>1&&G.phase==='over',n=one?1:all.length,W=()=>this._W,H=()=>this._H;this._pace();this._n++;this._fit(n,one?FULL:all[0].view);this.gpu.begin(this._n);r.info.autoReset=false;r.info.reset();
   const pr=r.getPixelRatio(),cw=this.cell.x,ch=this.cell.y;
   try{if(n>1){for(const t of all){t.camera.visible=true;if(t.actor?.puppet?.root)t.actor.puppet.root.visible=true}S.updateMatrixWorld();this._shareSun();S.matrixWorldAutoUpdate=false;this._gaps(all)}      // places of all things and the moving shadows: once for everybody
    for(let i=0;i<n;i++){const s=all[i],v=s.view;

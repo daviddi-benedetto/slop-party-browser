@@ -1,7 +1,7 @@
 // Level builder: maps call it to place geometry, collision, spawns and gameplay spots. Units are metres, y is up.
 // finish() turns the thousands of parts into few, small draw calls: see "The packer" below.
 import {THREE,rbox,mesh,bake,weld,C} from './kit.js';
-import {surface,plainSurface} from './surfaces.js';
+import {surface,plainSurface} from './surfaces.js';import {PHONE} from './util.js';
 import {mergeGeometries} from './../vendor/addons/BufferGeometryUtils.js';
 const v=new THREE.Vector3();
 /* ---------- boxes: one soft bevel, 44 triangles instead of 300. The light runs round the edge just the same ---------- */
@@ -77,7 +77,7 @@ export function fuse(root,o={}){const keep=[],L=pieces(root,[],keep),out=new THR
 /** Halve a list along its longer side until each part is small or lies within one neighbourhood; a part that reaches over half the map must be smaller still, or you would draw what is behind you. at(p)->[x,z], cost(p)->triangles */
 function regions(list,at,cost,max=5000,room=13,wide=1e9){const out=[],cut=l=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,t=0;for(const p of l){const[x,z]=at(p);x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);t+=cost(p)}
   const w=Math.max(x1-x0,z1-z0);if(l.length<2||w<room||t<(w>wide?max*THIN:max)){out.push(l);return}const k=x1-x0>=z1-z0?0:1;l.sort((a,b)=>at(a)[k]-at(b)[k]);let h=0,i=0;while(i<l.length-1&&h<t/2)h+=cost(l[i++]);cut(l.slice(0,Math.max(1,i)));cut(l.slice(Math.max(1,i)))};cut(list);return out}
-const THIN=.5,WIDE=24,PLAIN=25;                                // see regions(); metres from which copies wear their simple shape
+const THIN=.5,WIDE=24,PLAIN=PHONE?11:25;                                // see regions(); metres from which copies wear their simple shape
 /** Two shapes of the same thing: full near you, plain further away. three.js asks before every view it draws (isLOD), so six people each get their own answer; maps drawn from above (shadow, height) always get the full one. */
 class Fade extends THREE.Object3D{constructor(full,plain,ball){super();this.isLOD=this.autoUpdate=true;this.full=full;this.plain=plain;this.ball=ball;plain.visible=false;this.add(full,plain)}
  update(c){const e=c.matrixWorld.elements,b=this.ball,o=b.center,far=c.isPerspectiveCamera===true&&Math.hypot(e[12]-o.x,e[13]-o.y,e[14]-o.z)-b.radius>PLAIN;this.full.visible=!far;this.plain.visible=far}}

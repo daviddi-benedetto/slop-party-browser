@@ -3,7 +3,7 @@
 // eye (which looks identical) so it stays inside the player's own body and never pokes through walls.
 import * as THREE from 'three';import * as kit from '../kit.js';
 import {bus,clamp,lerp,damp,rand,smooth,easeOut,easeIn,easeOutBack,wrapPi,Spring,TAU,DEG} from '../util.js';
-import {G,eyePos} from './state.js';import {WEAPONS} from '../weapons/index.js';import {FRAME,holdOf,outline,fence,rest,narrow} from './hold.js';
+import {G,eyePos} from './state.js';import {WEAPONS} from '../weapons/index.js';import {FRAME,holdOf,outline,fence,rest,narrow,THUMB} from './hold.js';
 const {C}=kit,V=THREE.Vector3,Q=THREE.Quaternion;
 const LENS_HIP=60,LENS_ADS=48,REACH=.38;                       // gun lens (vertical degrees) and how far from the eye anything is really drawn
 const SIZE={pistol:.55,smg:.75,rifle:1,sniper:1.15,shotgun:1.15,heavy:1.4,staff:1.1,melee:1,thrown:.45};
@@ -125,7 +125,8 @@ export class ViewModel{
     zoomAim:def.aim?def.aim==='zoom':def.cls==='staff',style:def.melee?.style||'slash',melee:def.cls==='melee'||!!def.melee,kick:def.kick??1,tip:new V(0,muzzle.y,b.min.z),base:new V(0,muzzle.y,lerp(0,b.min.z,def.melee?.style==='slash'?.3:.72))};FIRST.set(def,f)}
   e={...f,g,asp:0,at:{p:new V(),k:1},low:new V()};g.visible=false;this.inner.add(g);this.guns.set(def,e);return e}
  /** Where this gun rests in a view this wide, and where it goes when aimed without sights: to the middle, below the ring. */
- settle(e,asp){if(e.asp===asp)return;e.asp=asp;rest(e.h,e.P,e.hq,asp,e.at,e.pair);const p=e.low.set(-e.axis.x*e.at.k,e.at.p.y,e.at.p.z);_q.identity();for(let i=0;i<4;i++){fence(e.P,p,_q,e.at.k,asp,-9,FRAME.top+.03,_f);p.y-=_f.y}}
+ settle(e,asp){const edge=this.edge=G.seats.length<2&&G.input?.device==='touch'?G.input.touch?.edge||0:0,id=asp+edge*100;if(e.asp===id)return;e.asp=id;rest(e.h,e.P,e.hq,asp,e.at,e.pair,edge);   // edge = where the thumb's buttons begin on a phone
+  const p=e.low.set(-e.axis.x*e.at.k,e.at.p.y,e.at.p.z);_q.identity();for(let i=0;i<4;i++){fence(e.P,p,_q,e.at.k,asp,-9,FRAME.top+.03,_f);p.y-=_f.y}}
  /** Build guns behind the loading screen and let them be drawn once there, so no swap ever stutters. */
  warm(){const t0=performance.now(),want=[...(this.me?.slots||[]).map(i=>WEAPONS[i]),this.me?.weapon?.def,...Object.values(WEAPONS)];   // seat 0 sews them all, the others get twins, which takes a blink
   for(const d of want){if(!d)continue;if(!this.guns.has(d)){const twin=FIRST.has(d);this.get(d).g.visible=!twin}if(performance.now()-t0>1600)break}
@@ -270,7 +271,7 @@ export class ViewModel{
   // the fence: whatever the springs, the sprint and the toss do, the gun is led back into its corner; only a reload may look over it for a moment
   const swinging=swU>=0&&!kn;this.loose=damp(this.loose,re>=0||this.fidget>=0?1:0,re>=0?16:9,dt);const hold=swinging||e.melee&&ads>0?0:.8*(1-Math.min(1,gunAds*2.5));
   if(hold>0){_fq.copy(_q).multiply(_w4.setFromAxisAngle(_Z,roll));_fp.copy(I.position).multiplyScalar(K).applyQuaternion(_q).add(_p);
-   fence(e.P,_fp,_fq,K,asp,e.pair?-9:lerp(FRAME.left-.05*this.loose,0,low?ads:0),FRAME.top-.07*this.loose,_f);_p.x+=_f.x*hold;_p.y-=_f.y*hold}
+   fence(e.P,_fp,_fq,K,asp,e.pair?-9:lerp((this.edge?THUMB:FRAME.left)-.05*this.loose,0,low?ads:0),FRAME.top-.07*this.loose,_f);_p.x+=_f.x*hold;_p.y-=_f.y*hold}
   this.pose.position.copy(_p);this.pose.quaternion.copy(_q);this.pose.scale.setScalar(K);
 
   // --- the toy's own moving parts

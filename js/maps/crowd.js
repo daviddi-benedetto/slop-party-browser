@@ -169,7 +169,7 @@ export function tell(what,power,pos,o={}){const c=cur;if(!c)return false;const E
  if(f<0)return false;E.set([pos?.x||0,pos?.z||0,c.t+(o.delay||0),power,WHAT[what]+(o.near?.3:0),o.dur??2,team(c,o.a),team(c,o.v)],f);if(o.near){if(!o.quiet)bus.emit('crowd',{what,beat:0,power:power*.6,pos,a:o.a,delay:0,dur:o.dur??2,near:true});return true}if(what!=='wave')c.last=c.t+(o.dur??2);c.want=clamp(c.want+power*.22,0,1);const beat=what==='clap'?(o.delay||0)+.4+((.5-(c.t+(o.delay||0)+.45)/.72)%1+1)%1*.72:0;bus.emit('crowd',{what,beat,power,pos,a:o.a,v:o.v,delay:o.delay||0,dur:o.dur??2,loud:o.loud});return true}
 const team=(c,a)=>a?Math.max(-1,(G.actors||[]).filter(x=>!x.horde).slice(0,8).indexOf(a)):-1;
 /** Weak machines and many views get a thinner crowd, and simpler fans sooner. */
-const thin=c=>{c.low=G.settings?.quality==='low';const k=(c.low?.65:1)*((G.seats?.length||1)>4?.75:1);if(k!==c.k)admit(c,k)};
+const thin=c=>{c.low=G.phone||G.settings?.quality==='low';const k=(G.phone?({high:.8,low:.5}[G.engine?.base]||.7):c.low?.65:1)*((G.seats?.length||1)>4?.75:1);if(k!==c.k)admit(c,k)};
 /** For tests: the crowd of this level, and the head count again right now. */
 export const now=()=>cur,thinNow=thin;
 /** Supporters wear the colours of those who really play. */

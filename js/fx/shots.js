@@ -113,14 +113,18 @@ function placeAt(p,s,rot){M.compose(p,rot,S.set(s,s,s));return M}
 
 // ---------------------------------------------------------------- the void orb: bends the picture behind it, like a lens
 let lens=[],lensMat;
-function makeLens(){lensMat=new THREE.MeshPhysicalMaterial({transmission:1,roughness:0,metalness:0,fog:false,depthWrite:false});lensMat.onBeforeCompile=s=>{
+function makeLens(){
+ // The bent picture costs the whole arena a second time: phones get a dark glass ball with the same violet rim
+ if(G.phone)lensMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec3 n,v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}',
+  fragmentShader:'varying vec3 n,v;void main(){float f=clamp(dot(normalize(n),normalize(v)),0.,1.),r=sqrt(1.-f*f);if(r<.34)discard;float g=exp(-pow((r-.4)*30.,2.));gl_FragColor=vec4(vec3(.05,.015,.11)+vec3(.75,.26,1.7)*g,max(g,.62*(1.-smoothstep(.34,1.,r))));}'});
+ else{lensMat=new THREE.MeshPhysicalMaterial({transmission:1,roughness:0,metalness:0,fog:false,depthWrite:false});lensMat.onBeforeCompile=s=>{
   s.vertexShader=s.vertexShader.replace('void main() {','varying vec4 vOrb;\nvoid main() {\nvOrb=projectionMatrix*modelViewMatrix*vec4(0.,0.,0.,1.);');
   s.fragmentShader=s.fragmentShader.replace('void main() {','varying vec4 vOrb;\nvoid main() {').replace('#include <opaque_fragment>',`
    float f=clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),r=sqrt(1.-f*f);if(r<.34)discard;
    vec4 h=projectionMatrix*viewMatrix*vec4(vWorldPosition,1.);vec2 mid=vOrb.xy/vOrb.w*.5+.5,d=h.xy/h.w*.5+.5-mid;float k=pow(1.-smoothstep(.3,1.,r),1.6),an=k*1.5;
    vec2 as=vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.);d*=as;d=mat2(cos(an),sin(an),-sin(an),cos(an))*d/as;
    vec3 o=vec3(texture2D(transmissionSamplerMap,mid+d*(1.+1.5*k/r)).r,texture2D(transmissionSamplerMap,mid+d*(1.+1.75*k/r)).g,texture2D(transmissionSamplerMap,mid+d*(1.+2.*k/r)).b);
-   o*=mix(vec3(.2,.07,.42),vec3(1.),smoothstep(.34,.78,r));o+=vec3(.75,.26,1.7)*exp(-pow((r-.4)*30.,2.));gl_FragColor=vec4(o,1.);`)};
+   o*=mix(vec3(.2,.07,.42),vec3(1.),smoothstep(.34,.78,r));o+=vec3(.75,.26,1.7)*exp(-pow((r-.4)*30.,2.));gl_FragColor=vec4(o,1.);`)}}
  for(let i=0;i<2;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(1,40,28),lensMat);m.visible=m.frustumCulled=false;scene.add(m);lens.push(m)}}
 
 // ---------------------------------------------------------------- trails: every shot remembers its last moments of flight

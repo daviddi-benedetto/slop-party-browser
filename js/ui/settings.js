@@ -1,33 +1,37 @@
 // Pause menu, settings (seven tabs), "click to play" plate and the frame counter. Exports the live `settings` object (saved in the browser) and PRESETS.
-import {isFull,setFull} from './full.js';import {bus,clamp,load,save} from '../util.js';import {G} from '../game/state.js';import {withSeat,join,leave as getUp} from '../game/seats.js';import {volumes,setVolume,playFn} from '../audio.js';
+import {isFull,setFull,byHand,fullWord,howTo,asApp} from './full.js';import {bus,clamp,load,save} from '../util.js';import {G} from '../game/state.js';import {withSeat,join,leave as getUp} from '../game/seats.js';import {volumes,setVolume,playFn} from '../audio.js';
 import {h,icon,button,stepper,slider,toggle,tabs,panel,keycap,focusable,focusScope,show,hide,replay,toast,hex,setDevice} from './kit.js';
 
-const phone=matchMedia?.('(hover:none) and (pointer:coarse)').matches,desk=()=>self.desktop||null;
+/** A phone or a tablet (iPads call themselves Macs, but no Mac has a touch screen); the same test as G.phone in engine.js. */
+const phone=/[?&]phone=[01]/.test(location.search)?/[?&]phone=1/.test(location.search):!!(matchMedia?.('(hover:none) and (pointer:coarse)').matches||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),iphone=/iPhone|iPod/.test(navigator.userAgent),buzz='vibrate' in navigator,desk=()=>self.desktop||null;
 /** What one quality step sets. Changing one of these by hand makes the quality 'custom'. engine.js, blur.js and particles.js read the single values. */
 export const PRESETS={
  low:   {shadows:'low',   ao:'off', aa:'fxaa',     bloom:.7,dof:false,effects:'low',   resScale:.8},
  medium:{shadows:'medium',ao:'low', aa:'smaa',     bloom:.9,dof:true, effects:'medium',resScale:.9},
  high:  {shadows:'high',  ao:'high',aa:'smaa',     bloom:1, dof:true, effects:'high',  resScale:1},
  ultra: {shadows:'ultra', ao:'high',aa:'smaaultra',bloom:1, dof:true, effects:'high',  resScale:1}};
-const PART=Object.keys(PRESETS.high),VER=2;
-export const DEFAULTS={sens:1,aimSens:1,padSens:1,touchSens:1,invertY:false,aimAssist:1,rumble:true,
+// phones: engine.js counts the dots of a small screen itself, so nothing is made softer here; Balanced goes without the three things a phone pays most for (speed20's numbers)
+if(phone){for(const q of['low','medium','high'])PRESETS[q].resScale=1;Object.assign(PRESETS.medium,{ao:'off',aa:'fxaa',dof:false})}
+const PART=Object.keys(PRESETS.high),VER=3;
+export const DEFAULTS={sens:1,aimSens:1,padSens:1,touchSens:1,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false,autoQuality:phone,invertY:false,aimAssist:1,rumble:true,
  toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,rawMouse:true,shake:1,numbers:true,
  quality:phone?'medium':'high',...PRESETS[phone?'medium':'high'],resolution:'native',adaptive:true,adaptiveMin:.6,frameRate:'60',vsync:true,
  speedBlur:1,sharpen:.4,vignette:.5,brightness:1,contrast:1,saturation:1,fov:85,splitLayout:'side',showFps:false,textSize:1};
 const VOL={master:.8,sfx:.9,music:.5,ui:.8},
- LIMIT={sens:[.1,4],aimSens:[.2,2],padSens:[.3,2.5],touchSens:[.3,2.5],aimAssist:[0,1],fov:[60,120],shake:[0,1],resScale:[.5,1.5],adaptiveMin:[.5,.9],bloom:[0,1.5],speedBlur:[0,1],sharpen:[0,1],vignette:[0,1],brightness:[.7,1.4],contrast:[.8,1.2],saturation:[0,1.4]},
+ LIMIT={sens:[.1,4],aimSens:[.2,2],padSens:[.3,2.5],touchSens:[.3,2.5],touchSize:[.8,1.3],touchAlpha:[.3,1],aimAssist:[0,1],fov:[60,120],shake:[0,1],resScale:[.5,1.5],adaptiveMin:[.5,.9],bloom:[0,1.5],speedBlur:[0,1],sharpen:[0,1],vignette:[0,1],brightness:[.7,1.4],contrast:[.8,1.2],saturation:[0,1.4]},
  ONE={quality:['low','medium','high','ultra','custom'],resolution:['native','2160','1440','1080','900','720'],frameRate:['30','60','120','display','max'],shadows:['off','low','medium','high','ultra'],ao:['off','low','high'],aa:['off','fxaa','smaa','smaaultra'],effects:['low','medium','high'],splitLayout:['side','stacked'],textSize:[.9,1,1.15,1.3]};
 const same=(a,b)=>PART.every(k=>a[k]===b[k]),parts=s=>Object.fromEntries(PART.map(k=>[k,s[k]]));
 /** Saved values, but only the ones that still make sense (right type, inside the range). Exported for tests. */
 export function restore(o){const s={...DEFAULTS};o=o&&typeof o==='object'?{...o}:{};
  if(!(o.v>=2)){if(o.fov===100)delete o.fov;if(o.resScale===1)delete o.resScale;if(o.dof===true)delete o.dof}          // before 1.3: 100 degrees was our old default, not anybody's choice; the other two were the only setting there was
+ if(phone&&!(o.v>=3)&&o.quality!=='custom')for(const k of PART)delete o[k];                                          // the presets got other numbers on phones: that is not a mix of your own
  if(PRESETS[o.quality])Object.assign(s,PRESETS[o.quality]);
  for(const k in s){const v=o[k];if(typeof v!==typeof s[k]||(typeof v==='number'&&!Number.isFinite(v))||(ONE[k]&&!ONE[k].includes(v)))continue;s[k]=LIMIT[k]?clamp(v,...LIMIT[k]):v}
  if(PRESETS[s.quality]&&!same(s,PRESETS[s.quality]))s.quality='custom';s.v=VER;if(o.mine&&PART.every(k=>typeof o.mine[k]===typeof s[k]))s.mine=o.mine;return s}
 export const settings=restore(load('settings',{}));
 G.settings=settings;const store=()=>save('settings',settings);store();
 let wait=0,step=settings.quality;const tell=()=>{clearTimeout(wait);wait=setTimeout(()=>bus.emit('settings',{}),140)};   // the engine rebuilds its buffers on every `settings`: once per change, not once per slider step
-function put(k,v){settings[k]=v;
+function put(k,v){settings[k]=v;if(k==='quality'||PART.includes(k))settings.autoQuality=false;                      // chosen by hand: from now on the engine leaves it alone
  if(k==='quality'){if(PRESETS[v])Object.assign(settings,PRESETS[v]);else if(settings.mine)Object.assign(settings,settings.mine);step=v}
  else if(PART.includes(k)){settings.quality=step='custom';settings.mine=parts(settings)}
  store();if(k==='fov')lookAgain();if(k==='showFps')fps.hidden=!v||G.phase==='menu';tell()}
@@ -82,10 +86,19 @@ const CSS=`
 @media (max-aspect-ratio:1/1){.st-pause{grid-template-columns:1fr}.st-menu,.st-cards{width:100%;flex:none}.st-list{max-height:34vh}.st-cred .st-grid{grid-template-columns:1fr}
  .st-set>.sp-panel-body>.sp-tabs>.sp-tab:not(.on){flex:.6 1 0}.st-set>.sp-panel-body>.sp-tabs>.sp-tab:not(.on)>span{display:none}.st-set>.sp-panel-body>.sp-tabs>.sp-tab{flex:1.8 1 0}.st-set>.sp-panel-body>.sp-tabs .sp-tab:not(.on)>.sp-ico{display:block}
  .st-grid .sp-row{padding:.1rem .4rem .1rem .7rem;gap:.4rem}.st-grid .sp-row-label{font-size:var(--t2);white-space:normal}.st-grid .sp-row-label>.sp-ico{display:none}.st-grid .sp-row-ctl,.st-grid .sp-stepper .sp-row-ctl{width:13.5rem}.st-grid .sp-step-val,.st-grid .sp-slide-val{font-size:var(--t2)}.st-key{grid-template-columns:1fr 10.5rem 4rem;font-size:var(--t2)}.st-key .sp-key{font-size:var(--t1)}}
+/* fingers: nothing under 14 px, nothing to hit under 44 px, room for the notch and the home bar */
+.st-thumbs{grid-column:3;grid-row:1/4;position:relative;display:block;width:7.6rem;height:3.6rem;border-radius:.6rem;background:linear-gradient(#6db4ee,#bfe3fb 62%,#e9e2d2 62%);box-shadow:0 0 0 .18rem #14171d;overflow:hidden}.st-thumbs u{position:absolute;opacity:var(--a);border-radius:50%;background:#fff1d6;box-shadow:0 0 0 .06rem #2e333d66;width:calc(var(--d)*.72rem*var(--u));aspect-ratio:1;right:calc(.45rem - var(--x)*.72rem*var(--u));bottom:calc(.4rem - var(--y)*.72rem*var(--u))}
+.st-thumbs u.fire{background:#ffb52e}.st-thumbs u.stick{--d:2;right:auto;left:.7rem;bottom:.6rem;background:radial-gradient(circle,#fff1d6 0 36%,#2e333d55 40% 62%,#fff1d6 66%)}.st-thumbs.left{transform:scaleX(-1)}
+@media (hover:none) and (pointer:coarse){.st,.st-hint,.st-fps{--t1:max(14px,calc(1.12rem*var(--text)*var(--k)));--t2:max(15px,calc(1.34rem*var(--text)*var(--k)))}
+ .st{padding-left:max(.7rem,env(safe-area-inset-left));padding-right:max(.7rem,env(safe-area-inset-right));padding-top:max(1.1rem,env(safe-area-inset-top));padding-bottom:max(.7rem,env(safe-area-inset-bottom))}
+ .st-grid{gap:8px}.st-grid .sp-row{min-height:52px;max-height:none;flex:none}.st-set>.sp-panel-body>.sp-tabs{gap:6px}.st-set>.sp-panel-body>.sp-tabs>.sp-tab{height:44px;min-height:44px}.st-tell{grid-template-columns:minmax(0,1fr) auto auto}.st-page{scroll-padding:8px}.st-page.sp-scroll{scrollbar-width:none}
+ .st-menu .sp-cap{min-height:46px!important}.st-menu .sp-btn--lg .sp-cap{min-height:56px!important}.st-menu .sp-panel-body{gap:9px!important}.st-menu .sp-btn:not(.sp-btn--lg) .sp-cap{white-space:normal;line-height:1.05;padding:.15rem .8rem;gap:.55rem}.st-place,.st-by-who{grid-column:1/-1}.st-list{gap:8px;scrollbar-width:none}.st-pause .st-menu>.sp-panel-body{display:grid;grid-template-columns:1fr 1fr}.st-menu .sp-btn--lg,.st-pause .st-own,.st-pause .st-odd{grid-column:1/-1}#ui .st-x{right:-.4rem;top:-.7rem}#ui .st-x::before{content:"";position:absolute;inset:-6px}}
+@media (hover:none) and (pointer:coarse) and (max-height:560px) and (min-aspect-ratio:1/1){.st-pause .st-menu{width:min(29rem,54vw);padding-top:calc(1.2rem + 1.7rem*var(--z))!important;padding-bottom:1.4rem}.st-place{position:absolute;right:0;top:-1.95rem}.st-place b{font-size:var(--t3)}.st-w{display:none}.st-pause{grid-template-columns:auto minmax(0,1fr)!important}.st-cards{width:100%;max-width:calc(35rem*var(--z))}.st-pause{gap:1.2rem}.st-list{max-height:calc(100dvh - 8.5rem)}.st-set{width:100%;padding:calc(.7rem + 1.7rem*var(--z)) 1rem 1.1rem!important}.st-tell{min-height:58px;padding:.3rem .8rem .4rem .9rem}}
+@media (hover:none) and (pointer:coarse) and (max-aspect-ratio:1/1){.st-tell{min-height:84px}.st-grid .sp-row{flex-wrap:nowrap}.st-pause{align-content:center}.st-list{max-height:max(8rem,calc(100dvh - 37rem))}}
 @media (prefers-reduced-motion:reduce){.st-click .st-mouse,.st-song>i{animation:none}}`;
 
 
-let root,fps,hint,clicker,pauseEl,setEl,pScope,sScope,cScope,page='game',body,tabBar,card,padSeen=false,left=null,R={},now=null;
+let root,fps,hint,clicker,pauseEl,setEl,pScope,sScope,cScope,page='',body,tabBar,card,padSeen=false,left=null,R={},now=null;
 const inFight=()=>G.phase==='play'||G.phase==='countdown';
 const open=e=>e&&!e.hidden&&!e.classList.contains('sp-out');
 
@@ -102,7 +115,7 @@ function sure(o,ask){let t=0;const b=button({...o,onClick(){if(G.mode==='practic
  b.set({label:ask});replay(b,'sp-no');t=setTimeout(()=>{t=0;b.set({label:o.label})},2600)}});return b}
 const TH=['','1st','2nd','3rd'];
 function place(){if(G.mode!=='rounds'||!G.me||G.seats?.length>1)return null;const t=G.match?.table?.()||[],r=t.find(x=>x.isMe)?.rank||1,n=G.match?.target;
- return h('div.st-place',icon('trophy'),h('b',TH[r]||r+'th'),h('span',(G.me.kos||0)+(n>0?` of ${n}`:'')+' knockouts'))}
+ return h('div.st-place',icon('trophy'),h('b',TH[r]||r+'th'),h('span',(G.me.kos||0)+(n>0?` of ${n}`:''),h('span.st-w',' knockouts')))}
 /** With several people: whose button was it? */
 const paused=s=>s&&G.seats?.length>1?h('div.st-by-who',h('i',{style:{'--c':hex(s.team)}}),h('span',(s.name||'Player '+(s.i+1))+' stopped the game')):null;
 function cardList(){const n=new Map();for(const id of G.me?.cards||[])n.set(id,(n.get(id)||0)+1);if(!n.size)return null;
@@ -121,11 +134,13 @@ function mine(seat,rest){if(!(seat&&G.seats?.length>1&&seat.device?.kind==='pad'
 function openPause(seat=null){if(open(pauseEl))return;closeAll();
  const first=button({label:'Resume',icon:'play',kind:'primary',size:'lg',wide:true,onClick:resume});
  const cards=G.seats?.length>1?null:cardList();if(cards)focusable(cards.querySelector('.st-list'),{sfx:'none',adjust:null});
+ const wide=fullWord(),many=G.seats?.length>1;
  const guest=seat&&G.seats?.indexOf(seat)>0,rest=[first,button({label:'Weapons and cards',icon:'cards',wide:true,onClick:()=>bus.emit('playground',{seat:seat||G.seats?.[0],book:G.mode!=='practice',paused:true})}),
    button({label:'Settings',icon:'gear',wide:true,onClick:()=>openSettings()}),
    guest&&sure({label:'I have to go',icon:'bot',wide:true,onClick(){getUp(seat);resume()}},'A bot takes your toy. Go?'),
-   sure({label:'End match',icon:'trophy',wide:true,onClick:end},'End it for everybody?'),
-   sure({label:'Main menu',icon:'home',kind:'danger',wide:true,sfx:'back',onClick:leave},'Leave the match?')].filter(Boolean),pad=mine(seat,rest);
+   wide&&button({label:wide.label,icon:'grow',wide:true,onClick(){byHand(wide.on);if(!wide.on||!iphone)resume()}}),
+   sure({label:'End match',icon:'trophy',wide:true,onClick:end},many?'End it for everybody?':'End it now?'),
+   sure({label:'Main menu',icon:'home',kind:'danger',wide:true,sfx:'back',onClick:leave},many?'Leave the match?':'Really leave?')].filter(Boolean),pad=mine(seat,rest);if((rest.length-1+(pad.length?1:0))%2)rest.at(-1).classList.add('st-odd');      // two columns on a low phone: nobody stands there alone
  pauseEl=h('div.sp-screen.st.st-pause',panel({title:'Paused',icon:'pause',class:'st-menu',screws:false},paused(seat),place(),first,...pad,...rest.slice(1)),cards);
  const list=pauseEl.querySelector('.st-list');root.append(pauseEl);show(pauseEl);
  pScope=focusScope(pauseEl,{first,back(){if(!pad[0]?.shut())resume()},key(e){const d=e.code==='ArrowDown'||e.code==='KeyS'?1:e.code==='ArrowUp'||e.code==='KeyW'?-1:0;if(!d||!list||document.activeElement!==list)return false;const o=list.scrollTop;list.scrollTop+=d*70;return list.scrollTop!==o||list.scrollHeight>list.clientHeight}})}
@@ -149,7 +164,7 @@ const look=()=>{if(!watch){gaps.length=0;lastT=performance.now();watch=requestAn
 function screenHz(){const d=desk()?.screenHz,v=typeof d==='number'?d:0;if(v>0)return{hz:Math.round(v),sure:true};const g=G.engine?.gpu,c=G.clock;return{hz,sure:hz>=50||(!!c?.steady&&Math.abs(c.hz-hz)<1)||(!!hz&&!soft()&&!!g?.x&&g.ms>0&&g.ms<1000/hz*.6)}}
 const lines=()=>Math.round((self.innerHeight||1080)*(self.devicePixelRatio||1)),wide=()=>(self.innerWidth||16)/(self.innerHeight||9);
 const dots=n=>Math.round(n*wide()/2)*2+' x '+n;
-const setWin=async on=>{await setFull(on);setTimeout(()=>R.win?.set(isFull()),350)};
+const setWin=async on=>{await byHand(on);setTimeout(()=>R.win?.set(isFull()),350)};
 let info=null;
 /** The plate on top of the Display page: card, screen, and what is really being drawn. */
 function facts(){if(!info?.isConnected)return;const s=screenHz(),P=G.engine?.picture,w=P?.size?.[0],slow=s.hz&&s.hz<50;info.className='st-plate'+(slow?' warn':'');
@@ -167,8 +182,8 @@ const K={
  textSize:{label:'Text size',ic:'eye',o:ops([.9,'Small'],[1,'Normal'],[1.15,'Large'],[1.3,'Huge']),why:'Every word and number, in the menus and in the match.'},
  shake:{label:'Camera shake',ic:'boom',f:pct,st:.1,why:'How hard bangs shake your view. Turn it down if you get dizzy.'},
  numbers:{label:'Damage numbers',ic:'bolt',why:'Little numbers jump out of whoever you hit.'},
- aimAssist:{label:'Aim help',ic:'magnet',f:pct,st:.1,why:'Slows the stick near a rival. Only for gamepad and touch, never for the mouse.'},
- rumble:{label:'Vibration',ic:'pad',why:'The gamepad shakes with your shots, hits and landings.'},
+ aimAssist:{label:'Aim help',ic:'magnet',f:pct,st:.1,why:()=>phone&&!padSeen?'Your view sticks to a rival a little. At 0% you aim all by yourself.':'Slows the stick near a rival. Only for gamepad and touch, never for the mouse.'},
+ rumble:{label:'Vibration',ic:'pad',why:()=>phone&&!padSeen?'A small buzz with every tap and every hit you take.':'The gamepad shakes with your shots, hits and landings.'},
  toggleAim:{label:'Aim',ic:'eye',o:HOLD,why:'Hold the button, or tap once to start and once to stop.'},
  toggleCrouch:{label:'Crouch',ic:'down',o:HOLD,why:'Hold the key, or tap once to go down and once to get up.'},
  sprint:{label:'Sprint',ic:'speed',o:ops(['hold','Hold'],['tap','Tap'],['auto','Always']),def:'hold',why:'Always: you run as soon as you push forward.',
@@ -177,16 +192,20 @@ const K={
  sens:{label:'Mouse speed',ic:'mouse',f:x,st:.05,why:'How far the view turns when you move the mouse.'},
  padSens:{label:'Stick speed',ic:'pad',f:x,st:.05,why:'How fast the view turns with the right stick.'},
  touchSens:{label:'Swipe speed',ic:'target',f:x,st:.05,why:'How far the view turns when you swipe.'},
+ touchSize:{label:'Button size',ic:'grow',f:pct,st:.05,why:'Bigger for big thumbs, smaller to see more of the game.'},
+ touchAlpha:{label:'Button strength',ic:'eye',f:pct,st:.05,why:'Lower lets the game shine through the buttons.'},
+ touchLeft:{label:'Left-handed',ic:'restart',why:'Swaps the sides: shoot with the left thumb, walk with the right.'},
+ autoFire:{label:'Shoot by itself',ic:'gun',why:'Fires as long as your ring is on a rival. You only move and aim.'},
  aimSens:{label:'Speed while aiming',ic:'target',f:x,st:.05,why:'Lower it for a calmer hand when you look down the sight.'},
- invertY:{label:'Invert up and down',ic:'restart',why:'Push forward to look down, like in a plane.'},
+ invertY:{label:'Invert up and down',ic:'restart',why:()=>phone&&!padSeen?'Swipe up to look down, like in a plane.':'Push forward to look down, like in a plane.'},
  rawMouse:{label:'Exact mouse',ic:'mouse',why:'Takes the mouse as it is, without the speed-up of your system.'},
  // display
- win:{label:'Window',ic:'grow',o:ops([false,'In a window'],[true,'Full screen']),def:true,get:isFull,set:setWin,why:phone?'Nothing but the game on your screen.':'Full screen gives the most even picture. F11 does the same.'},
+ win:{label:phone?'Screen':'Window',ic:'grow',o:ops([false,phone?'With browser':'In a window'],[true,'Full screen']),def:true,get:isFull,set:setWin,why:phone?'Nothing but the game on your screen.':'Full screen gives the most even picture. F11 does the same.'},
  resolution:{label:'Resolution',ic:'eye',cost:3,o:()=>{const n=lines();return ops(['native','Automatic'],...['2160','1440','1080','900','720'].filter(v=>+v<n+8||v===settings.resolution).map(v=>[v,dots(+v)]))},why:'How many dots the world is drawn with. The blue plate shows the true size.'},
  resScale:{label:'Scale',ic:'grow',f:pct,st:.05,cost:3,why:'Lower is softer and faster. Over 100% is extra smooth.'},
  adaptive:{label:'Adaptive resolution',ic:'speed',cost:0,why:'A little softer in heavy moments, so the motion stays smooth.'},
  adaptiveMin:{label:'Never softer than',ic:'down',f:pct,st:.05,cost:0,off:()=>!settings.adaptive,why:'The limit for the row above. Higher looks better, lower is faster.'},
- frameRate:{label:'Frame limit',ic:'clock',cost:2,o:ops(['30','30'],['60','60'],['120','120'],['display','Same as screen'],['max','No limit']),why:'Pictures a second. More than 60 only helps on a faster screen.'},
+ frameRate:{label:'Frame limit',ic:'clock',cost:2,o:()=>ops(['30','30'],['60','60'],['120','120'],['display','Same as screen'],['max','No limit']).filter(p=>!phone||p.value===settings.frameRate||p.value==='30'||p.value==='60'||p.value==='display'&&hz>65),why:phone?'Pictures a second. 30 saves battery and keeps the phone cool.':'Pictures a second. More than 60 only helps on a faster screen.'},
  vsync:{label:'VSync',ic:'check',cost:0,off:()=>!desk()?.setSwitch,sub:()=>desk()?.setSwitch?'':'Always on in a browser',set:v=>{put('vsync',v);Promise.resolve(desk().setSwitch('vsync',v)).catch(e=>console.warn('vsync',e.message));again()},why:'No torn pictures. Off reacts a touch faster. Needs a restart.'},
  fov:{label:'Field of view',ic:'eye',f:v=>v+'\u00b0',st:1,cost:1,why:'How much you see to the sides. Wide feels faster.'},
  splitLayout:{label:'Two players',ic:'cards',o:ops(['side','Side by side'],['stacked','Top and bottom']),cost:0,why:'How two people share the screen. Three or more get a grid.'},
@@ -195,8 +214,8 @@ const K={
  saturation:{label:'Colour',ic:'drop',f:pct,st:.05,cost:0,why:'Zero is black and white, 100% is how we painted it.'},
  showFps:{label:'Frame counter',ic:'clock',cost:0,why:'Pictures a second, in the corner during a match.'},
  // graphics
- quality:{label:'Quality',ic:'star',o:ops(['low','Low'],['medium','Medium'],['high','High'],['ultra','Ultra'],['custom','Custom']),
-  why:()=>({low:'For old laptops: soft picture, simple shadows.',medium:'For laptops: a bit softer, fewer sparks.',high:'What we made the game for. Fits any gaming card.',ultra:'The finest shadows and edges, for strong cards.',custom:'Your own mix. We remember it when you try the others.'})[settings.quality],cost:()=>({low:0,medium:1,high:2,ultra:3})[settings.quality]},
+ quality:{label:'Quality',ic:'star',o:phone?()=>ops(['low','Smooth'],['medium','Balanced'],['high','Beautiful'],['ultra','Ultra'],['custom','My own mix']).filter(p=>p.value===settings.quality||(p.value!=='ultra'&&(p.value!=='custom'||settings.mine))):ops(['low','Low'],['medium','Medium'],['high','High'],['ultra','Ultra'],['custom','Custom']),
+  why:()=>(phone?{low:'The fastest one. Simple shadows, and the battery lasts longer.',medium:'Smooth and pretty. Right for most phones.',high:'Fine shadows and soft light. For new, strong phones.',ultra:'Everything on. Too much for nearly every phone.',custom:'Your own mix. We remember it when you try the others.'}:{low:'For old laptops: soft picture, simple shadows.',medium:'For laptops: a bit softer, fewer sparks.',high:'What we made the game for. Fits any gaming card.',ultra:'The finest shadows and edges, for strong cards.',custom:'Your own mix. We remember it when you try the others.'})[settings.quality],cost:()=>({low:0,medium:1,high:2,ultra:3})[settings.quality]},
  shadows:{label:'Shadows',ic:'ghost',cost:3,o:ops(['off','Off'],['low','Low'],['medium','Medium'],['high','High'],['ultra','Ultra']),why:'How fine the sun\'s shadows are. Off makes everybody float a little.'},
  ao:{label:'Contact shadows',ic:'home',cost:2,o:ops(['off','Off'],['low','Low'],['high','High']),why:'The soft dark line where things touch (ambient occlusion).'},
  aa:{label:'Anti-aliasing',ic:'knife',cost:1,o:ops(['off','Off'],['fxaa','FXAA'],['smaa','SMAA'],['smaaultra','SMAA Ultra']),why:'No jagged edges. FXAA is quick and soft, SMAA stays sharp.'},
@@ -219,15 +238,22 @@ function refresh(k){for(const n in R)R[n].again();if(now===k||now===null)explain
 function explain(k){if(!card)return;now=k;const d=K[k],r=R[k],m=KEYS.find(m=>'key_'+m[0]===k);let c=d?.cost;if(typeof c==='function')c=c();const why=typeof d?.why==='function'?d.why():d?.why;
  card.hidden=!(d&&r||m);if(card.hidden)return;if(m){card.replaceChildren(h('b',m[0]),h('p',m[3]));return}
  const undo=k!=='win'&&r.get()!==r.def&&button({label:'Reset',icon:'restart',size:'sm',key:{kb:'X',pad:'X'},onClick:()=>undoOne()});if(undo){undo.removeAttribute('data-f');undo.tabIndex=-1;undo.classList.add('st-undo')}
- card.replaceChildren(...[h('b',d.label),undo,h('p',why),h('small',c!=null&&h('span.st-cost','Costs speed: '+COST[c].toLowerCase(),h('span',[1,2,3].map(n=>h('i',{class:n<=c?c>2?'on hot':'on':''})))),k!=='win'&&h('span','Default: '+r.word(r.def)))].filter(Boolean))}
+ card.replaceChildren(...[h('b',d.label),undo,/^touch(Size|Alpha|Left)$/.test(k)&&thumbs(),h('p',why),h('small',c!=null&&h('span.st-cost','Costs speed: '+COST[c].toLowerCase(),h('span',[1,2,3].map(n=>h('i',{class:n<=c?c>2?'on hot':'on':''})))),k!=='win'&&h('span','Default: '+r.word(r.def)))].filter(Boolean))}
+/** A little phone with your buttons on it: size, strength and side change while you drag. */
+function thumbs(){const s=settings,z=s.touchSize,B=[[0,0,1.5,1],[-1.35,.1,.9],[-1.1,-1.05,.9],[-.05,-1.4,.9],[-2.25,.35,.75]];
+ return h('i.st-thumbs',{'aria-hidden':'true',class:s.touchLeft?'left':'',style:{'--a':s.touchAlpha,'--u':z}},h('u.stick'),B.map(([x,y,d,f])=>h('u',{class:f?'fire':'',style:{'--x':x,'--y':y,'--d':d}})))}
 function undoOne(){const r=R[now];if(!r)return false;bus.emit('ui',{name:r.reset()?'back':'error'});replay(r,'sp-no');r.focus({preventScroll:true});return true}
 /** VSync only changes when the app starts again: offer that right under the row. */
 function again(){if(!R.vsync||body.querySelector('.st-again'))return;const b=button({label:'Restart now',sub:'VSync changes with the next start',icon:'restart',kind:'primary',class:'st-again',onClick:()=>desk()?.restart?.()});if(!desk()?.restart)b.set({label:'Close and start the game again',disabled:true});R.vsync.after(b)}
-const head=t=>h('div.st-h',t),list=(...a)=>h('div.st-grid',a.map(k=>typeof k==='string'?k[0]==='#'?head(k.slice(1)):knob(k):k));
+const head=t=>h('div.st-h',t),list=(...a)=>h('div.st-grid',a.filter(Boolean).map(k=>typeof k==='string'?k[0]==='#'?head(k.slice(1)):knob(k):k));
+/** What belongs on a phone: no mouse, no keys, a gamepad only when one is there. */
+const handy=()=>phone||G.input?.device==='touch',padHere=()=>padSeen||G.input?.device==='pad';
+const fullRow=()=>asApp()?null:iphone?button({label:'Fill the whole screen',icon:'grow',wide:true,onClick:howTo}):'win';
 const PAGES={
- game(){const d=G.input?.device,pad=padSeen||d==='pad',t=d==='touch'||phone;return list('textSize','shake','numbers',(pad||t)&&'aimAssist',(pad||t)&&'rumble',!t&&'#Buttons',!t&&'sprint',!t&&'toggleAim',!t&&'toggleCrouch',t&&'sprint',wipe())},
- controls(){const d=G.input?.device,pad=padSeen||d==='pad',t=d==='touch'||phone;return list(!t&&'sens',pad&&'padSens',t&&'touchSens','aimSens','invertY',!t&&'rawMouse',wipe(),!t&&'#What the buttons do',!t&&keys())},
- display(){info=h('div.st-plate');queueMicrotask(facts);return list(info,'win','resolution','resScale','adaptive','adaptiveMin','frameRate','vsync','#View','fov','splitLayout','brightness','contrast','saturation','showFps',wipe())},
+ touch:()=>list('touchSens','aimSens','aimAssist','autoFire','#Buttons','touchSize','touchAlpha','touchLeft',(buzz||padHere())&&'rumble','invertY',padHere()&&'#Gamepad',padHere()&&'padSens',wipe()),
+ game(){const pad=padHere(),t=handy();return t?list('textSize','shake','numbers','sprint',wipe()):list('textSize','shake','numbers',pad&&'aimAssist',pad&&'rumble','#Buttons','sprint','toggleAim','toggleCrouch',wipe())},
+ controls(){const pad=padHere(),t=handy();return list(!t&&'sens',pad&&'padSens',t&&'touchSens','aimSens','invertY',!t&&'rawMouse',wipe(),!t&&'#What the buttons do',!t&&keys())},
+ display(){info=h('div.st-plate');queueMicrotask(facts);const t=handy();return t?list(fullRow(),'frameRate','fov','brightness','contrast','saturation',padHere()&&'splitLayout','#For the curious',info,'adaptive','adaptiveMin','showFps',wipe()):list(info,'win','resolution','resScale','adaptive','adaptiveMin','frameRate','vsync','#View','fov','splitLayout','brightness','contrast','saturation','showFps',wipe())},
  graphics:()=>list('quality','#One by one','shadows','ao','aa','effects','bloom','dof','#Taste','speedBlur','sharpen','vignette',wipe()),
  sound:()=>list('vol_master','vol_sfx','vol_music','vol_ui',wipe()),
  news:()=>h('div.st-news'),credits};
@@ -255,13 +281,14 @@ function draw(p=page){page=p;R={};now=null;info=null;news.unmount();const n=PAGE
  if(sScope&&document.documentElement.dataset.nav==='keys'&&!tabBar.contains(document.activeElement))(n.querySelector('[data-f]')||tabBar.querySelector('.on')).focus({preventScroll:true});if(R.vsync&&left!==null&&left!==settings.vsync)again()}
 /** Open the settings over whatever is showing (main menu, pause screen). tab: 'game' | 'controls' | 'display' | 'graphics' | 'sound' | 'news' | 'credits'. */
 export function openSettings(tab){if(!root)return;tab=PAGES[tab]?tab:OLD[tab];if(open(setEl)){if(tab)tabBar._go?.(tab);return}if(tab)page=tab;setEl?.remove();left??=settings.vsync;
- body=h('div');card=h('div.st-tell');tabBar=tabs({items:[['game','Game','play'],['controls','Controls','pad'],['display','Display','grow'],['graphics','Graphics','eye'],['sound','Sound','sound'],['news','News','star'],['credits','Credits','heart']].map(([value,label,icon])=>({value,label,icon})),value:page,onChange:draw});
+ body=h('div');card=h('div.st-tell');const t=handy();if(page==='controls'&&t||!page)page=t?'touch':'game';if(page==='touch'&&!t)page='controls';
+ tabBar=tabs({items:[...t?[['touch','Touch','target'],['game','Game','play']]:[['game','Game','play'],['controls','Controls','pad']],['display','Display','grow'],['graphics','Graphics','eye'],['sound','Sound','sound'],['news','News','star'],['credits','Credits','heart']].map(([value,label,icon])=>({value,label,icon})),value:page,onChange:draw});
  tabBar._go=v=>{tabBar.set(v);draw(v)};
  const box=panel({title:'Settings',icon:'gear',class:'st-set',screws:false},tabBar,body,card);box.append(button({icon:'close',title:'Close',class:'st-x',sfx:'back',onClick:closeSettings}));box.querySelector('.st-x').removeAttribute('data-f');
- setEl=h('div.sp-screen.st',{onpointerdown(e){if(e.target===setEl)setTimeout(closeSettings)}},box);
+ let out=false;setEl=h('div.sp-screen.st',{onpointerdown(e){out=e.target===setEl},onclick(e){if(e.target===setEl){if(out)closeSettings()}else{const k=e.target.closest?.('[data-k]')?.dataset.k;if(k&&k!==now)explain(k)}}},box);   // closes on the click, not on the touch: or the same tap would press what lies behind
  setEl.addEventListener('focusin',e=>{const k=e.target.closest?.('[data-k]')?.dataset.k;if(k&&k!==now)explain(k)});
  let rest=0;setEl.addEventListener('pointerover',e=>{clearTimeout(rest);if(e.pointerType!=='mouse')return;const k=e.target.closest?.('[data-k]')?.dataset.k;if(k&&k!==now)rest=setTimeout(()=>{if(setEl&&R[k]||k.startsWith('key_'))explain(k)},160)});   // the mouse rests on a row: explain that one (passing over it on the way to Reset does not)
- root.append(setEl);draw();if(pauseEl)pauseEl.style.visibility='hidden';show(setEl);bus.emit('sheet',{el:box});look();news.fresh().then(n=>{if(n&&setEl&&page!=='news')tabBar.children[6]?.append(h('i.st-dot'))}).catch(()=>{});
+ root.append(setEl);draw();if(pauseEl)pauseEl.style.visibility='hidden';show(setEl);bus.emit('sheet',{el:box});look();news.fresh().then(n=>{if(n&&setEl&&page!=='news')[...tabBar.querySelectorAll('.sp-tab')].find(b=>/News/.test(b.textContent))?.append(h('i.st-dot'))}).catch(()=>{});
  sScope=focusScope(setEl,{first:body.querySelector('[data-f]')||tabBar.querySelector('.on'),tabs:tabBar,back(){if(!(page==='news'&&news.back()))closeSettings()},
   key(e){if(/^(KeyX|Minus|Delete|Backspace)$/.test(e.code)&&!e.repeat)return undoOne();if(page==='news'&&news.key(e))return true;return false}})}
 export function closeSettings(){if(!setEl)return;const e=setEl;setEl=null;news.unmount();info=null;card=null;R={};if(pauseEl)pauseEl.style.visibility='';sScope?.release();sScope=null;bus.emit('sheet',{el:null});hide(e).then(()=>e.remove())}
@@ -277,7 +304,7 @@ export function init(r){root=r;document.head.append(h('style',CSS));
  // everybody's own gamepad settings sit down with them; somebody left alone is back on the settings of the menu
  bus.on('join',e=>{for(const s of G.seats)if(s.device.kind==='pad')s.prefs=prefsOf(s)});bus.on('leave',e=>{e.seat.prefs=null;if(G.seats.length<2)G.seats[0].prefs=null});
  bus.on('device',e=>{if(e.device==='pad'&&G.phase==='menu')setDevice('pad','keys');                     // a pad woke up in the menu: show where the ring is, before its next press does something
-  if(e.device==='pad'&&!padSeen){padSeen=true;if(setEl&&(page==='game'||page==='controls')){const k=document.activeElement?.dataset?.k;draw();(k&&body.querySelector(`[data-k="${k}"]`)||body.querySelector('[data-f]'))?.focus({preventScroll:true})}}})}
+  if(e.device==='pad'&&!padSeen){padSeen=true;if(setEl&&(page==='game'||page==='controls'||page==='touch')){const k=document.activeElement?.dataset?.k;draw();(k&&body.querySelector(`[data-k="${k}"]`)||body.querySelector('[data-f]'))?.focus({preventScroll:true})}}})}
 let frames=0,since=0,lost=0;
 export function update(dt){if(!root)return;const i=G.input;
  if(pauseEl&&!setEl){const v=root.classList.contains('pg-open')||root.querySelector('.seat[data-shelf]')?'hidden':'';if(pauseEl.style.visibility!==v)pauseEl.style.visibility=v}   // the weapon book lies on top

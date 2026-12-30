@@ -8,15 +8,26 @@ export const actx=()=>ctx;
 export const musicBus=()=>buses.music;
 export const sfxBus=()=>buses.sfx;
 const SAMPLES={block:3,boom:4,bounce:2,cannon:2,card:1,crumble:4,door:2,glass:4,hurt:4,join:1,jump:3,land:3,mod_boom:2,pad:2,reload:2,shot_rail:3,shot_zapper:4,slash:2,step:5,swing:3,thump:3,tick:3,wood:4,zap:2};
-/** Call from a click. Safe to call again. */
-export function startAudio(){if(ctx){ctx.resume();return}
- const A=self.AudioContext||self.webkitAudioContext;if(!A)return;ctx=new A({latencyHint:'interactive'});
+const phone=!!self.matchMedia?.('(hover:none) and (pointer:coarse)').matches,CROWD=phone?48:120;   // a phone mixes on one small core: how many voices at once before far ones stay silent
+/** Call from a click, a key or a finger going UP (Safari gives no sound to a finger going down). Safe to call again. */
+export function startAudio(){if(ctx){if(ctx.state!=='running'||stuck)wakeAudio(true);return}
+ const A=self.AudioContext||self.webkitAudioContext;if(!A)return;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}   // iPhone: play also when the mute switch is on, like every game with music
+ ctx=new A({latencyHint:'interactive'});if(ctx.state!=='running')hush(ctx.resume());if(phone)ctx.addEventListener('statechange',()=>{if(ctx.state!=='running'&&!asleep&&!waking&&tries<5)setTimeout(wakeAudio,300)});   // a phone call, an alarm, Siri
  out=ctx.createDynamicsCompressor();out.threshold.value=-10;out.knee.value=8;out.ratio.value=12;out.attack.value=.002;out.release.value=.12;
  const lid=ctx.createWaveShaper(),c=new Float32Array(2049);for(let i=0;i<2049;i++){const x=i/1024-1,m=Math.abs(x);c[i]=Math.sign(x)*(m<.6?m:.6+.3*Math.tanh((m-.6)/.3))}lid.curve=c;const trim=ctx.createGain();trim.gain.value=.84;out.connect(trim);trim.connect(lid);lid.connect(ctx.destination);   // the limiter lets the first 2 ms of a bang through: this rounds them off below -1 dB instead of cracking the loudspeaker
  buses.master=ctx.createGain();buses.master.connect(out);for(const b of['sfx','music','ui']){buses[b]=ctx.createGain();buses[b].connect(buses.master)}
  buses.music.disconnect();ducker=ctx.createGain();dimmer=ctx.createGain();dimmer.gain.value=dimTo;buses.music.connect(ducker);ducker.connect(dimmer);dimmer.connect(buses.master);applyVolumes();   // ducking has its own knob, so it never fights the volume slider
  noiseBuf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
- for(const[n,c]of Object.entries(SAMPLES))for(let i=1;i<=c;i++)fetch(`./audio/${n}_${i}.mp3`).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(b=>(samples[n]||=[]).push(b)).catch(()=>{})}
+ const todo=Object.entries(SAMPLES).flatMap(([n,c])=>Array.from({length:c},(_,i)=>[n,i+1])),unpack=async()=>{for(let q;q=todo.shift();)try{const[n,i]=q,b=await ctx.decodeAudioData(await(await fetch(`./audio/${n}_${i}.mp3`)).arrayBuffer());(samples[n]||=[]).push(b)}catch{}};
+ for(let i=phone?4:todo.length;i>0;i--)unpack()}   // a phone unpacks four at a time, so the first tap does not choke it
+let asleep=false,waking=false,stuck=false,tries=0;const hush=p=>{p?.catch?.(()=>{})},nap=ms=>new Promise(r=>setTimeout(r,ms));
+/** The phone is put away: nothing plays on in a pocket. */
+export function sleepAudio(){asleep=true;if(ctx)hush(ctx.suspend())}
+/** Back again. On iPhones resume() may never answer, and a sound clock that says "running" may stand still: look at the clock, and if it does not move, lie down and get up once more. tap = called from a real tap. */
+export async function wakeAudio(tap){asleep=false;if(!ctx)return;if(tap===true)tries=0;if(ctx.state!=='running')hush(ctx.resume());if(waking)return;waking=true;tries++;
+ try{for(let i=0;i<2;i++){await nap(260);const t=ctx.currentTime;await nap(160);stuck=ctx.state!=='running'||ctx.currentTime<=t;if(!stuck||asleep)break;hush(ctx.suspend());await nap(200);if(asleep)break;hush(ctx.resume())}if(!stuck)tries=0}finally{waking=false}}
+/** For tests and the bench: what the sound is doing. */
+export const audioState=()=>ctx&&{state:ctx.state,at:ctx.currentTime,asleep,stuck,samples:Object.values(samples).reduce((n,a)=>n+a.length,0),mb:+(Object.values(samples).flat().reduce((n,b)=>n+b.length*b.numberOfChannels*4,0)/1e6).toFixed(1)};
 export function applyVolumes(){if(!ctx)return;for(const b in volumes)buses[b]?.gain.setTargetAtTime(volumes[b]**1.6,ctx.currentTime,.03)}
 export function setVolume(b,v){volumes[b]=clamp(v,0,1);save('vol',volumes);applyVolumes()}
 /** Duck the music for a moment (big booms, announcer). */
@@ -87,6 +98,6 @@ const bank={};
 export function defSound(name,fn,o={}){bank[name]={fn,vol:o.vol??1,bus:o.bus||'sfx',min:o.min??.03,last:[0,0,0,0,0,0,0]}}
 export const hasSound=n=>!!bank[n];
 /** play('jump',{pos:{x,y,z},vol,arg,seat}) : no pos = in your head; seat = whose head it is (leans to their side of the screen). Extra arg goes to the sound function as its second parameter. */
-export function play(name,{pos,vol=1,arg,seat,life}={}){const s=bank[name];if(!ctx||!s||voices>120)return;const n=ctx.currentTime,k=seat?seat.i+1:0;if(n-s.last[k]<s.min)return;s.last[k]=n;try{s.fn(new Voice(s.bus,pos,vol*s.vol,seat,life),arg)}catch(e){console.warn('sound '+name,e)}}
+export function play(name,{pos,vol=1,arg,seat,life}={}){const s=bank[name];if(!ctx||!s||voices>(pos?CROWD:120))return;const n=ctx.currentTime,k=seat?seat.i+1:0;if(n-s.last[k]<s.min)return;s.last[k]=n;try{s.fn(new Voice(s.bus,pos,vol*s.vol,seat,life),arg)}catch(e){console.warn('sound '+name,e)}}
 /** One-off: playFn(v=>…,{pos,vol,bus,seat,life}); life = seconds until it is unplugged (5), for long tunes. */
-export function playFn(fn,{pos,vol=1,bus='sfx',seat,life}={}){if(!ctx||voices>120)return;try{fn(new Voice(bus,pos,vol,seat,life))}catch(e){console.warn(e)}}
+export function playFn(fn,{pos,vol=1,bus='sfx',seat,life}={}){if(!ctx||voices>(pos?CROWD:120))return;try{fn(new Voice(bus,pos,vol,seat,life))}catch(e){console.warn(e)}}

@@ -2,7 +2,7 @@
 // them look like one set of toys. Materials are cached: ask for the same one twice and you get the same object.
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from './../vendor/addons/RoundedBoxGeometry.js';
-import {mergeGeometries} from './../vendor/addons/BufferGeometryUtils.js';
+import {mergeGeometries} from './../vendor/addons/BufferGeometryUtils.js';import {PHONE} from './util.js';
 export {THREE};
 /** The palette. Prefer these names over new hex values. */
 export const C={red:0xef4b3f,coral:0xff7a59,orange:0xff9130,amber:0xffb52e,yellow:0xffd84a,lime:0x9bd63c,green:0x41b86a,teal:0x1fb5a3,
@@ -14,6 +14,7 @@ const mc=new Map();
 export function mat(color=C.white,o={}){const k=color+JSON.stringify(o);let m=mc.get(k);if(m)return m;
  const P={color,roughness:o.rough??.42,metalness:o.metal??0,flatShading:!!o.flat};
  m=o.clear?new THREE.MeshPhysicalMaterial({...P,clearcoat:o.clear,clearcoatRoughness:.25}):new THREE.MeshStandardMaterial(P);
+ if(o.clear&&PHONE){m.roughness*=.88;m.ior=1.5+.24*o.clear}                                       // phones draw no lacquer (engine.js): a glossier body instead
  if(o.glow){m.emissive=new THREE.Color(o.emissive??color);m.emissiveIntensity=o.glow}
  if(o.opacity!==undefined){m.transparent=true;m.opacity=o.opacity;m.depthWrite=false}
  m.userData.kit=1;mc.set(k,m);return m}
@@ -65,5 +66,5 @@ export function bake(root){root.updateMatrixWorld(true);const inv=root.matrixWor
  for(const k of keep){const w=k.matrixWorld.clone();out.add(k);inv.clone().multiply(w).decompose(k.position,k.quaternion,k.scale)}
  out.userData={...root.userData};out.name=root.name;return out}
 /** Canvas texture: canvasTex(256,256,(g,w,h)=>{…draw…},{repeat:[4,4]}) */
-export function canvasTex(w,h,draw,o={}){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=o.linear?THREE.NoColorSpace:THREE.SRGBColorSpace;t.anisotropy=8;
+export function canvasTex(w,h,draw,o={}){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=o.linear?THREE.NoColorSpace:THREE.SRGBColorSpace;t.anisotropy=PHONE?2:8;
  if(o.repeat){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...o.repeat)}return t}

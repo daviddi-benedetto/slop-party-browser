@@ -7,6 +7,8 @@
 // The room answers: click the open middle for a confetti cannon, click a toy in the table to cheer for it in its own colour.
 import {bus,rand,clamp,save,load} from '../util.js';import {G} from '../game/state.js';import {seats,seatOf,grid,join,layout as layViews} from '../game/seats.js';import {WEAPONS} from '../weapons/index.js';import {keep,favourite} from '../game/records.js';import {stand} from '../game/camera.js';
 import {h,hex,icon,button,panel,cardFrame,focusable,focusScope,replay,keycap} from './kit.js';
+/** Is a finger playing? (body.touch only stands during the fight.) */
+const touchy=()=>!many()&&(G.input?G.input.device==='touch':!!self.__touch);
 const soft=p=>import(p).catch(e=>(console.warn('results: '+p,e.message),{}));
 const SHOW=2.5,DAWN=1.5,QUIET=300,CLICK=450;                          // s the podium has the screen alone after a match and after a night · ms without a press before one counts · ms before the new buttons can be pressed
 let hud={},stats={},pics={},root,el=null,scope=null,timers=[],counts=[],age=0,open=false,left=false,next=null,inAt=0,fair=false;       // next = {at,f}: the second step, while it still waits
@@ -122,11 +124,24 @@ const CSS=`
  .rs-aw{min-height:3.3rem;grid-template-columns:3rem 1fr;gap:.5rem;padding:.15rem .5rem .2rem .3rem}.rs-ros{width:3.1rem;height:3.1rem}.rs-ros .rs-face{font-size:1.85rem}.rs-aw b{font-size:var(--t2)}.rs-aw p{font-size:var(--t1);line-height:1.08}.rs-who{margin-left:.3rem;padding:.08rem .4rem .12rem}
  .rs-btns .sp-cap{font-size:min(var(--t3),calc(var(--cw)/15.5))!important;min-height:3rem!important;padding:.3rem .7rem!important}.rs-cards{bottom:.9rem}.rs-hand{font-size:.5rem}.rs.night .rs-l .sp-panel{padding-top:1.7rem}.rs-tell{font-size:var(--t1)}
  .rs-book{padding:.4rem .5rem .55rem}.rs-bk{min-height:2.7rem}.rs-bh{margin-bottom:.25rem}.rs-num{width:4.6rem;height:4.6rem}.rs-num b{font-size:2.4rem}}
-/* a phone: two sizes smaller, no book, no cards */
-@media(max-height:450px){.rs-tr,.rs-hd{font-size:var(--t1)}.rs-btns .sp-key,.rs-book,.rs-cards{display:none}}
-/* an upright window: the winner above, the tables below */
-@media(max-aspect-ratio:1/1){.rs{--cw:calc(50vw - var(--mx,5vw) - .5rem)}.rs-l,.rs-r{top:50vh!important;justify-content:flex-start}.rs-tale{width:86vw}.rs-cards,.rs-book{display:none}}
-.touch .rs-btns .sp-key{display:none}
+.rs-cols{display:contents}
+/* a finger: no key names, nothing stays shifted after a tap, buttons at least 48 px high */
+.rs.finger .rs-btns .sp-key{display:none}.rs.finger .rs-btns .sp-cap{min-height:max(48px,3rem)!important}.rs.finger .rs-tr:hover:not(:active),.rs.finger .rs-aw:hover .rs-ros{transform:none;rotate:none}.rs.finger .rs-aw:active{scale:.97}
+/* any phone: letters of 14 px and more; the notch, the round corners and the home bar stay free */
+@media(max-height:450px),(max-aspect-ratio:1/1){.rs{--t1:14px;--t2:15px;--t3:17px;--t4:20px;--ml:max(.9rem,env(safe-area-inset-left,0px),var(--sal,0px));--mr:max(.9rem,env(safe-area-inset-right,0px),var(--sar,0px));--mt:max(.6rem,env(safe-area-inset-top,0px),var(--sat,0px));--mb:max(.7rem,env(safe-area-inset-bottom,0px),var(--sab,0px))}
+ .rs-btns .sp-key,.rs-book,.rs-cards{display:none}.rs .sp-panel-body{overflow:hidden auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}.rs .sp-panel-body>*{flex:none}
+ .rs .sp-plate{font-size:15px;padding-block:.25em .3em}.rs-tr,.rs-hd{font-size:14px}.rs-hd span{font-size:14px;letter-spacing:-.01em}.rs-aw b{font-size:15px}.rs-aw p{font-size:14px;text-wrap:pretty}.rs-who{font-size:14px;padding:.02rem .4rem .06rem}.rs-top{top:var(--mt)}
+ .rs-tr.z,.rs-hd.z{--cols:1.95em minmax(0,1fr) 3.6em 2.4em 2.8em;font-size:14px}.rs-tr.z>:nth-child(6),.rs-hd.z>:nth-child(6){display:none}}
+/* a phone on its side: score left, prizes and buttons right under the thumbs, the winner between them. The list scrolls when it is longer than the glass */
+@media(max-height:450px) and (min-aspect-ratio:1/1){.rs,.rs.night{--cw:calc(38vw - max(var(--ml),var(--mr)))}.rs-l{left:var(--ml)}.rs-r{right:var(--mr)}
+ .rs-l,.rs-r,.rs.night .rs-l,.rs.night .rs-r{top:calc(var(--mt) + 62px);bottom:var(--mb);gap:.6rem;justify-content:flex-end}.rs-sub b{display:block;margin:0}.rs-l>.sp-panel,.rs-r>.sp-panel{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}.rs .sp-panel-body{min-height:0;gap:3px;padding:3px}.rs-btns{flex:none}
+ .rs .sp-panel,.rs .rs-r .sp-panel,.rs.night .rs-l .sp-panel{padding:17px 8px 11px}.rs-tr,.rs-tr.win{min-height:27px;margin:0}.rs-tr>.rs-face{font-size:1.8em}.rs-gun{height:1.8em}.rs-aw{min-height:44px;padding-block:0 2px}.rs-aw b{line-height:1.06}.rs-aw p{margin:0;line-height:1.04}.rs .sp-plate{top:-13px}
+ .rs-rib{min-height:44px}.rs-title{font-size:27px}.rs-title.long{font-size:22px}.rs-win{font-size:52px}.rs-tail{height:38px;top:12px}.rs-tale{width:calc(24vw - 1rem);margin-top:.9rem}}
+/* a phone held upright: the winner above, one column to scroll below, the buttons always at the bottom */
+@media(max-aspect-ratio:1/1){.rs,.rs.night{--cw:calc(100vw - var(--ml) - var(--mr))}.rs-cols{display:flex;flex-direction:column;gap:1.8rem;position:static;margin:44vh 0 0;padding:1.1rem var(--mr) 1rem var(--ml);height:calc(56vh - var(--mb) - 72px);overflow:hidden auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:none}.rs:not(.in) .rs-cols{pointer-events:none}
+ .rs-l,.rs-r,.rs.night .rs-l,.rs.night .rs-r{position:static;width:100%;flex:none;justify-content:flex-start}.rs .sp-panel-body{overflow:visible}.rs .sp-panel,.rs .rs-r .sp-panel,.rs.night .rs-l .sp-panel{padding:22px 10px 15px}.rs-tr,.rs-hd{font-size:16px}.rs .sp-plate{font-size:17px;top:-.8rem}
+ .rs-btns{position:absolute;left:var(--ml);right:var(--mr);bottom:var(--mb)}.rs-btns .sp-cap{font-size:20px!important}.rs-tale{width:86vw}.rs.many .rs-cols{height:calc(56vh - var(--mb) - 72px - 7rem)}.rs.many .rs-btns{bottom:calc(var(--mb) + 7rem)}.rs-tr.z>:nth-child(6),.rs-hd.z>:nth-child(6){display:grid}.rs-tr.z,.rs-hd.z{--cols:1.95em minmax(0,1fr) 3.4em 2.2em 2.7em 3.2em;font-size:15px}
+ .rs:not(.in) .rs-top{scale:1.12}.rs-title{font-size:min(8vw,38px)}.rs-title.long{font-size:min(6.2vw,32px)}.rs-rib{padding-inline:.6rem 1.3rem}.rs-tail{width:3rem}.rs-tail.l{right:calc(100% - 1.6rem)}.rs-tail.r{left:calc(100% - 1.6rem)}}
 @media(prefers-reduced-motion:reduce){.rs *{animation-duration:.01s!important;animation-iteration-count:1!important}}`;
 
 // ---------------------------------------------------------------- pieces
@@ -156,7 +171,7 @@ export function show(e){hide();let tab=e?.table||[];if(!tab.length)return;night=
  votes=team?{go,at:0}:null;
  const rib=night?nightRibbon():tint(h('div.rs-rib',h('i.rs-tail.l'),h('i.rs-tail.r'),h('div.rs-win.mood-happy',badge(wr),h('span.rs-crown',icon('crown',{color:'#ffc53a',outline:true}))),h('div.rs-title'+(text.length>10?'.long':''),[...text].map((c,i)=>h('span',{style:{animationDelay:.22+i*.03+'s'}},c)))),wr.team),party=night?NIGHTS:colors(wr.team),top=h('div.rs-top',rib);
  let rec=null;if(!team&&!night&&me)try{rec=e.book||(G.mode==='rounds'&&!seats[0].auto?keep({fun:me.fun||me.a.fun,won:mine,name:id=>WEAPONS[id]?.name||id}):null)}catch(x){console.error('records',x)}
- el=h('div.rs'+(team?'.many':'')+(night?'.night':''),{onpointerdown:v=>{if(v.target===el)pop(v.clientX,v.clientY,party,46)}},conf.c,top);el.addEventListener('pointerdown',v=>press(v.seat||0),true);root.append(el);resize();
+ el=h('div.rs'+(team?'.many':'')+(night?'.night':'')+(touchy()?'.finger':''),{onpointerdown:v=>{if(v.target===el)pop(v.clientX,v.clientY,party,46)}},conf.c,top);el.addEventListener('pointerdown',v=>{if(v.pointerType==='touch')el.classList.add('finger');press(v.seat||0)},true);root.append(el);resize();
  next={at:night?DAWN:SHOW,f:()=>tables({e,tab,wr,me,team,go,top,rec})};
  scope=focusScope(el,{back:()=>ready()&&go(false),key:v=>{const c=v.code;if(/^(Enter|NumpadEnter|Space|Escape|KeyR)$/.test(c)&&!press(v.seat||0,v.repeat))return true;if(next||performance.now()-inAt<CLICK)return true;if(team)return teamKey(v);if(c==='KeyR'){ui('confirm');go(true);return true}}});
  const glad=!night||night.fresh||night.first;later(260,()=>{pop(W*.31,H*1.02,party,60,-1.25);pop(W*.69,H*1.02,party,60,-1.89)});later(1500,()=>{if(glad)pop(W*.5,H*.2,party,40)});rain={c:party,t:glad&&(night||mine)?14:night?3:7,n:0}}
@@ -168,8 +183,8 @@ function tables({e,tab,wr,me,team,go,top,rec}){
  const tale=night?[h('div.sp-chip.rs-sub',(night.fresh||night.first)&&h('b',night.fresh?'New best!':'First night here'),nightLine())]:team?[]:[(e.story?.text||me?.story?.text)&&h('div.sp-chip',e.story?.text||me.story.text),e.duel&&tint(h('div.sp-chip.rs-duel',badge(e.duel),h('span',e.duel.name),h('b',`${e.duel.them} : ${e.duel.you}`),h('span','You')),e.duel.team)].filter(Boolean);
  if(tale.length)top.append(h('div.rs-tale',tale));
  el.append(...[
-  h('div.rs-l',night?panel({title:'Who did what',icon:'trophy',screws:false},...nightTable(tab)):panel({title:'Final score',icon:'trophy',screws:false},h('div.rs-hd',h('span'),h('span'),h('span'),h('span','Gun'),h('span','KOs'),h('span','Out')),tab.map((r,i)=>row(r,i,tab.length,wr.a)))),
-  h('div.rs-r'+(aw.length>4?'.tight':''),aw.length?panel({title:night?'Silly titles':'Silly awards',icon:'star',screws:false},aw.map(award)):null,rec&&bookPlate(rec),btns),
+  h('div.rs-cols',h('div.rs-l',night?panel({title:'Who did what',icon:'trophy',screws:false},...nightTable(tab)):panel({title:'Final score',icon:'trophy',screws:false},h('div.rs-hd',h('span'),h('span'),h('span'),h('span','Gun'),h('span','KOs'),h('span','Out')),tab.map((r,i)=>row(r,i,tab.length,wr.a)))),
+   h('div.rs-r'+(aw.length>4?'.tight':''),aw.length?panel({title:night?'Silly titles':'Silly awards',icon:'star',screws:false},aw.map(award)):null,rec&&bookPlate(rec),btns)),
   team&&h('div.rs-ps.n'+seats.length,seats.map((q,i)=>plate(q,tab,i))),
   cards.length&&h('div.rs-cards',h('div.sp-chip.rs-tell',label),h('div.rs-hand',{onpointerleave:()=>say()},cards))].filter(Boolean));
  say();void el.offsetWidth;el.classList.add('in');ui('tick');
@@ -280,7 +295,7 @@ function paper(dt){const g=conf.g;if(!g)return;if(rain&&rain.t>0){rain.t-=dt;rai
 /** Tells the camera which part of the middle is free: under the ribbon and its lines, above the cards, the plates or (upright window) the tables. The camera keeps the winner whole in it (game/camera.js, stand). */
 let look=0;
 function lens(dt=0){if((look-=dt)>0)return;look=.12;const H=innerHeight||1,box=q=>{const e=el.querySelector(q);return e&&e.offsetHeight?e.getBoundingClientRect():null},rib=box('.rs-top'),low=[box('.rs-cards'),box('.rs-ps')],up=innerWidth<innerHeight&&!next;
- let b=.955;for(const x of low)if(x)b=Math.min(b,x.top/H+.012);if(up)b=Math.min(b,.49);const t=clamp((rib?rib.bottom/H:.2)+.03,.05,b-.3);stand.top=t;stand.bottom=b}
+ let b=.955;for(const x of low)if(x)b=Math.min(b,x.top/H+.012);if(up)b=Math.min(b,.45);const t=clamp((rib?rib.bottom/H:.2)+.03,.05,b-.3);stand.top=t;stand.bottom=b}
 export function update(dt){if(!open){if(riding)ride();standings(dt);return}if(votes){poll(dt);if(!open)return}age+=dt;if(next&&age>=next.at)reveal();paper(dt);lens(dt);
  for(const c of counts){const v=Math.min(c.to,Math.floor(clamp((age-c.at)/.55,0,1)*(c.to-(c.from||0))+(c.from||0)+.001));if(v!==c.shown){c.shown=v;c.e.textContent=c.f?c.f(v):v;if(c.tick)ui('tick');if(v===c.to)replay(c.e,'rs-pop')}}}
 // The night is lost: five seconds over the map (zombies/downs.js, Z.lost.t). A fresh press ends that ride.

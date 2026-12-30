@@ -172,7 +172,7 @@ function*bake(j){const K=tools(),o=j.o,t0=performance.now(),r=G.renderer;let use
   for(let z=0;z<n;z++){K.noise.uniforms.uZ.value=(z+.5)/n;note(paint(K.noise,v,z));if((z&3)===3||slow)yield}K.vol=v;K.slow=slow}
  const W=K.weather.uniforms,M=K.march.uniforms;W.uVol.value=M.uVol.value=K.vol.texture;M.uMap.value=K.map.texture;
  const setup=()=>{W.uSeed.value=o.seed;W.uAmount.value=o.amount;W.uSun.value.copy(o.sun);M.uSun.value.copy(o.sun);M.uHigh.value=o.high};setup();note(paint(K.weather,K.map));yield;
- let w=o.width||(G.settings?.quality==='low'?2048:4096);const mk=()=>new THREE.WebGLRenderTarget(w,w/4,{depthBuffer:false,wrapS:THREE.RepeatWrapping,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});let rt=mk();
+ let w=o.width||(G.phone?(G.engine?.base==='low'?2048:3072):G.settings?.quality==='low'?2048:4096);const mk=()=>new THREE.WebGLRenderTarget(w,w/4,{depthBuffer:false,wrapS:THREE.RepeatWrapping,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});let rt=mk();
  if(!o.width){paint(K.march,rt,0,0,rt.height*.3|0,8,8);const ms=paint(K.march,rt,0,w*.3|0,rt.height*.3|0,64,32),all=ms/2048*w*w/4;let k=w;while(k>1024&&all*(k/w)**2>(navigator.webdriver?600:2600))k/=2;if(k!==w){rt.dispose();w=k;rt=mk()}yield}
  let sz=K.slow?48:160;const H=rt.height,band=K.slow?32:64;for(let y=0;y<H;y+=band)for(let x=0;x<w;){const n=Math.min(sz,w-x),goal=(yield)||9,ms=paint(K.march,rt,0,x,y,n,Math.min(band,H-y));note(ms);x+=n;sz=clamp(Math.round(n*clamp(goal/Math.max(ms,.3),.4,2.2)/16)*16,K.slow?64:16,w)}
  cache.set(j.key,{rt});while(cache.size>KEEP){const k=[...cache.keys()].find(k=>k!=='menu'&&k!==j.key);if(!k)break;cache.get(k).rt.dispose();cache.delete(k)}

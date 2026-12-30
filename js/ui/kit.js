@@ -104,7 +104,8 @@ export function slider(o){const {min=0,max=1}=o,st=o.step||(max-min)/20,fmt=o.fo
  const put=v=>{v=clamp(Math.round((v-min)/st)*st+min,min,max);r.value=+v.toFixed(5);r.style.setProperty('--p',(v-min)/(max-min));val.textContent=fmt(r.value)};
  const user=v=>{const p=r.value;put(v);if(r.value===p)return;const t=performance.now();if(t-last>45){sfx('tick');last=t}o.onChange?.(r.value)};
  const at=e=>{const b=track.getBoundingClientRect(),k=knob.offsetWidth/2;user(min+(max-min)*clamp((e.clientX-b.left-k)/(b.width-2*k),0,1))};
- track.addEventListener('pointerdown',e=>{e.preventDefault();track.setPointerCapture(e.pointerId);r.classList.add('drag');r.focus({preventScroll:true});at(e)});track.addEventListener('pointermove',e=>{if(r.classList.contains('drag'))at(e)});for(const n of['pointerup','pointercancel','lostpointercapture'])track.addEventListener(n,()=>r.classList.remove('drag'));
+ let down=null;const grab=e=>{track.setPointerCapture(e.pointerId);r.classList.add('drag');r.focus({preventScroll:true});at(e)},end=()=>{down=null;r.classList.remove('drag')};   // a finger that only scrolls the list past here changes nothing: it counts once it goes sideways, or as a tap
+ track.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){down=e.clientX;return}e.preventDefault();grab(e)});track.addEventListener('pointermove',e=>{if(r.classList.contains('drag'))at(e);else if(down!==null&&Math.abs(e.clientX-down)>5)grab(e)});track.addEventListener('pointerup',e=>{if(down!==null&&!r.classList.contains('drag'))grab(e);end()});for(const n of['pointercancel','lostpointercapture'])track.addEventListener(n,end);
  let run=0;const adjust=(d,rep)=>{run=rep?run+1:0;const p=r.value;user(p+d*st*(o.big||1)*(run<6?1:run<14?3:6));if(r.value===p&&!rep)bump(r)};            // single presses are exact, a held one gets going: 60 steps in 2.2 s
  r.set=v=>(put(v),r);put(o.value??min);return focusable(r,{adjust,sfx:'none'})}
 /** toggle({label,value,onChange(bool)}). r.value, r.set(v) (silent). */
@@ -183,10 +184,25 @@ function onKey(e){const s=top();if(!s||e.ctrlKey||e.metaKey||e.altKey)return;if(
 function boot(){if(ready)return;ready=1;addEventListener('keydown',onKey,true);addEventListener('keyup',e=>{if(top()&&e.code==='Space'&&!/^(INPUT|TEXTAREA)$/.test(e.target.tagName))e.preventDefault()},true);
  addEventListener('pointermove',e=>{if(e.seat)setDevice('pad');else if(e.movementX||e.movementY)setDevice('kb','mouse')},true);
  addEventListener('pointerdown',e=>{if(e.seat)setDevice('pad');else setDevice('kb','mouse')},true)}   // e.seat: the ring of a gamepad (cursor.js), not a mouse
+// ---------------------------------------------------------------- fingers
+/** A device you only touch: no mouse, so nothing can hover. */
+export const TOUCH=!!self.matchMedia?.('(hover:none) and (pointer:coarse)').matches||/[?&]phone=1/.test(self.location?.search||'');
+// A tap leaves :hover behind on whatever it hit, and the button looks lit until the next tap. Without a mouse every hover look becomes the look of being pressed.
+const clean=new WeakSet(),unhover=L=>{for(const r of L){if(r.selectorText?.includes(':hover'))r.selectorText=r.selectorText.replaceAll(':hover',':active');if(r.cssRules?.length)unhover(r.cssRules)}};
+function sheets(){if(TOUCH)for(const s of document.styleSheets)if(!clean.has(s))try{if(s.cssRules.length){unhover(s.cssRules);clean.add(s)}}catch{}}
+if(TOUCH){document.head.append(h('style',`.sp-row .sp-step-btn,.sp-btn--icon .sp-cap{min-width:44px;min-height:44px}.sp-btn .sp-cap{min-height:44px}.sp-btn--lg .sp-cap{min-height:4.9rem}.sp-step-btn{position:relative}.sp-step-btn::before{content:"";position:absolute;inset:-6px -4px}
+.sp-row{min-height:50px;touch-action:manipulation}.sp-scroll .sp-row{touch-action:pan-y}.sp-tab{min-height:44px;touch-action:manipulation}.sp-track{touch-action:pan-y}.sp-track::before{content:"";position:absolute;inset:-12px -8px}.sp-knob{scale:1.24}.sp-slider.drag .sp-knob{scale:1.42}
+.sp-scroll{-webkit-overflow-scrolling:touch}.sp-row.is-press{background:#ffe3a6}.sp-tab.is-press{filter:brightness(.95)}[data-nav=mouse] .sp-btn .sp-keys{display:none}`));
+ document.addEventListener('touchstart',()=>{},{passive:true});                                            // Safari shows :active only on a page that listens to touches
+ addEventListener('load',sheets);new MutationObserver(sheets).observe(document.head,{childList:true});sheets()}
+let under=null,finger=false,lit=null;const unlit=(now)=>{const e=lit;lit=null;if(e)now?e.classList.remove('is-press'):setTimeout(()=>e!==lit&&e.classList.remove('is-press'),90)};
+addEventListener('pointerdown',e=>{finger=e.pointerType==='touch';under=e.target.closest?.('[data-f]')||null;if(!finger)return;unlit(true);const p=e.target.closest?.('.sp-step-btn')||under;if(p&&!e.target.closest?.('.sp-track')&&p.getAttribute('aria-disabled')!=='true')(lit=p).classList.add('is-press')},true);   // even the shortest tap is seen going down
+addEventListener('pointerup',()=>unlit(),true);addEventListener('pointercancel',()=>{under=null;unlit(true)},true);
 // hover and click sounds for everything focusable; disabled things shake their head
 let hot=null;
 addEventListener('pointerover',e=>{const f=e.target.closest?.('[data-f]');if(f===hot)return;hot=f;if(!f||e.pointerType==='touch'||f.getAttribute('aria-disabled')==='true')return;sfx('hover');if(!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName))f.focus({preventScroll:true})});
-addEventListener('click',e=>{const f=e.target.closest?.('[data-f]');if(!f)return;const s=top();if(f.getAttribute('aria-disabled')==='true'||s?.el.contains(f)&&stranger(s,e,f)){e.stopPropagation();e.preventDefault();replay(f,'sp-no');sfx('error');return}const n=f.dataset.sfx||'click';if(n!=='none')sfx(n)},true);
+addEventListener('click',e=>{const f=e.target.closest?.('[data-f]');if(!f)return;if(e.isTrusted&&finger&&e.detail&&under!==f){e.stopPropagation();e.preventDefault();return}const s=top();   // the finger went down on something that is gone now: what lay behind it was not meant
+ if(e.isTrusted&&finger&&G.settings?.rumble)navigator.vibrate?.(6);if(f.getAttribute('aria-disabled')==='true'||s?.el.contains(f)&&stranger(s,e,f)){e.stopPropagation();e.preventDefault();replay(f,'sp-no');sfx('error');return}const n=f.dataset.sfx||'click';if(n!=='none')sfx(n)},true);
 addEventListener('focusin',e=>{const s=top();if(!s||!s.el.contains(e.target))return;if(e.target.dataset?.f!==undefined){if(s.last&&s.last!==e.target&&root.dataset.nav==='keys')sfx('hover');s.last=e.target}});
 
 /** Gallery for view.html?kind=ui&file=kit&state=controls|cards|icons */

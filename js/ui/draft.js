@@ -79,7 +79,16 @@ const CSS=`
 .dr-time{display:none;min-width:1.5em;height:1.5em;padding:0 .3em;border-radius:.75em;box-sizing:border-box;text-align:center;font:1.1em/1.46em 'Lilita One',Fredoka;color:#2e333d;background:linear-gradient(#ffd778,#ffb52e)}.dr-time.on{display:block}
 .dr-bit{position:absolute;left:0;top:0;opacity:0;pointer-events:none}.dr-ring{position:absolute;left:0;top:0;width:20em;height:20em;margin:-10em;border-radius:50%;border:1.6em solid #fff3d0;box-sizing:border-box;opacity:0;pointer-events:none}
 .dr-cur{position:absolute;left:0;top:0;width:28px;height:28px;display:none;pointer-events:none;filter:drop-shadow(0 2px 1px #0008)}.dr.locked .dr-cur{display:block}
-.dr .toypic{image-rendering:auto}`;
+.dr .toypic{image-rendering:auto}
+/* fingers: the cards lie in a dark tray that also fills the strips under a notch and the home bar. A slim line above them says who got you and what a tap does. First tap lifts, second tap takes */
+.dc-take{display:none}.dr.finger .dr-dim{background:radial-gradient(circle,#bfe3fb1f 1.3px,#0000 1.8px) 50% 0/15px 15px,linear-gradient(#1d4876f5,#10294af8);box-shadow:inset 0 0 2.4em #07182e99}
+.dr.finger .dr-head{padding:0 .5em;gap:.55em;background:none;box-shadow:none;border-radius:0;height:var(--bar);top:var(--top)}.dr.finger .dr-oops{font-size:1.16em}.dr.finger .dr-gun{width:2em;height:2em;margin:0 -.1em 0 0}.dr.finger .dr-sub{font-size:1.08em;color:#d5e6f3}.dr.finger.some .dr-sub{color:#ffd778}
+.dr.finger .dr-key{display:none}.dr.finger .sc-desc i{font-size:max(.88em,14px)}
+.dr.finger .dc.sel .sc-tag{visibility:hidden}.dr.finger .dc.sel .dc-take{position:absolute;z-index:3;left:50%;top:calc(var(--b)*1.3 + var(--wh));display:flex;align-items:center;justify-content:center;gap:.4em;box-sizing:border-box;min-width:min(8.4em,80%);height:39px;padding:0 1em .1em;border-radius:.8em;white-space:nowrap;font:400 max(17px,calc(var(--T)*1.25))/1 'Lilita One',Fredoka,sans-serif;color:#2e333d;
+ background:linear-gradient(#ffd778,#ffb52e 55%);box-shadow:inset 0 .12em 0 #fff9,0 .22em 0 #a96b0e,0 .5em .7em #0007;transform:translate(-50%,-80%) translateZ(4.4em);animation:drtake .24s cubic-bezier(.3,1.9,.5,1)}
+.dc-take svg{width:1.05em;height:1.05em;flex:none}.dr.finger .dc.press .dc-take{transform:translate(-50%,-74%) translateZ(4.4em) scale(1.02,.93);box-shadow:inset 0 .1em 0 #fff7,0 .06em 0 #a96b0e,0 .2em .3em #0007}
+.dr.finger.some .dc:not(.sel)>.sc,.dr.finger.some .dc:not(.sel)>.sc-pic{filter:brightness(.72) saturate(.92)}
+@keyframes drtake{from{transform:translate(-50%,-60%) translateZ(4.4em) scale(.4);opacity:0}}`;
 // ---------------------------------------------------------------- one dealer per person
 let root,fake=false;
 const STAR='polygon(50% 0,64% 32%,98% 36%,72% 59%,80% 94%,50% 76%,20% 94%,28% 59%,2% 36%,36% 32%)',SHAPES=[STAR,STAR,'inset(0 round 35%)','inset(22% 0 round 30%)','circle(50%)'];
@@ -99,7 +108,7 @@ const LEAD=/^([+\-]?\d+(?:\.\d+)?(?:%|x)?)\s+(?=[a-z])/,split=(i,line)=>{const m
 const wordOf=t=>Math.max(...t.split(/\s/).map(q=>em(q,'d')*1.1)),rowsIn=(i,w)=>rowsOf(i.rest,w,'d')+(i.big?1.6:0)+(i.swap?rowsOf(i.swap,w,'d'):0);
 function speak(i){const L=words(i.rest);if(i.big){const b=document.createElement('b');b.className='big '+(i.big[0]==='-'?'bad':'good');b.textContent=i.big.replace('-','\u2212');L.unshift(b)}if(i.swap)L.push(Object.assign(document.createElement('i'),{textContent:i.swap}));return L}
 /** Sizes for one card shape: names and words as big as the longest in the hand allows, the picture gets the rest. All cards of a hand look alike. */
-function fit(w,h,infos,min,H){const b=Math.max(5,Math.min(w,h*.6)*.036),pad=w*.04,iw=w-2*b-2*pad,two=Math.max(...infos.map(i=>twoLines(i.name))),long=Math.max(...infos.map(i=>em(i.name,'n'))),word=Math.max(...infos.map(i=>wordOf(i.rest))),T=clamp(Math.min(h*.026,w*.075),13,34);
+function fit(w,h,infos,min,H,hand){const b=Math.max(5,Math.min(w,h*.6)*.036),pad=w*.04,iw=w-2*b-2*pad,two=Math.max(...infos.map(i=>twoLines(i.name))),long=Math.max(...infos.map(i=>em(i.name,'n'))),word=Math.max(...infos.map(i=>wordOf(i.rest))),T=clamp(Math.min(h*.026,w*.075),hand?14:13,34);
  let N=Math.min(H*.1,h*.17,iw/two),L=iw/long>=N*.86?1:2;if(L===1)N=Math.min(N,iw/long);let D=Math.min(Math.max(min,clamp(22,H*.045,H*.057)),iw/word,iw*.185),n=0,wh=0;const goal=Math.min(iw*.94,h*.5),fair=Math.max(min,H*.032);
  for(let i=0;i<30;i++){n=Math.max(...infos.map(q=>rowsIn(q,iw/D)));wh=h-b*2.75-T*1.5-N*.96*L-n*D*1.14-D*.7;if(wh>=goal||D<=min||D<=fair&&wh>=h*.38)break;D=Math.max(min,D*.95);if(D<H*.036)N*=.98}
  wh=Math.min(wh,iw*1.75);// one short line may use the room the others need for three
@@ -109,6 +118,11 @@ function fit(w,h,infos,min,H){const b=Math.max(5,Math.min(w,h*.6)*.036),pad=w*.0
 function pose(w,f,top,box,gun){let [x0,y0,x1,y1]=box,W=x1-x0,H=y1-y0,x=(x0+x1)/2-.5,y=(y0+y1)/2-.5;const o=f.b*.5,bw=w-2*f.b+2*o,at=Math.max(top,f.b*.95),bh=f.b+f.wh-f.T*1.05-at,rot=gun&&W/H>1.5&&bh>bw*.75?-.33:0,c=Math.cos(rot),n=Math.sin(rot);   // a long gun in a tall window stands up steeper
  if(rot)[W,H,x,y]=[W*c-H*n*.8,H*c-W*n*.9,x*c-y*n,x*n+y*c];const ps=Math.min(bw/W,bh/H,Math.min(bw,bh)*1.55);return{ps,rot,px:w/2-ps*(x+.5),py:at+bh/2-ps*(y+.5)}}
 const onPad=s=>(s.device?.kind==='any'?G.input?.device||document.documentElement.dataset.device:s.device?.kind)==='pad';
+/** Does this person choose with a finger? */
+const byHand=s=>s.device?.kind!=='pad'&&(!many()||s.device?.kind==='any'||s.device?.kind==='kb')&&(G.input?G.input.device==='touch':!!self.__touch);
+/** The parts of the screen that belong to the phone: notch, round corners, home bar (px). */
+let edge0=null;const insets=()=>{if(!edge0){edge0=el('');edge0.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:'+['top','right','bottom','left'].map(n=>`max(env(safe-area-inset-${n},0px),var(--sa${n[0]},0px))`).join(' ');document.body.append(edge0)}const s=getComputedStyle(edge0),f=k=>parseFloat(s[k])||0;return{t:f('paddingTop'),r:f('paddingRight'),b:f('paddingBottom'),l:f('paddingLeft')}};
+const TICK='<svg viewBox="0 0 24 24"><path d="M4 13l5.500 5.500L20 7" fill="none" stroke="#2e333d" stroke-width="4.400" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /** Whose keyboard and mouse is it? Alone at the screen: yours. */
 const desk=s=>!many()||s.device?.kind==='kb'||s.device?.kind==='any';
 class Deal{
@@ -119,18 +133,18 @@ class Deal{
   dr.append(el('dr-dim'),this.head,this.row,this.say,this.ring,...this.bits,this.cur)}
  get live(){return this.open&&!this.picked&&!G.paused}
  /** A press that was still a shot (or a jump) takes nothing: the cards have to lie, and whoever keeps on clicking has to pause for a moment first. The numbers are meant, they only wait for their card. */
- get ready(){return this.live&&this.age>this.calm&&(this.age>1.6||this.age-this.quiet>.3)}
- refuse(){this.quiet=this.age;const c=this.cards[this.sel];if(c?.landed){c.rz.kick(20);this.tick('hover',{rarity:c.info.rarity})}}
+ get ready(){return this.live&&this.age>this.calm&&(this.age>(this.touch?2.6:1.6)||this.age-this.quiet>.3)}
+ refuse(i=this.sel){this.quiet=this.age;const c=this.cards[i];if(c?.landed){c.rz.kick(20);this.tick('hover',{rarity:c.info.rarity})}}
  tick(name,e){bus.emit('ui',{name,seat:this.seat,card:true,...e})}
  /** Tells the rest of the game whether this person is choosing: their buttons belong to the cards now. */
  hold(on){const s=this.seat;if(on||this.held)s.busy=!!on;this.held=on;s.el?.classList.toggle('drafting',on);const one=on&&!many();root.classList.toggle('drafting',one);G.draft=one?{hand:this.cards.map(c=>c.id)}:null}
  show(hand,time=12,o={}){this.hide();const ids=(hand||[]).map(h=>typeof h==='string'?h:h?.id).filter(Boolean),s=this.seat,dr=this.dr;if(!ids.length)return;const host=s.el||root;if(dr.parentNode!==host)host.append(dr);
-  Object.assign(this,{open:true,age:0,sel:-1,picked:null,slammed:false,left:time,stick:0,quiet:0,o,why:this.by,said:'',onPad:null});this.by=null;this.mouse.on=false;this.pads={any:1};dr.className='dr on'+(G.settings?.quality==='low'?' low':'');const team=s.actor?.team??s.team;this.me=hex(hx(team),255,.22);
+  Object.assign(this,{open:true,age:0,sel:-1,picked:null,slammed:false,left:time,stick:0,quiet:0,tip:null,o,why:this.by,said:'',onPad:null});this.by=null;this.mouse.on=false;this.pads={any:1};dr.className='dr on'+(G.settings?.quality==='low'?' low':'');const team=s.actor?.team??s.team;this.me=hex(hx(team),255,.22);
   const who=s.actor||G.me,own=who?.cards||[],gun=who?.gun,v=s.el&&!fake||many()?s.view:{w:1,h:1},px=Math.round(clamp(Math.sqrt(innerWidth*v.w*innerHeight*v.h/ids.length)*(devicePixelRatio||1)*.92,192,768)),low=G.settings?.quality==='low'||seats.length>2;
   this.cards=ids.map((id,i)=>{const face=cardEl(id,{px,count:own.filter(x=>x===id).length}),d=el('dc'),shine=el('dc-shine'),rim=el('dc-shine rim'),flash=el('dc-flash'),info=cardInfo(id);if(!info.weapon)info.desc=stats?.cardText?.(who,id)||info.desc;else if(gun&&gun!=='PewPistol'&&gun!==info.weapon&&WEAPONS[gun])info.swap='Swaps your '+WEAPONS[gun].name;split(info,flow(info));face.querySelector('.sc-desc').replaceChildren(...speak(info));for(const v of['--c','--l','--d','--dd'])d.style.setProperty(v,face.style.getPropertyValue(v));
    const edge=[.4,.8,1.2,1.6].map((z,j)=>{const e=el('dc-e'+(j<1?' l':''));e.style.transform=`translate3d(0,${z*.2}em,${-z}em)`;return e});
    d.append(el('dc-glow'),el('dc-back'),...edge.reverse(),face,face.querySelector('.sc-pic'));face.prepend(el('dc-clip',rim));face.insertBefore(el('dc-clip',shine),face.querySelector('.sc-plate'));const top=info.rarity==='epic'||info.tier>=2?2:info.rarity==='rare'||info.tier===1?1:0;
-   if(top>1&&!low)for(let j=0;j<7;j++){const m=el('dc-mote');m.style.cssText=`--x:${6+j*13+rand(-3,3)}%;--z:${rand(.8,1.5).toFixed(2)}em;--t:${rand(2.6,4.4).toFixed(2)}s;--w8:${(-j*.7).toFixed(2)}s`;face.querySelector('.sc-win').append(m)}face.append(el('dr-key',String(i+1)),el('dr-key dr-a'),flash);this.row.append(d);
+   if(top>1&&!low)for(let j=0;j<7;j++){const m=el('dc-mote');m.style.cssText=`--x:${6+j*13+rand(-3,3)}%;--z:${rand(.8,1.5).toFixed(2)}em;--t:${rand(2.6,4.4).toFixed(2)}s;--w8:${(-j*.7).toFixed(2)}s`;face.querySelector('.sc-win').append(m)}const go=el('dc-take');go.innerHTML=TICK;go.append('Take it');face.append(el('dr-key',String(i+1)),el('dr-key dr-a'),flash);d.append(go);this.row.append(d);
    return{id,i,d,face,shine,rim,flash,info,top,key:(info.weapon?'w:':'c:')+(info.weapon||id),dealt:false,landed:false,wait:0,x:sp(210,21),y:sp(210,20),z:sp(230,20),s:sp(330,20,1),rx:sp(170,15),ry:sp(150,17),rz:sp(190,15),ph:i*1.7}});
   // they land in order of worth, the best one last. An epic one or a strong gun takes its time: it hangs there with its back to you and its light comes first
   const rank=[...this.cards].sort((a,b)=>a.top-b.top||a.i-b.i),beat=Math.min(.065,.2/rank.length),best=rank.at(-1);rank.forEach((c,r)=>{c.wait=.03+r*beat;c.land=c.wait+.2});if(best.top>1&&rank.length>1){best.star=true;best.land+=.22;best.d.classList.add('star')}this.calm=Math.max(.7,best.land+.1);
@@ -138,20 +152,21 @@ class Deal{
   this.mouse.x=W/2;this.mouse.y=H*.94;void dr.offsetWidth;dr.classList.add('open');this.place()}
  hide(){if(!this.cards.length&&!this.open)return;this.open=false;this.hold(false);for(const c of this.cards)c.d.remove();this.cards=[];this.dr.className='dr';this.time.classList.remove('on')}
  /** The hand fills the view from edge to edge with one even gap. One row; only where a card would become a thin strip (5 cards in a narrow view, an upright phone) there are more. */
- layout(){const v=this.seat.el&&!fake||many()?this.seat.view:{x:0,y:0,w:1,h:1},W=this.W=innerWidth*v.w,H=this.H=innerHeight*v.h,multi=many(),n=this.cards.length,dr=this.dr;if(!n)return;this.ox=innerWidth*v.x;this.oy=innerHeight*v.y;
-  dr.classList.toggle('multi',multi);dr.classList.toggle('keys',desk(this.seat));const g=Math.max(4,Math.min(W,H)*.011),small=this.brief=H<400,hf=small?13:clamp(Math.min(H*.034,W*.042),15,64);dr.style.fontSize=hf+'px';this.title(hf);
-  let rows=1,best=9,strip=0;for(let r=1;r<=n;r++){const q=Math.abs(Math.log((H/r)/(W/Math.ceil(n/r))/1.6))+(r-1)*.5;if(q<best){best=q;rows=r}}
-  const infos=this.cards.map(c=>c.info),per=Math.ceil(n/rows),min=Math.max(13,H*.024);let h=(H-g*(rows+1))/rows;if(!fit((W-g*(per+1))/per,h,infos,min,H).ok){strip=Math.max(40,H*.13);h=(H-strip-g*(rows+1))/rows}
-  this.rows=rows;this.per=per;this.k=clamp(Math.max(W/n,h*.6)/300,.3,2.4);dr.classList.toggle('strip',!!strip);Object.assign(this.say.style,{bottom:g+'px',height:strip-g+'px',fontSize:min*1.15+'px',alignItems:'center'});
-  for(let r=0;r<rows;r++){const row=this.cards.slice(r*per,r*per+per),m=row.length,w=(W-g*(m+1))/m,f=fit(w,h,strip?infos.map(i=>({...i,line:'',big:'',rest:'',swap:''})):infos,min,H),tab=r||small?0:Math.max(0,hf*2.05-g),e=Math.min(w,h*.7)/24;
-   row.forEach((c,i)=>{const s=c.d.style,x=g+w/2+i*(w+g),p=pose(w,f,Math.abs(x-W/2)<w/2+hf*6?tab:0,pictureBox(c.key),c.info.weapon);c.w=w;c.h=h;s.width=w+'px';s.height=h+'px';s.fontSize=e+'px';for(const[k,v]of[['R',e*1.5],['b',f.b],['wh',f.wh],['pad',f.pad],['N',f.N],['D',(!strip&&c.info.D)||f.D],['B',(!strip&&c.info.B)||f.D],['T',f.T],['ps',p.ps],['px',p.px],['py',p.py],['ray',Math.hypot(w,f.wh)*1.02]])s.setProperty('--'+k,v.toFixed(1)+'px');s.setProperty('--L',f.L);s.setProperty('--rot',p.rot+'rad');
-    c.d.classList.toggle('slim',w/f.T<14);c.d.classList.toggle('one',f.L===1);c.d.querySelector('.sc-tag').textContent=w/f.T<15?c.info.weapon?'Gun':c.info.label.split(' ')[0]:c.info.label;c.hx=x;c.hy=g+h/2+r*(h+g);c.x.target=c.hx;c.y.target=c.hy})}}
+ layout(){const v=this.seat.el&&!fake||many()?this.seat.view:{x:0,y:0,w:1,h:1},W=this.W=innerWidth*v.w,H=this.H=innerHeight*v.h,multi=many(),n=this.cards.length,dr=this.dr;if(!n)return;this.ox=innerWidth*v.x;this.oy=innerHeight*v.y;const T=this.touch=byHand(this.seat),I=insets(),l=v.x<.01?I.l:0,rr=v.x+v.w>.99?I.r:0,top=v.y<.01?I.t:0,low=v.y+v.h>.99?I.b:0;dr.classList.toggle('finger',T);
+  dr.classList.toggle('multi',multi);dr.classList.toggle('keys',desk(this.seat)&&!T);const g=Math.max(4,Math.min(W,H)*.011),small=this.brief=H<400,hf=T?clamp(Math.min(H*.034,W*.042),15,30):small?13:clamp(Math.min(H*.034,W*.042),15,64),bar=T?Math.round(hf*1.75):0,aw=W-l-rr,y0=top+bar,ah=H-y0-low;dr.style.fontSize=hf+'px';dr.style.setProperty('--bar',bar+'px');dr.style.setProperty('--top',top+(bar?g*.4:0)+'px');this.title(hf,aw);
+  let rows=1,best=9,strip=0;for(let r=1;r<=n;r++){const q=Math.abs(Math.log((ah/r)/(aw/Math.ceil(n/r))/1.6))+(r-1)*.5;if(q<best){best=q;rows=r}}
+  const infos=this.cards.map(c=>c.info),per=Math.ceil(n/rows),min=Math.max(T?aw/per>190?16:14:13,H*.024);let h=(ah-g*(rows+1))/rows;if(!fit((aw-g*(per+1))/per,h,infos,min,H,T).ok){strip=Math.max(40,H*.13);h=(ah-strip-g*(rows+1))/rows}
+  this.rows=rows;this.per=per;this.k=clamp(Math.max(W/n,h*.6)/300,.3,2.4);dr.classList.toggle('strip',!!strip);Object.assign(this.say.style,{bottom:g+low+'px',height:strip-g+'px',fontSize:min*1.15+'px',alignItems:'center'});
+  for(let r=0;r<rows;r++){const row=this.cards.slice(r*per,r*per+per),m=row.length,w=(aw-g*(m+1))/m,f=fit(w,h,strip?infos.map(i=>({...i,line:'',big:'',rest:'',swap:''})):infos,min,H,T),tab=r||small||T?0:Math.max(0,hf*2.05-g),e=Math.min(w,h*.7)/24;
+   row.forEach((c,i)=>{const s=c.d.style,x=l+g+w/2+i*(w+g),p=pose(w,f,Math.abs(x-W/2)<w/2+hf*6?tab:0,pictureBox(c.key),c.info.weapon);c.w=w;c.h=h;s.width=w+'px';s.height=h+'px';s.fontSize=e+'px';for(const[k,v]of[['R',e*1.5],['b',f.b],['wh',f.wh],['pad',f.pad],['N',f.N],['D',(!strip&&c.info.D)||f.D],['B',(!strip&&c.info.B)||f.D],['T',f.T],['ps',p.ps],['px',p.px],['py',p.py],['ray',Math.hypot(w,f.wh)*1.02]])s.setProperty('--'+k,v.toFixed(1)+'px');s.setProperty('--L',f.L);s.setProperty('--rot',p.rot+'rad');
+    c.d.classList.toggle('slim',w/f.T<14);c.d.classList.toggle('one',f.L===1);c.d.querySelector('.sc-tag').textContent=w/f.T<15?c.info.weapon?'Gun':c.info.label.split(' ')[0]:c.info.label;c.hx=x;c.hy=y0+g+h/2+r*(h+g);c.x.target=c.hx;c.y.target=c.hy})}}
  /** Who got you stands on top of the cards, in their colour, with their gun beside it. As much of it as fits. */
- title(hf){const y=this.why,o=this.o,W=this.W*.94/hf,t=o.title||(!y?'OOPS!':y.self?'You got yourself':y.name+' got you'),w=em(t,'n')*1.4+1.7,sub=!this.brief&&w+4.6<W,gun=!!y?.gun&&!o.title&&w+(sub?4.6:0)+2.6<W,text=w<W||!y||y.self?t:y.name;
-  this.sub.style.display=sub?'':'none';this.pic.classList.toggle('on',gun);if(this.said===text)return;this.said=text;this.pic.replaceChildren();if(gun)try{const c=weaponImage(y.gun,128);c.style.cssText='width:100%;height:100%;display:block';this.pic.append(c)}catch{}
+ title(hf,aw){const y=this.why,o=this.o,T=this.touch,W=(T?aw-8:this.W*.94)/hf,big=T?1.16:1.4,t=o.title||(!y?'OOPS!':y.self?'You got yourself':y.name+' got you'),w=em(t,'n')*big+1.7,sub=T||!this.brief&&w+4.6<W,gun=!T&&!!y?.gun&&!o.title&&w+(sub?4.6:0)+2.6<W,text=T&&!o.title?'':w<W||!y||y.self?t:y.name;if(T)this.ask();else this.sub.textContent='Pick one';
+  this.sub.style.display=sub?'':'none';this.pic.classList.toggle('on',gun);this.oops.style.display=text?'':'none';if(this.said===text)return;this.said=text;this.pic.replaceChildren();if(gun)try{const c=weaponImage(y.gun,128);c.style.cssText='width:100%;height:100%;display:block';this.pic.append(c)}catch{}
   this.dr.style.setProperty('--me',o.title?o.color||'#ffc95a':y&&!y.self?hex(hx(y.team),255,.34):this.me);
   this.oops.replaceChildren(...[...text].map((c,i)=>{const s=document.createElement('span');s.textContent=c;s.style.cssText=`--a:${text==='OOPS!'?[-9,6,-5,8,12][i]:0}deg;animation-delay:${(i*.17/text.length).toFixed(3)}s`;return s}))}
- choose(i,quiet){if(i===this.sel||!this.open||this.picked)return;this.sel=i;this.dr.classList.toggle('some',i>=0);this.cards.forEach((c,j)=>{c.d.classList.toggle('sel',j===i);c.d.style.zIndex=j===i?5:''});if(i<0)return;const c=this.cards[i];this.say.firstChild.replaceChildren(...words(c.info.line.replace(/\n/g,', ')));c.s.kick(quiet?.2:.45);if(!quiet){c.rz.kick((i%2?1:-1)*14);this.tick('hover',{rarity:c.info.rarity})}}
+ ask(){const t=this.sel<0?'Tap a card':'Tap again to take it';if(this.sub.textContent!==t)this.sub.textContent=t}
+ choose(i,quiet){if(i===this.sel||!this.open||this.picked)return;this.sel=i;if(this.touch)this.ask();this.dr.classList.toggle('some',i>=0);this.cards.forEach((c,j)=>{c.d.classList.toggle('sel',j===i);c.d.style.zIndex=j===i?5:''});if(i<0)return;const c=this.cards[i];this.say.firstChild.replaceChildren(...words(c.info.line.replace(/\n/g,', ')));c.s.kick(quiet?.2:.45);if(!quiet){c.rz.kick((i%2?1:-1)*14);this.tick('hover',{rarity:c.info.rarity})}}
  at(x,y){return this.cards.findIndex(c=>Math.abs(x-c.hx)<c.w*.51&&Math.abs(y-c.hy)<c.h*.51)}
  point(e,press){const m=this.mouse,lock=!!document.pointerLockElement&&!e.seat;
   if(lock){if(!press){if(!e.movementX&&!e.movementY)return false;m.x=clamp(m.x+e.movementX,0,this.W-8);m.y=clamp(m.y+e.movementY,0,this.H-8);m.on=true}else if(!m.on)return false}
@@ -159,6 +174,11 @@ class Deal{
   return true}
  move(e){if(!this.live||!this.point(e))return;const i=this.at(this.mouse.x,this.mouse.y);if(this.age>.2&&(i>=0||!many()))this.choose(i)}
  down(e){if(!this.live||e.button>0)return;if(!this.ready)return this.refuse();if(!this.point(e,true))return;const i=this.at(this.mouse.x,this.mouse.y);if(i<0)return;this.choose(i);this.take(this.cards[i])}
+ /** A finger. Down on a card lifts it at once and it leans to the finger; sliding on goes to the next card; a second, new tap on the lifted card takes it when it lets go (slide off = changed your mind). A finger that was down before the cards lay still is a stranger here: only the one in `tip` counts. */
+ finger(e){const c=this.cards,t=this.tip,y=e.type;if(y==='pointerdown'){if(!this.live||t)return;if(!this.touch)this.layout();this.point(e,true);const i=this.at(this.mouse.x,this.mouse.y);if(!this.ready)return this.refuse(i);if(i<0)return;
+   this.tip={id:e.pointerId,i,had:this.sel===i};this.mouse.on=true;this.choose(i);c[i].d.classList.add('press');c[i].s.kick(-.5);return}
+  if(!t||t.id!==e.pointerId)return;if(y==='pointermove'){if(!this.live)return;this.point(e);this.mouse.on=true;const i=this.at(this.mouse.x,this.mouse.y);if(i===t.i)return;c[t.i]?.d.classList.remove('press');t.had=false;if(i>=0){t.i=i;this.choose(i);c[i].d.classList.add('press')}return}
+  this.tip=null;this.mouse.on=false;const o=c[t.i];o?.d.classList.remove('press');if(y==='pointerup'&&this.live&&o&&t.had&&this.sel===t.i&&this.at(e.clientX-this.ox,e.clientY-this.oy)===t.i)this.take(o)}
  act(what){const t=performance.now(),{last,cards,sel}=this,n=cards.length;if(last[1]===what&&t-last[0]<70)return;this.last=[t,what];if(!this.live)return;this.mouse.on=false;   // the same press may arrive as a key and as a pad button
   if(what==='left')this.choose(sel<0?(n-1)/2|0:(sel+n-1)%n);else if(what==='right')this.choose(sel<0?n/2|0:(sel+1)%n);else if(what==='up'||what==='down'){if(this.rows>1){const c=cards[Math.max(0,sel)],o=cards.filter(q=>what==='up'?q.hy<c.hy-9:q.hy>c.hy+9).sort((a,b)=>Math.abs(a.hy-c.hy)-Math.abs(b.hy-c.hy)||Math.abs(a.hx-c.hx)-Math.abs(b.hx-c.hx))[0];if(o)this.choose(o.i)}}
   else if(what==='take'){if(!this.ready)this.refuse();else if(sel<0)this.choose((n-1)/2|0);else this.take(cards[sel])}}
@@ -185,7 +205,7 @@ class Deal{
  update(dt){if(!this.cards.length)return;this.age+=dt;const {age,cards,mouse,dr,W,H}=this;if(this.live)this.pad();if(!this.cards.length)return;const s=this.seat;this.left=this.o.left?.()??s.draft?.left??(!many()?G.match?.draft?.left:null)??this.left-dt;
   if(this.sel>=0&&!this.picked&&this.left<=.12){const c=cards[this.sel];this.take(c,true);this.give(c.id)}      // the clock takes the card in your hand (a little early, or the match would choose)
   const pad=onPad(s);if(pad!==this.onPad){this.onPad=pad;dr.classList.toggle('pad',pad);const k=G.input?.kind,t=k==='sony'?'\u2715':k==='nintendo'?'B':'A';for(const c of cards){const e=c.d.querySelector('.dr-a');e.textContent=t;e.style.setProperty('--kc',k==='sony'?'#5b86d6':'#5fb548')}}
-  dr.classList.toggle('bare',(this.brief||dr.classList.contains('multi'))&&age>1.6&&this.left>5);
+  dr.classList.toggle('bare',!this.touch&&(this.brief||dr.classList.contains('multi'))&&age>1.6&&this.left>5);
   if(this.sel<0&&age>.45&&!this.picked&&!mouse.on&&(many()||document.documentElement.dataset.device==='pad'))this.choose((cards.length-1)/2|0,true);      // with a gamepad one card is always in your hand
   const lock=!!document.pointerLockElement&&mouse.on&&!this.picked;if(lock!==dr.classList.contains('locked'))dr.classList.toggle('locked',lock);
   if(!this.picked){const q=Math.ceil(this.left),on=this.left<5&&this.left>0;this.time.classList.toggle('on',on);if(on&&this.time._s!==q){this.time._s=q;this.time.textContent=q;this.tick('tick')}}
@@ -214,9 +234,12 @@ export async function init(r){root=r;const st=document.createElement('style');st
  bus.on('drafted',e=>{for(const d of deals.values()){if(!d.open||d.picked||(e.a&&e.a!==(d.seat.actor||G.me)))continue;const c=d.cards.find(c=>c.id===e.id);c?d.take(c,true):d.hide()}});
  bus.on('ko',e=>{const s=e.v&&seatOf(e.v);if(!s)return;const w=e.def?.id;dealOf(s).by=e.a?{self:e.a===e.v,name:e.a.name,team:e.a.team,gun:WEAPONS[w]&&!e.fall&&(!e.melee||e.def.cls==='melee')?w:null}:null});
  bus.on('spawn',e=>{const d=deals.get(seatOf(e.a));if(!d)return;d.by=null;if(d.open&&!d.picked)d.hide()});for(const n of['menu','matchend','finalko','play'])bus.on(n,off);bus.on('leave',e=>deals.get(e.seat)?.hide());bus.on('seats',lay);
- const on=(n,f)=>addEventListener(n,f,{capture:true});on('mousemove',e=>whose(e)?.move(e));on('pointermove',e=>{if(e.seat)deals.get(e.seat)?.move(e)});on('pointerdown',e=>whose(e)?.down(e));on('keydown',e=>whose(e)?.key(e));on('resize',lay);
+ const on=(n,f)=>addEventListener(n,f,{capture:true});let tapAt=-1e9;const hand=e=>e.pointerType==='touch'&&!e.seat;   // after a tap the browser plays a mouse as well: that one does not count
+ on('mousemove',e=>{if(performance.now()-tapAt>900)whose(e)?.move(e)});on('pointermove',e=>{if(e.seat)deals.get(e.seat)?.move(e);else if(hand(e))for(const d of deals.values())d.finger(e)});
+ on('pointerdown',e=>{if(hand(e)){tapAt=performance.now();whose(e)?.finger(e)}else whose(e)?.down(e)});for(const n of['pointerup','pointercancel'])on(n,e=>{if(hand(e)){tapAt=performance.now();for(const d of deals.values())d.finger(e)}});
+ on('keydown',e=>whose(e)?.key(e));on('resize',lay);on('orientationchange',()=>setTimeout(lay,350));   // iPhones tell the new notch side a little later
  Promise.all(["20px 'Lilita One'",'600 20px Fredoka','700 20px Fredoka'].map(f=>document.fonts.load(f))).then(()=>{wide.clear();lay()}).catch(()=>{});   // words are measured: the letters must be there first
- warmPictures((stats?.CARDS||[]).map(c=>c.id)).catch(()=>{})}
+ Promise.race([self.__calm||Promise.resolve(),new Promise(r=>bus.on('play',()=>setTimeout(r,1500)))]).then(()=>warmPictures((stats?.CARDS||[]).map(c=>c.id))).catch(()=>{})}      // the card pictures (1.6 MB) wait until the menu stands: nobody sees them before
 /** Deal a hand to one person (seat 0 if none is given): card ids or card objects. o = {title, color: the words on top · pick(id): who gets the choice instead of the match · left(): seconds left on your own clock}. Returns the dealer: .hide(), .take(card,true) = chosen elsewhere. */
 export function show(hand,time=12,seat=seats[0],o={}){const d=dealOf(seat);d.show(hand,time,o);return d}
 export function update(dt){if(G.paused&&!fake)return;dt=Math.min(dt,.05);for(const d of deals.values())if(d.cards.length)d.update(dt)}

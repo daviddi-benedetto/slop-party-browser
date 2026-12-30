@@ -1,10 +1,10 @@
 // Controls: mouse, keyboard, gamepads and touch. `Input` (G.input) is the front door and hears every device; each person at the screen has their own `Hands`
 // (seat.hands) that turn what THEIR device does into THEIR toy's intent, yaw and pitch; a `Pad` reads one physical gamepad. Nothing personal lives in Input.
 import {Vector3} from 'three';
-import {bus,clamp,lerp,smooth,wrapPi} from './util.js';import {G} from './game/state.js';import {seats,seatOf,join,leave,free,sitIn,MAX} from './game/seats.js';
+import {bus,clamp,damp,lerp,smooth,wrapPi,load,save} from './util.js';import {G} from './game/state.js';import {seats,seatOf,join,leave,free,sitIn,MAX} from './game/seats.js';
 
 /** Defaults for everything read from G.settings (js/ui/settings.js may leave any of them out). A person may have their own: seat.prefs={invertY:true}. */
-const DEF={sens:1,aimSens:1,padSens:1,touchSens:1,invertY:false,toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,aimAssist:1,rumble:true,rawMouse:true,fov:85};
+const DEF={sens:1,aimSens:1,padSens:1,touchSens:1,invertY:false,toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,aimAssist:1,rumble:true,rawMouse:true,fov:85,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false};
 const opt=(n,s)=>s?.prefs?.[n]??G.settings?.[n]??DEF[n];
 // physical keys (KeyboardEvent.code), so WASD stays in place on AZERTY and Dvorak
 const KEYS={KeyW:'fwd',ArrowUp:'fwd',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',ShiftLeft:'sprint',ShiftRight:'sprint',
@@ -32,6 +32,10 @@ export function trigger(m,v,dt=1/60){const d=dt*1.1;m.arm??=true;
  else{if(v<.18)m.arm=true;m.low=Math.min(v,m.low+d);if(m.arm?v>.3:v>.35&&v-m.low>.25){m.on=true;m.arm=false;m.peak=v}}return m.on}
 /** Look response: fine control in the middle, fast at the rim. */
 export const curve=m=>.28*m+.72*m**2.7;
+/** The same for a thumb on glass: radians for one centimetre at v centimetres per second. Slow = a fine hand at the ring, a flick turns you round. */
+export const swipe=v=>.19+.2*smooth(v/14)+.2*smooth((v-14)/36);
+/** Page pixels in a centimetre of glass: about 62 on every phone, whatever its resolution; a large iPad draws them bigger. */
+const perCm=()=>/iPad|Macintosh/.test(navigator.userAgent)&&Math.min(screen.width,screen.height)>760?52:62;
 const kindOf=id=>/054c|sony|dualsense|dualshock|playstation/i.test(id)?'sony':/057e|nintendo|joy-con/i.test(id)?'nintendo':'xbox';
 const zero=s=>{s.x=s.y=s.m=0};const usable=p=>!!p?.connected&&p.buttons.length>9;
 
@@ -55,7 +59,7 @@ export class Hands{
   this.queue={};this.seen={};          // taps waiting; taps now standing in the intent
   this.latch={crouch:false,sprint:false,ads:false};this.look={x:0,y:0};     // look = radians turned this frame
   this.slot=-1;this.slotI=-1;this.slotT=0;this.hold=0;this.x=0;this.xT=0;this.used=false;this.stamp=-1;this.rim=0;this.rumT=0;this.rumS=0;this.rumR=0;this.hitAt=-1;this.hitHead=false;this.wasBusy=false;this.wasSlide=false;
-  this.aim={v:null,n:9,yaw:0,ey:0,ep:0,dyaw:0,w:0,sees:false,at:0,snap:0};this.a=new Vector3();this.b=new Vector3()}
+  this.auto=false;this.autoT=0;this.pressT=0;this.aim={v:null,n:9,d:0,yaw:0,ey:0,ep:0,dyaw:0,w:0,sees:false,at:0,snap:0};this.a=new Vector3();this.b=new Vector3()}
  get me(){return this.seat.actor||(this.seat===seats[0]?G.me:null)}
  /** What this person plays with: 'keyboard' | 'pad' | 'touch'. */
  get device(){const k=this.seat.device.kind,I=this.input;return k==='pad'?'pad':k==='kb'?I.desk:I.device}
@@ -65,12 +69,12 @@ export class Hands{
  get near(){return this.seat.near??(this.seat===seats[0]?G.near:null)}
  /** Zombies: what stands in front of this person and waits for the button (zombies/tickets.js writes it), or null. */
  get offer(){return G.mode==='zombies'?this.seat.prompt||null:null}
- clear(){this.down={};this.queue={};this.x=0;this.latch.crouch=this.latch.sprint=this.latch.ads=false;this.hold=0;this.slot=-1}
+ clear(){this.down={};this.queue={};this.x=0;this.auto=false;this.autoT=0;this.latch.crouch=this.latch.sprint=this.latch.ads=false;this.hold=0;this.slot=-1}
 
  press(a){this.down[a]=performance.now();if(!this.active)return;const L=this.latch,dev=this.device,soft=dev!=='keyboard',s=this.seat;
   if(a==='next'||a==='prev')return this.cycle(a==='next'?1:-1);
   if(a==='use'&&G.mode!=='zombies'&&!this.near)a='shield';                                                 // F: the shield, as ever; in Zombies it buys, opens and helps, and E is the shield
-  if(a==='shield'&&this.near)a='use';                                                                     // standing at a mystery box: the shield key takes the toy
+  if(a==='shield'&&this.near&&dev!=='touch')a='use';                                                                     // standing at a mystery box: the shield key takes the toy
   if(a==='reload'&&soft&&this.near)a='use';
   if(a==='reload'&&dev==='pad'&&G.mode==='zombies'){this.x=this.offer?1:2;this.xT=0;this.used=false;if(this.x===1)return}      // x: 1 = reload or use? wish() and release() decide; 2 = it was a reload
   if(a==='crouch'&&(soft||opt('toggleCrouch',s)))L.crouch=!L.crouch;
@@ -102,31 +106,40 @@ export class Hands{
   if(pad||touch){const r=s.rs,T=I.t,k=this.assist(me,dt),zs=lerp(1,Math.max(.22,z),ads);let ax=0,ay=0;
    if(pad&&r.m>0){const c=curve(r.m)/r.m*opt('padSens',s);this.rim=r.m>.96&&Math.abs(r.x)>.7?Math.min(1,this.rim+dt*4):0;                                   // holding the rim speeds up for quick turns
     ax=-r.x*c*(4+2.6*this.rim*(1-ads))*dt;ay=-r.y*c*2.7*dt}else this.rim=0;
-   if(touch){const l=Math.hypot(T.lx,T.ly),q=.0056*opt('touchSens',s)*(1+Math.min(1,l/45)*.8);ax-=T.lx*q;ay-=T.ly*q}
-   x+=ax*zs*k;y+=ay*zs*k;
-   const a=this.aim,w=a.w||0,busy=r.m>.05||s.ls.m>.2||touch&&T.m>.2||ax||ay;
-   if(w>0){if(busy)x+=clamp(a.dyaw,-.06,.06)*w*lerp(.35,.55,ads);                                                                                          // walk with a target that crosses in front of you
+   if(touch){const cm=this.cm||=perCm(),l=Math.hypot(T.lx,T.ly)/cm,q=swipe(T.v=damp(T.v||0,l/Math.max(dt,.004),28,dt))*opt('touchSens',s)/cm;ax-=T.lx*q;ay-=T.ly*q*.85}      // speed per second, not per picture: the same flick turns you as far at 30 as at 120 pictures
+   const go=touch&&k<1&&ax*this.aim.ey<0?lerp(k,1,.6):k;                                                     // the brake holds a thumb that comes, not one that wants away
+   x+=ax*zs*go;y+=ay*zs*k;
+   const a=this.aim,w=a.w||0,busy=r.m>.05||s.ls.m>.2||touch&&T.m>.2||ax||ay,hand=touch&&(T.eye||this.down.fire||this.auto);
+   if(w>0){if(busy||hand)x+=clamp(a.dyaw,-.06,.06)*w*(touch?lerp(.5,.62,ads):lerp(.35,.55,ads));                                                                                          // walk with a target that crosses in front of you
+    if(hand){const f=(1-Math.exp(-2.4*dt))*w;x+=a.ey*f;y+=a.ep*f*.6}                                                                                       // a thumb has no fingertips: a slow, gentle pull while it lies on the glass
     if(a.snap>0){const f=(1-Math.exp(-11*dt))*w;x+=a.ey*f;y+=a.ep*f}}}
   this.aim.snap-=dt;if(opt('invertY',s))y=-y;
   const p=clamp(me.pitch+y,-1.54,1.54);this.look.x=x;this.look.y=p-me.pitch;me.yaw+=x;me.pitch=p}
  /** Finds the enemy nearest the crosshair; returns the look speed scale (1 = free, about .5 = on a body). */
- assist(me,dt){const A=this.aim,s=opt('aimAssist',this.seat)*(1+(me.stats?.aimHelp||0));A.w=0;A.dyaw=0;if(!s||me.weapon?.def?.cls==='melee'){A.v=null;return 1}
-  const e=this.a.set(me.pos.x,me.pos.y+me.eye,me.pos.z),mates=G.mode==='zombies';let best=null,bn=3,by=0,bp=0,bt=0;
+ assist(me,dt){const A=this.aim,s=me.weapon?.def?.cls==='melee'?0:opt('aimAssist',this.seat)*(1+(me.stats?.aimHelp||0));A.w=0;A.dyaw=0;if(!s&&!this.selfFire){A.v=null;return 1}
+  const e=this.a.set(me.pos.x,me.pos.y+me.eye,me.pos.z),mates=G.mode==='zombies';let best=null,bn=3,by=0,bp=0,bt=0,bd=0;
   for(const v of G.actors){if(v===me||!v.alive||v.protect>0||me.side&&me.side===v.side||mates&&v.team===me.team||mates&&v.isMe)continue;const dx=v.pos.x-e.x,dy=v.pos.y+v.height*.62-e.y,dz=v.pos.z-e.z,d=Math.hypot(dx,dz);if(d>70||d<.6)continue;
-   const ty=Math.atan2(-dx,-dz),ey=wrapPi(ty-me.yaw),ep=Math.atan2(dy,d)-me.pitch,n=Math.hypot(ey/Math.atan((v.radius+.25)/d+.012),ep/Math.atan(v.height*.55/d+.012));if(n<bn){bn=n;best=v;by=ey;bp=ep;bt=ty}}
+   const ty=Math.atan2(-dx,-dz),ey=wrapPi(ty-me.yaw),ep=Math.atan2(dy,d)-me.pitch,n=Math.hypot(ey/Math.atan((v.radius+.25)/d+.012),ep/Math.atan(v.height*.55/d+.012));if(n<bn){bn=n;best=v;by=ey;bp=ep;bt=ty;bd=d}}
   if(!best){A.v=null;return 1}
   if(A.v!==best||G.time-A.at>.1||G.time<A.at){A.at=G.time;const same=A.v===best;A.sees=!G.world?.los||G.world.los(e,this.b.set(best.pos.x,best.pos.y+best.height*.62,best.pos.z))||this.atBoards(best,e);if(!same)A.yaw=bt;A.v=best}
-  A.dyaw=wrapPi(bt-A.yaw);A.yaw=bt;A.ey=by;A.ep=bp;A.n=bn;if(!A.sees)return 1;
+  A.dyaw=wrapPi(bt-A.yaw);A.yaw=bt;A.ey=by;A.ep=bp;A.n=bn;A.d=bd;if(!A.sees||!s)return 1;
   A.w=smooth((2.1-bn)/1.3)*Math.min(s,1);if(A.snap>0)A.w=Math.max(A.w,smooth((3-bn)/1.5)*Math.min(s,1));
   return 1-smooth((2.1-bn)/1.3)*.52*Math.min(s,1.5)}
 
  /** Zombies: a guest at a window stands behind planks that stop the eye but not the shot. It counts as seen when you can see the inside of its window. */
  atBoards(v,e){const w=v.mode==='window'&&v.lane!=null&&v.win;return!!w&&G.world.los(e,this.b.set(w.x-Math.sin(w.ry)*.45,w.y+1.2,w.z-Math.cos(w.ry)*.45))}
 
+ get selfFire(){return this.device==='touch'&&!!opt('autoFire',this.seat)}
+ /** Settings, Touch: the gun shoots by itself while the ring lies on a rival. A human tenth of a second to notice, one pull per shot for guns that are not automatic, never into a reload, never a rocket at your own feet. */
+ shoots(me,dt){const A=this.aim,w=me.weapon,d=w?.def;this.pressT-=dt;if(!this.selfFire||!d||!me.alive){this.auto=false;this.autoT=0;return}
+  const blade=d.cls==='melee',far=blade?(d.melee?.reach||2)+.5:Math.min(d.range||60,60),on=!!A.v?.alive&&A.sees&&A.n<(blade?1.5:.75)&&A.d<far&&A.d>(d.proj?.explode||0)*.8;
+  this.autoT=on?Math.min(this.autoT+dt,.24):Math.min(this.autoT,.24)-dt*1.6;if(this.autoT<0)this.autoT=0;this.auto=this.autoT>.1&&w.reload<0;
+  if(this.auto&&on&&!d.auto&&w.cool<=.02&&w.equip>=.85&&this.pressT<=0){this.queue.fire=1;this.pressT=.17}}
+
  /** Buttons -> intent. */
  wish(me,dt){const i=me.intent,D=this.down,L=this.latch,s=this.seat,T=this.input.t,dev=this.device,soft=dev!=='keyboard',touch=dev==='touch',ls=s.ls;
   if(this.x){const w=this.xT;this.xT+=dt;if(this.x===1&&this.offer&&w<TAP&&this.xT>=TAP)this.queue.use=1;if(this.x===1&&!this.used&&!this.offer){this.x=2;this.queue.reload=1}}                // X is down and the thing in front is gone (you ran past): reload
-  const ran=G.time!==this.stamp;this.stamp=G.time;                                                        // has the game stepped since the last frame? (freeze frames, slow motion)
+  this.shoots(me,dt);const ran=G.time!==this.stamp;this.stamp=G.time;                                                        // has the game stepped since the last frame? (freeze frames, slow motion)
   for(const p of PRESS){if(this.seen[p]&&!ran)continue;                                                   // not looked at yet: leave it standing
    if(this.queue[p]>0&&me.alive){this.queue[p]--;i[p]=this.seen[p]=true}else{i[p]=this.seen[p]=false;if(!me.alive)this.queue[p]=0}}
   if(ran||this.slot>=0){i.slot=this.slot;this.slot=-1}
@@ -138,7 +151,7 @@ export class Hands{
   i.crouch=!!(L.crouch||(!soft&&!opt('toggleCrouch',s)&&D.crouch));
   i.jumpHeld=!!D.jump||i.jump;
   i.useHeld=!!D.use||this.x===1||this.x===2&&this.offer?.cost===0&&this.offer.ok;                                         // a reload that was already running may turn into helping a friend, never into a purchase
-  this.hold=me.alive?this.hold-dt:0;i.fireHeld=!!D.fire||i.fire||this.hold>0;                              // a quick tap stays pressed until the gun has really fired (at most .17 s)
+  this.hold=me.alive?this.hold-dt:0;i.fireHeld=!!D.fire||i.fire||this.hold>0||this.auto;                              // a quick tap stays pressed until the gun has really fired (at most .17 s)
   i.ads=!!(L.ads||(!touch&&!opt('toggleAim',s)&&D.ads))}
 
  /** Shake this person's gamepad (heavy and light motor 0..1, milliseconds) or buzz the phone. rank says what the news is worth: 0 what your own toy does (shots, steps), 1 what you did to somebody, 2 what happens to you.
@@ -155,7 +168,7 @@ export class Input{
   this.free=!canvas.requestPointerLock;// the page may not take the mouse (embedded frame): steer with the plain cursor
   this.mx=this.my=0;this.edge=0;this.wheel=0;this.wheelT=0;this.fails=0;this.lostAt=-1e4;this.avg=0;
   this.pads=[];this.padI=-1;this.kind='xbox';this.layout=null;this.touchAt=-1e4;                          // padI: the gamepad of somebody playing alone
-  this.deskAt=this.padAt=-1e6;this.t={x:0,z:0,m:0,lx:0,ly:0};this.waiting=[];                                                         // touch stick; seats whose gamepad is gone
+  this.deskAt=this.padAt=-1e6;this.t={x:0,z:0,m:0,lx:0,ly:0,v:0,eye:false};this.waiting=[];                                                         // touch stick; seats whose gamepad is gone
   for(let i=0;i<4;i++)this.pads.push(new Pad(i));
   for(const s of seats)this.of(s);this.listen();this.touch=new TouchPad(this);this.haptics();navigator.keyboard?.getLayoutMap?.().then(m=>{this.layout=m},()=>{})}
  /** This person's hands. */
@@ -175,7 +188,7 @@ export class Input{
  unlock(seat){if(seat&&seats.length>1&&!this.menu&&FIRSTPERSON()){seat.busy=true;if(this.deskHands?.seat===seat)this.letGo();return}
   this.menu=true;this.clear();this.letGo()}
  letGo(){this.want=false;this.canvas.style.cursor='';if(document.pointerLockElement)document.exitPointerLock?.()}
- clear(){for(const s of seats)this.of(s).clear();this.edge=0;this.mx=this.my=0}
+ clear(){this.touch?.dropAll();for(const s of seats)this.of(s).clear();this.edge=0;this.mx=this.my=0}
  grab(raw=opt('rawMouse')){if(this.free||this.locked||!this.want||this.asking)return;
   this.asking=true;const gesture=navigator.userActivation?.isActive??true,done=()=>{this.asking=false},no=e=>{done();
    if(raw&&e?.name==='NotSupportedError')return this.grab(false);                                         // no raw movement on this system
@@ -235,7 +248,7 @@ export class Input{
    else if(had){this.lostAt=performance.now();if(this.want&&!this.menu)this.pause(true,this.deskHands?.seat)}});     // the player pressed Esc or left the window
   on(document,'pointerlockerror',()=>{if(this.asking)this.refused?.({name:'',message:''})});
   on(window,'blur',()=>{this.clear()});
-  on(document,'visibilitychange',()=>{if(document.hidden&&!this.menu)this.pause()});
+  on(document,'visibilitychange',()=>{if(!document.hidden)return;this.touch.dropAll();if(this.touch.waits)this.touch.pauseMenu();else if(!this.menu)this.pause()});
   on(window,'beforeunload',e=>{if(FIRSTPERSON()&&this.deskHands?.down.crouch&&this.desk==='keyboard')e.preventDefault()});   // Ctrl (slide) + W would close the tab
   on(document,'fullscreenchange',()=>{const k=navigator.keyboard;if(document.fullscreenElement)k?.lock?.(['KeyW','KeyA','KeyS','KeyD','KeyR','KeyE','KeyF','KeyQ','KeyC','KeyV','Tab']).catch(()=>{});else k?.unlock?.()});
   bus.on('pause',e=>{const o=!!e?.on;G.paused=o;if(o)this.unlock();else if(FIRSTPERSON())this.lock()});
@@ -249,7 +262,7 @@ export class Input{
    if(seats.length===1){this.of(seats[0]).clear();if(e.first?.kind==='pad'&&FIRSTPERSON()){this.padI=e.first.pad;this.padAt=performance.now();this.device='pad';this.kind=this.pads[this.padI]?.kind||this.kind}else if(FIRSTPERSON()&&this.padI===s.device.pad){this.padI=-1;this.device=this.desk}}})}
 
  // ---------------------------------------------------------------- once per rendered frame
- update(dt){this.poll(dt);this.touch.update();const d=this.deskHands,on=d?.active&&d.me,hideIt=on?!this.locked&&d.device!=='touch':!d&&!this.menu&&!G.paused,cur=hideIt?'none':'';if(this.cur!==cur)this.canvas.style.cursor=this.cur=cur;
+ update(dt){this.poll(dt);this.touch.update(dt);const d=this.deskHands,on=d?.active&&d.me,hideIt=on?!this.locked&&d.device!=='touch':!d&&!this.menu&&!G.paused,cur=hideIt?'none':'';if(this.cur!==cur)this.canvas.style.cursor=this.cur=cur;
   for(const s of seats)this.of(s).update(dt);
   this.mx=this.my=this.t.lx=this.t.ly=0}
 
@@ -357,61 +370,99 @@ const ICON={fire:ic(`<path ${F} stroke-width="3" d="M15 24c0-9 4-15 9-19 5 4 9 1
  shield:ic(`<path d="M24 6c5 4 10 5 15 5 0 15-4 25-15 31C13 36 9 26 9 11c5 0 10-1 15-5z"/><path ${F} stroke="none" d="M24 14c3 2 6 3 8 3-.5 9-3 14-8 17z"/>`),
  reload:ic('<path d="M38 24a14 14 0 1 1-5-10.700"/><path d="M34.500 5v9.500H25"/>',5.5),next:ic('<path d="M8 17h29l-8-8M40 31H11l8 8"/>',5.5),ads:ic(`<circle cx="24" cy="24" r="12"/><path d="M24 5v9M24 34v9M5 24h9M34 24h9"/><circle cx="24" cy="24" r="1.500" ${F}/>`,4.5),
  melee:ic(`<path ${F} stroke-width="3" d="M20 26 38 6c4 9 1 18-9 26z"/><path d="M15 25l12 12M19 33l-9 9"/>`,6),pause:ic('<path d="M17 12v24M31 12v24"/>',8),playground:ic(`<g ${F} stroke-width="3"><rect x="9" y="9" width="11" height="11" rx="2"/><rect x="28" y="9" width="11" height="11" rx="2"/><rect x="9" y="28" width="11" height="11" rx="2"/><circle cx="33.500" cy="33.500" r="6"/></g>`)};
-// button: [x, y, size] of its centre in units from the bottom right corner
-const SPOTS={fire:[2.44,2.14,1.6],jump:[.88,.92,1.28],ads:[.82,2.42,1.08],slide:[2.28,.74,1.04],dash:[3.76,1.22,1.08],shield:[3.98,2.48,1.08],melee:[3.5,3.64,.92],reload:[2.38,3.72,.92],next:[1.24,3.6,.92]},ACT={slide:'crouch'};
-const CSS=`#touch{--u:clamp(44px,13.4vmin,66px);position:fixed;inset:0;display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+// [x, y, size] of each centre, counted from the lower corner in units (--u). Fire lies under the resting thumb, the other six on one ring around it, a small gap apart; reload and the next gun are the ammo and the gun's name (hud.js, data-b)
+const FIRE=[2.2,1.8,1.7],RING=[['jump',-27,1.2],['ads',22,1.12],['melee',69,1.12],['shield',116,1.12],['dash',163,1.12],['slide',210,1.12]],REACH=1.62;
+const SPOTS={fire:FIRE};for(const[n,a,s]of RING){const w=a*Math.PI/180;SPOTS[n]=[FIRE[0]-Math.cos(w)*REACH,FIRE[1]+Math.sin(w)*REACH,s]}
+const WIDE=4.32,STICKW=3.2,ACT={slide:'crouch'};                                    // how far the buttons and the stick reach in from their edge (units)
+const CSS=`#touch{--k:1;--ta:.8;--u:calc(clamp(44px,13.4vmin,66px)*var(--k));--ink:#22304a;--milk:#fff6e4;position:fixed;inset:0;display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font:600 15px/1.15 Fredoka,system-ui,sans-serif}
 #touch.show{display:block}
-#touch .hub{position:absolute;right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px)}
-#touch .b{position:absolute;width:calc(var(--s)*var(--u));height:calc(var(--s)*var(--u));border-radius:50%;color:#2e333d;--cap:#fff1d6;--lo:#f0d9ae;--rim:#b8935a;opacity:.9}
-#touch .hub .b{right:calc((var(--x) - var(--s)/2)*var(--u));bottom:calc((var(--y) - var(--s)/2)*var(--u))}
-#touch .b::before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--rim);transform:translateY(7%);box-shadow:0 .1em .5em #20242c66,0 0 0 2px #2e333d2e}
-#touch .cap{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 42%,var(--lo) 0 52%,var(--cap) 60% 72%,var(--lo) 100%);box-shadow:inset 0 2px 2px #ffffffd9,inset 0 -3px 4px #8a602238;transition:transform .09s cubic-bezier(.3,1.6,.5,1)}
-#touch .cap::after{content:"";position:absolute;left:22%;right:22%;top:5%;height:15%;border-radius:50%;background:linear-gradient(#ffffffd0,#ffffff00)}
-#touch .b.on .cap{transform:translateY(7%) scale(.95);filter:brightness(.94)}#touch .b.on{opacity:1}
-#touch svg{width:64%;height:64%;display:block;filter:drop-shadow(0 1px 0 #ffffffa0)}
-#touch .fire{--cap:#ffc552;--lo:#ffb02a;--rim:#b06a10;color:#5a3204;opacity:.96}#touch .fire svg{width:60%;height:60%}
-#touch .latched{--cap:#ffd98a;--lo:#ffbf4a;--rim:#b06a10;opacity:1}
-#touch .cd{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#2e333dcc calc(var(--c,0)*1turn),transparent 0);-webkit-mask:radial-gradient(circle,transparent 57%,#000 59%);mask:radial-gradient(circle,transparent 57%,#000 59%)}
-#touch .wait svg{opacity:.35}
-#touch .top{position:absolute;left:calc(env(safe-area-inset-left,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 10px);display:flex;gap:10px}#touch .top .b{position:relative;--s:.78}
-#touch .base{position:absolute;width:calc(2.5*var(--u));height:calc(2.5*var(--u));margin:calc(-1.25*var(--u)) 0 0 calc(-1.25*var(--u));border-radius:50%;background:radial-gradient(circle,#2e333d30 0 50%,#2e333d5c 62%,#fff1d6b8 63% 67%,#b8935ab0 69% 71%,transparent 72%);opacity:.65}
-#touch .base.on{opacity:1}#touch .base.run{background:radial-gradient(circle,#2e333d30 0 50%,#2e333d5c 62%,#ffb52e 63% 67%,#b06a10 69% 71%,transparent 72%)}
-#touch .knob{position:absolute;left:50%;top:50%;width:calc(1.1*var(--u));height:calc(1.1*var(--u));margin:calc(-.55*var(--u));will-change:transform;opacity:1}
-#touch .knob .cap{background:radial-gradient(circle at 50% 45%,#f3dcb2 0 40%,#fff1d6 58% 74%,#ecd3a4 100%)}
+#touch .hub,#touch .base{transition:opacity .25s}#touch.out .hub,#touch.out .base{opacity:.22!important}
+#touch .hub{position:absolute;right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px)}#touch.left .hub{right:auto;left:env(safe-area-inset-left,0px)}
+#touch .b{position:absolute;width:max(44px,calc(var(--s)*var(--u)));aspect-ratio:1;border-radius:50%;color:var(--milk);opacity:var(--ta)}
+#touch .hub .b{right:calc(var(--x)*var(--u));bottom:calc(var(--y)*var(--u));transform:translate(50%,50%)}#touch.left .hub .b{right:auto;left:calc(var(--x)*var(--u));transform:translate(-50%,50%)}
+#touch .cap{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 36%,#33456873,#22304aa0);box-shadow:inset 0 0 0 2px #fff6e4d8,inset 0 5px 7px -3px #ffffff70,inset 0 -6px 8px -4px #0b142460,0 0 0 1px #22304a55,0 2px 5px #0b142440;transition:transform .09s cubic-bezier(.3,1.6,.5,1)}
+#touch svg{width:58%;height:58%;display:block;overflow:visible;filter:drop-shadow(0 0 1px #22304a) drop-shadow(0 1px 1px #22304ab0)}
+#touch .fire .cap{background:radial-gradient(circle at 50% 36%,#4a628c80,#22304a99);box-shadow:inset 0 0 0 3px #fff6e4,inset 0 7px 9px -4px #ffffffa0,inset 0 -8px 10px -5px #0b142450,0 0 0 1px #22304a66,0 3px 7px #0b142448}#touch .fire svg{width:46%;height:46%}
+#touch .b.latched{opacity:1}#touch .latched .cap{background:#fff6e4d8}#touch .latched svg,#touch .b.on svg{color:var(--ink);filter:none}
+#touch .b.on{opacity:1}#touch .b.on .cap{background:radial-gradient(circle at 50% 40%,#fffaf0,#f7e6c4);transform:scale(.93);transition-duration:0s}
+#touch .cd{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#22304ae6 calc(var(--c,0)*1turn),transparent 0);-webkit-mask:radial-gradient(circle,transparent 60%,#000 62%);mask:radial-gradient(circle,transparent 60%,#000 62%)}
+#touch .wait svg{opacity:.4}
+#touch .top{position:absolute;left:calc(env(safe-area-inset-left,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 10px);display:flex;gap:10px}#touch .top .b{position:relative;--s:.9;--u:clamp(49px,13.4vmin,56px)}
+#touch .base{position:absolute;width:calc(2.5*var(--u));height:calc(2.5*var(--u));margin:calc(-1.25*var(--u)) 0 0 calc(-1.25*var(--u));border-radius:50%;background:radial-gradient(circle,#22304a24 0 54%,#22304a59 66%,#fff6e4c0 67% 69.500%,#22304a40 70.500%,transparent 71%);opacity:calc(var(--ta)*.8)}
+#touch .base.on{opacity:1}#touch .base.run{background:radial-gradient(circle,#22304a24 0 54%,#22304a59 63%,#fff6e4 64% 69.500%,#22304a66 70.500%,transparent 71%)}
+#touch .knob{left:50%;top:50%;width:calc(1.1*var(--u));margin:calc(-.55*var(--u));will-change:transform;opacity:1;pointer-events:none}#touch .knob .cap{background:radial-gradient(circle at 50% 36%,#fffaf0d0,#f3e2c0b0)}
 #touch .use{display:none;position:absolute;border-radius:16px;min-height:56px}#touch .use.on{background:#fff1d633}
-#touch .turn{display:none;position:absolute;inset:0;place-content:center;justify-items:center;gap:14px;background:#8fd0f5;color:#2e333d;font:400 24px "Lilita One",system-ui,sans-serif;text-align:center}
-#touch .turn i{width:96px;height:56px;border-radius:12px;background:#fff1d6;box-shadow:inset 0 0 0 7px #2e333d,0 7px 0 #b8935a;animation:tturn 2.4s infinite cubic-bezier(.5,0,.2,1)}@keyframes tturn{0%,20%{transform:rotate(-90deg)}55%,100%{transform:none}}
-@media (orientation:portrait){#touch .turn{display:grid}}`;
-class TouchPad{
- constructor(input){this.i=input;this.f=new Map();const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
+#touch .tip{position:absolute;display:flex;align-items:center;gap:8px;padding:5px 11px 6px;border-radius:14px;background:#22304ab8;color:var(--milk);white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,4px);transition:opacity .25s,transform .25s}#touch .tip.see{opacity:1;transform:translate(-50%,0)}
+#touch .t-move{left:calc(env(safe-area-inset-left,0px) + 1.9*var(--u));bottom:calc(3.15*var(--u) + env(safe-area-inset-bottom,0px))}#touch.left .t-move{left:calc(100% - env(safe-area-inset-right,0px) - 1.9*var(--u))}
+#touch .t-look{left:70%;top:30%}#touch.left .t-look{left:30%}#touch .t-look i{width:12px;height:12px;border-radius:50%;background:var(--milk);animation:tdrag 1.5s infinite alternate cubic-bezier(.5,0,.4,1);margin:0 11px 0 0}@keyframes tdrag{to{transform:translateX(14px)}}
+#touch .t-fire{right:calc(2.2*var(--u) + env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + .12*var(--u));transform:translate(50%,4px)}#touch .t-fire.see{transform:translate(50%,0)}#touch.left .t-fire{right:auto;left:calc(2.2*var(--u) + env(safe-area-inset-left,0px));transform:translate(-50%,0)}
+#turn{position:fixed;inset:0;display:none;place-content:center;justify-items:center;gap:12px;padding:24px;background:linear-gradient(#4f9fe0,#bfe3fb);color:#22304a;font:400 26px/1.15 "Lilita One",system-ui,sans-serif;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#turn.show{display:grid}
+#turn i{width:104px;height:58px;margin:26px 0 34px;border-radius:13px;background:#fff6e4;box-shadow:inset 0 0 0 7px #22304a,0 7px 0 #22304a40;animation:tturn 2.4s infinite cubic-bezier(.5,0,.2,1)}@keyframes tturn{0%,20%{transform:rotate(-90deg)}55%,100%{transform:none}}
+#turn p{margin:0;max-width:19em;font:500 17px/1.35 Fredoka,system-ui,sans-serif}#turn button{margin-top:18px;min-height:48px;padding:0 22px;border:0;border-radius:16px;background:#fff6e4;color:#22304a;font:600 18px Fredoka,system-ui,sans-serif;box-shadow:0 4px 0 #22304a33}#turn button:active{transform:translateY(3px);box-shadow:none}#turn.back i{animation:none}#turn.back p,#turn.back button{visibility:hidden}`;
+/** The glass of a phone. Every finger is followed on its own from the moment it lands: one holds the stick, the others press buttons or look around, or both. */
+export class TouchPad{
+ constructor(input){this.i=input;this.f=new Map();this.edge=0;this.live=this.waits=false;this.backT=0;this.useT=0;this.lesson=load('thumbs',null)||{};
+  const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
   const b=(n,s='')=>`<div class="b ${n}" data-b="${ACT[n]||n}" style="${s}"><div class="cap">${ICON[n]}</div>${n==='dash'||n==='shield'?'<div class="cd"></div>':''}</div>`;
   const el=this.el=document.createElement('div');el.id='touch';
-  el.innerHTML=`<div class="base"><div class="b knob"><div class="cap"></div></div></div><div class="hub">${Object.entries(SPOTS).map(([n,[x,y,s]])=>b(n,`--x:${x};--y:${y};--s:${s}`)).join('')}</div><div class="top">${b('pause')}${b('playground')}</div><div class="use" data-b="use"></div><div class="turn"><i></i>Turn your phone sideways</div>`;this.use=el.querySelector('.use');this.useT=0;
-  document.body.insertBefore(el,document.getElementById('ui'));this.base=el.querySelector('.base');this.knob=el.querySelector('.knob');this.q={};for(const n of['dash','shield','ads','crouch','playground'])this.q[n]=el.querySelector(`[data-b=${n}]`);
-  addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){input.touchAt=performance.now();input.setDevice('touch')}},true);
-  addEventListener('pointerup',e=>{if(e.pointerType==='touch'){input.touchAt=performance.now();if(input.deskHands?.active)this.full()}},true);
-  el.addEventListener('pointerdown',e=>this.start(e));el.addEventListener('pointermove',e=>this.move(e));for(const n of['pointerup','pointercancel'])el.addEventListener(n,e=>this.end(e));
-  for(const n of['touchstart','touchmove'])el.addEventListener(n,e=>e.preventDefault(),{passive:false});this.home()}
+  el.innerHTML=`<div class="base"><div class="b knob"><div class="cap"></div></div></div><div class="use" data-b="use"></div><div class="hub">${Object.entries(SPOTS).map(([n,[x,y,s]])=>b(n,`--x:${x.toFixed(3)};--y:${y.toFixed(3)};--s:${s}`)).join('')}</div><div class="top">${b('pause')}${b('playground')}</div><div class="tip t-move">Push to run</div><div class="tip t-look"><i></i>Drag to look</div><div class="tip t-fire">Shoot</div>`;
+  document.body.insertBefore(el,document.getElementById('ui'));const q=n=>el.querySelector(n);this.base=q('.base');this.knob=q('.knob');this.use=q('.use');this.hub=q('.hub');this.tips={move:q('.t-move'),look:q('.t-look'),fire:q('.t-fire')};this.q={};for(const n of['dash','shield','ads','crouch'])this.q[n]=q(`[data-b=${n}]`);
+  const turn=this.turn=document.createElement('div');turn.id='turn';turn.innerHTML='<i></i><span></span><p>The match waits. If nothing turns, switch off the rotation lock.</p><button type="button">Pause menu</button>';document.body.append(turn);turn.querySelector('button').addEventListener('click',()=>this.pauseMenu());
+  const on=(t,n,f,o)=>t.addEventListener(n,f,o),finger=f=>e=>{if(e.pointerType!=='mouse')f(e)};
+  on(window,'pointerdown',e=>{if(e.pointerType==='touch'){input.touchAt=performance.now();input.setDevice('touch')}},true);
+  on(window,'pointerup',e=>{if(e.pointerType==='touch'){input.touchAt=performance.now();if(input.deskHands?.active)this.full()}},true);
+  on(window,'pointerdown',finger(e=>this.start(e)),true);on(window,'pointermove',finger(e=>this.move(e)),true);for(const n of['pointerup','pointercancel'])on(window,n,finger(e=>this.end(e)),true);
+  // Safari: no pinch, no double tap zoom, no loupe, no swipe back to the last page, no rubber band. Only while the fight has the glass, so that lists in menus still scroll
+  this.block=e=>{if(this.live&&e.cancelable&&(e.type==='touchmove'||this.ours(e)))e.preventDefault()};this.count=e=>this.ghosts(e.touches);
+  for(const n of['gesturestart','gesturechange'])on(document,n,e=>e.preventDefault(),{passive:false});for(const n of['dblclick','selectstart'])on(document,n,e=>{if(this.live)e.preventDefault()});
+  for(const n of['fullscreenchange','webkitfullscreenchange'])on(document,n,()=>{this.asked=true});           // somebody has chosen already: never fill the screen against their will
+  on(window,'pagehide',()=>this.dropAll());on(window,'resize',()=>this.fit());bus.on('settings',()=>this.fit());this.home()}
+ /** Size, see-through and hand from the settings; where the thumbs' part of the picture begins (viewmodel.js keeps the gun out of it). */
+ fit(){const o=n=>opt(n,seats[0]),k=clamp(+o('touchSize')||1,.8,1.3),left=!!o('touchLeft'),c=this.el.classList;this.el.style.setProperty('--k',k);this.el.style.setProperty('--ta',clamp(+o('touchAlpha')||.8,.3,1));c.toggle('left',left);this.left=left;
+  const W=innerWidth,u=clamp(Math.min(W,innerHeight)*.134,44,66)*k,r=this.live?this.hub.getBoundingClientRect():null,inset=r?(left?r.left:W-r.right):0;this.edge=1-((left?STICKW:WIDE)*u+inset)/W;for(const[n,x]of[['l',left?WIDE:STICKW],['r',left?STICKW:WIDE]])document.documentElement.style.setProperty('--thumb-'+n,`calc(${(x*u).toFixed(1)}px + env(safe-area-inset-${n==='l'?'left':'right'},0px))`);if(![...this.f.values()].some(f=>f.stick))this.home()}
  /** Phones: fill the screen and stay in landscape, once, on the first tap in a match. */
- full(){if(this.asked)return;this.asked=true;const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;if(!document.fullscreenElement&&!document.webkitFullscreenElement&&f)try{f.call(d,{navigationUI:'hide'})?.then?.(()=>screen.orientation?.lock?.('landscape'))?.catch?.(()=>{})}catch{}}
- home(){this.base.style.left='calc(env(safe-area-inset-left,0px) + 1.9*var(--u))';this.base.style.top='calc(100% - 1.75*var(--u))';this.knob.style.transform='';this.base.classList.remove('on','run')}
- start(e){if(e.pointerType==='mouse')return;e.preventDefault();try{this.el.setPointerCapture(e.pointerId)}catch{}
-  const b=e.target.closest('[data-b]'),f={x:e.clientX,y:e.clientY,b,stick:false};this.f.set(e.pointerId,f);
-  if(b){b.classList.add('on');if(this.i.device==='touch')navigator.vibrate?.(8);this.i.press(b.dataset.b)}
-  else if(e.clientX<innerWidth*.42&&![...this.f.values()].some(o=>o.stick)){f.stick=true;const m=this.r=this.base.offsetWidth*.36;f.x=clamp(e.clientX,m+8,innerWidth);f.y=clamp(e.clientY,0,innerHeight-m-8);   // the stick appears under the thumb
-   this.base.style.left=f.x+'px';this.base.style.top=f.y+'px';this.base.classList.add('on');this.steer(f,e)}}
- move(e){const f=this.f.get(e.pointerId);if(!f)return;if(f.stick)return this.steer(f,e);
-  this.i.t.lx+=e.clientX-f.x;this.i.t.ly+=e.clientY-f.y;f.x=e.clientX;f.y=e.clientY}                        // every button also looks around while you drag it
- steer(f,e){const T=this.i.t,R=this.r;let x=e.clientX-f.x,y=e.clientY-f.y,l=Math.hypot(x,y);if(l>R*1.5){const k=(l-R*1.5)/l;f.x+=x*k;f.y+=y*k;this.base.style.left=f.x+'px';this.base.style.top=f.y+'px';x-=x*k;y-=y*k;l=R*1.5}   // and follows it
+ full(){if(this.asked)return;this.asked=true;if(load('nofull',false))return;const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;if(!document.fullscreenElement&&!document.webkitFullscreenElement&&f)try{f.call(d,{navigationUI:'hide'})?.then?.(()=>screen.orientation?.lock?.('landscape'))?.catch?.(()=>{})}catch{}}
+ home(){this.base.style.left=this.left?'calc(100% - env(safe-area-inset-right,0px) - 1.9*var(--u))':'calc(env(safe-area-inset-left,0px) + 1.9*var(--u))';this.base.style.top='calc(100% - env(safe-area-inset-bottom,0px) - 1.6*var(--u))';this.knob.style.transform='';this.base.classList.remove('on','run')}
+ /** Is this touch for the fight? The glass, the picture and marked parts of the HUD are; a button of some other screen is not. */
+ ours(e){const t=e.target;return!t?.closest||!!t.closest('#touch,[data-b]')||!t.closest('#ui *,#turn')}
+ start(e){if(!this.live||!this.ours(e)||this.f.has(e.pointerId))return;if(e.cancelable)e.preventDefault();this.take(e,e.target.closest?.('[data-b]')||this.onHud(e.clientX,e.clientY))}
+ /** The ammo and the gun's name in the HUD are buttons too (hud.js lays boxes with data-b over them; they take no touches themselves). */
+ onHud(x,y){const L=this.i.deskHands?.seat.el?.querySelectorAll?.('[data-b]')||[];for(const b of L){const r=b.getBoundingClientRect();if(r.width&&x>=r.left-4&&x<=r.right+4&&y>=r.top-4&&y<=r.bottom+4)return b}return null}
+ take(e,b){try{this.el.setPointerCapture(e.pointerId)}catch{}
+  const x=e.clientX,y=e.clientY,W=innerWidth,f={x,y,px:x,py:y,b,stick:false,dx:0,dy:0,slop:b&&b.dataset.b!=='fire'?7:0};this.f.set(e.pointerId,f);
+  if(b){b.classList.add('on');if(this.i.device==='touch'&&opt('rumble',seats[0]))navigator.vibrate?.(8);if(b.dataset.b==='fire')this.learn('fire');this.i.press(b.dataset.b)}
+  else if((this.left?x>W*.58:x<W*.42)&&![...this.f.values()].some(o=>o.stick)){f.stick=true;const m=this.r=this.base.offsetWidth*.36;f.x=clamp(x,m+8,W-m-8);f.y=clamp(y,m+8,innerHeight-m-8);   // the stick appears under the thumb
+   this.base.style.left=f.x+'px';this.base.style.top=f.y+'px';this.base.classList.add('on');this.steer(f,x,y)}}
+ move(e){const f=this.f.get(e.pointerId);if(!f){if(this.live&&(e.buttons||e.pressure)&&this.ours(e))this.take(e,null);return}                     // a thumb that already lay there when the cards closed counts at once
+  const x=e.clientX,y=e.clientY,dx=x-f.px,dy=y-f.py;f.px=x;f.py=y;if(f.stick)return this.steer(f,x,y);
+  if(f.slop>0){if(Math.hypot(x-f.x,y-f.y)<f.slop)return;f.slop=0}f.dx+=dx;f.dy+=dy}                       // every button also looks around while you drag it; only a rolling thumb on Jump does not move the ring
+ steer(f,X,Y){const T=this.i.t,R=this.r;let x=X-f.x,y=Y-f.y,l=Math.hypot(x,y);if(l>R*1.5){const k=(l-R*1.5)/l;f.x+=x*k;f.y+=y*k;this.base.style.left=f.x+'px';this.base.style.top=f.y+'px';x-=x*k;y-=y*k;l=R*1.5}   // and follows it
   const c=l>R?R/l:1;this.knob.style.transform=`translate(${x*c}px,${y*c}px)`;const m=clamp((l/R-.12)/.8,0,1);T.m=m;T.x=l?x/l*m:0;T.z=l?-y/l*m:0;this.base.classList.toggle('run',m>.93&&T.z>.5)}
  end(e){const f=this.f.get(e.pointerId);if(f){this.f.delete(e.pointerId);this.drop(f)}}
  drop(f){if(f.b){f.b.classList.remove('on');this.i.release(f.b.dataset.b)}if(f.stick){const T=this.i.t;T.m=T.x=T.z=0;this.home()}}
+ dropAll(){const F=[...this.f.values()];this.f.clear();for(const f of F)this.drop(f)}
+ /** The system counts fingers too. One of ours that is not on its list was taken away without a word (a call, the control centre, the edge of the glass): let go of it. */
+ ghosts(L){let more=this.f.size-L.length;if(more<=0)return;const far=f=>{let d=1e9;for(let i=0;i<L.length;i++)d=Math.min(d,Math.hypot(L[i].clientX-f.px,L[i].clientY-f.py));return d};for(const[id,f]of[...this.f].sort((a,b)=>far(b[1])-far(a[1]))){if(more--<=0)break;this.f.delete(id);this.drop(f)}}
  set(k,n,v){const c=this.c||={};if(c[k]===v)return;c[k]=v;n(v)}                                              // touch the page only when something changed
- update(){const i=this.i,H=i.deskHands,on=!!H&&H.device==='touch'&&H.active;this.set('on',v=>{this.el.classList.toggle('show',v);document.body.classList.toggle('touch',v);if(!v){for(const f of this.f.values())this.drop(f);this.f.clear()}},on);if(!on)return;
+ /** The first lesson: a word beside the stick, the free glass and Fire, each until you have used it once. Remembered for good. */
+ learn(k){if(this.lesson[k])return;this.lesson[k]=1;save('thumbs',this.lesson)}
+ teach(dt){const L=this.lesson,T=this.i.t;if(L.move&&L.look&&L.fire&&this.taught)return;const h=this.lt||={move:0,look:0};
+  if(!L.move&&T.m>.5&&(h.move+=dt)>.35)this.learn('move');if(!L.look&&(h.look+=Math.hypot(T.lx,T.ly))>70)this.learn('look');
+  const see={move:!L.move&&!T.m,look:!L.look,fire:!L.fire&&!!L.look};for(const k in see)this.set('tip'+k,v=>this.tips[k].classList.toggle('see',v),see[k]);this.taught=true;for(const k in see)if(see[k])this.taught=false}
+ /** A phone held upright in a fight: everything waits, no pause menu, until it lies on its side; then half a second for the thumbs to find their place. Cards may be chosen upright. */
+ upright(){const i=this.i,s=seats[0],fight=FIRSTPERSON(),tall=innerHeight>innerWidth,mine=fight&&seats.length<2&&i.device==='touch'&&!i.menu;
+  if(!this.waits){if(!mine||!tall||G.paused||G.draft||s.draft?.open||s.busy)return;this.waits=true;G.paused=true;i.clear();const big=Math.min(innerWidth,innerHeight)>700;this.turn.querySelector('span').textContent=`Turn your ${big?'tablet':'phone'} sideways`;this.turn.className='show';this.backT=0;return}
+  if(!mine){this.waits=false;this.turn.className='';if(fight&&!i.menu)G.paused=false;return}
+  if(tall){this.backT=0;this.turn.className='show'}else{const now=performance.now();this.backT||=now;this.turn.className='show back';if(now-this.backT>500){this.waits=false;this.turn.className='';G.paused=false}}}
+ /** From the waiting picture to the real pause menu (also when the app goes to the background meanwhile). */
+ pauseMenu(){if(!this.waits)return;this.waits=false;this.turn.className='';G.paused=false;this.i.pause(true,seats[0])}
+ show(v){this.live=v;this.el.classList.toggle('show',v);document.body.classList.toggle('touch',v);const f=v?'addEventListener':'removeEventListener';for(const n of['touchstart','touchmove'])document[f](n,this.block,{passive:false});for(const n of['touchstart','touchend','touchcancel'])document[f](n,this.count,{passive:true});if(v)this.fit();else this.dropAll()}
+ update(dt=1/60){this.upright();const i=this.i,H=i.deskHands,on=!!H&&H.device==='touch'&&H.active,T=i.t;T.eye=false;this.set('on',v=>this.show(v),on);if(!on)return;
+  // one finger turns the head: the one that moved most since the last picture. Two never add up, so a second thumb on the glass cannot make the view jump
+  let best=0;for(const f of this.f.values()){if(f.stick)continue;T.eye=true;const l=Math.hypot(f.dx,f.dy);if(l>best){best=l;T.lx=f.dx;T.ly=f.dy}f.dx=f.dy=0}this.teach(dt);
   const me=H.me,q=this.q,dial=(n,cd,max)=>this.set(n,v=>{q[n].style.setProperty('--c',v);q[n].classList.toggle('wait',v>0)},Math.ceil(clamp(cd/max,0,1)*40)/40);
-  if(me){dial('dash',me.dash?.cd||0,me.stats?.dashCd||3);dial('shield',me.shield?.cd||0,me.stats?.blockCd||4);this.set('ads',v=>q.ads.classList.toggle('latched',v),H.latch.ads);this.set('crouch',v=>q.crouch.classList.toggle('latched',v),H.latch.crouch)}
-  const o=H.offer;this.set('use',v=>{this.use.style.display=v?'block':'none';this.useT=0;if(!v)for(const[id,f]of this.f)if(f.b===this.use){this.f.delete(id);this.drop(f)}},!!o);
+  if(me){this.set('out',v=>this.el.classList.toggle('out',v),me.alive===false);dial('dash',me.dash?.cd||0,me.stats?.dashCd||3);dial('shield',me.shield?.cd||0,me.stats?.blockCd||4);this.set('ads',v=>q.ads.classList.toggle('latched',v),H.latch.ads);this.set('crouch',v=>q.crouch.classList.toggle('latched',v),H.latch.crouch)}
+  const o=H.offer||(H.near&&H.near.ready!==false?H.near:null);this.set('use',v=>{this.use.style.display=v?'block':'none';this.useT=0;if(!v)for(const[id,f]of this.f)if(f.b===this.use){this.f.delete(id);this.drop(f)}},!!o);
   if(o&&(this.useT-=1)<0){this.useT=12;const r=H.seat.el?.querySelector?.('[data-use]')?.getBoundingClientRect?.(),k=r?.width>0?[r.left-14,r.top-12,r.width+28,r.height+24]:[innerWidth*.5-130,innerHeight*.6,260,72];     // the prompt itself is the button (zhud.js marks it with data-use)
-   this.set('useAt',v=>{this.use.style.cssText+=';'+v},`left:${k[0]|0}px;top:${k[1]|0}px;width:${k[2]|0}px;height:${k[3]|0}px`)}
-  this.set('toys',v=>{q.playground.style.display=v?'':'none'},true)}
+   this.set('useAt',v=>{this.use.style.cssText+=';'+v},`left:${k[0]|0}px;top:${k[1]|0}px;width:${k[2]|0}px;height:${k[3]|0}px`)}}
 }

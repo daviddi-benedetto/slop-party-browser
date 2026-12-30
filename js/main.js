@@ -1,7 +1,7 @@
 // Boot and frame loop: loads everything, wires the modules together, runs the simulation in a fixed order.
 import * as THREE from 'three';
 import {bus,clamp,load,save} from './util.js';import {G} from './game/state.js';import {startAudio,setListeners} from './audio.js';import {modeOf} from './game/modes.js';import {stats as skies} from './fx/sky.js';
-import {FrameClock,probe,gpuName} from './bench.js';import {loadWeapons,WEAPONS} from './weapons/index.js';import {loadSurfaces,paintAhead} from './surfaces.js';import {withSeat,home,layout,join} from './game/seats.js';import {Level} from './level.js';
+import {FrameClock,probe,gpuName} from './bench.js';import {phone,at,news,guard} from './alive.js';import {loadWeapons,WEAPONS} from './weapons/index.js';import {loadSurfaces,paintAhead} from './surfaces.js';import {withSeat,home,layout,join} from './game/seats.js';import {Level} from './level.js';
 export const MAPS=['Castle','NeonYard','FrostLine','Suburb','Stadium','SlopPalace'],CHARS=['Bear','Cat','Bunny','Fox','Panda','Frog','Duck','Croc','Dog'];
 const params=new URLSearchParams(location.search),opt=(p)=>import(p).catch(e=>{if(!(MAYBE.test(p)&&/fetch|Cannot find module/.test(e.message)))console.error('module '+p,e.message);return null});   // a broken part must not stop the game
 const FX=['particles','muzzle','shots','impacts','blast','hits','trails','auras','goo'],UI=['banners','hud','zhud','draft','results','zend','playground','settings','menu'],SFX=['sfx/move','sfx/combat','sfx/ui','sfx/ambience','sfx/zombies','music/player'],
@@ -17,7 +17,7 @@ async function boot(){
  M.settings=await opt('./ui/settings.js');G.settings=M.settings?.settings||{fov:85,sens:1,shake:1,quality:'high'};
  const [eng,inp,phys,mov,com,mat,nav,bot,pup,vm,cam,shr]=await Promise.all(['./engine.js','./input.js','./game/physics.js','./game/movement.js','./game/combat.js','./game/match.js','./game/nav.js','./game/bot.js','./game/puppet.js','./game/viewmodel.js','./game/camera.js','./game/shrine.js'].map(opt));
  Object.assign(M,{phys,mov,com,mat,nav,bot,pup,vm,cam,shr});
- G.clock=new FrameClock();G.engine=new eng.Engine(canvas);G.renderer=G.engine.renderer||G.renderer;G.scene=G.engine.scene||G.scene;home();slowBefore();lap('engine');
+ G.clock=new FrameClock();if(!document.createElement('canvas').getContext('webgl2'))throw Error('this browser has no WebGL 2');G.engine=new eng.Engine(canvas);guard(canvas,comeBack);G.renderer=G.engine.renderer||G.renderer;G.scene=G.engine.scene||G.scene;home();slowBefore();lap('engine');
  G.renderer.debug.checkShaderErrors=!!navigator.webdriver;G.renderer.transmissionResolutionScale=.5;   // asking after shader errors makes the processor wait for the graphics card, so only tests do it; the black hole's lens redraws the whole arena: a half-size copy is enough for a bent picture
  G.input=new inp.Input(canvas);say(.12,'Loading 28 bad ideas');
  await Promise.all([loadWeapons(),loadSurfaces(),...MAPS.map(m=>import(`./maps/${m}.js`).then(x=>G.maps[m]=x.default).catch(e=>console.error('map '+m,e.message))),...[...CHARS,'Person'].map(c=>import(`./characters/${c}.js`).then(x=>G.chars[c]=x.default).catch(e=>console.error('char '+c,e.message)))]);
@@ -26,8 +26,9 @@ async function boot(){
  lap('effects');say(.3,'Ironing the buttons');
  M.ui={};for(const u of UI){const m=u==='settings'?M.settings:await opt(`./ui/${u}.js`);if(m){try{await m.init?.(root);M.ui[u]=m}catch(e){console.error('ui '+u,e)}}}
  M.snd={};for(const s of SFX)M.snd[s]=await opt(`./${s}.js`);M.stage=await opt('./ui/stage.js');M.cursor=await opt('./ui/cursor.js');M.cursor?.init?.(root);lap('screen text');
- for(const e of['pointerdown','keydown'])addEventListener(e,()=>startAudio(),{capture:true});
- const box=document.createElement('div');box.id='seats';box.style.cssText='position:absolute;inset:0;pointer-events:none';root.prepend(box);layout(box);addEventListener('resize',()=>{layout();G.engine.resize()});bus.on('seats',()=>G.engine.resize());G.engine.resize();
+ for(const e of['pointerdown','pointerup','touchend','click','keydown'])addEventListener(e,e=>{if(e.type!=='pointerdown'||e.pointerType!=='touch')startAudio()},{capture:true,passive:true});   // Safari: sound may start when a finger goes up, not when it comes down
+ const box=document.createElement('div');box.id='seats';box.style.cssText='position:absolute;inset:0;pointer-events:none';root.prepend(box);layout(box);const fit=()=>{layout();G.engine.resize()};addEventListener('resize',fit);if(phone){self.visualViewport?.addEventListener('resize',fit);addEventListener('orientationchange',()=>{for(const t of[60,350,900])setTimeout(fit,t)})}   // Safari tells the new size late
+ bus.on('seats',()=>G.engine.resize());G.engine.resize();
  for(let i=1;i<(+params.get('players')||1);i++)join({kind:'pad',pad:-1},{auto:true});   // ?players=4: a test sofa, bots at the pads
  bus.on('play',play);bus.on('menu',toMenu);
  // in a running match: somebody sits down in place of a bot (input.js holds the door), or person 1's pad died and a bot holds the toy until it is back
@@ -36,11 +37,15 @@ async function boot(){
 bus.on('settings',()=>G.engine.setQuality?.(G.settings.quality));
  const auto=params.get('auto'),timed=params.get('bench');if(!auto&&timed===null)await getReady();requestAnimationFrame(frame);
  if(timed!==null){const g=k=>params.get(k)||undefined;self.__bench(+timed||30,{map:auto||g('map'),mode:g('mode'),bots:+(g('bots')??5),quality:g('quality'),limit:g('limit'),diff:g('diff'),char:g('char'),show:true}).then(r=>console.log('[bench] '+r.words?.join(' ')))}
- else if(auto)await play({mode:params.get('mode')||'practice',map:auto,bots:+(params.get('bots')??5),difficulty:params.get('diff')||'normal',target:params.has('target')?+params.get('target'):undefined,char:params.get('char')||'Bear',team:+(params.get('team')||0)});else{openMenu();if(real&&!cold)menuWarm().catch(e=>console.warn('menu warm',e.message))}
+ else if(auto)await play({mode:params.get('mode')||'practice',map:auto,bots:+(params.get('bots')??5),difficulty:params.get('diff')||'normal',target:params.has('target')?+params.get('target'):undefined,char:params.get('char')||'Bear',team:+(params.get('team')||0)});else{openMenu();at('menu');if(news==='simpler'||news==='back')(await opt('./ui/kit.js'))?.toast?.(news==='back'?{text:'Back again',sub:'The picture was gone, so the game started fresh',icon:'restart',time:6}:{text:'The phone ran out of room',sub:'The picture is a bit simpler now. Settings can change it back.',icon:'gear',time:8});if(real&&!cold)menuWarm().catch(e=>console.warn('menu warm',e.message))}
  say(1);self.__ready=1;self.__info=()=>({phase:G.phase,actors:G.actors.length})}
 const tick=()=>new Promise(r=>setTimeout(r,30)),picture=()=>new Promise(r=>{let t=setTimeout(r,120);requestAnimationFrame(()=>{clearTimeout(t);r()})});
 /** Wait for the driver without freezing the page: the boot or loading picture keeps moving. seen(done, of) = shaders finished. */
 async function shadersReady(seen,most=20000){const t=performance.now();for(;;){const P=G.renderer.info.programs;let n=0;for(const p of P)if(!p.isReady||p.isReady())n++;seen?.(n,P.length);if(n>=P.length||performance.now()-t>most)return;await tick()}}
+/** The graphics card was taken away and is back, empty (a phone does that while you are in another app). The engine has asked for sky, sun and shadows again; here everything else is built behind the cover of alive.js. Throws when the picture stays black: then the page starts again. */
+async function comeBack(){const E=G.engine,g=G.renderer.getContext(),draw=()=>E.render(1/60),more=[M.pup?.samples,M.shr?.showcase?.()].filter(Boolean);G.scarred=true;await tick();
+ E.prewarm([G.scene,...more]);await rehearse(draw);awake(()=>E.upload?.(more));await shadersReady(null,8000);await cardDone(5000);for(const t=performance.now();E.skyBusy&&performance.now()-t<9000;)await tick();
+ draw();await picture();draw();const d=new Uint8Array(4);let lit=0;for(const[x,y]of[[.5,.5],[.2,.8],[.8,.8],[.3,.3],[.7,.4]]){g.readPixels(g.drawingBufferWidth*x|0,g.drawingBufferHeight*y|0,1,1,g.RGBA,g.UNSIGNED_BYTE,d);if(d[0]+d[1]+d[2]>12)lit++}if(!lit||g.isContextLost())throw Error('the picture stayed black')}
 /** Run something that draws, but only hand its scenes to the driver for compiling: shaders are then made side by side on other threads. Drawing them at once would wait for one after the other. */
 async function rehearse(draw,seen){const r=G.renderer,was=r.render;r.render=(s,c)=>{try{r.compile(s,c)}catch(e){console.warn('rehearse',e.message)}};try{draw()}catch(e){console.warn('rehearse',e.message)}finally{r.render=was}await shadersReady(seen)}
 /** The driver finishes a shader only when it really draws with it, on the graphics card's own time line, long after our orders are given. Wait (15 s at most) until the card reports that everything ordered so far is on the picture. */
@@ -88,8 +93,9 @@ async function getReady(){const P=G.bootParts={},lap=stopwatch(P);G.phase='menu'
  const ids=Object.keys(WEAPONS);let t=performance.now();for(let i=0;i<ids.length;i++){safe('sew',()=>M.pup?.warm?.([ids[i]]));if(performance.now()-t>40){say(.62+.2*i/ids.length,`Packing toy ${i+1} of ${ids.length}`);await tick();t=performance.now()}}lap('guns');
  say(.83,'Drawing the circles');await tick();safe('spots',()=>M.shr?.prepare?.());lap('spots');
  say(.88,'Hanging up the clouds');for(let i=0;i<3;i++){safe('stage',draw);await picture()}lap('upload');G.booting=true;t=performance.now();let more=true;const since=()=>performance.now()-t;   // the graphics card bakes the clouds in small helpings, so the processor paints walls meanwhile
- while(more&&since()<6500||!skies.menu&&since()<4000){if(more){more=paintAhead(PAINT);say(.88+.08*Math.min(1,since()/4000),'Painting the walls')}await tick()}lap('paint');
- safe('stage',draw);await shadersReady(null,3000);await cardDone(6000);G.booting=false;lap('clouds');say(.98,'Opening the door');if(more)setTimeout(paintQuietly,3000)}
+ const paint=phone?PAINT.slice(0,5):PAINT;   // every wall is 8 MB of canvas and iPhones give a page only a few hundred: there each arena paints its own when it is built
+ while(more&&since()<(G.phone?2000:6500)||!skies.menu&&since()<4000){if(more){more=paintAhead(paint);say(.88+.08*Math.min(1,since()/4000),'Painting the walls')}await tick()}lap('paint');
+ safe('stage',draw);await shadersReady(null,3000);await cardDone(6000);G.booting=false;lap('clouds');say(.98,'Opening the door');if(more&&!phone)setTimeout(paintQuietly,3000)}
 /** World textures, the ones most arenas share first: 100 ms each, nearly all of an arena's building time. What the boot picture has no time for (6.5 s, clouds included) is painted while the window is hidden, or when an arena needs it. Never in the menu you can see: every wall was a hiccup of 80 to 180 ms. */
 const PAINT=['stone','grass','planks','plaster','woodboard','metalpanel','concrete','tiles','cobble','rooftile','brick','snow','asphalt','dirt','rubber','grate','ice','sand','hazard','marble','carpet','fabric'];
 function paintQuietly(){if(G.phase==='menu'&&!busy&&document.hidden&&!paintAhead(PAINT))return;setTimeout(paintQuietly,document.hidden?100:3000)}
@@ -100,7 +106,7 @@ const stopwatch=P=>{let t=performance.now();const t0=t;return k=>{const n=perfor
 /** Eyes and a gun for one person. */
 const eyes=s=>{s.rig||=new M.cam.CameraRig(s);s.vm||=new M.vm.ViewModel(s);if(!s.camera.parent)G.scene.add(s.camera)};
 let busy=false;   // a match is being set up: nothing moves and nothing is drawn by itself until the loading picture lifts. Drawing in between would make the driver finish one shader after the other while everybody waits
-export async function play(o){if(busy)return;busy=true;G.phase='loading';const ban=M.ui.banners,md=G.maps[o.map]||Object.values(G.maps)[0],night=!!modeOf(o.mode).night;M.stage?.leaveStage?.();const lap=stopwatch(G.loadParts={});await ban?.loading?.(.05,md.name,modeOf(o.mode).name);await picture();
+export async function play(o){if(busy)return;busy=true;G.phase='loading';at('match');const ban=M.ui.banners,md=G.maps[o.map]||Object.values(G.maps)[0],night=!!modeOf(o.mode).night;M.stage?.leaveStage?.();const lap=stopwatch(G.loadParts={});await ban?.loading?.(.05,md.name,modeOf(o.mode).name);await picture();
  try{M.mat.clearMatch?.();
   if(G.level?.map!==md||!!G.level.night!==night||night){if(G.level){G.scene.remove(G.level.root);G.level.root.traverse(m=>{if(m.isMesh)m.geometry.dispose();if(m.isInstancedMesh)m.dispose()})}
    const L=new Level();L.night=night;L.sky=(night&&(await opt('./game/zombies/night.js'))?.sky?.(md))||md.sky||{};L.map=md;md.build(L);lap('build');await tick();ban?.loading?.(.35);L.finish();lap('melt');G.level=L;G.map=md;ban?.loading?.(.5);await tick();
@@ -110,13 +116,13 @@ export async function play(o){if(busy)return;busy=true;G.phase='loading';const b
   const E=G.engine,more=[M.pup?.samples,M.shr?.showcase?.()].filter(Boolean),draw=()=>E.render(1/60),bar=(n,of)=>ban?.loading?.(.7+.22*n/(of||1));E.prewarm([G.scene,...more]);if(real)await rehearse(draw,bar);else await shadersReady();lap('shaders');
   if(real){G.asleep=awake(()=>E.upload?.(more));await shadersReady(bar);await cardDone();lap('upload');const kind=(o.mode==='zombies')+' '+G.seats.length;if(!cold&&!aired.has(kind)){await air().catch(e=>console.warn('air',e.message));aired.add(kind);lap('screen text')}}undress();
   for(let t=performance.now();E.skyBusy&&real&&performance.now()-t<9000;)await tick();lap('clouds');   // the clouds are painted behind the loading picture, not during the fight
-  draw();await tick();draw();self.gc?.();if(real&&!cold&&(!fought&&!self.__slow||params.has('bench'))){await canary(md.name,2000,{seen:p=>ban?.loading?.(.92+.07*p)});lap('canary')}fought=true;if(real)await settle(draw);lap('first pictures');   // building an arena leaves up to 170 MB of scraps: swept now where the app allows it (--expose-gc), not in the middle of a fight
+  draw();await tick();draw();self.gc?.();if(real&&!cold&&(!fought&&!self.__slow||params.has('bench'))){await canary(md.name,phone?700:2000,{seen:p=>ban?.loading?.(.92+.07*p)});lap('canary')}fought=true;if(real)await settle(draw);lap('first pictures');   // building an arena leaves up to 170 MB of scraps: swept now where the app allows it (--expose-gc), not in the middle of a fight
   busy=false;ban?.loading?.(1);ban?.loaded?.();
   if(G.phase==='loading')G.phase='play';M.snd['music/player']?.start?.('match');if(!params.has('auto')&&!o.auto)G.input.lock?.()}
  catch(e){busy=false;console.error('play',e.stack||e);toMenu()}}
 /** Draw real pictures behind the loading picture until they come evenly (three quick ones in a row, 3 s at most): the graphics card wakes up from its low clock and finishes what the driver put off. */
 async function settle(draw){let good=0,last=performance.now();const t0=last;while(good<3&&last-t0<3000){draw();await picture();const n=performance.now();good=n-last<Math.max(45,G.clock.tick*1500)?good+1:0;last=n}}
-export function toMenu(){G.phase='menu';G.paused=false;G.slow=1;M.mat?.clearMatch?.();M.stage?.enterStage?.();openMenu()}
+export function toMenu(){if(G.scarred){location.reload();return}G.phase='menu';at('menu');G.paused=false;G.slow=1;M.mat?.clearMatch?.();M.stage?.enterStage?.();openMenu()}
 function openMenu(){G.phase='menu';M.snd['music/player']?.start?.('menu');G.input.unlock?.();M.ui.menu?.show?.()}
 const fail={};
 const safe=(n,f,a,b)=>{try{f(a,b)}catch(e){if(!fail[n]){fail[n]=1;console.error('step '+n,e.stack||e)}}};

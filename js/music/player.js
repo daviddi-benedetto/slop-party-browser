@@ -55,7 +55,11 @@ export function lean(c,to){const q=c.createBiquadFilter(),g=c.createGain();q.typ
  return{in:q,step(dt){heat*=Math.exp(-dt/2.2);const h=G.phase==='play'&&!G.paused?Math.min(1,heat*1.25)*(G.match?.point?.75:1):0;if(Math.abs(h-was)<.03&&h)return;if(h===was)return;const t=c.currentTime,k=h>was?.1:.7;was=h;for(const[p,v]of[[g.gain,1-.42*h],[q.gain,-8*h]]){p.cancelScheduledValues(t);p.setTargetAtTime(v,t,k)}}}}
 const silent=()=>volumes.music*volumes.master<=0;
 let quiet=0;
-function tick(){if(!want||!actx()||!build())return;back.step(.1);const m=mood(),r=want==='match'&&G.phase==='play'&&G.match?.point?RUSH:1;
+const phone=!!self.matchMedia?.('(hover:none) and (pointer:coarse)').matches;let away=false,still=0;
+function tick(){if(!want||!actx()||!build())return;
+ if(phone){if(document.hidden){away=true;for(const d of decks)if(d.id&&!d.el.paused)d.el.pause();return}      // a song must not play on in your pocket (iPhones keep it going on the locked screen)
+  if(away||cur?.live&&cur.el.paused&&!cur.el.ended&&!quiet){if(away||++still>15){away=false;still=0;if(cur?.id&&cur.el.paused&&!silent())go(cur)}}else still=0}   // back again, or a phone call stopped it
+ back.step(.1);const m=mood(),r=want==='match'&&G.phase==='play'&&G.match?.point?RUSH:1;
  if(m[0]!==feel){feel=m[0];if(feel==='point'&&armed){const t=actx().currentTime,f=lp.frequency,g=out.gain;ramp(f,420,.04);ramp(g,.5*LEVEL,.05);f.setTargetAtTime(m[1],t+.8,.09);g.setTargetAtTime(m[2]*LEVEL,t+.8,.06)}   // the breath before: back on the crash of the big drum (sfx/ui.js, .84 s)
   else{ramp(lp.frequency,m[1],m[3]);ramp(out.gain,m[2]*LEVEL,m[3])}}
  if(r>1)armed=false;                                                                                // down at that moment: then coming back to life is the lift
@@ -71,9 +75,9 @@ const soon=()=>setTimeout(tick,0);
 for(const e of['ko','spawn','draft','drafted','pause','countdown','matchpoint','matchend','menu','settings'])bus.on(e,soon);
 bus.on('matchpoint',()=>{armed=true});document.addEventListener('visibilitychange',tick);setInterval(tick,100);
 /** Browsers only let sound start from a click or a key, and some of them ask that for every single player: bless both decks at the first one. */
-function touch(){if(cur?.blessed&&!cur.el.paused&&spare()?.blessed)return;startAudio();if(!build())return;if(want&&!silent()){if(!cur)turn();else if(cur.el.paused)go(cur)}
+function touch(e){if(e?.type==='pointerdown'&&e.pointerType==='touch')return;if(cur?.blessed&&!cur.el.paused&&spare()?.blessed)return;startAudio();if(!build())return;if(want&&!silent()){if(!cur)turn();else if(cur.el.paused)go(cur)}
  for(const d of decks)if(!d.blessed&&d.el.paused&&!d.id){d.el.src=HUSH;d.el.play().then(()=>{d.blessed=true}).catch(()=>{})}}
-for(const e of['pointerdown','pointerup','keydown'])addEventListener(e,touch,{capture:true,passive:true});
+for(const e of['pointerdown','pointerup','touchend','click','keydown'])addEventListener(e,touch,{capture:true,passive:true});
 
 /** 'menu': Lobby Time, round and round. 'match': the three fight songs, a new one for every match. */
 export function start(kind){const same=want===kind;want=kind;if(!decks||(same&&kind==='menu'))return tick();if(silent()){cur=null;return}if(kind!=='menu'||cur?.id!=='lobby')turn();tick()}

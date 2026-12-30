@@ -15,9 +15,10 @@
  --shadow:0 .9rem 1.8rem rgba(22,48,84,.28),0 .2rem .4rem rgba(22,48,84,.2);
  --pop:cubic-bezier(.3,1.7,.5,1);--out:cubic-bezier(.2,.8,.2,1);
  --font:Fredoka,system-ui,sans-serif;--num:"Lilita One",Fredoka,system-ui,sans-serif}
-@media (max-height:592px) and (min-aspect-ratio:1/1),(max-aspect-ratio:1/1),(hover:none) and (pointer:coarse){:root{font-size:clamp(13px,min(1.25vw,2.2222vh),48px);--mx:max(1rem,env(safe-area-inset-left));--my:.6rem;--k:.84}}
+@media (max-height:592px) and (min-aspect-ratio:1/1),(max-aspect-ratio:1/1),(hover:none) and (pointer:coarse){:root{font-size:clamp(13px,min(1.25vw,2.2222vh),48px);--mx:max(1rem,env(safe-area-inset-left));--my:.6rem;--k:.84;--t1:max(14px,calc(1.12rem*var(--text)*var(--k)));--t2:max(15px,calc(1.34rem*var(--text)*var(--k)))}}
 /* text inside one person's view: grows and shrinks with that view, 13 px at the least. At one player on 1080p: 23, 28, 32, 43, 59, 80 px */
 .seat{--h1:max(13px,calc(2.1*var(--vh)*var(--text)));--h2:max(14px,calc(2.6*var(--vh)*var(--text)));--h3:max(16px,calc(3*var(--vh)*var(--text)));--h4:max(20px,calc(4*var(--vh)*var(--text)));--h5:max(26px,calc(5.5*var(--vh)*var(--text)));--h6:max(34px,calc(7.4*var(--vh)*var(--text)));--tmin:var(--h1)}
+@media (hover:none) and (pointer:coarse){.seat{--h1:max(14px,calc(2.1*var(--vh)*var(--text)));--h2:max(15px,calc(2.6*var(--vh)*var(--text)))}}
 #ui{font:500 var(--t2)/1.25 var(--font);color:var(--ink);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 #ui *,#ui *::before,#ui *::after{box-sizing:border-box}
 #ui [hidden]{display:none!important}

@@ -11,9 +11,10 @@ const O=new Vector3(),D=new Vector3(),ahead=(a,p)=>{const x=p.x-a.pos.x,z=p.z-a.
 const beside=a=>[1,-1].some(k=>{const w=G.world?.ray(O.set(a.pos.x,a.pos.y+1,a.pos.z),D.set(k*Math.cos(a.yaw),0,-k*Math.sin(a.yaw)),1.7);return w&&Math.abs(w.normal.y)<.3});
 let best=0,record=0;                                                  // the best round on this map with this many people before tonight (results.js keeps it) · seconds until the game says that you just passed it
 let dropAt=-99,words=0;                                                // seconds the big words of zhud.js (round, next round, lives) stay up: no strip meanwhile
+const touch=()=>seats.length<2&&G.input?.device==='touch';                 // thumbs: words of the touch world, and the picture of the round button instead of a key
 /** when(a) = does it matter to this person now (may return the thing it is about) · say = the words · urgent = pushes another line away · once = reading it is enough */
 export const TIPS=[
- {id:'help',urgent:1,when:a=>standing(a)&&team().find(b=>b!==a&&b.down&&b.pos.distanceTo(a.pos)<45),say:(a,b)=>`Run to ${b.name} and hold {use}`},
+ {id:'help',urgent:1,when:a=>standing(a)&&team().find(b=>b!==a&&b.down&&b.pos.distanceTo(a.pos)<45),say:(a,b)=>touch()?`Run to ${b.name} and hold the button there`:`Run to ${b.name} and hold {use}`},
  {id:'down',urgent:1,when:a=>a.down&&(a.down.need>0||team().some(b=>b!==a&&standing(b))),say:a=>a.down?.need>0?'Shoot them from down here to get up':'You can still shoot'},
  {id:'start',once:1,when:a=>standing(a)&&Z.round<2,say:()=>'Hits earn tickets. Tickets buy guns and doors'},
  {id:'ammo',when:a=>{const w=a.weapon,d=w?.def;return standing(a)&&d&&d.cls!=='melee'&&a.reserve&&a.reserve[d.id]===0&&w.ammo<=(a.stats?.mag||d.mag)*.4&&Z.plan?.guns?.some(g=>g.id===d.id)},say:()=>'Low on bullets? Buy more where this gun hangs'},
@@ -24,17 +25,17 @@ export const TIPS=[
  {id:'box',when:a=>standing(a)&&any(Z.plan?.boxes,a,3.6),say:()=>'A surprise gun. Only one box is lit at a time'},
  {id:'gun',when:a=>standing(a)&&any(Z.plan?.guns,a,3),say:()=>'Buy it once, come back for bullets'},
  {id:'door',when:a=>standing(a)&&any(Z.plan?.doors,a,4,shut),say:()=>'Open doors for more room to run'},
- {id:'board',when:a=>standing(a)&&any(Z.plan?.windows,a,3.2,w=>(w.n??6)<6),say:()=>'Hold {use} to put boards back'},
+ {id:'board',when:a=>standing(a)&&any(Z.plan?.windows,a,3.2,w=>(w.n??6)<6),say:()=>touch()?'Hold the button to put boards back':'Hold {use} to put boards back'},
  {id:'knife',when:a=>standing(a)&&Z.round<4&&a.weapon?.def?.cls!=='melee'&&crowd(a,2.7)===1,say:()=>'Up close, {melee} pays the most'},
  {id:'run',once:1,when:a=>standing(a)&&Z.round>3&&crowd(a,9)>5,say:()=>'Too many? Run in a big circle, then shoot'},
  // Rounds. The moves count wherever you learn them: who has dashed at zombies is not told how to dash here
  {in:'rounds',id:'keep',once:1,when:a=>G.time-of(a).card<9,say:()=>'Your card stays until the match is over'},
- {in:'rounds',id:'take',when:a=>a.weapon?.def?.id==='PewPistol'&&any(G.level?.shrines,a,10,p=>p.ready&&ahead(a,p)),say:()=>'A better gun. Step in and press {use}'},
+ {in:'rounds',id:'take',when:a=>a.weapon?.def?.id==='PewPistol'&&any(G.level?.shrines,a,10,p=>p.ready&&ahead(a,p)),say:()=>touch()?'A better gun. Step in and tap Take':'A better gun. Step in and press {use}'},
  {in:'rounds',id:'shield',when:a=>G.time-of(a).front<2&&!a.shield.on&&!(a.shield.cd>0),say:()=>'{shield} throws bullets back'},
  {in:'rounds',id:'dash',when:a=>G.time-(a.hurtT??-9)<2&&!(a.dash.cd>0),say:()=>'{dash} gets you out of there'},
  {in:'rounds',id:'stab',when:a=>a.weapon?.def?.cls!=='melee'&&G.actors.some(b=>b!==a&&b.alive&&!(b.protect>0)&&b.pos.distanceTo(a.pos)<2.5),say:()=>'This close, use {melee}. Two stabs do it'},
- {in:'rounds',id:'air',when:a=>T.secs>15&&of(a).jumps>1&&G.time-of(a).jumpAt<1.5,say:()=>'Press {jump} again in the air'},
- {in:'rounds',id:'slide',when:a=>T.secs>15&&of(a).run>2.5,say:()=>'Hold {crouch} while you run: slide'},
+ {in:'rounds',id:'air',when:a=>T.secs>15&&of(a).jumps>1&&G.time-of(a).jumpAt<1.5,say:()=>(touch()?'Tap':'Press')+' {jump} again in the air'},
+ {in:'rounds',id:'slide',when:a=>T.secs>15&&of(a).run>2.5,say:()=>(touch()?'Tap':'Hold')+' {crouch} while you run: slide'},
  {in:'rounds',id:'wall',when:a=>T.secs>25&&(book().seen.slide||book().done.slide)&&of(a).run>1&&beside(a),say:()=>'Jump along a wall and you run on it'}];
 const byId=Object.fromEntries(TIPS.map(t=>[t.id,t]));
 export const T={now:null,said:0,wait:4,beat:0,secs:0,book:null};     // now = {tip,s,t,off,ok}; secs = how long this match has run (0 = counted); book = {done, seen, over, n: matches of each mode} as saved
@@ -62,14 +63,17 @@ const CSS=`
 .seat[data-n="3"] .zt,.seat[data-n="4"] .zt{--u:calc(var(--vh,1vh)*1.55)}.seat[data-n="5"] .zt,.seat[data-n="6"] .zt{--u:calc(var(--vh,1vh)*1.42)}
 .seat:not([data-n="1"],[data-n="2"]) .zt.up.deep{top:calc(var(--vh,1vh)*32)}
 .zt>i{flex:none;display:grid;place-items:center;width:1.7em;height:1.7em;border-radius:50%;background:#3f74b8;color:#fff}.zt>i .sp-ico{width:1em;height:1em}.zt .sp-key{font-size:.82em;margin:0 .15em;vertical-align:middle;margin-top:-.3em}
+.zt-b{display:inline-grid;place-items:center;width:1.9em;height:1.9em;margin:-.4em .2em -.35em;vertical-align:middle;border-radius:50%;background:#fffaf0;box-shadow:0 .1em 0 #b8935a,0 0 0 .1em #2e333d}.zt-b svg{width:68%;height:68%;display:block}
+/* phones: the lower half belongs to the thumbs, so the strip hangs under the race; upright: away with it */
+body.touch .seat[data-n="1"] .zt{bottom:auto;top:var(--race,20vh);max-width:min(58vw,30em);font-size:max(14px,calc(var(--u)*3*var(--text,1)))}body.touch .seat[data-n="1"] .zt.deep{top:30vh}@media (orientation:portrait){body.touch .zt{display:none}}
 .zt.ok>i{background:#4c9f36;animation:zt-ok .3s var(--pop,ease-out)}.zt.bye{opacity:0;transform:translateY(.8em)}
 @keyframes zt-in{from{transform:translateY(1.6em) scale(1.06,.8);opacity:0}}@keyframes zt-ok{from{transform:scale(1.7) rotate(-25deg)}}@media(prefers-reduced-motion:reduce){.zt{animation-duration:.01s}}`;
 let root=null;const FALL={use:['F','X'],melee:['V','R3'],dash:['Q','RB'],shield:['E','LB'],jump:['SPACE','A'],crouch:['C','B']};
 /** The button of an action as this person sees it. */
-function cap(act,s){const pad=(s.device?.kind==='pad')||s.device?.kind!=='kb'&&G.input?.device==='pad';let t=null;try{t=G.input?.prompt?.(act,s)}catch{}t=t&&(t!==act.toUpperCase()||G.input?.device==='touch')?t:FALL[act]?.[pad?1:0]||act;const c=keycap(pad?{pad:t}:t);const k=pad?c.querySelector?.('.for-pad')||c:c;k.classList?.remove('for-pad');return k}
+function cap(act,s){if(touch()){const v=document.querySelector(`#touch [data-b="${act}"] svg`);if(v){const b=h('b.zt-b');b.append(v.cloneNode(true));return b}}const pad=(s.device?.kind==='pad')||s.device?.kind!=='kb'&&G.input?.device==='pad';let t=null;try{t=G.input?.prompt?.(act,s)}catch{}t=t&&(t!==act.toUpperCase()||G.input?.device==='touch')?t:FALL[act]?.[pad?1:0]||act;const c=keycap(pad?{pad:t}:t);const k=pad?c.querySelector?.('.for-pad')||c:c;k.classList?.remove('for-pad');return k}
 function draw(n){if(!root)return;const words=n.text.split(/\{(\w+)\}/).map((w,i)=>i%2?cap(w,n.s):w);n.el=h('div.zt'+(seats.length>2||n.a?.down?'.up':'')+(Z.on&&(Z.horde.some(z=>z.boss&&z.alive)||Object.values(Z.drops||{}).some(x=>x>0))?'.deep':''),{role:'status'},n.mark=h('i',icon(n.tip.id==='help'||n.tip.id==='down'?'heart':'star')),n.say=h('span',words));(n.s.el||root).append(n.el);snug(n);bus.emit('ui',{name:'hover',seat:n.s})}
 /** Two balanced lines are shorter than the box that holds them: close the hole on the right. */
-function snug(n){const R=document.createRange(),e=n.el;R.selectNodeContents(n.say);const k=e.offsetWidth/(e.getBoundingClientRect().width||1),w=R.getBoundingClientRect().width*k;if(w>0&&w<n.say.offsetWidth-2)n.say.style.width=Math.ceil(w)+2+'px'}
+function snug(n){if(n.say.offsetHeight<parseFloat(getComputedStyle(n.say).lineHeight)*1.7)return;const R=document.createRange(),e=n.el;R.selectNodeContents(n.say);const k=e.offsetWidth/(e.getBoundingClientRect().width||1),w=R.getBoundingClientRect().width*k;if(w>0&&w<n.say.offsetWidth-2)n.say.style.width=Math.ceil(w)+(n.say.querySelector('.zt-b')?9:2)+'px'}
 function tick(n){if(!n.el)return;n.mark.replaceChildren(icon('check'));replay(n.el,'ok');bus.emit('ui',{name:'confirm',seat:n.s})}
 function wipe(n){const e=n.el;if(!e)return;e.classList.add('bye');setTimeout(()=>e.remove(),200)}
 export function init(r){root=r;document.head.append(h('style',CSS))}

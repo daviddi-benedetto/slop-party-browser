@@ -4,7 +4,7 @@
 // Everything is in the gun lens (60 degrees high, metres, -Z forward), so it looks the same with every field of view.
 import {Vector3} from 'three';
 const T30=Math.tan(Math.PI/6);
-export const FRAME={left:.58,top:.6};
+export const FRAME={left:.58,top:.6},THUMB=.5;                                    // THUMB = the left limit on a touch screen
 /** id -> pos of the grip, rot, scale (big guns are toys held a little smaller), ads: where it goes when you aim
  *  'sight' = its sight to the exact middle · 'low' = to the middle, but below the ring · 'side' = it stays, only the view zooms. */
 export const HOLD={
@@ -60,6 +60,7 @@ export function fence(P,p,q,k,asp,left,top,o){const tx=T30*asp,L=left*2-1,U=1-to
 export const narrow=asp=>asp>=1.6?1:Math.max(.66,.66+.34*(asp-.85)/.75);
 const F={x:0,y:0,l:0,t:0};
 /** Where the grip rests for a view this wide: out.p and out.k. The table is for 16:9; the rule does the rest. */
-export function rest(h,P,q,asp,out,pair=false){const s=narrow(asp),k=out.k=h.scale*s,p=out.p,r=asp/(16/9);p.set(h.pos[0]*(pair?s:r>1?r:lerp(s,1,.25)*r**.35),h.pos[1]*lerp(s,1,.6),h.pos[2]);
- for(let i=0;i<4;i++){fence(P,p,q,k,asp,pair?-9:FRAME.left,FRAME.top,F);p.x+=F.x;p.y-=F.y;if(F.x+F.y<1e-4)break}return out}
+export function rest(h,P,q,asp,out,pair=false,edge=0){const s=narrow(asp),k=out.k=h.scale*s,p=out.p,r=asp/(16/9);p.set(h.pos[0]*(pair?s:r>1?r:lerp(s,1,.25)*r**.35),h.pos[1]*lerp(s,1,.6),h.pos[2]);
+ if(edge&&!pair)p.x=Math.min(p.x,Math.max(.02,(2*edge-1.18)*-p.z*T30*asp));                    // a phone: the right side belongs to the thumb, so the gun stands beside its buttons, under the ring like in the old Doom
+ for(let i=0;i<4;i++){fence(P,p,q,k,asp,pair?-9:edge?THUMB:FRAME.left,FRAME.top,F);p.x+=F.x;p.y-=F.y;if(F.x+F.y<1e-4)break}return out}
 const lerp=(a,b,t)=>a+(b-a)*t;
