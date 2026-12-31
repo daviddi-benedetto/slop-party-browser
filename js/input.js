@@ -4,7 +4,7 @@ import {Vector3} from 'three';
 import {bus,clamp,damp,lerp,smooth,wrapPi,load,save} from './util.js';import {G} from './game/state.js';import {seats,seatOf,join,leave,free,sitIn,MAX} from './game/seats.js';
 
 /** Defaults for everything read from G.settings (js/ui/settings.js may leave any of them out). A person may have their own: seat.prefs={invertY:true}. */
-const DEF={sens:1,aimSens:1,padSens:1,touchSens:1,invertY:false,toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,aimAssist:1,rumble:true,rawInput:false,fov:85,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false};
+const DEF={sens:.65,aimSens:1,padSens:1,touchSens:1,invertY:false,toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,aimAssist:1,rumble:true,rawInput:false,fov:85,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false};
 const opt=(n,s)=>s?.prefs?.[n]??G.settings?.[n]??DEF[n];
 // physical keys (KeyboardEvent.code), so WASD stays in place on AZERTY and Dvorak
 const KEYS={KeyW:'fwd',ArrowUp:'fwd',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',ShiftLeft:'sprint',ShiftRight:'sprint',
