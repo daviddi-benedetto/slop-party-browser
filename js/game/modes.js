@@ -3,10 +3,10 @@
 //   night: the map is built under the night sky (zombies/night.js), always fresh · maps: maps that only this mode offers · mapDefault: picked when you choose the mode
 //   target: kills to win, 0 = endless, null = this mode has no such thing · follow: until a person picks a number, the target follows the number of rivals (targetFor) · bots: [fewest for one person, most] · countdown:false = no 3-2-1, you are simply there
 //   race: a mode with its own file that is still everybody for themselves to a goal: match.js brings the news, the returning rivals and the ending of Chaos · words: other words for a number of `target` · goal: what stands beside that number in the menu · net: can be played online (js/net/room.js)
-//   opening: everybody takes one card before 3-2-1 (match.js, choosing; not online yet). Written and measured, switched off: the owner decides, because it changes the rhythm of every match
+//   opening: everybody takes one card before 3-2-1 (match.js, choosing), unless the setting "Card at the start" is off
 export const MODES=[
  {id:'practice',name:'Playground',icon:'target',line:'Every weapon, every card. Nobody gets hurt.',target:[0,5,10,15,20,30,50],targetDefault:0,bots:[0,7],botsDefault:5,countdown:false},
- {id:'rounds',name:'Chaos',icon:'crown',line:'Get knocked out, pick a card, come back worse.',target:[0,5,10,15,20,30,50],targetDefault:20,follow:true,bots:[1,7],botsDefault:5,opening:false,net:true},
+ {id:'rounds',name:'Chaos',icon:'crown',line:'Get knocked out, pick a card, come back worse.',target:[0,5,10,15,20,30,50],targetDefault:20,follow:true,bots:[1,7],botsDefault:5,opening:true,net:true},
  {id:'gungame',name:'Gun Game',icon:'target',line:'Every knockout hands you the next gun. Last one wins.',target:[10,15,20,99],words:{99:'All'},goal:'Guns',targetDefault:99,bots:[1,7],botsDefault:5,file:'./gungame.js',race:true,net:true},
  {id:'zombies',name:'Zombies',icon:'skull',line:'They keep coming. Hold out together.',target:null,targetDefault:0,bots:[0,3],botsDefault:2,file:'./zombies/index.js',night:true,maps:['SlopPalace'],mapDefault:'SlopPalace',cards:true}];
 export const modeOf=id=>MODES.find(m=>m.id===id)||MODES[1];

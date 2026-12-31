@@ -109,7 +109,7 @@ export default {id:'NosyNeighbour',name:'Nosy Neighbour',desc:'One body shot is 
   u.bolt.rotation.z=-1.15*up;u.bolt.position.z=.012+.085*back;u.next.visible=back>.25&&s.ammo>0;u.next.position.y=.05+.016*back;
   u.barrel.position.z=.042*s.fire*s.fire;const h=1-seg(u.since,.05,.8);u.hot.visible=h>.01;u.hot.scale.set(.8+.2*h,.8+.2*h,1);u.hot.position.z=-.558+u.barrel.position.z;
   const n=Math.ceil(s.ammo*5-.01);if(n!==u.n||r>=0){u.n=r>=0?-1:n;for(let i=0;i<5;i++)loop(u,i,i<n?1:0);u.rounds.instanceMatrix.needsUpdate=true}
-  let vm=u.vm;if(vm===undefined||g.parent!==u.par){vm=false;for(let p=g.parent;p;p=p.parent)if(p.name==='viewmodel')vm=true;u.vm=vm;u.par=g.parent}
+  let vm=u.vm;if(vm===undefined||(g.parent?.id??0)!==u.par){vm=false;for(let p=g.parent;p;p=p.parent)if(p.name==='viewmodel')vm=true;u.vm=vm;u.par=g.parent?.id??0}
   // the curtains, on springs: wide open while you aim, shoot or reload; else nearly shut, and every few seconds somebody lifts one to look
   {const h=Math.min(dt||0,.03),open=vm&&(G.me?.ads||0)>.05||s.fire>.02||r>=0&&r<.86||u.since<.7,c=s.t*.29,n=Math.floor(c),e=(c-n)*3.45,peek=open?0:e<.16||e>.3&&e<.52?.42:0;
    u.va+=(((open?1:n%3===1?0:peek)-u.ca)*420-u.va*21)*h;u.vb+=(((open?1:n%3===1?peek:n%3===2?peek*.6:0)-u.cb)*420-u.vb*21)*h;u.ca+=u.va*h;u.cb+=u.vb*h;hang(u,u.ca,u.cb,Math.min(1,(Math.abs(u.va)+Math.abs(u.vb))*.12),s.t)}

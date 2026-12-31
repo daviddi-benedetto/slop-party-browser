@@ -141,7 +141,7 @@ Knockout cards (Fresh Mag, On a Roll, Party Pooper, Victory Snack...) can't show
 
 | Card | Before | After | Change |
 |---|---|---|---|
-| Nosy Bullets | 78% | 77% | turn 3.5 -> 2.4, damage -20 -> -25% |
+| Nosy Bullets | 78% | 77% | turn 3.5 -> 2.4, damage -20 -> -25%. Dec 31: turn 1.2, damage -40%, duels 60%; in 133 whole matches its owners won 35 where 31.5 were due (before: 57 where 31.6 were) |
 | Couch Potato | 73% | 75% | health +100 -> +80 |
 | Firecrackers | 72% | 71% | radius 3 -> 2.4 m, fire rate -15 -> -20% |
 | Soap Bubble | 71% | 70% | 9 -> 12 s |

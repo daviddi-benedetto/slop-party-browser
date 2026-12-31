@@ -2,7 +2,7 @@
 // The clay is modelled in one or two workers. Finished toys stay in memory (24, on phones 12, the ones in use never leave) and in the browser's own store (40), so the second start of the game does not model anything.
 import * as THREE from 'three';import {lookKey} from '../look.js';import {BONES} from './body.js';import * as SKIN from './skin.js';import {place,Face,aimedAt} from './face.js';import {Loose} from './loose.js';import {walkOf} from './shape.js';import {crumb as line} from '../../fx/standout.js';
 /** Raise this number whenever anything in this folder changes how a toy looks: what browsers have kept is thrown away then. */
-export const CODE=6;
+export const CODE=7;
 const KEEP=24,STORE=40,V3=THREE.Vector3,phone=()=>{try{return matchMedia('(pointer:coarse)').matches||/[?&]phone=1/.test(location.search)}catch{return false}},local=/^(localhost|127\.|\[::1|192\.168\.)/.test(self.location?.hostname||'');
 export {aimedAt,SKIN,Face,place,Loose};
 export const keyOf=(look,team)=>lookKey(look)+'|'+team;

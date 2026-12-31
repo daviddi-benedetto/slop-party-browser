@@ -98,7 +98,7 @@ export async function startMatch(o={}){
  for(const a of list){sew(a);if(!a.remote&&(!a.isMe||seatOf(a)?.auto))a.bot=brain(a)}
  if(mt.online)G.net?.cast(list);
  rules=mod;ctx=mod?contextOf(mt):null;
- if(def.countdown!==false&&!o.late){G.phase='countdown';mt._cd={t:-T.LEAD,n:4,open:(o.opening??def.opening)&&rounds()&&!mt.online?.001:0};for(const a of list)if(!a.remote)hold(a)}      // late: into a match that runs already (net/sync.js)
+ if(def.countdown!==false&&!o.late){G.phase='countdown';mt._cd={t:-T.LEAD,n:4,open:(o.opening??(def.opening&&G.settings?.firstCard!==false))&&rounds()&&!mt.online?.001:0};for(const a of list)if(!a.remote)hold(a)}      // late: into a match that runs already (net/sync.js)
  // without a countdown we stay in 'loading' until main.js has drawn the first picture, then play at once
  if(mod)await mod.start?.(o,ctx);
  for(const a of G.actors)if(a._m)bus.emit('spawn',{a,first:true})}
@@ -175,12 +175,24 @@ export function stepMatch(dt){
   if(!rules)down(a,dt);else a._m.dead+=dt;if(G.phase!=='play')return}
  if(rules)own('step',dt);if(!apart())tidings(mt)}
 
-/** The opening card (`opening` in modes.js, off until the owner says so; never online): everybody takes one before 3-2-1. Rivals know at once, people have T.AUTO seconds. True as long as somebody is choosing. */
+/** The first card (`opening` in modes.js, and the setting "Card at the start"): everybody takes one before 3-2-1, like people around a table. Rivals look at theirs for a moment, people have T.AUTO seconds. True as long as somebody is choosing.
+ *  Online every browser deals to its own toys and hears what the others took (dealt, from net/sync.js); the host says when it goes on, and nobody waits for a lost word longer than a few seconds. */
 function choosing(mt,c,dt){c.open+=dt;if(c.open<.4)return true;                       // the loading picture lifts first
- if(!c.dealt){c.dealt=true;for(const a of G.actors){if(!a._m)continue;const s=seatOf(a);let hand=[];try{hand=(M.stats?.drawHand?.(a,3,{guns:false})||[]).map(idOf).filter(Boolean)}catch(e){console.error('drawHand',e)}if(!hand.length)continue;a._m.hand=hand;
-   if(s&&!s.auto){s.draft={hand,left:T.AUTO,max:T.AUTO};if(s===G.seats[0])mt.draft=s.draft;bus.emit('draft',{a,hand,seat:s,title:'Your first card'})}}}
- let busy=false;for(const a of G.actors){const h=a._m?.hand,s=h&&seatOf(a);if(!h)continue;if(!s?.draft||s.auto||(s.draft.left-=dt)<=0)pickCard(a,taste(a,h));else busy=true}
- if(!busy){c.open=0;c.t=-T.LEAD-.3}return busy}
+ const net=mt.online&&G.net?.running?G.net:null,late=c.open>T.AUTO+(net?.host?2.5:9);let far=0,busy=0,who=null,n=0;
+ for(const a of G.actors){const m=a._m;if(!m||m.first)continue;if(a.remote){m.hand||=[];far++;if(!a.npc){who=a;n++}continue}      // an empty hand: somebody else's screen knows the cards
+  const s=seatOf(a),man=s&&!s.auto;
+  if(!m.hand?.length){let hand=[];try{hand=(M.stats?.drawHand?.(a,3,{guns:false})||[]).map(idOf).filter(Boolean)}catch(e){console.error('drawHand',e)}if(!hand.length){m.first=true;m.hand=null;continue}
+   m.hand=hand;m.pickAt=c.open+rand(.7,2.4);if(man){s.draft={hand,left:T.AUTO,max:T.AUTO};if(s===G.seats[0])mt.draft=s.draft;bus.emit('draft',{a,hand,seat:s,title:'Your first card'})}}
+  if(man&&s.draft?(s.draft.left-=dt)<=0:c.open>=m.pickAt)pickCard(a,taste(a,m.hand));else{busy++;if(man){who=a;n++}}}
+ if(net?!(net.host?!busy&&!far:c.go)&&!late:busy){                       // whoever is done sees who is not
+  if(n&&(c.told=(c.told??1.2)-dt)<=0){c.told=5;for(const s of G.seats)if(!s.draft&&s.actor?._m?.first)bus.emit('notice',{a:s.actor,text:n>1?n+' are still choosing':who.name+' is still choosing',color:who.team})}
+  return true}
+ for(const a of G.actors){const m=a._m;if(!m?.hand)continue;if(a.remote||!m.hand.length)m.hand=null;else pickCard(a,taste(a,m.hand))}      // the host's clock was quicker than ours
+ net?.host&&net.send(['cd']);c.open=0;c.t=-T.LEAD-.3;return false}
+/** Online: this match begins with a card (the host's setting, said to everybody with "go"). */
+export const opening=on=>{const c=G.match?._cd;if(c&&on)c.open||=.001};
+/** Online: the host says that everybody has a card, or (a, id) what somebody else took. */
+export function dealt(a,id){const c=G.match?._cd;if(!c)return;if(!a){c.go=true;return}const m=a._m;if(!m||m.first)return;m.first=true;m.hand=null;if(id){addCard(a,id);tune(a,false)}}
 function countdown(mt,dt){const c=mt._cd;if(c.open&&choosing(mt,c,dt)){for(const a of G.actors)if(a._m)a.vel.x=a.vel.z=0;return}c.t+=dt;const n=3-Math.floor(c.t/T.BEAT);
  for(const a of G.actors)if(a._m)a.vel.x=a.vel.z=0;                    // hop as much as you like, but nobody gets a head start
  if(c.t<0||n>=c.n)return;c.n=n;
@@ -211,7 +223,7 @@ const idOf=c=>typeof c==='string'?c:c?.id;
 /** Takes a card. During a draft it also starts the way back; at any other time (Practice playground) it works at once. */
 export function pickCard(a,cardId){
  if(!a||!cardId||!G.match||G.phase==='over')return false;const m=a._m,id=idOf(cardId);
- if(a.alive){const s=m?.hand&&seatOf(a),hand=m?.hand;if(hand){if(!hand.includes(id))return false;m.hand=null;if(s){s.draft=null;if(s===G.seats[0])G.match.draft=null}}addCard(a,id);tune(a,false);if(hand)bus.emit('drafted',{a,id});bus.emit('card',{a,id});return true}      // with a hand: the opening card
+ if(a.alive){const s=m?.hand&&seatOf(a),hand=m?.hand;if(hand){if(!hand.includes(id))return false;m.hand=null;m.first=true;if(s){s.draft=null;if(s===G.seats[0])G.match.draft=null}}addCard(a,id);tune(a,false);if(hand)bus.emit('drafted',{a,id});bus.emit('card',{a,id});return true}      // with a hand: the opening card
  if(!m.hand||!m.hand.includes(id))return false;
  m.hand=null;m.picked=true;m.card=id;m.read=m.dead-m.handAt;addCard(a,id);
  const s=seatOf(a);m.wait=s?Math.max(T.SOONEST,m.dead+T.AFTER_PICK):Math.max(T.RESPAWN+rand(-.2,.4),m.dead+.3);

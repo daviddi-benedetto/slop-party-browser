@@ -13,6 +13,7 @@ const eye=V(),aim=V(),dir=V(),muz=V(),t1=V(),t2=V(),t3=V(),ax=V(),ay=V(),org=V()
 const KNOCK=3.5,LEAP=9,TOP=10.5,SHIELD_COS=Math.cos(75*DEG),GUARD_COS=Math.cos(60*DEG);
 const SOFT=new Set(['burn','poison','thorns']);               // no shove, not blockable, sets nothing else off
 const OWN=.45,FULL=110,MOST=.7;                               // your own weapon: this share of what a rival would take, no blow counts for more than FULL, and one pull of the trigger (with all its bomblets) takes at most this share of your health
+const TRADE=.7;                                              // two toys that knock each other out within this time (s, a rocket's flight) get told
 const PARRY=.35,BOTPARRY=.2,REST=.8;                          // a raised blade: this long (s) it sends everything back, then it takes 75%; only after this much time down does the parry come back
 /** Ghost Dash: nothing reaches you while you dash and as long after it as the card says (a.ghostT, stats.js). */
 const ghost=v=>!!v.stats?.dashInvuln&&(v.dash?.t>0||G.time<(v.ghostT||0));
@@ -166,7 +167,8 @@ export function kill(v,o={}){if(!v?.alive||G.save?.(v,o))return;                
 export function fell(v,e){const a=e.a&&e.a!==v?e.a:null,s=a?.stats;
  if(v.shield.on){v.shield.on=false;bus.emit('shield',{a:v,on:false,broken:true})}
  v.hp=0;v.alive=false;v.lastHitBy=a||v.lastHitBy;v.guard=false;v.melee.t=-1;v.weapon.reload=-1;v.weapon.burstLeft=0;v.ads=0;v.knocked=v.stagger=0;
- bus.emit('ko',e);
+ bus.emit('ko',e);v.downBy=a;v.downT=G.time;
+ if(a&&!a.alive&&a.downBy===v&&G.time-a.downT<TRADE&&playing()&&!v.horde&&!a.horde)for(const x of[a,v])if(seatOf(x)){const o=x===a?v:a;bus.emit('notice',{a:x,text:'Double knockout!',sub:`You and ${o.name} got each other`,color:o.team,time:1.8,keep:1})}   // both down within a moment: dying wipes your own stamp, so this says that you got them too
  if(a?.alive&&s&&!a.remote){if(s.killHeal)heal(a,s.killHeal);if(s.killReload)refill(a);if(e.melee&&s.meleeHeal){heal(a,s.meleeHeal);refill(a)}}
  const at=mid(v,V());                                                            // card blasts go off a beat later, so chains are readable
  if(s?.corpseBomb){const n=65*(.5+.5*copies(a,'ChainReaction'));after(.14,()=>explode(at,s.corpseBomb,n,{a,def:null,color:0xff8a2b,tough:240,own:.4}))}

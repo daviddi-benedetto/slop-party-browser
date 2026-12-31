@@ -174,7 +174,7 @@ export const CARDS=[
  // ---- epic ----
  card("Jetpack","Jetpack",'jump','epic',"Hold jump in the air to fly,\nrefuels on the ground",s=>{s.jetpack=s.jetpack?s.jetpack*1.4:1.8},{more:"40% more jetpack fuel"}),
  card("Firecrackers","Firecrackers",'boom','epic',"Every bullet goes off\nwhere it lands\n-20% fire rate",(s,g)=>{if(nth(s,'nBoom')>1){s.explode+=1.2;s.damage*=1.15}else{s.explode+=2.4;if(g.bullet)s.interval/=.8}},{needs:'bullet',max:3,more:"Explosions reach 1.2 m further\n+15% damage"}),
- card("NosyBullets","Nosy Bullets",'target','epic',"Bullets sniff out enemies\n-25% damage",(s,g)=>{s.homing+=2.4;if(g.bullet)s.damage*=nth(s,'nHome')>1?1/.75:.75},{needs:'bullet',max:2,more:"Bullets sniff twice as hard\nand hit at full damage"}),
+ card("NosyBullets","Nosy Bullets",'target','epic',"Bullets sniff out enemies\n-40% damage",(s,g)=>{s.homing+=1.2;if(g.bullet)s.damage*=nth(s,'nHome')>1?1/.6:.6},{needs:'bullet',max:2,more:"Bullets sniff twice as hard\nand hit at full damage"}),
  card("TeacupCannon","Teacup Cannon",'skull','epic',"+70% damage\n-40% max health",s=>{s.damage*=1.7;s.maxHp*=.6},{max:3}),
  card("CouchPotato","Couch Potato",'shield','epic',"+60 max health\n-15% move speed",s=>{s.maxHp+=60;s.moveSpeed*=.85}),
  card("Overdrive","Overdrive",'bolt','epic',"+35% fire rate, twice the\nmagazine, 30% faster reload",s=>{s.interval/=1.35;s.mag*=2;s.reload*=.7;s.spread+=.7}),

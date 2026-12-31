@@ -3,15 +3,16 @@
 // Everything he needs is in this file: numbers, behaviour (think), pose, model, and what he leaves in the world (rings, flying slices, cake on the floor).
 import {Z,G,bus,RULES,team,people,standing,stat} from '../state.js';import {damage,shove} from '../../combat.js';import {refreshStats} from '../../stats.js';import {shake} from '../../camera.js';import {burst} from '../../../fx/particles.js';
 import {Vector3,Matrix4,Quaternion,Euler} from 'three';import {clamp,lerp,damp,rand,smooth,wrapPi,easeOutBack} from '../../../util.js';
-/** The numbers (zbalance: tune here). Damage grows by 4% a round and one blow never takes more than MAX. */
-export const BOSS={HP:17,PER:.5,                       // guests' worth of health for one person, and how much more for each further one (people and bots)
+/** The numbers (zbalance: tune here). The first one hits softly (.7), every round adds 6%, and one blow never takes more than MAX. */
+export const BOSS={HP:31,PER:.4,PACE:[30,.3,4],         // guests' worth of health for one person, how much more for each further one (people and bots) · every candle is meant to last about this long (s): burns it faster and he takes less of every hit (down to .3), slower and he takes more (up to 4), so the fight has room for all he can do and still ends for people with a pistol
+ OPEN:2,RUSH:[11,15],                                  // what he takes while he reels, lies on his back or is out of breath · seconds between two runs once half his candles are out, from the second boss on (round 5 is the first lesson: one tantrum, one run): run, pant, a few blows, run again
  MAX:60,WALK:4,RUN:8.4,TURN:2.6,
  STAMP:{at:3.6,warn:.75,time:1.45,cd:3.2,r:4.2,speed:6.5,dmg:26,up:.5},       // ring: how far it runs, how fast, and how high your feet must be
  SWING:{at:5.4,warn:.8,sweep:.46,time:2.05,cd:5.5,r:4.35,wide:.95,dmg:42,arc:1.95},
  CAKE:{from:5.5,to:26,warn:.62,time:1.25,cd:4.2,dmg:16,puddle:1.5,life:9,slow:.5},
- HOP:{cd:7,warn:.6,air:.85,dmg:30},BUMP:30,TANTRUM:4.3,RUNS:6,TIRED:2,STAGGER:1.25,TICKETS:500};
+ HOP:{cd:7,warn:.6,air:.85,dmg:30},BUMP:30,TANTRUM:4.3,RUNS:6,TIRED:2.8,STAGGER:1.6,TICKETS:500};
 const NAME='The Guest of Honour',T1=new Vector3(),T2=new Vector3(),T3=new Vector3(),UP=new Vector3(0,1,0);
-const boss=v=>v?.kind==='boss',dmg=n=>Math.min(BOSS.MAX,n*(1+.04*Math.max(0,Z.round-5))),flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const boss=v=>v?.kind==='boss',dmg=n=>Math.min(BOSS.MAX,n*(.7+.06*Math.max(0,Z.round-5))),flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const say=(v,what)=>bus.emit('z:voice',{v,what});
 const thud=(p,n,R)=>{for(const a of people())if(a){const k=1-a.pos.distanceTo(p)/R;if(k>0)shake(n*k,a)}};
 /** Throw somebody: away from p. */
@@ -20,7 +21,7 @@ function hurt(z,a,n,p,out,up){T1.set(a.pos.x-p.x,0,a.pos.z-p.z);if(T1.lengthSq()
 // ---------------------------------------------------------------- how he behaves
 function born(z){const p=Math.max(1,team().length);z.maxHp=z.hp=z.stats.maxHp=Math.round(BOSS.HP*RULES.HP(Math.max(1,Z.round))*(1+BOSS.PER*(p-1)));z.eye=3.42;z.mode='chase';z.boss={name:NAME,share:1};
  const f=team().find(standing);if(f)z.yaw=Math.atan2(z.pos.x-f.pos.x,z.pos.z-f.pos.z);
- z.bb={act:'enter',t:0,done:0,candles:4,step:0,duck:0,stamp:1,swing:2.5,cake:1.5,hop:4,stuck:0,look:0,mad:false,gift:new Vector3(z.pos.x+Math.sin(z.yaw)*2.6,z.pos.y,z.pos.z+Math.cos(z.yaw)*2.6),giftYaw:z.yaw,at:new Vector3(),vx:0,vz:0,seen:new Set(),from:new Vector3(),mark:z.pos.clone(),markT:0}}
+ z.bb={act:'enter',t:0,done:0,candles:4,step:0,duck:0,stamp:1,swing:2.5,cake:1.5,hop:4,stuck:0,look:0,mad:false,rush:9,lit:0,gift:new Vector3(z.pos.x+Math.sin(z.yaw)*2.6,z.pos.y,z.pos.z+Math.cos(z.yaw)*2.6),giftYaw:z.yaw,at:new Vector3(),vx:0,vz:0,seen:new Set(),from:new Vector3(),mark:z.pos.clone(),markT:0}}
 const go=(b,act)=>{b.act=act;b.t=0;b.done=0;b.seen.clear()};
 function choose(z,b){let t=b.target&&standing(b.target)&&team().includes(b.target)?b.target:null,d=t?t.pos.distanceTo(z.pos)*.65:1e9;for(const a of team())if(standing(a)){const q=a.pos.distanceTo(z.pos);if(q<d){d=q;t=a}}return b.target=z.target=t}
 /** Walk along the path at speed v, turning like something heavy. */
@@ -30,14 +31,15 @@ function walk(z,b,dt,v,turn=BOSS.TURN){const t=b.target;if(!t){b.vx=b.vz=0;retur
  const l=Math.hypot(x,q)||1,face=Math.max(.15,(-Math.sin(z.yaw)*x-Math.cos(z.yaw)*q)/l);if(l<.8)v*=l;b.vx=damp(b.vx,x/l*v*face,6,dt);b.vz=damp(b.vz,q/l*v*face,6,dt)}
 const stand=(b,dt)=>{b.vx=damp(b.vx,0,9,dt);b.vz=damp(b.vz,0,9,dt)};
 const face=(z,p,k,dt)=>{z.yaw+=clamp(wrapPi(Math.atan2(z.pos.x-p.x,z.pos.z-p.z)-z.yaw),-k*dt,k*dt)};
-const once=(b,i)=>b.done<i&&(b.done=i,true);
+const OPEN={stagger:1,tantrum:1,tired:1},once=(b,i)=>b.done<i&&(b.done=i,true);
 const ACT={
  /** Out of the floor, a look around, and a roar at which everybody else shrinks back. */
  enter(z,b,dt){if(b.target)face(z,b.target.pos,2,dt);if(once(b,1)){thud(z.pos,.5,30);burst({pos:z.pos,kind:'chunk',n:18,colors:[0x6b5138,0x8a6b4a,0x9a8f86],size:.22,speed:6,dir:UP,spread:.7,life:1.1,gravity:14,bounce:true,jitter:1.2})}
   if(b.t>1.05&&once(b,2)){bus.emit('z:roar',{v:z});say(z,'cry');thud(z.pos,.95,45);confetti(T2.copy(z.pos).setY(z.pos.y+3.6),26);for(const q of Z.horde)if(q!==z&&q.alive&&!boss(q)){const d=flat(q.pos,z.pos);if(d>16)continue;q.stun=Math.max(q.stun||0,1.5);q.flinch=1;T1.copy(q.pos).sub(z.pos).setY(0).normalize();shove(q,T1,d<7?7:2.5,d<7?2.5:0)}}
   if(b.t>2.7)go(b,'walk')},
  walk(z,b,dt){const t=b.target,S=BOSS;if(!t){stand(b,dt);return}const d=flat(t.pos,z.pos),high=t.pos.y-z.pos.y,see=d<4?seen(z,t):G.world.los(T1.set(z.pos.x,z.pos.y+3,z.pos.z),T2.set(t.pos.x,t.pos.y+1,t.pos.z));walk(z,b,dt,b.mad?S.WALK*1.15:S.WALK);
-  if(b.stamp<=0&&d<S.STAMP.at&&high<1.4&&see){b.stamp=S.STAMP.cd*rand(.85,1.2);go(b,'stamp');say(z,'stamp')}
+  if(b.mad&&Z.round>5&&b.rush<=0&&see&&d>3&&Math.abs(high)<1.4&&b.duck<.3){go(b,'run');say(z,'laugh');bus.emit('z:roar',{v:z,small:true})}
+  else if(b.stamp<=0&&d<S.STAMP.at&&high<1.4&&see){b.stamp=S.STAMP.cd*rand(.85,1.2);go(b,'stamp');say(z,'stamp')}
   else if(b.swing<=0&&d>1.5&&d<S.SWING.at&&high<1.6&&see&&b.duck<.3&&room(z)){b.swing=S.SWING.cd*rand(.8,1.2);go(b,'swing');say(z,'swing')}
   else if(b.hop<=0&&(b.stuck>2.2||(high>1.3||high<-2)&&d<9&&see&&G.world.ground(t.pos.x,t.pos.y+.3,t.pos.z)!=null))hopTo(z,b,b.stuck>2.2)
   else if(b.cake<=0&&d>S.CAKE.from&&d<S.CAKE.to&&see&&b.duck<.3){b.cake=S.CAKE.cd*rand(.8,1.25)*(b.mad?.8:1);go(b,'throw');say(z,'throw')}},
@@ -55,24 +57,26 @@ const ACT={
   if(u<1||once(b,2)){z.pos.lerpVectors(b.from,b.at,u);z.pos.y+=Math.sin(u*Math.PI)*b.rise}
   if(u>=1&&once(b,3))ring(z,z.pos,BOSS.STAMP.r*.85,S.dmg);if(b.t>S.warn+S.air+.65)go(b,'walk')},
  stagger(z,b,dt){stand(b,dt);if(b.t>BOSS.STAGGER)go(b,b.candles===1?'run':'walk')},
- /** On his back, kicking: small rings, and he takes half as much again. Then he runs. */
+ /** On his back, kicking: small rings, and every hit counts double. Then he runs. */
  tantrum(z,b,dt){b.vx=b.vz=0;const k=(b.t-.75)/.62|0;if(b.t>.45&&once(b,1)){thud(z.pos,.7,18);bus.emit('slam',{a:z,pos:z.pos.clone()});say(z,'tantrum')}
-  if(b.t>.75&&k<5&&once(b,k+2))ring(z,z.pos,k%2?3.4:4.6,16);if(b.t>BOSS.TANTRUM){z.stats.taken=1;go(b,'run');say(z,'laugh');bus.emit('z:roar',{v:z,small:true})}},
+  if(b.t>.75&&k<5&&once(b,k+2))ring(z,z.pos,k%2?3.4:4.6,16);if(b.t>BOSS.TANTRUM){go(b,'run');say(z,'laugh');bus.emit('z:roar',{v:z,small:true})}},
  run(z,b,dt){walk(z,b,dt,BOSS.RUN,3.6);if(b.stuck>.9&&b.target&&(flat(b.target.pos,z.pos)>2.4||!seen(z,b.target)))return hopTo(z,b,true);for(const a of team())if(standing(a)&&flat(a.pos,z.pos)<1.75&&Math.abs(a.pos.y-z.pos.y)<2.2&&!(b.bump>0)){b.bump=.9;hurt(z,a,BOSS.BUMP,z.pos,13,5.5);thud(a.pos,.5,8)}
   for(const q of Z.horde)if(q!==z&&q.alive&&!boss(q)&&flat(q.pos,z.pos)<1.9&&!(q.stun>.2)){T1.copy(q.pos).sub(z.pos).setY(0).normalize();q.stun=.7;shove(q,T1,12,5)}
-  if(b.t>(b.candles===1?BOSS.RUNS*.6:BOSS.RUNS))go(b,'tired')},
- tired(z,b,dt){stand(b,dt);if(b.t>BOSS.TIRED)go(b,'walk')}};
+  if(b.t>(b.long?BOSS.RUNS:BOSS.RUNS*.6)){b.long=false;b.rush=rand(...BOSS.RUSH);go(b,'tired')}},
+ tired(z,b,dt){stand(b,dt);b.rush=Math.max(b.rush,BOSS.RUSH[0]-2);if(b.t>BOSS.TIRED)go(b,'walk')}};
 /** Off he goes: onto the person, or when he is wedged (jam) over what is in his way: the first place on a FRESH path that is really away from here, further along each time it happens again. The old path may end under his own feet. */
 function hopTo(z,b,jam){b.hop=BOSS.HOP.cd;b.jams=jam&&b.t<9?(b.jams||0)+1:0;b.stuck=0;let to=null;
  if(jam){b.path=G.nav?.path(z.pos,b.target.pos,.15,z.id)||null;b.pi=0;const min=2.2+Math.min(4,b.jams)*1.4;if(b.path)for(const p of b.path){if(flat(p,z.pos)>=min){to=p;break}}}
  b.at.copy(to||b.target.pos);b.plan=0;go(b,'hop')}
 const seen=(z,a)=>G.world.los(T1.set(z.pos.x,z.pos.y+1.3,z.pos.z),T2.set(a.pos.x,a.pos.y+1,a.pos.z));
 const room=z=>{const c=G.world.ray(T1.set(z.pos.x,z.pos.y+1.2,z.pos.z),T2.set(-Math.sin(z.yaw),0,-Math.cos(z.yaw)),3.2);return!c||c.dist>1.8};
-function think(z,dt){const b=z.bb;if(!b)return false;b.t+=dt;for(const k of['stamp','swing','cake','hop','bump'])b[k]=(b[k]||0)-dt;choose(z,b);
+function think(z,dt){const b=z.bb;if(!b)return false;b.t+=dt;for(const k of['stamp','swing','cake','hop','bump','rush'])b[k]=(b[k]||0)-dt;choose(z,b);
  // a candle for every quarter
- const c=Math.max(1,Math.ceil(z.hp/z.maxHp*4-1e-6));if(c<b.candles){b.candles=c;b.due=c===2?'tantrum':'stagger';if(c<=2)b.mad=true;const p=candleAt(z,c,new Vector3());burst({pos:p,kind:'puff',n:9,colors:[0xe8e6e0,0xb8b6b4],size:.3,size2:.9,speed:1.6,dir:UP,life:1.4,gravity:-1.5});burst({pos:p,kind:'spark',n:12,colors:[0xffc53a,0xff9130],size:.1,speed:6,life:.5});bus.emit('z:candle',{v:z,left:c,pos:p});say(z,'candle');z.flinch=1}
- if(b.due&&!['hop','tantrum','enter'].includes(b.act)){go(b,b.due);if(b.due==='tantrum')z.stats.taken=1.5;b.due=null}
+ const c=Math.max(1,Math.ceil(z.hp/z.maxHp*4-1e-6));if(c<b.candles){b.candles=c;b.lit=0;b.due=c===2?'tantrum':'stagger';if(c<=2)b.mad=true;const p=candleAt(z,c,new Vector3());burst({pos:p,kind:'puff',n:9,colors:[0xe8e6e0,0xb8b6b4],size:.3,size2:.9,speed:1.6,dir:UP,life:1.4,gravity:-1.5});burst({pos:p,kind:'spark',n:12,colors:[0xffc53a,0xff9130],size:.1,speed:6,life:.5});bus.emit('z:candle',{v:z,left:c,pos:p});say(z,'candle');z.flinch=1}
+ if(b.due&&!['hop','tantrum','enter'].includes(b.act)){go(b,b.due);if(b.due==='tantrum')b.long=true;b.due=null}
  ACT[b.act](z,b,dt);if(!z.alive)return true;
+ // the windows everybody can read: stars over his head, the words on his bar (zhud.js), and every hit counts double
+ const open=OPEN[b.act]&&b.t>.1;b.lit+=dt;const[P,lo,hi]=BOSS.PACE;z.stats.taken=(open?BOSS.OPEN:1)*clamp(1.4*((b.lit+4)/(P*(b.candles-z.hp/z.maxHp*4)+4))**2,lo,hi);z.boss.act=b.act;z.boss.left=b.candles;if(open&&(b.star=(b.star||0)-dt)<=0){b.star=.28;const y=b.act==='tantrum'?1.6:b.act==='tired'?3.5:4.4;burst({pos:T1.set(z.pos.x-Math.sin(z.yaw)*(b.act==='tired'?1:0),z.pos.y+y,z.pos.z-Math.cos(z.yaw)*(b.act==='tired'?1:0)),kind:'star',n:2,colors:[0xffd84a,0xfff1d6],size:.24,speed:2.4,dir:UP,spread:.9,life:.8,gravity:1,jitter:.7})}
  if(b.act!=='hop'){const want=Math.hypot(b.vx,b.vz);z.vel.x=b.vx;z.vel.z=b.vz;z.vel.y=Math.min(z.vel.y,2)-15.7*dt;duck(z,b,dt);G.world.move(z,dt);      // shots push guests around, never him
   const v=Math.hypot(z.vel.x,z.vel.z),was=b.step;b.step+=v*dt*2.5;if(v>1&&Math.floor(b.step/Math.PI)!==Math.floor(was/Math.PI)){thud(z.pos,b.act==='run'?.2:.11,16);bus.emit('step',{a:z,big:true});if(b.act==='run')burst({pos:z.pos,kind:'puff',n:4,colors:[0xcfc6b8],size:.35,size2:.8,speed:2,life:.5,jitter:.6})}
   if((b.markT+=dt)>.5){const far=flat(z.pos,b.mark);b.stuck=want>1&&far<want*.12?b.stuck+b.markT:0;b.mark.copy(z.pos);b.markT=0;z.radius=b.stuck>.9?.62:b.stuck>0?z.radius:1}
@@ -220,9 +224,9 @@ function pose(P,s,z=s.z){const b=z?.bb;if(!b)return;const t=s.t??G.time,sin=Math
   case'swing':{const S=BOSS.SWING,w=smooth(u/(S.warn*.8)),v=clamp((u-S.warn)/S.sweep,0,1),o=smooth((u-S.warn-S.sweep-.25)/.7),y=lerp(-1.05*w,1.25,v*v*(1.6-.6*v))*(1-o);P.body.r.y=y;P.head.r.y=-y*.55;P.body.r.x=-.06-.12*v*(1-o);P.body.r.z=(.12*w-.3*v)*(1-o);P.legL.r.x=(.25*w+.1*v)*(1-o);P.legR.r.x=(-.35*w)*(1-o);P.armL.r.z=-.4-1*w*(1-o);P.armL.r.x=(.6*w-1.3*v)*(1-o);P.jaw.r.x=-.12-.45*v*(1-o);P.head.r.z=.1*sin(t*30)*w*(1-v)*.3;break}
   case'throw':{const f=BOSS.CAKE.warn,w=smooth(u/(f*.7))*(1-smooth((u-f+.08)/.1)),d=smooth((u-f+.06)/.1)*(1-smooth((u-f-.15)/.4));P.armL.r.x=.2+2.75*w+1.05*d;P.armL.r.z=-.35*(1-w)+.12*w;P.body.r.x=.2*w-.34*d;P.body.r.y=.35*w-.35*d;P.head.r.x=.12*w-.12*d;P.legR.r.x=-.3*d;P.jaw.r.x=-.12-.35*d;break}
   case'hop':{const S=BOSS.HOP,w=smooth(u/S.warn)*(1-smooth((u-S.warn)/.1)),a=clamp((u-S.warn)/S.air,0,1),o=smooth((u-S.warn-S.air)/.08)*(1-smooth((u-S.warn-S.air-.1)/.5)),c=w+o;P.body.p.y-=.3*c;P.body.r.x=-.4*c+.1*sin(a*3.14);P.legL.r.x=.5*c+.6*sin(a*3.14);P.legR.r.x=-.5*c+.4*sin(a*3.14);P.legL.p.y=P.legR.p.y=-.1*c;P.armL.r.z=-.4-2.1*sin(a*3.14);P.armL.r.x=-.6*w;break}
-  case'stagger':{const w=smooth(u/.12)*(1-smooth((u-.85)/.4));P.body.r.x=.3*w;P.head.r.x=.25*w;P.head.r.z=.16*sin(t*17)*w;P.head.r.y=.2*sin(t*11)*w;P.armL.r.x=2.7*w;P.armL.r.z=.35*w-.3*(1-w);P.jaw.r.x=-.12-.6*w;P.legR.r.x=-.3*w;P.legL.r.x=.2*w;break}
+  case'stagger':{const w=smooth(u/.12)*(1-smooth((u-BOSS.STAGGER+.4)/.4));P.body.r.x=.3*w;P.head.r.x=.25*w;P.head.r.z=.16*sin(t*17)*w;P.head.r.y=.2*sin(t*11)*w;P.armL.r.x=2.7*w;P.armL.r.z=.35*w-.3*(1-w);P.jaw.r.x=-.12-.6*w;P.legR.r.x=-.3*w;P.legL.r.x=.2*w;break}
   case'tantrum':{const d=smooth(u/.45)*(1-smooth((u-3.7)/.55)),h=t*15;tip(P,1.5*d,.74*d);P.legL.r.x+=(.75+.6*sin(h))*d;P.legR.r.x+=(.75-.6*sin(h))*d;P.head.r.x=.3*d;P.head.r.y=.45*sin(h*.5)*d;P.armL.r.z=-1.5*d;P.armL.r.x=.5*sin(h*.5)*d;P.jaw.r.x=-.12-.8*d;P.body.r.z+=.06*sin(h)*d;aim=1-d*.4;break}
-  case'tired':{const w=smooth(u/.3)*(1-smooth((u-1.6)/.4)),p=sin(t*8);P.body.r.x=-.5*w+.05*p*w;P.head.r.x=.2*w+.08*p*w;P.armL.r.x=.55*w;P.armL.r.z=-.12;P.legL.r.x=.2*w;P.legR.r.x=-.2*w;P.jaw.r.x=-.4*w-.12*p*w;P.legL.r.z=-.12*w;P.legR.r.z=.12*w;break}}
+  case'tired':{const w=smooth(u/.3)*(1-smooth((u-BOSS.TIRED+.4)/.4)),p=sin(t*8);P.body.r.x=-.5*w+.05*p*w;P.head.r.x=.2*w+.08*p*w;P.armL.r.x=.55*w;P.armL.r.z=-.12;P.legL.r.x=.2*w;P.legR.r.x=-.2*w;P.jaw.r.x=-.4*w-.12*p*w;P.legL.r.z=-.12*w;P.legR.r.z=.12*w;break}}
  else{// he falls like a tree: sways, thinks about it, goes down on his face in one piece, bounces once
   const d=s.dead>=0?s.dead:9,w=1-smooth((d-.35)/.5),f=clamp((d-.45)/(FALL-.45),0,1),a=f*f*f,b2=d>FALL?Math.abs(sin((d-FALL)*13))*.09*Math.exp(-(d-FALL)*6):0;P.legL.r.x=P.legR.r.x=0;P.body.r.x=.12*sin(d*9)*w;P.body.r.z=.1*sin(d*7)*w;P.body.r.y=0;P.head.r.x=.25*w-.1*a;P.head.r.z=.12*sin(d*12)*w;P.armL.r.x=2.6*a+1.2*sin(d*14)*w;P.armL.r.z=-.5-.4*a;P.jaw.r.x=-.6*w-.1;tip(P,-1.52*a,.8*a+b2);aim=1-a*.8}
  // candles: sway, and sink into the cake when they are out

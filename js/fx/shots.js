@@ -1,6 +1,6 @@
 // Projectiles you can see: glowing dashes, toy models, ribbons, rolling clay flames, lightning, the void orb, and the look every shot card adds.
 // Everything is drawn from four pooled batches (dashes, ribbons, lobes, instanced models), so a hundred shots cost a handful of draw calls.
-import * as THREE from 'three';import * as K from '../kit.js';import {bus,clamp,lerp,TAU} from '../util.js';import {G} from '../game/state.js';import {WEAPONS} from '../weapons/index.js';import {sides,eyeDist,level,EYE_GLSL,eyeUniform} from './particles.js';
+import * as THREE from 'three';import * as K from '../kit.js';import {bus,clamp,lerp,TAU} from '../util.js';import {play} from '../audio.js';import {G,mates} from '../game/state.js';import {WEAPONS} from '../weapons/index.js';import {sides,eyeDist,level,EYE_GLSL,eyeUniform} from './particles.js';
 const {C,mesh,group}=K,V=()=>new THREE.Vector3(),a=V(),b=V(),c=V(),dir=V(),side=V(),upv=V(),Y=new THREE.Vector3(0,1,0),X=new THREE.Vector3(1,0,0),Z=new THREE.Vector3(0,0,1),FWD=new THREE.Vector3(0,0,-1);
 const q=new THREE.Quaternion(),q2=new THREE.Quaternion(),M=new THREE.Matrix4(),S=V(),P0=V();
 let scene=null,T=0,combat=null,vm=null,D,R,L,sunDir=new THREE.Vector3(.5,.75,.4).normalize();
@@ -184,7 +184,7 @@ function warm(){for(const d of Object.values(WEAPONS)){const k=d.proj?.kind;if(d
 /** First sight of a shot: decide its look once. Shot sizes and the muzzle offset (p.off) come from combat.js. */
 function adopt(p){const d=p.def,pr=d.proj||{},o=p.owner,kind=p.kind||pr.kind||'bolt',R0=pr.radius||.07,tint=p.reflected?o?.team:undefined;   // a shot that was sent back wears the colour of whoever sent it
  const v=p._shot||{last:V(),q:new THREE.Quaternion(),fly:V(),in:false};   // projectiles are recycled by combat.js, their notes with them
- v.id=p.id;v.def=d;v.owner=o;v.kind=kind;v.look=lookOf(p,o,d);v.last.copy(p.pos);v.q.identity();v.dist=p.dist||0;v.emit=v.emit2=v.tx=v.fz=v.age=v.stuck=v.air=0;v.hn=p.hits?.length||0;v.spin=R01()*TAU;v.wake=null;v.pool=null;v.gone=false;v.bn=v.bt=0;v.fly.copy(p.vel).normalize();v.col=col(tint??pr.color??0xffb52e);v.seed=R01()*50;
+ v.id=p.id;v.def=d;v.owner=o;v.kind=kind;v.look=lookOf(p,o,d);v.last.copy(p.pos);v.q.identity();v.dist=p.dist||0;v.emit=v.emit2=v.tx=v.fz=v.age=v.stuck=v.air=0;v.hn=p.hits?.length||0;v.spin=R01()*TAU;v.wake=null;v.pool=null;v.gone=v.whiz=false;v.bn=v.bt=0;v.fly.copy(p.vel).normalize();v.col=col(tint??pr.color??0xffb52e);v.seed=R01()*50;
  v.k=clamp((p.radius||R0)/R0,.3,6);v.r=R0*v.k;const w=v.wake=freshWake();if(w){w.mine=!!o?.isMe;w.who=sides(o);w.look=v.look;w.r=v.r;w.k=v.k;w.main=pr.trail||(kind==='bolt'?null:{width:v.r*.8/v.k,life:.22,color:pr.color});if(tint!==undefined)w.main={width:.07,life:.35};w.c=col(tint??w.main?.color??pr.color??0xffb52e)}
  if(kind!=='bolt'||pr.build&&!p.frag)v.pool=modelOf(d,kind);
  p._shot=v;return v}
@@ -195,10 +195,15 @@ function stand(p,v,pos,dt){v.stuck+=dt;const f=v.fly,t=v.stuck,s=v.k*clamp((p.fu
 function blob(p,v,pos,s,r,spd){const w=v.age*21+v.seed,k=.1+.26*Math.exp(-v.age*5),x=k*Math.sin(w),y=k*Math.sin(w*1.27+1.3);q2.setFromAxisAngle(Z,v.seed+v.age*4.5);M.compose(pos,q.copy(v.q).multiply(q2),S.set(s*(1+x),s*(1+y),s*(1.06-(x+y)*.6)));v.pool.put(M);
  v.tx=(v.tx||0)+spd*DT;if(v.tx>2.6&&v.dist>1.2){v.tx=0;const i=v.dist*37|0;c.copy(pos).addScaledVector(v.fly,-r*1.6);b.set(rn(i)*.9,.5+R01()*.5,rn(i+9)*.9).addScaledVector(p.vel,.1);L.add(c,b,.55,r*(.26+.12*R01()),r*.12,2,v.col,1,-11,.5)}}
 let DT=0;
+/** A shot that flies past somebody's ear is heard, like the instant ones (tracer in sfx/combat.js). Once per shot. What explodes has its own warning there (incoming). a = where it was a picture ago. */
+let whizT=-9;
+function whizz(p,v){if(v.whiz||p.own||p.sub||p.stuck||G.phase!=='play')return;const o=v.last,x=p.pos.x-o.x,y=p.pos.y-o.y,z=p.pos.z-o.z,L=x*x+y*y+z*z;if(L<.01||L>400)return;
+ for(const s of G.seats){const me=s.actor,e=s.camera?.position;if(!e||!me?.alive||me===p.owner||mates(p.owner,me)||p.hits?.includes(me))continue;const t=((e.x-o.x)*x+(e.y-o.y)*y+(e.z-o.z)*z)/L;if(t<0||t>1)continue;
+  c.set(o.x+x*t,o.y+y*t,o.z+z*t);if(c.distanceToSquared(e)>4.84)continue;v.whiz=true;if(T-whizT>.09){whizT=T;play('combat_whizz',{pos:{x:c.x,y:c.y,z:c.z},vol:.65})}return}}
 const seen=new Set(),shown=[];
 function drawShot(p,dt){const d=p.def,pr=d.proj||{};if(!d)return;let v=p._shot;
  if(!v||v.id!==p.id||v.def!==d||v.owner!==p.owner||v.gone){if(v&&!v.gone)release(v);v=adopt(p)}seen.add(v);
- v.age+=dt;v.dist+=a.copy(p.pos).sub(v.last).length();v.last.copy(p.pos);const pos=P0.copy(p.pos);if(p.off)pos.add(p.off);const hole=p.hole>0?Math.min(1,(.9-p.hole)*7)*Math.min(1,p.hole*9):0,grow=Math.min(1,.35+v.age*14),spd=p.vel.length(),r=v.r*grow*(1+1.6*hole);
+ v.age+=dt;v.dist+=a.copy(p.pos).sub(v.last).length();whizz(p,v);v.last.copy(p.pos);const pos=P0.copy(p.pos);if(p.off)pos.add(p.off);const hole=p.hole>0?Math.min(1,(.9-p.hole)*7)*Math.min(1,p.hole*9):0,grow=Math.min(1,.35+v.age*14),spd=p.vel.length(),r=v.r*grow*(1+1.6*hole);
  if(!p.stuck&&spd>.1){dir.copy(p.vel).divideScalar(spd);v.fly.copy(dir);if(Math.abs(dir.y)>.999)q.setFromUnitVectors(FWD,dir);else{M.lookAt(b.set(0,0,0),dir,Y);q.setFromRotationMatrix(M)}
   v.spin+=(pr.spin??(v.kind==='rocket'?5:0))*dt;if(v.kind==='disc'){v.spin+=pr.spin?0:28*dt;const n=p.bounced|0;if(n!==v.bn){v.bn=n;v.bt=v.age}const t=.09+(n?.5*Math.exp(-(v.age-v.bt)*7):0),w=v.age*19+v.seed;q.multiply(q2.setFromAxisAngle(X,.3+t*Math.cos(w))).multiply(q2.setFromAxisAngle(Z,t*Math.sin(w))).multiply(q2.setFromAxisAngle(Y,v.spin))}   // a thrown plate: nose up, so you see its face; it wobbles a little, and reels after every wall
   else if(v.kind==='rocket')q.multiply(q2.setFromAxisAngle(Z,v.spin));else if(pr.spin)q.multiply(q2.setFromAxisAngle(X,-v.spin));v.q.copy(q)}

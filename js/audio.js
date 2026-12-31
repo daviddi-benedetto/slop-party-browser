@@ -61,10 +61,22 @@ export function hear(p,out={},only=-1){let b=ears[0],bi=0,bd=1e18;for(let i=0;i<
 export function rear(n,pan,h,k=1){const b=nEars>1?0:clamp(((h?.back||0)-.2)/.5,0,1)*k;if(b<.05){n.connect(pan);return pan}
  const s=ctx.createBiquadFilter(),d=ctx.createDelay(.05),e=ctx.createGain(),q=ctx.createStereoPanner(),out=ctx.createGain();s.type='highshelf';s.frequency.value=1400;s.gain.value=-10*b;out.gain.value=1+.12*b;d.delayTime.value=.012;e.gain.value=.35*b;q.pan.value=h.side>0?-.6:.6;
  n.connect(s);s.connect(pan);pan.connect(out);s.connect(d);d.connect(e);e.connect(q);q.connect(out);return out}
+// ---- Echoes. A ConvolverNode costs about 10 MB of memory for each second of echo and 4 to 40 ms to make, so the game has exactly three, made once and kept: 'stinger' (here), 'fight' (sfx/combat.js) and 'air' (sfx/ambience.js).
+// Each ends where only a 300,000th of its energy is left (-55 dB): nobody hears the rest.
+const echoes={};
+/** The one echo of that name. shape(d,ch,rate) fills one channel of an impulse of secs seconds; the last 30 ms are faded here. Another clock than ours (an offline render) gets its own. */
+export function echoOf(name,secs,shape,c=ctx){const old=echoes[name];if(old?.context===c)return old;const r=c.sampleRate,n=secs*r|0,b=c.createBuffer(2,n,r),f=.03*r|0;for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);shape(d,ch,r);for(let i=0;i<f;i++)d[n-1-i]*=i/f}
+ const v=c.createConvolver();v.buffer=b;if(c===ctx)echoes[name]=v;return v}
+/** The small wooden room for stingers. One for all of them: each sends as much into it as it is loud, and the room goes straight to the master. */
+const stage=()=>echoes.stinger||(()=>{const v=echoOf('stinger',.57,(d,ch,r)=>{const N=r*.75;let y=0;for(let i=0;i<d.length;i++){const t=i/N;y+=((Math.random()*2-1)-y)*(.75-.6*t);d[i]=i<r*.008?0:y*(1-t)**3.4}});v.connect(buses.master);return v})();
+/** Make it early (behind the loading picture). */
+export function warmRoom(){if(ctx)stage()}
+/** Puts the wooden room around everything the voice plays from now on. A tap of space makes a stinger sound produced. */
+export function inRoom(v,wet=.22){const dry=v.g,inp=ctx.createGain(),w=ctx.createGain();w.gain.value=wet*dry.gain.value*(volumes[v.bus]??.9)**1.6;inp.connect(dry);inp.connect(w);w.connect(stage());v.g=inp;setTimeout(()=>w.disconnect(),(v.life||5)*1000);return v}
 const heard={};
 let voices=0;
 export class Voice{
- constructor(bus,pos,vol=1,seat=null,life=5){this.t=ctx.currentTime;this.g=ctx.createGain();let v=vol,node=this.g;this.far=0;
+ constructor(bus,pos,vol=1,seat=null,life=5){this.t=ctx.currentTime;this.bus=bus;this.life=life;this.g=ctx.createGain();let v=vol,node=this.g;this.far=0;
   const pan=x=>{const p=ctx.createStereoPanner();p.pan.value=x;return p};
   if(pos){const h=hear(pos,heard);this.far=clamp(h.d/50,0,1);v*=worldShare()/(1+h.d*.11)*(1-this.far*.6);
    const p=pan(h.pan),lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=16000*(1-this.far)**2+700;node.connect(lp);node=rear(lp,p,h)}

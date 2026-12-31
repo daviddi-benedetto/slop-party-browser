@@ -156,7 +156,7 @@ const items=s=>[...s.el.querySelectorAll('[data-f]')].filter(e=>seen(e)&&e.getAt
 const cur=s=>{const a=document.activeElement;return a?.dataset?.f!==undefined&&s.el.contains(a)&&seen(a)?a:null};
 /** focusScope(el,{back(),first:element,tabs:tabsEl,key(e)->true if handled,only:()=>seat}) puts keys and gamepad in charge of el until s.release(). Scopes stack; hidden ones are skipped.
  *  only: keys and clicks that carry another person's seat (e.seat, from input.js and cursor.js) are refused; an element with el._seat belongs to that person alone. */
-export function focusScope(el,o={}){boot();textSize();const s={el,...o,release(){const i=S.indexOf(s);if(i>=0)S.splice(i,1);if(el.contains(document.activeElement))document.activeElement.blur();const t=top();if(t?.last&&seen(t.last))t.last.focus({preventScroll:true})},focus(e){(e||s.last||o.first||items(s)[0])?.focus({preventScroll:true})}};
+export function focusScope(el,o={}){boot();textSize();const s={el,...o,release(){const i=S.indexOf(s);if(i>=0)S.splice(i,1);if(el.contains(document.activeElement))document.activeElement.blur();const t=top();if(t?.last&&seen(t.last))t.last.focus({preventScroll:true})},focus(e){([e,s.last,o.first].find(x=>x&&seen(x))||items(s)[0])?.focus({preventScroll:true})}};
  const t=top();if(t)t.last=cur(t)||t.last;S.push(s);s.focus(o.first);return s}
 let stepT=0;
 function move(s,dx,dy,rep){const a=cur(s),L=items(s);if(!L.length)return;if(!a){s.focus();return}

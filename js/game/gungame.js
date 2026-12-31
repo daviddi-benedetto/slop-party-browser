@@ -10,12 +10,12 @@ const dice=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.
 export function ladder(n,seed=Math.random()*2**31|0){const all=LADDER.filter(id=>WEAPONS[id]),last=all.pop();for(const id in WEAPONS)if(id!==last&&!all.includes(id))all.push(id);all.push(last);
  if(!(n>1)||n>=all.length)return all;const mid=all.slice(1,-1),r=dice(seed),k=mid.length/(n-2),L=[all[0]];for(let i=0;i<n-2;i++){const p=Math.ceil(i*k-1e-9),q=Math.max(p+1,Math.ceil((i+1)*k-1e-9));L.push(mid[p+Math.floor(r()*(q-p))])}L.push(last);return L}
 
-// In Chaos the rivals catch up with cards. There are none here, so they aim part of the way like the next level (KEEN), and wholly like it, two at a time, while a person is ahead of them all: that keeps the matches close and the chances near those of Chaos (tools/tests/gungame.mjs time). How hard they hit stays with the level.
-const KEEN=.8,AHEAD=1,NEXT={easy:'normal',normal:'hard',hard:'brutal'},keen={};
+// In Chaos the rivals catch up with cards. There are none here, so they aim part of the way like the next level (KEEN), and wholly like it, two at a time, while a person is ahead of them all: that keeps the matches close and the chances near those of Chaos (tools/tests/gungame.mjs time). How hard they hit stays with the level. On Hard they are left as they are until somebody is three guns ahead: a casual hand has to win one match in ten there too.
+const KEEN={easy:.8,normal:.8,hard:0},AHEAD={easy:1,normal:1,hard:3},NEXT={easy:'normal',normal:'hard',hard:'brutal'},keen={};
 const mix=(p,q,n)=>Object.fromEntries(Object.entries(p).map(([k,v])=>[k,k==='polite'||k==='dmg'||k==='crowd'&&n<1?v:Array.isArray(v)?v.map((x,i)=>x+(q[k][i]-x)*n):typeof v==='number'?v+(q[k]-v)*n:v]));
-function sharp(b,all){const T=ctx.mods.bot?.TUNE,p=T?.[b.level],q=T?.[NEXT[b.level]];if(p&&q)b.t=(keen[b.level]||=[mix(p,q,KEEN),mix(p,q,1)])[all?1:0]}
+function sharp(b,all){const T=ctx.mods.bot?.TUNE,p=T?.[b.level],q=T?.[NEXT[b.level]];if(p&&q)b.t=(keen[b.level]||=[mix(p,q,KEEN[b.level]),mix(p,q,1)])[all?1:0]}
 /** Is a person that far ahead of every rival? */
-function runaway(){let p=0,r=0;for(const a of G.actors)if(a._m)a.isMe||a.person?p=Math.max(p,a.kos):r=Math.max(r,a.kos);return p-r>=AHEAD}
+function runaway(){let p=0,r=0;for(const a of G.actors)if(a._m)a.isMe||a.person?p=Math.max(p,a.kos):r=Math.max(r,a.kos);return p-r>=(AHEAD[G.match?.difficulty]||1)}
 let ctx=null,L=[],off=new Map();
 const at=n=>L[Math.max(0,Math.min(L.length-1,n|0))],soon=a=>off.set(a,9);
 /** soon: in this very step, but after the shot that did it is done with its gun (combat.js is still in the middle of it when 'ko' arrives).

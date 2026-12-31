@@ -4,13 +4,13 @@
 import {Vector3} from 'three';
 import {bus,clamp,rand,pick,TAU} from '../util.js';
 import {G} from '../game/state.js';
-import {actx,sfxBus,hear,people,earAt} from '../audio.js';import {seatOf} from '../game/seats.js';
+import {actx,sfxBus,hear,people,earAt,echoOf} from '../audio.js';import {seatOf} from '../game/seats.js';
 const LEVEL=1,AHEAD=.45,TICK=100;            // overall loudness; seconds scheduled ahead; ms between updates
 
 // ---------- synth: works on the live context and on offline ones ----------
 const noises={};
 /** Two-channel white, pink and brown noise. Filters run twice round the buffer, so the loop has no seam. */
-function noiseSet(ctx){const r=ctx.sampleRate;if(noises[r])return noises[r];const n=r*7|0,o={};
+function noiseSet(ctx){const r=ctx.sampleRate;if(noises[r])return noises[r];const n=r*5|0,o={};
  for(const k of['white','pink','brown']){const b=ctx.createBuffer(2,n,r);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
   if(k==='pink'){const w=d.slice();let x=0,y=0,z=0;for(let p=0;p<2;p++)for(let i=0;i<n;i++){const v=w[i];x=.99765*x+v*.099;y=.963*y+v*.2965;z=.57*z+v*1.0527;d[i]=(x+y+z+v*.1848)*.13}}
   if(k==='brown'){const w=d.slice();let x=0;for(let p=0;p<2;p++)for(let i=0;i<n;i++){x=x*.996+w[i]*.09;d[i]=x}}}o[k]=b}
@@ -21,7 +21,7 @@ class Synth{
  filter(to,type,f,q=.7){const b=this.ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;b.connect(to);return b}
  pan(to,v){const p=this.ctx.createStereoPanner();p.pan.value=v;p.connect(to);return p}
  /** Endless filtered noise. Returns {g,f}: the gain and frequency params, to be moved by gusts. */
- loop(to,color,{type='lowpass',f=800,q=.7,g=.1,rate=1}={}){const s=this.ctx.createBufferSource(),e=this.gain(to,g),b=this.filter(e,type,f,q);s.buffer=this.noise[color];s.loop=true;s.playbackRate.value=rate;s.connect(b);s.start(this.ctx.currentTime,Math.random()*6);this.live.push(s);return{g:e.gain,f:b.frequency}}
+ loop(to,color,{type='lowpass',f=800,q=.7,g=.1,rate=1}={}){const s=this.ctx.createBufferSource(),e=this.gain(to,g),b=this.filter(e,type,f,q);s.buffer=this.noise[color];s.loop=true;s.playbackRate.value=rate;s.connect(b);s.start(this.ctx.currentTime,Math.random()*5);this.live.push(s);return{g:e.gain,f:b.frequency}}
  /** Endless baked buffer. */
  play(to,buf,{g=1,rate=1,loop=true,t}={}){const s=this.ctx.createBufferSource(),e=this.gain(to,g);s.buffer=buf;s.loop=loop;s.playbackRate.value=rate;s.connect(e);t??=this.ctx.currentTime;s.start(t,loop?Math.random()*buf.duration:0);if(loop)this.live.push(s);return e.gain}
  /** Endless steady tone with an optional slow wobble in loudness. */
@@ -35,15 +35,15 @@ class Synth{
  ring(to,t,parts,g=.2){for(const[f,a,d]of parts){const o=this.ctx.createOscillator(),e=this.gain(to,0);o.frequency.value=f;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(a*g,t+.003);e.gain.exponentialRampToValueAtTime(1e-4,t+d);o.connect(e);o.start(t);o.stop(t+d+.02)}}
  /** One shaped puff of noise. */
  puff(to,t,{color='white',type='bandpass',f=1000,f2,q=.8,a=.005,d=.1,g=.2}={}){const s=this.ctx.createBufferSource(),e=this.gain(to,0),b=this.filter(e,type,f,q);s.buffer=this.noise[color];if(f2){b.frequency.setValueAtTime(f,t);b.frequency.exponentialRampToValueAtTime(f2,t+a+d)}
-  e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+a);e.gain.setTargetAtTime(0,t+a,d/3.5);s.connect(b);s.start(t,Math.random()*4);s.stop(t+a+d*1.7)}
+  e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+a);e.gain.setTargetAtTime(0,t+a,d/3.5);s.connect(b);s.loop=true;s.start(t,Math.random()*4);s.stop(t+a+d*1.7)}
  stop(){for(const n of this.live)try{n.stop()}catch{}this.live.length=0}
 }
 const baked={};
 /** Render a piece once, off the main thread. wrap 'add' folds the ringing tail onto the start, 'fade' cross-fades it: both loop without a seam. */
 function bake(key,ctx,dur,fn,wrap){const k=key+ctx.sampleRate;return baked[k]||=(async()=>{const r=ctx.sampleRate,tail=wrap?1.5:0,n=dur*r|0,m=tail*r|0,off=new OfflineAudioContext(2,n+m,r);fn(new Synth(off),off.destination);const b=await off.startRendering();if(!wrap)return b;
  const o=ctx.createBuffer(2,n,r);for(let c=0;c<2;c++){const s=b.getChannelData(c),d=o.getChannelData(c);d.set(s.subarray(0,n));for(let i=0;i<m;i++){const x=i/m;d[i]=wrap==='add'?s[i]+s[n+i]:s[i]*Math.sqrt(x)+s[n+i]*Math.sqrt(1-x)}}return o})()}
-/** Soft open-air echo. */
-function echo(ctx,len=2.2){const r=ctx.sampleRate,n=len*r|0,b=ctx.createBuffer(2,n,r);for(let c=0;c<2;c++){const d=b.getChannelData(c);let y=0;for(let i=0;i<n;i++){const x=i/n,k=.5-.42*x;y+=((Math.random()*2-1)-y)*k;d[i]=y*(1-x)**3*Math.min(1,i/(r*.02))}}const v=ctx.createConvolver();v.buffer=b;return v}
+/** Soft open-air echo: one for all places, kept from map to map. */
+const echo=ctx=>echoOf('air',1.76,(d,ch,r)=>{const n=r*2.2;let y=0;for(let i=0;i<d.length;i++){const x=i/n;y+=((Math.random()*2-1)-y)*(.5-.42*x);d[i]=y*(1-x)**3*Math.min(1,i/(r*.02))}},ctx);
 
 // ---------- creatures and things ----------
 const chirps={
@@ -83,7 +83,11 @@ const rally=(s,o)=>{const q=.36;for(let r=0;r<2;r++)for(const b of[0,1,2,2.5,3])
 const chant=(s,o)=>{for(let i=0;i<34;i++){const p=s.pan(o,rand(-.8,.8)),f=pick([110,110,146.8,220,220])*rand(.985,1.015),late=.05+rand(.13),g=rand(.05,.1);let t=late;for(const[n,d]of[[1,.62],[1,.3],[1.335,.62],[1.26,.62],[1.122,1.15]]){voice(s,p,t,f,pick(['o','o','aw']),[[0,n*.96,0],[.06,n,1],[d*.75,n,.85],[d*.97,n*.98,0]],g);t+=d}}s.puff(o,.05,{color:'pink',f:620,q:.6,a:.3,d:2.6,g:.06})};
 /** A crowd rising and sitting down again, without an end: the wave carries it round the ground. */
 const swell=(s,o)=>{for(let i=0;i<26;i++){const p=s.pan(o,rand(-.7,.7)),f=pitch();for(let t=rand(.6);t<4.2;t+=rand(.8,1.3))voice(s,p,t,f,pick(['o','a','u']),[[0,.85,0],[.25,1.15,1],[.7,1.2,.7],[1,.85,0]],rand(.05,.1))}};
-const sprinkler=(s,o)=>{let t=.02;for(let i=0;i<17;i++){s.puff(o,t,{type:'highpass',f:3000,q:.4,a:.006,d:.1,g:.3});s.puff(o,t,{f:1900,q:2,a:.001,d:.018,g:.35});t+=.205}for(let i=0;i<20;i++){s.puff(o,t,{f:2400,q:1.2,a:.002,d:.03,g:.22});t+=.052}};
+/** A lawn sprinkler with three arms (js/maps/Suburb.js): water hisses all the time, each jet swishes past in turn, and drops patter on the grass. One round of the arms = one loop. */
+const sprinkler=(s,o)=>{const R=4.054;for(let t=0;t<R;t+=.25)s.puff(o,t,{type:'highpass',f:2600,q:.4,a:.14,d:.3,g:.05});
+ for(let i=0;i<3;i++)s.puff(o,i*R/3,{f:1500,f2:2700,q:.7,a:.42,d:.75,g:.3});for(let i=0;i<150;i++)s.puff(o,rand(R),{f:rand(1500,4200),q:2.2,a:.001,d:rand(.012,.03),g:rand(.04,.16)})};
+/** One moment of a wood fire: a snap or two, now and then a log that settles. */
+const crackle=(s,o,t)=>{for(let i=1+rand(2.4)|0;i--;t+=rand(.02,.09)){s.puff(o,t,{f:rand(1100,3600),q:1.6,a:.001,d:rand(.006,.022),g:rand(.1,.45)**1.3});if(rand()<.2)s.puff(o,t,{color:'pink',f:rand(320,620),q:1.4,a:.002,d:.05,g:.16})}if(rand()<.03)s.puff(o,t,{color:'brown',type:'lowpass',f:420,f2:160,a:.02,d:.3,g:.1})};
 const crickets=(s,o)=>{for(let i=0;i<7;i++){const p=s.pan(o,rand(-.95,.95)),f=rand(4100,4900),g=rand(.012,.05),gap=8/(10+(rand(6)|0));for(let t=rand(gap);t<8;t+=gap)for(let k=0;k<3;k++)s.tone(p,t+k*.036,[[0,f,0],[.007,f,1],[.018,f*.99,.8],[.028,f*.98,0]],{g})}};
 const lapping=(s,o)=>{for(let t=.1;t<10;t+=rand(.5,1.2)){const p=s.pan(o,rand(-.7,.7));s.puff(p,t,{color:'pink',f:rand(300,480),f2:rand(620,950),q:1.1,a:rand(.12,.28),d:rand(.3,.6),g:rand(.25,.55)});for(let i=rand(4)|0;i--;){const f=rand(420,900),q=t+rand(.1,.6);s.tone(p,q,[[0,f,0],[.012,f*1.1,1],[.06,f*1.7,0]],{g:rand(.02,.05)})}}};
 
@@ -116,10 +120,12 @@ const PLACES={
    [18,40,(s,o,t)=>chirps.tit(s,o.at(ring(1.1,8),2.2,.8),t),1]],
   boom(s,o,t){const p=o.at(ring(1.5,14),2.2,.8,7);s.puff(p,t+.35,{color:'brown',type:'lowpass',f:190,f2:90,a:.9,d:3.4,g:.2});s.puff(p,t+.6,{color:'pink',f:700,f2:300,a:1.1,d:2.4,g:.1})}},
  Suburb:{echo:.18,
-  bed(s,o,B){s.play(o.wild,B.crickets,{g:.55});s.play(o.wild,B.crickets,{g:.3,rate:.93});const n=cur.size;where('sprinkler',{x:n*.55,y:.4,z:n*.45},{x:-n*.6,y:.4,z:-n*.4}).forEach((p,i)=>s.play(o.spot(p,2.4),B.sprinkler,{g:.22-i*.03,rate:1-i*.055}));
-   const w=s.loop(o.air,'pink',{f:600,g:.05}),l=s.loop(o.air,'white',{type:'bandpass',f:3000,q:.5,g:.005});return g=>{o.to(w.g,.035+g*.08);o.to(w.f,420+g*420);o.to(l.g,.003+g*.014)}},
+  bed(s,o,B){s.play(o.wild,B.crickets,{g:.55});s.play(o.wild,B.crickets,{g:.3,rate:.93});const n=cur.size;where('sprinkler',{x:n*.55,y:.4,z:n*.45},{x:-n*.6,y:.4,z:-n*.4}).forEach((p,i)=>s.play(o.spot(p,2.4),B.sprinkler,{g:.3-i*.03}));
+   const fire=where('fire',{x:-27.5,y:.5,z:-1.98})[0];o.fire=o.spot(fire,1.2,.05);const fl=s.loop(o.fire,'brown',{f:260,g:0});
+   const w=s.loop(o.air,'pink',{f:600,g:.05}),l=s.loop(o.air,'white',{type:'bandpass',f:3000,q:.5,g:.005});return g=>{o.to(fl.g,.028*clamp(1-hear(fire,H).d/14,0,1));o.to(w.g,.035+g*.08);o.to(w.f,420+g*420);o.to(l.g,.003+g*.014)}},
   acts:[[2.5,8,(s,o,t)=>chirps[pick(['sparrow','tit','robin'])](s,o.at(ring(.9,6),1.8,.35),t),1],[9,22,(s,o,t)=>chime(s,o.at({x:cur.size*.35,y:4,z:-cur.size*.3},2.2,.3),t)],[22,50,(s,o,t)=>dog(s,o.at(ring(1.8,1),1.5,.7),t)],
-   [35,70,(s,o,t)=>{const d=rand(8,13),b=s.filter(o.at(ring(1.9,1),2,.4,d+2),'lowpass',620);for(const f of[74,111.5])s.tone(b,t,[[0,f*.5,0],[1,f,.8],[d*.4,f*1.05,1],[d*.5,f*.9,1],[d*.8,f*1.04,.8],[d,f*.55,0]],{type:'sawtooth',g:.12,vib:[9,3]})}],[14,30,(s,o,t)=>creak(s,o.at(ring(.5,3),2,.2),t,pick([760,980]),rand(.5,.8),.25)]],
+   [35,70,(s,o,t)=>{const d=rand(8,13),b=s.filter(o.at(ring(1.9,1),2,.4,d+2),'lowpass',620);for(const f of[74,111.5])s.tone(b,t,[[0,f*.5,0],[1,f,.8],[d*.4,f*1.05,1],[d*.5,f*.9,1],[d*.8,f*1.04,.8],[d,f*.55,0]],{type:'sawtooth',g:.12,vib:[9,3]})}],[14,30,(s,o,t)=>creak(s,o.at(ring(.5,3),2,.2),t,pick([760,980]),rand(.5,.8),.25)],
+   [.09,.55,(s,o,t)=>{const p=G.level?.sounds?.fire?.[0],d=hear(p?pos.set(...p):pos.set(-27.5,.5,-1.98),H).d;if(d<15)crackle(s,o.fire,t)}]],      // the fireplace of the purple house; from the street nobody hears it, so it costs nothing there
   boom(s,o,t){dog(s,o.at(ring(1.4,1),1.8,.6),t+.45);if(rand()<.6)dog(s,o.at(ring(1.7,1),1.4,.8),t+1.3);for(let i=0;i<2;i++)wings(s,o.at(ring(.45,5),2.8,.2),t+.15+rand(.4))}},
  Stadium:{echo:.35,
   bed(s,o,B){const a=s.play(o.air,B.murmur,{g:.5}),b=s.play(s.filter(o.air,'lowpass',1500),B.murmur,{g:.4,rate:.89}),c=s.loop(o.air,'pink',{type:'bandpass',f:750,q:.5,g:.04}),f=s.loop(o.spot({x:0,y:2,z:cur.size*.8},1.6),'pink',{type:'bandpass',f:310,q:1.5,g:.16});
@@ -127,7 +133,7 @@ const PLACES={
   acts:[[1.5,5,(s,o,t)=>{if(o.gust>.35)flag(s,o.at(ring(1,8),2,.3),t,.3+o.gust)}],[7,16,(s,o,t)=>whistle(s,o.at(ring(1.1,5),2.4,.5),t,.05)],[6,15,(s,o,t)=>claps(s,o.at(ring(1.1,4),2.6,.4),t,14,1.6,.16,x=>Math.sin(x*3.1))],[14,30,(s,o,t)=>creak(s,o.at(ring(1,3),2.2,.3),t,pick([380,470]),rand(.5,.9),.3)]],
   boom(){}},
 };
-const BAKES={NeonYard:{lapping:[10,lapping,'add']},Suburb:{sprinkler:[4.56,sprinkler,'add'],crickets:[8,crickets,'add']},
+const BAKES={NeonYard:{lapping:[10,lapping,'add']},Suburb:{sprinkler:[4.054,sprinkler,'add'],crickets:[8,crickets,'add']},
  Stadium:{murmur:[9,murmur,'fade'],yeah:[2.4,roar('a',1.25,1.9,46,150)],ovation:[5.2,roar('a',1.3,4.4,60,700)],ooh:[1.7,roar('u',1.18,1.2,40,0)],aww:[1.9,roar('aw',.88,1.4,40,0)],rally:[3.3,rally],chant:[3.8,chant],swell:[4,swell,'fade']}};
 
 // ---------- running one place ----------
@@ -135,7 +141,7 @@ let cur=null,timer=0,want=null,starting=0;
 const H={},pos=new Vector3(),ray=new Vector3(),UPS=[[0,1,0],[.6,.8,0],[-.3,.8,.52],[-.3,.8,-.52]];
 class Scene{
  constructor(ctx,dest,id,B){Object.assign(this,{ctx,id,B,def:PLACES[id],spots:[],heat:0,fear:0,cover:0,size:24,wind:.4,windNext:0,last:0,boomNext:0,level:0});const s=this.s=new Synth(ctx);
-  this.out=s.gain(dest,0);this.roof=s.filter(this.out,'lowpass',18000,.3);const o=this;o.air=s.filter(this.roof,'highpass',95,.5);o.wild=s.gain(this.roof);o.wet=echo(ctx);o.wet.connect(s.gain(this.roof,o.def.echo*1.6));o.gust=.4;o.next=o.def.acts.map(a=>ctx.currentTime+rand(.3,a[1]*.7))}
+  this.out=s.gain(dest,0);this.roof=s.filter(this.out,'lowpass',18000,.3);const o=this;o.air=s.filter(this.roof,'highpass',95,.5);o.wild=s.gain(this.roof);o.wet=ctx.createGain();o.hall=echo(ctx);o.back=s.gain(this.roof,o.def.echo*1.6);o.wet.connect(o.hall);o.hall.connect(o.back);o.gust=.4;o.next=o.def.acts.map(a=>ctx.currentTime+rand(.3,a[1]*.7))}
  begin(){this.wave=this.def.bed(this.s,this,this.B)}
  to(p,v,k=.9){p.setTargetAtTime(v,this.ctx.currentTime+(this.off||0),k)}
  /** A place in the world to play into: pans and fades as you turn and move. life = seconds until it is removed. */
@@ -155,12 +161,14 @@ class Scene{
   this.def.acts.forEach((a,i)=>{if(this.next[i]>n+AHEAD)return;const t=Math.max(n+.02,this.next[i]);this.next[i]=t+rand(a[0],a[1])*(a[3]?1+this.fear:1);if(a[3]&&this.fear>.45)return;this.acting=a[3];a[2](this.s,this,t);this.acting=0})}
  boom(){const n=this.ctx.currentTime+(this.off||0);if(n<this.boomNext)return;this.boomNext=n+rand(5,8);this.def.boom(this.s,this,n)}
  /** Fade away and free everything. */
- end(k=.35){this.out.gain.cancelScheduledValues(this.ctx.currentTime);this.out.gain.setTargetAtTime(0,this.ctx.currentTime,k);setTimeout(()=>{this.s.stop();this.out.disconnect();this.wet.disconnect();this.spots.length=0},k*6000)}
+ end(k=.35){this.out.gain.cancelScheduledValues(this.ctx.currentTime);this.out.gain.setTargetAtTime(0,this.ctx.currentTime,k);setTimeout(()=>{this.s.stop();this.out.disconnect();this.wet.disconnect();try{this.hall.disconnect(this.back)}catch{}this.spots.length=0},k*6000)}
 }
 /** Waits for the loops only; the crowd's shouts drop in when ready (all = wait for everything). */
 const bakes=async(ctx,id,all)=>{const o={},L=Object.entries(BAKES[id]||{}).map(([k,[d,f,w]])=>[w,()=>bake(k,ctx,d,f,w).then(b=>{o[k]=b})]);await Promise.all(L.filter(l=>l[0]).map(l=>l[1]()));const rest=(async()=>{for(const l of L)if(!l[0])await l[1]()})().catch(e=>console.warn('ambience '+id,e));if(all)await rest;return o};
 function sizeOf(level){const g=level?.collision;if(!g)return 24;g.boundingBox||g.computeBoundingBox();const b=g.boundingBox;return clamp(Math.min(b.max.x-b.min.x,b.max.z-b.min.z)/2,14,34)}
-async function start(ctx,id){starting=1;try{const B=await bakes(ctx,id);if(want===id&&!cur){cur=new Scene(ctx,sfxBus()||ctx.destination,id,B);cur.size=sizeOf(G.level);cur.begin()}}catch(e){console.warn('ambience '+id,e);want=null}starting=0}
+/** Only the pieces of the place we are in stay in memory (the Stadium alone is 12 MB). */
+const tidy=(ctx,id)=>{const L=Object.keys(BAKES[id]||{}).map(k=>k+ctx.sampleRate);for(const k in baked)if(!L.includes(k))delete baked[k]};
+async function start(ctx,id){starting=1;try{tidy(ctx,id);const B=await bakes(ctx,id);if(want===id&&!cur){cur=new Scene(ctx,sfxBus()||ctx.destination,id,B);cur.size=sizeOf(G.level);cur.begin()}}catch(e){console.warn('ambience '+id,e);want=null}starting=0}
 function tick(){if(want&&G.phase==='menu')stop();const ctx=actx();if(!want){clearInterval(timer);timer=0;return}if(!ctx||ctx.state!=='running')return;if(cur&&cur.id!==want){cur.end();cur=null}if(!cur){if(!starting)start(ctx,want);return}cur.update()}
 export function stop(){want=null;cur?.end();cur=null}
 bus.on('levelready',e=>{const m=e?.level?.map,id=m?.id||Object.keys(G.maps||{}).find(k=>G.maps[k]===m)||G.playOpts?.map;want=PLACES[id]?id:null;if(cur&&(cur.id!==want)){cur.end();cur=null}if(cur){cur.heat=cur.fear=0}if(!timer&&want)timer=setInterval(tick,TICK)});

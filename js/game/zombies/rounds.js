@@ -86,11 +86,11 @@ let eye,aim;
 /** The best place for person f: a walk of about BEST m, 15 m from everybody (a window: 6), out of sight, another side than last time. floor = no windows (the boss), leap = lands inside the window at once (piñatas), so the 6 m count from there. */
 function place(f,behind,floor,leap,best=BEAT.BEST){                                                                          // a shorter best = for the last few: they also avoid windows with boards
  if(!f)return null;const P=f.pos,L=[];if(!eye){eye=P.clone();aim=P.clone()}for(let i=0;i<8;i++)heat[i]*=.8;
- for(const s of spots){if(s.room&&Z.open.size&&!Z.open.has(s.room)||floor&&s.win)continue;const near=nearest(s);if(near<(floor?BEAT.BOSS_AIR:s.win?s.win.n>0?0:BEAT.SILL:9)||leap&&s.win&&nearest(inside(s))<BEAT.NEAR)continue;const d=flat(P,s),dx=s.x-P.x,dz=s.z-P.z,q=Math.hypot(dx,dz)||1;if(d>BEAT.FAR-3)continue;
+ for(const s of spots){if(s.room&&Z.open.size&&!Z.open.has(s.room)||floor&&s.win)continue;const near=s.how==='hatch'?Math.min(nearest(s),nearest({x:s.x,y:(s.y||0)+4.5,z:s.z})):nearest(s);if(near<(floor?BEAT.BOSS_AIR:s.win?s.win.n>0?0:BEAT.SILL:9)||leap&&s.win&&nearest(inside(s))<BEAT.NEAR)continue;const d=flat(P,s),dx=s.x-P.x,dz=s.z-P.z,q=Math.hypot(dx,dz)||1;if(d>BEAT.FAR-3)continue;
   probe.pos=s;const w=s.win?d:api.dist(probe,f),walk=w<900?w:d+15,back=(-Math.sin(f.yaw)*dx-Math.cos(f.yaw)*dz)/q<-.15;s.side=((Math.atan2(dx,dz)/Math.PI+1)*4|0)%8;
   s.w=-Math.abs(walk-(s.win?15:best))*.12-(s.win?0:Math.max(0,BEAT.CLEAR-near)*.7)-3.5*Math.exp(-(G.time-s.used)/5)-heat[s.side]*.9-(s.win&&best<BEAT.BEST?(s.win.n||0)*1.5:0)+rand(1.4)+(behind&&back?4:0)+(s.win&&near<BEAT.NEAR+2.5&&best===BEAT.BEST?BEAT.GUARD:0);L.push(s)}
  L.sort((a,b)=>b.w-a.w);
- for(const s of L)if(s.win||!seen(s.x,s.y,s.z)&&!(s.how==='hatch'&&seen(s.x,s.y+1.6,s.z))){                                      // who drops from the ceiling is seen higher up
+ for(const s of L)if(s.win||!seen(s.x,s.y,s.z)&&!(s.how==='hatch'&&seen(s.x,s.y+1.6,s.z))){                                      // who drops from the ceiling is seen higher up (and starts there: somebody on the floor above counts as near)
   heat[s.side]++;return s}
  // nothing prepared fits: a hole in the floor somewhere out of sight, further off if everything is in plain view. A boarded window needs no distance: its planks are the warning
  let far=null,fd=0;for(let i=0;i<30&&G.nav;i++){const p=G.nav.random(P,i<20?BEAT.CLEAR:10,34);if(!reachable(p)||Z.plan.rooms?.length&&!roomOpen(p))continue;const d=nearest(p);if(d<(i<20?BEAT.CLEAR-2:BEAT.NEAR+2))continue;const s={x:p.x,y:p.y,z:p.z,how:'dirt',win:null,used:0};if(!seen(p.x,p.y,p.z))return s;if(d>fd){fd=d;far=s}}

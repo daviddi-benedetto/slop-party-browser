@@ -39,7 +39,8 @@ export class Ally extends Bot{
  weigh(z){const a=this.a,da=flat(z.pos,a.pos);let dp=99,s=0;if(this.stand)dp=da;else for(const q of G.seats){const o=q.actor;if(!o||o.out)continue;const d=flat(o.pos,z.pos)-(o.down?3:0);if(d<dp){dp=d;s=!o.down&&d>5&&beside(o,z.pos)<1.2?-7:0}}   // what they aim at is theirs
   s-=dp+da*.35+Math.abs(z.pos.y-a.pos.y)*.6;if(da<4)s+=(4-da)*5;if(z===this.target)s+=2.5;if(z.mode==='rise')s-=5;if(this.job?.who&&flat(this.job.who.pos,z.pos)<4)s+=8;
   for(const b of G.actors)if(b!==a&&b.bot?.target===z&&b.side===a.side)s-=3;return s}
- senses(){const a=this.a,N=this.near,C=this.cand||=[];N.length=C.length=0;this.mob=0;this.close=99;
+ senses(){this.scan++;const a=this.a,N=this.near,C=this.cand||=[];      // scan: look at the head, then at the belly; a boss who ducks under a ceiling has his head above it, and friends never saw him indoors
+  N.length=C.length=0;this.mob=0;this.close=99;
   for(const z of Z.horde){if(!z.alive)continue;const d=flat(z.pos,a.pos),dy=Math.abs(z.pos.y-a.pos.y);if(dy<3&&z.mode!=='window'&&d<11){z._d=d;N.push(z)}if(d<40){z._w=0;C.push(z)}}
   N.sort((p,q)=>p._d-q._d);let k=0;for(let i=0;i<N.length;i++){const z=N[i];if(z._d<7&&i<8&&(this.look(z)||G.time-(this.mem.get(z.id)?.last??-9)<1)){if(z._d<5)this.mob++;if(z._d<this.close)this.close=z._d;N[k++]=z}}N.length=k;   // only those with no wall between us count
   for(const z of C)z._w=this.weigh(z);C.sort((p,q)=>q._w-p._w);const n=Math.min(C.length,5);for(let i=0;i<n;i++)this.look(C[i]);if(C.length>5)this.look(C[5+(this.turnI=((this.turnI||0)+1)%(C.length-5))]);

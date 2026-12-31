@@ -5,15 +5,15 @@
 // Slow guns breathe: after the shot comes a tail as long as the wait, then a pump, bolt, cylinder or gem that ends exactly when the gun is ready.
 // Zombies (and other crowds) have their own channel with their own voice limit: see horde() at the end.
 import {bus,clamp,lerp,rand} from '../util.js';
-import {Voice,actx,defSound,duck,hear,people,earAt,seatPan,share,worldShare} from '../audio.js';
+import {Voice,actx,echoOf,defSound,duck,hear,people,earAt,seatPan,share,worldShare} from '../audio.js';
 import {G,mates} from '../game/state.js';import {projectiles} from '../game/combat.js';import {seatOf} from '../game/seats.js';import {beatSound,actSound} from './hands.js';import {speak,voiceOf} from './voices.js';
 const now=()=>actx()?.currentTime??0;
 // ---------------------------------------------------------------- mixer
 let mx=null;
 /** Generated room: a few hard slaps off walls, then a dark tail. Gives blasts and big guns a place to happen in. */
-function room(c){const n=c.sampleRate*1.3|0,b=c.createBuffer(2,n,c.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);let y=0;
-  for(let i=0;i<n;i++){const t=i/c.sampleRate,k=.55*Math.exp(-t*3)+.02;y+=(Math.random()*2-1-y)*k;d[i]=y*Math.exp(-t*5.2)*Math.min(1,t*40)*.5}
-  for(const[t,g]of[[.023,.5],[.041,-.38],[.067,.3],[.098,-.2],[.15,.14]]){const i=(t+ch*.006)*c.sampleRate|0;for(let k=0;k<24;k++)d[i+k]+=g*(1-k/24)*.5}}return b}
+function room(d,ch,r){let y=0;
+  for(let i=0;i<d.length;i++){const t=i/r,k=.55*Math.exp(-t*3)+.02;y+=(Math.random()*2-1-y)*k;d[i]=y*Math.exp(-t*5.2)*Math.min(1,t*40)*.5}
+  for(const[t,g]of[[.023,.5],[.041,-.38],[.067,.3],[.098,-.2],[.15,.14]]){const i=(t+ch*.006)*r|0;for(let k=0;k<24;k++)d[i+k]+=g*(1-k/24)*.5}}
 function mix(){const c=actx();if(!c)return null;if(mx)return mx;
  const root=new Voice('sfx',null,1).g;root.disconnect=()=>{};                     // a voice that is never unplugged: our door to the sfx bus
  const slim=(to,low,mid,up)=>{const b=eq(gain(to,up),'peaking',700,.5),a=eq(b,'lowshelf',180);b.gain.value=mid;a.gain.value=low;return a};
@@ -22,10 +22,10 @@ function mix(){const c=actx();if(!c)return null;if(mx)return mx;
  mx.ownD=gain(root,.8);mx.ownE=eq(mx.ownD,'peaking',2100,.7);mx.own=gain(mx.ownE);
  mx.gun=slim(mx.own,-7,4,1.28);mx.big=slim(mx.own,-4,5,1.08);                                   // small loudspeakers play nothing below 200 Hz: guns get less belly and more bark, cannons and shotguns keep most of theirs
  mx.worldD=gain(root,.8);mx.worldE=eq(mx.worldD,'peaking',2100,.7);mx.worldL=eq(mx.worldE,'lowpass',18000,.5);mx.world=gain(mx.worldL);mx.horde=gain(mx.world,.85);mx.gunW=slim(mx.world,-4,3,1.1);
- const v=c.createConvolver();v.buffer=room(c);v.connect(mx.worldE);mx.rev=gain(v,.9);return mx}
+ const v=echoOf('fight',.98,room);v.connect(mx.worldE);mx.rev=gain(v,.9);return mx}
 /** Pull a parameter to v at once, then let it drift back to base after hold seconds. */
 function dip(p,v,base,hold,back){const n=mx.c.currentTime;p.cancelScheduledValues(n);p.setTargetAtTime(v,n,.004);p.setTargetAtTime(base,n+hold,back)}
-const carve=(k=1)=>{if(!mx)return;k*=share()**2;dip(mx.ownE.gain,-9*k,0,.05,.05);dip(mx.worldE.gain,-13*k,0,.1,.07);dip(mx.worldD.gain,lerp(.8,.5,k),.8,.1,.08);dip(mx.ownD.gain,lerp(.8,.62,k),.8,.04,.05)};
+const carve=(k=1)=>{if(!mx)return;k*=share()**2;dip(mx.ownE.gain,-13*k,0,.06,.05);dip(mx.worldE.gain,-13*k,0,.1,.07);dip(mx.worldD.gain,lerp(.8,.5,k),.8,.1,.08);dip(mx.ownD.gain,lerp(.8,.54,k),.8,.055,.05)};
 /** Somebody hits you: for a tenth of a second everything else steps back, most of all your own gun. Pain is the one sound that must always arrive. */
 const flinch=()=>{if(!mx)return;const k=share()**2;dip(mx.ownD.gain,lerp(.8,.4,k),.8,.09,.07);dip(mx.worldD.gain,lerp(.8,.4,k),.8,.09,.08);dip(mx.ownE.gain,-9*k,0,.09,.06);dip(mx.worldE.gain,-9*k,0,.09,.08)};
 let boomT=-9;
@@ -59,7 +59,7 @@ const PENTA=[0,2,4,7,9,12,14,16,19,21,24],HEAVY={pistol:.45,smg:.4,rifle:.65,sni
 const S={
  /** Your hit: a mallet on hard wood, tuned. n 0..10 = note, head = bell on top, k = weight. */
  hit(v,{n=3,head,k=.5}={}){const f=940*2**(PENTA[clamp(Math.round(n),0,10)]/12);
-  v.noise({type:'highpass',f:5600,t:.016,g:.55}).tone({f,f2:f*.97,t:.085,g:.62}).tone({f:f*2.76,t:.03,g:.26}).tone({type:'triangle',f:360,f2:190,t:.055,g:.3+.35*k});
+  v.noise({type:'highpass',f:5600,t:.016,g:.55}).tone({f,f2:f*.97,t:.085,g:.62}).tone({f:f*2.76,t:.045,g:.36}).tone({type:'triangle',f:360,f2:190,t:.055,g:.3+.35*k});
   if(head)v.noise({type:'highpass',f:7600,t:.035,g:.4}).tone({f:f*2,t:.3,g:.3}).tone({f:f*3.01,t:.2,g:.2}).tone({f:f*4.23,t:.11,g:.12})},
  /** Knockout confirm: the same mallet twice, up a fifth. You know you got them without looking. */
  kill(v,{head}={}){S.hit(v,{n:5,head,k:1});const f=1410;v.tone({f:f*1.5,t:.24,g:.5,delay:.06}).tone({f:f*3,t:.16,g:.18,delay:.06}).tone({f:f*4.14,t:.07,g:.12,delay:.06}).noise({type:'highpass',f:5600,t:.014,g:.35,delay:.06})},

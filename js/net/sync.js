@@ -29,9 +29,9 @@ export class Net{
  cast(list){this.A=[];for(const a of list)this.A[a.nid]=a}
  /** Behind the loading picture: wait until everybody has built the arena. see(names) = who is still at it. False = it is over before it began. */
  async ready(see){this.built=true;const t0=now();if(this.host){this.ready_.add(0);for(;;){if(this.dead)return false;const L=this.room.people.filter(p=>p.p&&p.state==='loading'&&!this.ready_.has(p.p));if(!L.length||now()-t0>75000)break;see?.(L.flatMap(p=>p.seats.map(s=>s.name)));await new Promise(r=>setTimeout(r,60))}
-   for(const p of this.room.people)if(p.state==='loading'&&(this.ready_.has(p.p)))p.state='match';this.start=true;const at=G.actors.map(a=>[a.nid,...this.xyz(a.pos),r3(a.yaw)]);this.room.all(['go',{at,w:Shrine.shown()}]);this.room.who();this.run();return true}
+   for(const p of this.room.people)if(p.state==='loading'&&(this.ready_.has(p.p)))p.state='match';this.start=true;const at=G.actors.map(a=>[a.nid,...this.xyz(a.pos),r3(a.yaw)]);const open=!!G.match.mode.opening&&G.settings?.firstCard!==false;this.room.all(['go',{at,w:Shrine.shown(),open}]);this.room.who();this.run();Match.opening(open);return true}
   this.room.send(['loaded']);while(!this.go&&!this.dead){if(now()-t0>90000){this.room.end('lost');return false}see?.([this.late?'':this.room.people[0]?.seats[0]?.name||'the host']);await new Promise(r=>setTimeout(r,40))}
-  if(this.dead)return false;const g=this.go;for(const[n,x,y,z,yaw]of g.at||[]){const a=this.A[n];if(a){a.pos.set(fin(x),fin(y),fin(z));a.yaw=fin(yaw)}}this.run();(g.w||[]).forEach((id,i)=>Shrine.offers(i,id));if(g.now)this.catchUp(g.now);for(const m of this.early.splice(0))this.hear(m,0);return true}
+  if(this.dead)return false;const g=this.go;for(const[n,x,y,z,yaw]of g.at||[]){const a=this.A[n];if(a){a.pos.set(fin(x),fin(y),fin(z));a.yaw=fin(yaw)}}this.run();(g.w||[]).forEach((id,i)=>Shrine.offers(i,id));if(g.now)this.catchUp(g.now);Match.opening(g.open===true);for(const m of this.early.splice(0))this.hear(m,0);return true}
  run(){this.running=true;this.t0=now()}
  /** Somebody comes into a running match: this is how it stands. */
  state(){return{t:r3(G.match.time),toys:G.actors.map(a=>[a.nid,a.kos,a.deaths,a.cards,a.gun,a.alive?1:0,...this.xyz(a.pos),r3(a.yaw),Math.round(a.hp),a.life||0,a.streak])}}
@@ -67,7 +67,8 @@ export class Net{
   if(k==='loaded'&&this.host){this.ready_.add(from);if(this.start)this.settle(from)}}
  hear(m,from){try{this.act(m,from)}catch(e){if(!(this.said||={})[m[0]]){this.said[m[0]]=1;console.error('net '+m[0],e.stack||e)}}}
  act(m,from){const k=m[0],a=this.A[m[1]];
-  if(k==='x'){const e={};for(const q in m[2])e[q]=this.open(m[2][q]);const t=e.a||e.v;if(!t?.remote||!SEEN.includes(m[1]))return;C.ghostEvent(t,m[1],e);bus.emit(m[1],e);return}
+  if(k==='x'){const e={};for(const q in m[2])e[q]=this.open(m[2][q]);const t=e.a||e.v;if(!t?.remote||!SEEN.includes(m[1]))return;if(m[1]==='card'&&G.phase==='countdown')Match.dealt(t,this.cards([e.id])[0]);C.ghostEvent(t,m[1],e);bus.emit(m[1],e);return}
+  if(k==='cd'){if(from===0&&!this.host)Match.dealt();return}                                    // everybody has the first card: 3-2-1
   if(k==='w'){Shrine.offers(m[1]|0,m[2]);return}if(k==='t'){Shrine.taken(m[1]|0,this.A[m[2]],m[3]);return}if(k==='n'){Shrine.tinTaken(m[1]|0,this.A[m[2]]);return}
   if(k==='sc'){for(const[n,ko,de]of m[1]){const b=this.A[n];if(b){b.kos=ko|0;b.deaths=de|0}}return}
   if(k==='fin'){if(this.host)return;for(const[n,ko,de]of m[3]||[]){const b=this.A[n];if(b){b.kos=ko|0;b.deaths=de|0}}if(G.match){G.match._aw=(m[4]||[]).map(([id,title,blurb,n])=>{const b=this.A[n];return b&&{id,title:String(title),blurb:String(blurb),a:b,name:b.name,char:b.char,team:b.team,isMe:b.isMe}}).filter(Boolean);Match.finish(this.A[m[1]]||G.actors[0],this.A[m[2]]||null)}return}
@@ -94,7 +95,7 @@ export class Net{
  /** From now on this browser plays this toy, with a brain. */
  take(a){a.remote=a.npc=false;a.pid=this.me;a.snaps=null;Match.think(a)}
  /** The door during a match: the newcomer builds the arena first, then takes the place of a bot. */
- letIn(p,who){if(!this.running||G.phase!=='play'||!who||this.waits.has(p))return;const busy=new Set([...this.waits.values()].flat().map(e=>e.n)),free=G.actors.filter(a=>a.bot&&!a.isMe&&!a.remote&&!busy.has(a.nid)),out=[];
+ letIn(p,who){if(this.running&&G.phase==='countdown'&&this.room.people.includes(who)){setTimeout(()=>this.letIn(p,who),400);return}if(!this.running||G.phase!=='play'||!who||this.waits.has(p))return;const busy=new Set([...this.waits.values()].flat().map(e=>e.n)),free=G.actors.filter(a=>a.bot&&!a.isMe&&!a.remote&&!busy.has(a.nid)),out=[];
   who.seats.forEach((s,i)=>{const L=free.filter(a=>!out.some(e=>e.n===a.nid)),old=L.find(a=>a.name===s.name)||L.reduce((q,a)=>!q||a.kos<q.kos?a:q,null);if(old)out.push({n:old.nid,p,s:i,name:s.name,char:s.char,look:s.look,team:old.team,bot:0})});
   if(!out.length){this.room.to(p,['full']);return}this.waits.set(p,out);who.state='loading';const mt=G.match,o={mode:mt.mode.id,seed:mt.opts.seed|0,map:mt.opts.map,target:mt.target,difficulty:mt.difficulty,bots:mt.opts.bots};
   this.room.to(p,['start',o,G.actors.map(a=>out.find(e=>e.n===a.nid)||{n:a.nid,p:a.pid,s:a.seat||0,name:a.name,char:a.char,look:a.look,team:a.team,bot:a.bot||a.npc?1:0}),1]);this.room.who()}

@@ -2,7 +2,7 @@
 // For others: pop(actor,pos) = the soft stuffing cloud when a knocked-out body finally bursts; toss(kind,pos,vel,{color,size,life}) = throw one real toy bit.
 import {hexOf} from '../characters/look.js';
 import {THREE,rbox,torus,lathe,extrude,mat} from '../kit.js';import {mergeGeometries} from '../../vendor/addons/BufferGeometryUtils.js';
-import {bus,clamp,rand,pick,TAU,easeOut,easeOutBack} from '../util.js';import {G} from '../game/state.js';import {seatOf} from '../game/seats.js';import {eyeDist,eyeNear,eyeMask,share,EYE_GLSL,eyeUniform} from './particles.js';
+import {bus,clamp,rand,pick,TAU,easeOut,easeOutBack} from '../util.js';import {play} from '../audio.js';import {G} from '../game/state.js';import {seatOf} from '../game/seats.js';import {eyeDist,eyeNear,eyeMask,share,EYE_GLSL,eyeUniform} from './particles.js';
 const {sin,cos,min,max,sqrt,PI,exp,abs,hypot}=Math,V3=THREE.Vector3;
 /** Main fur and second colour of each animal, for the bits torn out of it. */
 const FUR={Bear:[0xa8683a,0xe8c08a],Cat:[0xf09a45,0xfff0dc],Bunny:[0xf3e6da,0xffb3c4],Fox:[0xe8692c,0xfff3e2],Panda:[0xf5f1ea,0x2c2a30],Frog:[0x6fbf45,0xd9ec9a],Duck:[0xffd23f,0xff9130],Croc:[0x4f9e52,0xe3dc96]};
@@ -180,7 +180,8 @@ const light=(c,k)=>col.setHex(c).lerp(NC.setHex(0xffffff),k).getHex(),shades=new
 /** A colour with a lighter and a deeper sister, cached. */
 const shade=c=>{let s=shades.get(c);if(!s)shades.set(c,s=[c,c,light(c,.4),col.setHex(c).multiplyScalar(.62).getHex()]);return s};
 const skins=new Map(),skin=v=>{const l=v.look,wild=!!l?.coat,k=v.char+v.team+(l?wild?l.coat+l.coat2:l.skin+l.hairColor:'');let s=skins.get(k);if(!s){const f=l?[hexOf(l,'skin'),hexOf(l,wild?'coat2':'hairColor')]:FUR[v.char]||FUR.Bear;skins.set(k,s={fur:[f[0],f[0],f[1]],felt:[f[0],v.team,v.team,f[1]],btn:[v.team,v.team,0xffb52e,0xfff1d6]})}return s};
-function onHit(e){const v=e.v;if(!v?.pos)return;const kind=e.kind||'',dot=kind==='burn'||kind==='poison'||kind==='frost',by=e.a&&e.a!==v?seatOf(e.a):null;if(by&&e.dmg>0){number(e,by);if(!dot&&!e.killed)tell(by,e.head?HEAD:HIT,e.pos||v.pos,v,e.dmg)}
+const sure=new WeakMap();                                            // whose killing hit was already heard: sfx/combat.js confirms that one
+function onHit(e){const v=e.v;if(!v?.pos)return;if(e.killed)sure.set(v,G.time);const kind=e.kind||'',dot=kind==='burn'||kind==='poison'||kind==='frost',by=e.a&&e.a!==v?seatOf(e.a):null;if(by&&e.dmg>0){number(e,by);if(!dot&&!e.killed)tell(by,e.head?HEAD:HIT,e.pos||v.pos,v,e.dmg)}
  if(e.killed||v.horde&&G.fx.goo)return;// the knockout does the rest; zombies answer in fx/goo.js
  const r=R(v),c=skin(v),vs=seatOf(v),inside=!!vs&&!vs.rig?.third,s=v.scale||1,pw=clamp((e.dmg||8)/45,.2,1.7);from.copy(e.pos||v.pos);if(!e.pos)from.y+=.9*s;
  const far=near(from),me=inside&&G.seats.length<2;if(far>70)return;if(inside&&!me)eye=-vs.i-1;
@@ -202,7 +203,8 @@ const vb2=new V3();
 function headStars(p,far=0,n=7){const cam=eyeNear(p);if(!cam)return;const X=vR.setFromMatrixColumn(cam.matrixWorld,0),Y=vY.setFromMatrixColumn(cam.matrixWorld,1),o=rand(TAU);for(let i=0;i<n;i++){const a=o+i/n*TAU,v=rand(3.4,4.8),x=cos(a)*v,y=sin(a)*v;starP.add(p.x+X.x*cos(a)*.15,p.y+.1+Y.y*sin(a)*.15,p.z+X.z*cos(a)*.15,X.x*x+Y.x*y,X.y*x+Y.y*y+2.2,X.z*x+Y.z*y,pick(GOLD),rand(.13,.2)*(1+min(.6,far*.015)),rand(.9,1.5))}
  spark(p,1.15,0xffc93a,.3,true)}
 const vR=new V3(),vY=new V3();
-function onKO(e){const v=e.v;if(!v?.pos)return;const s=v.scale||1;if(v.horde&&e.a)tell(seatOf(e.a),KO,va.set(v.pos.x,v.pos.y+.9*s,v.pos.z),null);const c=skin(v),k=shade(e.a?.team??0xffb52e),vs=seatOf(v),inside=!!vs&&!vs.rig?.third,me=inside&&G.seats.length<2;R(v).budget=0;if(R(v).ice>.2){shatter(v,v.horde?.5:1);R(v).ice=0}if(v.horde&&G.fx.goo)return;
+/** Falls you caused, and online a knockout whose killing hit never came through, have nothing that says 'got them': the double mallet is played here. Online the word 'ko' may come a few pictures after the hit, so a second counts as the same one. */
+function onKO(e){const v=e.v;if(!v?.pos)return;const s=v.scale||1;{const by=e.a&&e.a!==v&&!v.horde?seatOf(e.a):null;if(by&&!(G.time-sure.get(v)<1))play('combat_kill',{seat:by,vol:.8,arg:{head:!!e.head}})}if(v.horde&&e.a)tell(seatOf(e.a),KO,va.set(v.pos.x,v.pos.y+.9*s,v.pos.z),null);const c=skin(v),k=shade(e.a?.team??0xffb52e),vs=seatOf(v),inside=!!vs&&!vs.rig?.third,me=inside&&G.seats.length<2;R(v).budget=0;if(R(v).ice>.2){shatter(v,v.horde?.5:1);R(v).ice=0}if(v.horde&&G.fx.goo)return;
  from.set(v.pos.x,v.pos.y+.9*s,v.pos.z);if(e.head&&e.pos)from.lerp(e.pos,.6);const far=near(from),lod=far>45?.45:1;if(e.dir)dv.copy(e.dir).multiplyScalar(.45);else dv.set(0,0,0);dv.y+=.2;const z=.35*s;
  fling(fluff,30*lod|0,STUFF,.14*s,.36*s,5.2,3,2.6,5,z);fling(fluff,12*lod|0,c.fur,.09*s,.17*s,5.6,3,2,3.6,z);fling(patch,9*lod|0,c.felt,.17*s,.29*s,5.4,3.6,4,7,z);fling(button,6*lod|0,c.btn,.12*s,.17*s,5.8,4,4.5,7,z);fling(button,2,[0x17151a],.13*s,.15*s,4.6,4.8,5,7,z);// the last two are its eyes
  fling(starP,(e.head?11:6)*lod|0,GOLD,.15,.24,6,3.6,1.8,3,z);dv.multiplyScalar(.5);fling(conf,(me?40:70)*lod|0,[...k,...k,0xfff1d6,0xffc53a],.075,.125,8.5,5.4,2.8,4.6,z);

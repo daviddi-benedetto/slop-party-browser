@@ -165,6 +165,8 @@ const on={
  walljump({a}){if(far(a))return;const n=v1.copy(a.wall?.normal||UP);if(n.lengthSq()<.1)n.set(0,1,0);const N=n.clone();pp.copy(a.pos).addScaledVector(N,-a.radius);pp.y+=.25;const p=pp.clone(),L=groundAt(p,N.y,N.x,N.z);dustRing(p,N,.15,.75,.12,.42,L,9);ringPuffs(p,N,7,L,{r:.2,size:.13,speed:3.6,life:.5});chips(p,N,7,L,{speed:4.5})},
  pad({a,pad}){const S=a&&st(a);if(S){S.hot=.7;gust(a,.8)}v1.set(pad?.x??a?.pos.x??0,(pad?.y??a?.pos.y??0)+.3,pad?.z??a?.pos.z??0);if(camDist(v1)>60)return;const p=v1.clone(),w=pad?.push?v2.set(pad.push[0]*.06,1,pad.push[1]*.06).normalize().clone():UP;dustRing(p,w,.6,2,.2,.6,AIR);v3.copy(p).addScaledVector(w,.9);dustRing(v3,w,.35,1.1,.12,.45,padCol,11);ringPuffs(p,UP,10,AIR,{r:.8,size:.2,speed:5,life:.6});
   P({pos:p,n:12,colors:[0xffb52e,0xfff1d6,a?.team??0xffd84a],kind:'star',size:.13,size2:.03,speed:9,dir:w,spread:.28,life:.75,gravity:9,drag:1,jitter:.5});P({pos:p,n:14,colors:[0xffffff,0xffe7a8],kind:'spark',size:.07,size2:.01,speed:15,dir:w,spread:.06,life:.4,gravity:0,drag:1.5,stretch:9,glow:1.4,jitter:.7})},
+ /** Your own blast throws you: a rocket jump is a move, so it gets the wind and the ribbons of a jump pad (update() waits until it really lifts you). */
+ explode({a,pos,def,wave}){if(a?.alive&&def&&!wave&&pos&&a.pos.distanceToSquared(pos)<36)st(a).blown=.1},
  slamstart({a}){const S=st(a);S.hot=1.5;gust(a,1);if(far(a))return;v1.copy(a.pos);v1.y+=.6;dustRing(v1,UP,.2,1,.13,.4,AIR,9)},
  vault({a}){if(far(a))return;const d=flat(a,v1);pp.copy(a.pos).addScaledVector(d,a.radius);pp.y+=.5;const p=pp.clone(),L=groundAt(a.pos);pd.copy(d).negate();pd.y=.6;P({pos:p,n:5,colors:L.puff,kind:'puff',size:.12,size2:.4,speed:2.4,dir:pd,spread:.35,life:.5,drag:3.5,jitter:.15})},
  slam({a,pos}){if(a)st(a).hot=0;const p=(pos||a?.pos)?.clone();if(!p||camDist(p)>70)return;const L=groundAt(p),n=a?gn(a).clone():UP.clone(),s=clamp(a?.scale||1,.8,1.5),R=3.8;if(L.wet)return;p.y+=.02;
@@ -195,7 +197,7 @@ function slideTick(a,S,dt){const sp=Math.hypot(a.vel.x,a.vel.z);if(!a.onGround||
 
 export function init(s){scene=s;initRolls();initMarks();initRocks();initRibs();initWind();beforeView(windFor);for(const k in on)bus.on(k,on[k])}
 export function update(dt){if(!scene)return;time+=dt;markU.T.value=time;marks.visible=time<markLive;if(flameMat)flameMat.uniforms.T.value=time;
- if(dt>0)for(const a of G.actors){if(a.horde)continue;const S=st(a);S.hot=Math.max(0,S.hot-dt);stepJet(a,S,dt);if(!a.alive){S.ghosts=S.wet=0;S.skidOn=S.scuffOn=false;continue}
+ if(dt>0)for(const a of G.actors){if(a.horde)continue;const S=st(a);S.hot=Math.max(0,S.hot-dt);if(S.blown>0){S.blown-=dt;if(!a.onGround&&a.vel.y>5){S.blown=0;S.hot=Math.max(S.hot,.5);gust(a,.8)}}stepJet(a,S,dt);if(!a.alive){S.ghosts=S.wet=0;S.skidOn=S.scuffOn=false;continue}
   if(S.wet>0){S.wet-=dt;if(S.wet>2&&(S.dripT=(S.dripT||0)-dt)<=0&&!far(a,25)){S.dripT=.07;pp.set(a.pos.x+rand(-.3,.3)*(a.scale||1),a.pos.y+rand(.3,.8)*(a.scale||1),a.pos.z+rand(-.3,.3)*(a.scale||1));for(const r of sides(a))if(!r.me)P({pos:pp,eye:r.eye,n:1,colors:WET.chip,kind:'drop',size:.05,size2:.035,speed:.4,dir:UP,spread:.5,life:.5,gravity:12,inherit:t1.copy(a.vel).multiplyScalar(.7)})}}
   else if(S.in&&(S.wake=(S.wake||0)-dt)<=0){S.wake=.3;const v=Math.hypot(a.vel.x,a.vel.z);if(v<8&&!far(a,30))ripple(a.pos,(.55+v*.05)*(a.scale||1),{life:1,k:.35+v*.04})}
   if(S.ghosts>0&&(S.ghostT-=dt)<=0){S.ghosts--;S.ghostT=.05;if(!far(a,60)){if(Math.hypot(a.vel.x,a.vel.z)>4)flat(a,S.dir);ghost(a,S.dir)}}

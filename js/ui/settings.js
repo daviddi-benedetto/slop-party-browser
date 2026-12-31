@@ -14,7 +14,7 @@ export const PRESETS={
 if(phone){for(const q of['low','medium','high'])PRESETS[q].resScale=1;Object.assign(PRESETS.medium,{ao:'off',aa:'fxaa',dof:false})}
 const PART=Object.keys(PRESETS.high),VER=6;
 export const DEFAULTS={sens:1,aimSens:1,padSens:1,touchSens:1,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false,autoQuality:phone,invertY:false,aimAssist:1,rumble:true,pauseKey:'KeyP',
- toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,rawMouse:true,shake:1,numbers:true,crosshair:true,rude:true,outline:'normal',
+ toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,rawMouse:true,shake:1,numbers:true,crosshair:true,rude:true,firstCard:true,outline:'normal',
  quality:phone?'medium':'high',...PRESETS[phone?'medium':'high'],resolution:'native',adaptive:phone,adaptiveMin:.6,frameRate:phone?'60':'display',vsync:true,      // a computer draws every dot of its screen at every refresh of it; a phone keeps what saves its battery
  speedBlur:0,sharpen:phone?.4:1,vignette:.5,brightness:1,contrast:1,saturation:1,fov:90,splitLayout:'side',showFps:false,textSize:1};
 const VOL={master:.8,sfx:.9,music:.5,ui:.8},
@@ -218,6 +218,7 @@ const K={
  shake:{label:'Camera shake',ic:'boom',f:pct,st:.1,why:'How hard bangs shake your view. Turn it down if you get dizzy.'},
  numbers:{label:'Damage numbers',ic:'bolt',why:'Little numbers jump out of whoever you hit.'},
  rude:{label:'Rude jokes',ic:'ghost',why:'Swear words and dirty jokes on the loading screens and in the big knockout words. Off keeps it clean.'},
+ firstCard:{label:'Card at the start',ic:'cards',why:'Chaos: everybody picks a card before 3, 2, 1. Online the host decides.'},
  crosshair:{label:'Crosshair',ic:'target',why:'Off gives you a free picture. Your hits flash where they land, and one tiny dot shows while you aim a gun without a sight.'},
  aimAssist:{label:'Aim help',ic:'magnet',f:pct,st:.1,why:()=>phone&&!padSeen?'Your view sticks to a rival a little. At 0% you aim all by yourself.':'Slows the stick near a rival. Only for gamepad and touch, never for the mouse.'},
  rumble:{label:'Vibration',ic:'pad',why:()=>phone&&!padSeen?'A small buzz with every tap and every hit you take.':'The gamepad shakes with your shots, hits and landings.'},
@@ -296,7 +297,7 @@ const handy=()=>phone||G.input?.device==='touch',padHere=()=>padSeen||G.input?.d
 const fullRow=()=>asApp()?null:iphone?button({label:'Fill the whole screen',icon:'grow',wide:true,onClick:howTo}):'win';
 const PAGES={
  touch:()=>list('touchSens','aimSens','aimAssist','autoFire','#Buttons','touchSize','touchAlpha','touchLeft',(buzz||padHere())&&'rumble','invertY',padHere()&&'#Gamepad',padHere()&&'padSens',wipe()),
- game(){const pad=padHere(),t=handy();return t?list('textSize','outline','crosshair','shake','numbers','rude','sprint',wipe()):list('textSize','outline','crosshair','shake','numbers','rude',pad&&'aimAssist',pad&&'rumble','#Hold or tap','sprint','toggleAim','toggleCrouch',wipe())},
+ game(){const pad=padHere(),t=handy();return t?list('textSize','outline','crosshair','shake','numbers','rude','firstCard','sprint',wipe()):list('textSize','outline','crosshair','shake','numbers','rude','firstCard',pad&&'aimAssist',pad&&'rumble','#Hold or tap','sprint','toggleAim','toggleCrouch',wipe())},
  controls(){const pad=padHere(),t=handy();return list(!t&&'sens',!t&&'rawMouse',!t&&'pauseKey',pad&&'padSens',t&&'touchSens','aimSens','invertY',wipe(),!t&&'#What the buttons do',!t&&keys())},
  display(){info=h('div.st-plate');queueMicrotask(facts);const t=handy();return t?list(fullRow(),'frameRate','fov','brightness','contrast','saturation',padHere()&&'splitLayout','#For the curious',info,'adaptive','adaptiveMin','showFps',wipe()):list(info,'win','resolution','resScale','adaptive','adaptiveMin','frameRate','vsync','#View','fov','splitLayout','brightness','contrast','saturation','showFps',wipe())},
  graphics:()=>list('quality','#In detail','shadows','ao','aa','effects','bloom','dof','#To your taste','speedBlur','sharpen','vignette',wipe()),

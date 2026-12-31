@@ -1,6 +1,6 @@
 // Menu, card, announcer, shrine and health sounds: marimba, wood blocks, toy glockenspiel, timpani, and a muted trumpet that "talks".
 // Everything is in C major pentatonic, so any two of these sounds agree with each other. Stingers queue up instead of piling up.
-import {defSound,play,playFn,duck,actx,hear,people} from '../audio.js';import {speak,voiceOf} from './voices.js';import {bus,clamp,rand} from '../util.js';import {G} from '../game/state.js';import {seats,seatOf} from '../game/seats.js';import {WEAPONS} from '../weapons/index.js';
+import {defSound,play,playFn,duck,actx,hear,people,inRoom,warmRoom} from '../audio.js';import {speak,voiceOf} from './voices.js';import {bus,clamp,rand} from '../util.js';import {G} from '../game/state.js';import {seats,seatOf} from '../game/seats.js';import {WEAPONS} from '../weapons/index.js';
 let cardById=null;import('../game/stats.js').then(m=>cardById=m.cardById).catch(()=>{});
 const N=m=>440*2**((m-69)/12),SCALE=[0,2,4,7,9],P=(i,root=72)=>N(root+12*Math.floor(i/5)+SCALE[(i%5+5)%5]);   // P(i): i-th pentatonic note above C5
 
@@ -40,13 +40,8 @@ function talk(v,syl,g=.5){const c=actx();for(const[d,t,m,vow,con,m2]of syl){cons
   const body=c.createBiquadFilter(),bg=gain(c,.16);body.type='lowpass';body.frequency.value=f*2.2;src.connect(body);body.connect(bg);bg.connect(e);
   const G2=g*1.25;e.gain.setValueAtTime(.0001,s);e.gain.linearRampToValueAtTime(G2,s+.02);e.gain.linearRampToValueAtTime(G2*.8,s+t*.7);e.gain.exponentialRampToValueAtTime(.0001,s+t+.05);e.connect(v.g);for(const x of[o,o2]){x.start(s);x.stop(s+t+.07)}
   if(con==='t')v.noise({type:'highpass',f:3200,t:.026,g:g*.7,delay:Math.max(0,d-.018)});if(con==='f')v.noise({f:3800,q:.6,t:.08,g:g*.4,delay:Math.max(0,d-.05),a:.03});if(con==='b')v.tone({f:190,f2:90,t:.05,g:g*.9,delay:d});if(con==='s')v.noise({f:6200,q:.9,t:.1,g:g*.4,delay:d+t*.9,a:.02})}return v}
-// The small wooden room for stingers: a tap of space makes them sound produced. A browser needs 4 to 40 ms to make one echo (ConvolverNode), so there are four, made behind the loading picture and used in turn.
-const halls=[];let hall=0;
-function halls4(c){if(halls[0]?.context===c)return;halls.length=0;const n=c.sampleRate*.75|0,IR=c.createBuffer(2,n,c.sampleRate);for(let ch=0;ch<2;ch++){const d=IR.getChannelData(ch);let y=0;for(let i=0;i<n;i++){const t=i/n,k=.75-.6*t;y+=((Math.random()*2-1)-y)*k;d[i]=i<c.sampleRate*.008?0:y*(1-t)**3.4}}
- for(let i=0;i<4;i++){const v=c.createConvolver();v.buffer=IR;halls.push(v)}}
-for(const e of['levelready','menu'])bus.on(e,()=>{const c=actx();if(c)halls4(c)});
-/** Puts the room around everything the voice plays from now on. */
-function room(v,wet=.22){const c=actx();halls4(c);const dry=v.g,inp=gain(c,1),cv=halls[hall++%4],w=gain(c,wet);cv.disconnect();inp.connect(dry);inp.connect(cv);cv.connect(w);w.connect(dry);v.g=inp;return v}
+for(const e of['levelready','menu'])bus.on(e,warmRoom);
+const room=inRoom;      // the wooden room of audio.js: room(v,wet)
 
 // ---------- menus ----------
 const U={bus:'ui'};let walk=2;
@@ -98,6 +93,8 @@ defSound('say.count',(v,e)=>{const i=clamp(3-(e?.n??3),0,2),m=[55,57,59][i];room
 defSound('say.fight',v=>{room(v,.24);v.thump(1,120,.32).sample('boom',{g:.25,lp:900});timp(v,N(36),0,.8,1.3);crash(v,0,.2,1.4);chord(v,[48,60,67,72,76],0,{t:.62,g:.135,bright:9,fall:7});talk(v,[[.05,.42,67,'ah>ee','f',64]],.62);v.noise({type:'highpass',f:3000,t:.03,g:.3,delay:.48});for(let i=0;i<3;i++)mar(v,P(3+i),.02+i*.05,.24)},{...U,min:.5});
 defSound('say.oops',v=>{room(v,.14);talk(v,[[0,.36,64,'oo>oh','s',57]],.6);wood(v,P(2,60),.42,.32);wood(v,P(0,48),.52,.42);v.thump(.35,120,.1,.52)},{...U,vol:0.6,min:.8});
 /** Match point. e.me: yours is a bright climb; someone else's hangs on a worried minor chord. */
+/** Your first card, before 3-2-1: no accident happened, something nice is coming. A riffle, a small skip upwards, and the cards land on it. */
+defSound('say.first',v=>{room(v,.2);for(let i=0;i<9;i++)v.noise({f:1700+i*230,q:1.5,t:.014,g:.16+i*.018,delay:i*.024});timp(v,N(48),.22,.42);[[60,.22],[64,.3],[67,.38]].forEach(([m,d])=>mar(v,N(m),d,.32));chord(v,[60,64,67,72],.46,{t:.3,g:.075,bright:6});glock(v,N(84),.46,.08)},{vol:.7,min:1});
 defSound('say.point',(v,e)=>{const me=e?.me!==false;room(v,.22);for(let i=0;i<6;i++)timp(v,N(43),i*.07,.14+.06*i,.45);timp(v,N(36),.44,.75,1.2);crash(v,.44,.13,1);
  talk(v,[[.0,.2,me?67:63,'ah','b'],[.44,.46,me?72:60,'oh>ee','b',me?76:58]],.6);chord(v,me?[60,64,67,72]:[48,55,58,63],.44,{t:.6,g:.115,bright:me?8:5});if(me)for(let i=0;i<4;i++)glock(v,P(3+i,72),.5+i*.07,.07)},{...U,vol:0.7,min:1});
 defSound('say.lead',v=>{room(v,.18);[[67,0,.09],[72,.11,.09],[76,.22,.3]].forEach(([m,d,t])=>{brass(v,N(m),d,{t,g:.17,bright:8});brass(v,N(m-5),d,{t,g:.09,bright:6});mar(v,N(m),d,.24)});timp(v,N(48),.22,.55);glock(v,N(88),.24,.09)},{...U,vol:.9,min:.8});
@@ -109,6 +106,8 @@ defSound('say.streak',(v,e)=>{const n=clamp((e?.n||2)-2,0,6),len=3+Math.min(n,4)
 /** The last knockout, as time slows down: one huge drum, a cymbal that keeps ringing and an open fifth holding its breath for the fanfare. */
 defSound('say.final',v=>{room(v,.3);v.thump(.7,120,.3);timp(v,N(36),0,.62,2);timp(v,N(43),.02,.4,1.6);crash(v,0,.16,1.8);chord(v,[48,55],.05,{t:.95,g:.12,bright:4});glock(v,N(79),.05,.09,1.6)},{...U,vol:.8,min:2});
 /** Win: a small toy marching band, about 3 s. It starts with the G A B of our own 3, 2, 1 and lands on the C of FIGHT. */
+/** The light on the winner goes on (js/fx/podium.js): a big switch, a lamp that wakes. */
+defSound('podium.light',v=>{v.noise({f:1900,q:1.6,t:.016,g:.7}).thump(.6,120,.12).tone({type:'square',f:230,f2:150,t:.045,g:.16,lp:1500}).sample('reload',{g:.4,rate:.6}).tone({f:2350,t:.35,g:.05,delay:.04,a:.02}).tone({type:'triangle',f:110,t:.5,g:.12,delay:.03,a:.1})},{vol:.75});
 defSound('say.win',v=>{room(v,.26);const T=.135,mel=[[67,0,.8],[69,1,.8],[71,2,.8],[72,3,2.6],[67,6,1.6],[72,8,.9],[76,9,.9],[79,10,7]],H=[[[52,55,60],3,2.6],[[53,57,60],6,1.6],[[55,59,62],8,1.7],[[48,55,64,72],10,7]];
  for(const[m,b,l]of mel){brass(v,N(m),b*T,{t:l*T,g:.2,bright:8,fall:0});mar(v,N(m),b*T,.24);glock(v,N(m+12),b*T,.05)}for(const[ns,b,l]of H)chord(v,ns,b*T,{t:l*T,g:.085,bright:5.5});
  for(const[m,b,g]of[[43,0,.4],[43,1,.35],[43,2,.4],[36,3,.7],[41,6,.55],[43,8,.55],[43,9,.55],[36,10,.85]])timp(v,N(m),b*T,g);crash(v,3*T,.13,.8);crash(v,10*T,.2,1.6);
@@ -138,7 +137,7 @@ defSound('heal.full',v=>{room(v,.1);mar(v,P(5),0,.3);mar(v,P(7),.075,.3);mar(v,P
 defSound('heal.snooze',v=>{room(v,.14);for(let i=0;i<9;i++){glock(v,i%2?2637:2093,i*.042,.24,.45);v.noise({f:5200,q:3,t:.007,g:.2,delay:i*.042})}slap(v,.42,1.25);v.sample('wood',{g:.4,rate:.8,delay:.42}).tone({type:'triangle',f:900,f2:620,t:.2,g:.12,delay:.43,fm:{f:31,d:60}})},{vol:.45,min:.4});
 
 /** Gun Game: one gun on. Three steps of the scale, higher with every gun; the last one rings. e.k 0..1 = how far up. */
-defSound('rung.up',(v,e)=>{const i=Math.round((e?.k||0)*6);room(v,.12);v.noise({f:2600,q:1.2,t:.014,g:.3});mar(v,P(i),0,.28);mar(v,P(i+1),.055,.3);mar(v,P(i+3),.11,.36);glock(v,P(i+3,84),.11,.06);if(e?.k>=1)glock(v,P(i+5,84),.2,.1)},{vol:.62,min:.08});
+defSound('rung.up',(v,e)=>{const i=Math.round((e?.k||0)*6);room(v,.12);v.noise({f:2600,q:1.2,t:.014,g:.3});mar(v,P(i),0,.28);mar(v,P(i+1),.055,.3);mar(v,P(i+3),.11,.36);glock(v,P(i+3,84),.11,.06);if(e?.k>=1)glock(v,P(i+5,84),.2,.1)},{vol:1,min:.08});
 /** One gun back: the same steps downstairs, and a wooden bump at the bottom. */
 defSound('rung.down',v=>{wood(v,P(3,60),0,.36);wood(v,P(2,60),.07,.36);wood(v,P(0,60),.14,.42);v.thump(.5,120,.12,.2)},{vol:.8,min:.1});
 
@@ -155,16 +154,17 @@ bus.on('leave',e=>play('ui.leave',{arg:{i:e?.seat?.i||0}}));
 bus.on('pause',e=>play(e?.on===false?'ui.close':'ui.open'));
 // Cards of one person among several: on their side, no trumpet, no pause for anybody. Alone it is the little ceremony it was.
 bus.on('draft',e=>{const s=seatOf(e?.a);if(e?.a&&!mine(e.a))return;const t=now(),deal=()=>{if(dealt<t)(e?.hand||[0,0,0]).forEach((_,i)=>later(()=>play('card.deal',{arg:{i},seat:s,vol:many()?.7:1}),i*.09))};
- if(many()){later(deal,.5);return}hush();later(()=>play('say.oops'),.12);later(deal,.5)});   // deals the cards itself only if the draft screen stayed silent
+ if(many()){if(e?.title)play('say.first');later(deal,.5);return}hush();later(()=>play(e?.title?'say.first':'say.oops'),e?.title?.02:.12);later(deal,.5)});   // deals the cards itself only if the draft screen stayed silent
 bus.on('drafted',e=>{if(e?.id&&mine(e.a))play('card.pick',{arg:e,seat:many()?seatOf(e.a):null,vol:many()?.75:1})});                    // the draft screen's own 'pick' comes first; the 0.5 s gap swallows this one
-bus.on('card',e=>{if(e?.id&&mine(e.a))play('card.on',{arg:e,seat:many()?seatOf(e.a):null})});
+bus.on('card',e=>{if(e?.id&&!mine(e.a)&&G.phase==='countdown')play('card.deal',{arg:{i:e.a.id%5},vol:.3});});      // the first cards: you hear the others take theirs
+bus.on('card',e=>{if(e?.id&&mine(e.a)&&G.phase!=='countdown')play('card.on',{arg:e,seat:many()?seatOf(e.a):null})});
 bus.on('countdown',e=>{if(e.n>0){play('say.count',{arg:e});duck(.5,.5)}else{hush();busy=now()+.7;play('say.fight');duck(.35,.8)}});
 bus.on('rung',e=>{if(mine(e?.a)&&G.phase==='play')later(()=>play(e.up?'rung.up':'rung.down',{arg:{k:e.n/Math.max(1,e.of-1)},seat:many()?seatOf(e.a):null}),.1)});
 bus.on('matchpoint',e=>say('say.point',1.1,{arg:{me:mine(e?.a)},delay:.4,must:1,dk:.4}));
 bus.on('finalko',()=>{hush();busy=now()+1.2;play('say.final');duck(.2,1.6)});
 let led=null;bus.on('lead',e=>{const was=led,solo=!many();led=e?.a||null;if(mine(led)){if(was!==led&&(!solo||!mine(was)))say('say.lead',.6,{delay:.35,seat:seatOf(led)})}else if(solo&&(mine(was)||(G.me?.kos>0&&G.me.kos===led?.kos-1)))say('say.lost',.6,{delay:.35})});   // together, one trumpet for the new leader is enough
 bus.on('streak',e=>{if(mine(e?.a)&&e.n>(people()>2?2:1))say('say.streak',.7,{arg:e,delay:.24,seat:seatOf(e.a)})});
-bus.on('matchend',e=>{hush();led=null;const w=e?.winner;const who=w?.actor||w;if(who?.look)later(()=>{if(G.phase==='over')playFn(v=>speak(v,voiceOf(who),'win'),{bus:'ui',vol:.8})},2.75);const won=mine(w?.actor||w)||(w?.id!=null&&seats.some(s=>s.actor?.id===w.id));busy=now()+3;play(won?'say.win':'say.lose');duck(.15,2.8)});
+bus.on('matchend',e=>{hush();led=null;const w=e?.winner;const who=w?.actor||w;if(who?.look)later(()=>{if(G.phase==='over')playFn(v=>speak(v,voiceOf(who),'win'),{bus:'ui',vol:.8})},2.75);const won=mine(w?.actor||w)||(w?.id!=null&&seats.some(s=>s.actor?.id===w.id));busy=now()+3;play(won?'say.win':'say.lose');if(e?.podium?.pos)later(()=>play('podium.light'),.3);duck(.15,2.8)});
 const SAID=/^(Bank shot|On a roll|Goal!|Hat trick!|Too late|Slalom!|Snooze!)/;           // these already have a sound of their own
 bus.on('notice',e=>{if(now()>busy&&!SAID.test(e?.text||''))play('ui.notice',{seat:many()?seatOf(e?.a):null})});
 bus.on('menu',()=>{hush();led=null});bus.on('levelready',()=>{led=null;cool.clear()});

@@ -5,7 +5,7 @@
 // Listens to the events in game/zombies/state.js, plus z:voice{v,what} for special moments of a kind (see VOICES). Music only gets louder and softer here (dim): quiet breaks, full in a crowd.
 import {Vector3} from 'three';import {bus,clamp,lerp,rand,pick} from '../util.js';
 import {actx,defSound,play,hear,people as ears,earAt,duck,dim} from '../audio.js';
-import {G} from '../game/state.js';import {seatOf} from '../game/seats.js';import {Z} from '../game/zombies/state.js';import {horde,talk as chat} from './combat.js';import {throat as growl,fetchThroats} from './throats.js';
+import {G} from '../game/state.js';import {seatOf} from '../game/seats.js';import {Z} from '../game/zombies/state.js';import {horde,talk as chat} from './combat.js';import {throat as growl,fetchThroats,forgetThroats} from './throats.js';
 const now=()=>actx()?.currentTime??0,st=n=>2**(n/12),chest=z=>({x:z.pos.x,y:z.pos.y+(z.height||1.6)*.75,z:z.pos.z}),feet=z=>({x:z.pos.x,y:z.pos.y+.1,z:z.pos.z});
 // ---------------------------------------------------------------- toy instruments: (voice, Hz, delay, seconds, loudness)
 const I={
@@ -263,4 +263,4 @@ on('z:sweets',e=>play('z_sweets',{pos:e.pos,vol:1.4}));
 on('z:drop',e=>play('z_drop',{pos:e.pos,vol:1.2}));
 on('z:grab',e=>{duck(.45,1);play('z_grab',{arg:e})});on('z:dropend',e=>{if(e.id==='tap'||e.id==='double'||e.id==='dayoff')play('z_dropend')});
 on('z:down',e=>{both(e.a,'down',e);if(!seatOf(e.a))chat(e.a,'down',{vol:1,delay:.35,near:30})});on('z:up',e=>{both(e.a,'up',e);if(e.a&&!e.a.bot&&ears()+(seatOf(e.a)?0:1)>1)chat(e.a,'hi',{seat:seatOf(e.a)||undefined,vol:seatOf(e.a)?.7:.9,first:1,delay:.95})});on('z:out',e=>both(e.a,'out',e));on('z:life',e=>{if(e.more){play('z_more');return}duck(.3,1.2);play('z_life',{arg:e})});
-on('menu',()=>{dim(1,1);lit=false});
+on('menu',()=>{dim(1,1);lit=false;forgetThroats()});

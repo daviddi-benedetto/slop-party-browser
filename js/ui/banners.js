@@ -157,7 +157,7 @@ function gotMe(P,e){const a=e.a&&e.a!==e.v?e.a:null,c=cause(e),g=P.got,us=a&&bet
 function ungot(P){drop(P.gotT);if(P.got.hidden)return;an(P.got,[{opacity:1},{opacity:0}],140).onfinish=()=>{P.got.hidden=true}}
 
 // ---- the feed: a few rows, reused for ever. Fewer when several people share the screen: each of them already sees their own news
-const LIFE=5.5,OTHER=3.5,mine=(...L)=>L.some(a=>a&&(a.isMe||seatOf(a))),rowsMax=()=>innerHeight<480?2:[3,3,2,2,2,2,2][G.seats.length]||2;   // news about somebody here stays longer
+const LIFE=5.5,OTHER=3.5,mine=(...L)=>L.some(a=>a&&(a.isMe||seatOf(a))),rowsMax=()=>innerHeight<480?2:G.phase==='countdown'&&G.seats.length<2?7:[3,3,2,2,2,2,2][G.seats.length]||2;   // news about somebody here stays longer
 function feed(e,n){const a=e.a&&e.a!==e.v?e.a:null,v=e.v,c=cause(e);let r=E.rows.find(x=>x.t<=0)||M.feed[M.feed.length-1];const i=M.feed.indexOf(r);if(i>=0)M.feed.splice(i,1);
  r.t=r.life=mine(a,v)?LIFE:OTHER;r.a=a;r.A.hidden=!a;if(a){r.A.textContent=called(a);r.A.style.setProperty('--c',hex(a.team))}r.V.textContent=called(v);r.V.style.setProperty('--c',hex(v.team));{const own=!a&&!v.horde&&c[2]!=='fall';r.W.hidden=!own;if(own)r.W.textContent='own goal'}
  r.el.classList.toggle('me',alone()&&!!(a?.isMe||v.isMe));r.pic.hidden=!c[0];r.ico.hidden=!!c[0];if(c[0])photo(r.pic,c[0]);else r.ico.innerHTML=iconSVG(c[1],{color:true,outline:true});r.head.hidden=!e.head;r.n.hidden=n<2;r.n.textContent='x'+n;
@@ -212,6 +212,8 @@ export function init(root){if(E)return;import('./draft.js').then(m=>{card=m.card
  root.append(E.el=h('div.wd',{'aria-live':'polite'},E.feed=h('div.wd-feed',E.rows.map(r=>r.el)),E.top=h('div.wd-top'),E.mid=h('div.wd-mid',E.ring=h('div.wd-ring'))));seated();picture0(root);
  for(const n of['join','leave','seats'])bus.on(n,seated);
  bus.on('countdown',e=>count(e.n));
+ // the first cards (match.js, choosing): with 3-2-1 you see what the others took, like at a table
+ const took=[];bus.on('card',e=>{if(G.phase==='countdown'&&e?.a&&!mine(e.a)&&card)took.push([e.a,card(e.id)?.name])});bus.on('countdown',e=>{const L=took.splice(0).slice(innerHeight<480?-1:-7);if(e.n===3&&alone())L.forEach(([a,n],i)=>n&&after(120+i*110,()=>{if(G.phase==='countdown')tell(null,'cards',a,'took '+n)}))});
  // a knockout and its streak arrive in either order in the same step: the stamp is made once, at the next picture (update)
  bus.on('streak',e=>{M.chain.set(e.a,{n:e.n,at:performance.now()});mark(e.a,e.n);const s=seatOf(e.a),P=s&&panel(s);if(P?.pend)P.pend.n=e.n});
  bus.on('ko',e=>{if(!e?.v)return;const ch=M.chain.get(e.a),n=ch&&performance.now()-ch.at<40?ch.n:1,v=seatOf(e.v),a=e.a!==e.v&&seatOf(e.a);if(e.v.isMe&&G.mode==='practice')return;
