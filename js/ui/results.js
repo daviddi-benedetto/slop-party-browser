@@ -283,17 +283,17 @@ export function hide(){waits=null;timers.forEach(clearTimeout);timers=[];votes=n
 function cheerFor(e,r,v){if(!open)return;const b=e.getBoundingClientRect();replay(e.querySelector('.rs-face'),'rs-pop');mood(e,'mood-happy');pop(v?.clientX||b.right,v?.clientY||b.top,colors(r.team),22);later(1100,()=>e.classList.contains('win')||mood(e))}
 
 // ---------------------------------------------------------------- confetti: one canvas, a fixed pool of paper
-const conf={c:document.createElement('canvas'),g:null},P=Array.from({length:230},()=>({life:0,x:0,y:0,vx:0,vy:0,r:0,vr:0,f:0,vf:0,s:0,k:0,a:'',b:''}));let W=1,H=1,pi=0,rain=null,dirty=false;conf.c.className='rs-conf';
+const conf={c:document.createElement('canvas'),g:null},P=Array.from({length:230},()=>({life:0,x:0,y:0,vx:0,vy:0,r:0,vr:0,f:0,vf:0,s:0,k:0,a:'',b:''}));let W=1,H=1,D=1,pi=0,rain=null,dirty=false;conf.c.className='rs-conf';
 const colors=c=>[[hex(c),mix(c,0,.28)],[mix(c,255,.35),hex(c)],[hex(c),mix(c,0,.28)],['#fff6e2','#e4cb9c'],['#ffb52e','#c27a0e']];
-function resize(){W=conf.c.width=innerWidth;H=conf.c.height=innerHeight;conf.g=conf.c.getContext('2d')}
+function resize(){D=clamp(self.devicePixelRatio||1,1,2);W=innerWidth;H=innerHeight;conf.c.width=W*D;conf.c.height=H*D;conf.g=conf.c.getContext('2d');conf.g.setTransform(D,0,0,D,0,0)}      // as many dots as the screen has, or the paper gets steps on a Retina screen
 function piece(x,y,vx,vy,c){const p=P[pi=(pi+1)%P.length],q=c[Math.random()*c.length|0];p.life=rand(3.2,5);p.x=x;p.y=y;p.vx=vx;p.vy=vy;p.r=rand(6.28);p.vr=rand(-5,5);p.f=rand(6.28);p.vf=rand(5,13);p.s=H*rand(.009,.017);p.k=Math.random()*4|0;p.a=q[0];p.b=q[1]}
 /** A cannon: n pieces from x,y; ang = direction (none = all around). */
 function pop(x,y,c,n,ang){for(let i=0;i<n;i++){const a=ang==null?rand(6.28):ang+rand(-.34,.34),v=H*(ang==null?rand(.15,.85):rand(.9,2.3));piece(x,y,Math.cos(a)*v,Math.sin(a)*v-(ang==null?H*.35:0),c)}if(age>.4)ui('tick')}
 function paper(dt){const g=conf.g;if(!g)return;if(rain&&rain.t>0){rain.t-=dt;rain.n+=dt*15;while(rain.n>1){rain.n--;piece(rand(W),-20,rand(-.05,.05)*H,H*.1,rain.c)}}
  let any=false;if(dirty)g.clearRect(0,0,W,H);
  for(const p of P){if(p.life<=0)continue;any=true;p.life-=dt;const d=Math.exp(-2.6*dt);p.vx*=d;p.vy=p.vy*d+H*.62*dt;p.x+=(p.vx+Math.sin(p.f*.5)*H*.05)*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;p.f+=p.vf*dt;if(p.y>H+30){p.life=0;continue}
-  const c=Math.cos(p.f),s=p.s,cr=Math.cos(p.r),sr=Math.sin(p.r);g.globalAlpha=clamp(p.life*2,0,1);g.setTransform(cr,sr,-sr*c,cr*c,p.x,p.y);g.fillStyle=c>0?p.a:p.b;if(p.k===0){g.beginPath();g.arc(0,0,s*.62,0,6.3);g.fill()}else g.fillRect(-s*.5,-s*(p.k===1?1.1:.6),s,s*(p.k===1?2.2:1.2))}
- g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;dirty=any}
+  const c=Math.cos(p.f),s=p.s,cr=Math.cos(p.r),sr=Math.sin(p.r);g.globalAlpha=clamp(p.life*2,0,1);g.setTransform(cr*D,sr*D,-sr*c*D,cr*c*D,p.x*D,p.y*D);g.fillStyle=c>0?p.a:p.b;if(p.k===0){g.beginPath();g.arc(0,0,s*.62,0,6.3);g.fill()}else g.fillRect(-s*.5,-s*(p.k===1?1.1:.6),s,s*(p.k===1?2.2:1.2))}
+ g.setTransform(D,0,0,D,0,0);g.globalAlpha=1;dirty=any}
 /** Tells the camera which part of the middle is free: under the ribbon and its lines, above the cards, the plates or (upright window) the tables. The camera keeps the winner whole in it (game/camera.js, stand). */
 let look=0;
 function lens(dt=0){if((look-=dt)>0)return;look=.12;const H=innerHeight||1,box=q=>{const e=el.querySelector(q);return e&&e.offsetHeight?e.getBoundingClientRect():null},rib=box('.rs-top'),low=[box('.rs-cards'),box('.rs-ps')],up=innerWidth<innerHeight&&!next;

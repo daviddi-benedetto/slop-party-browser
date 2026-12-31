@@ -2,7 +2,7 @@
 // Zombies: no 'who got you', no leader, no winner. A friend goes down, gets up or is out; the last one standing; many at once with one shot; and at the end the night won.
 // And the loading picture: the same blue sky as the boot screen and the menu. It moves with CSS animations of transform and opacity only, which run beside the main thread, so it stays even while the map is built.
 // Every class here starts with wd- or wl-: an older name, 'st', was also the settings screen's, and every double knockout borrowed its dark backdrop.
-import {bus,clamp,pick,save,load} from '../util.js';import {G} from '../game/state.js';import {h,hex,icon,iconSVG} from './kit.js';import {weaponImage} from './cardpics.js';import {WEAPONS} from '../weapons/index.js';
+import {bus,clamp,pick,save,load} from '../util.js';import {G} from '../game/state.js';import {h,hex,icon,iconSVG} from './kit.js';import {weaponImage,copyPicture} from './cardpics.js';import {WEAPONS} from '../weapons/index.js';
 import {seatOf,layout,join,grid} from '../game/seats.js';import {modeOf,MODES} from '../game/modes.js';import {pick as joke} from './jokes.js';import {hudFor,thumbs} from './hud.js';
 const reach=(r,y,c,n=14)=>Array.from({length:n},(_,i)=>`${(r*Math.cos(i*6.2832/n)).toFixed(3)}em ${(y+r*Math.sin(i*6.2832/n)).toFixed(3)}em 0 ${c}`).join(',');
 const edge=n=>`text-shadow:0 .025em 0 var(--bs),0 .05em 0 var(--bs),0 .075em 0 var(--bs),${reach(.085,0,'#1d2129',n)},${reach(.085,.075,'#1d2129',n)}`;   // no soft shadow behind the letters: nothing may darken the view
@@ -101,10 +101,10 @@ const gun=n=>/^(the|twins|throwing)/i.test(n)?n:'the '+n;
 
 // ---- weapon photos: one source per weapon, copied into the small pictures when it is developed
 const SRC={},src=id=>SRC[id]||=weaponImage(id,256),waiting=new Map();
-function photo(cv,id){const s=src(id),g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);if(s.classList.contains('ready')){g.imageSmoothingQuality='high';g.drawImage(s,0,0,cv.width,cv.height);waiting.delete(cv)}else waiting.set(cv,id)}
+function photo(cv,id){const s=src(id);if(s.classList.contains('ready')){copyPicture(cv,s);waiting.delete(cv)}else{cv.getContext('2d').clearRect(0,0,cv.width,cv.height);waiting.set(cv,id)}}
 /** What did it, as [weapon id or null, icon]. A knife or a burn is not the gun in the hand. */
 function cause(e){const k=e.kind;if(e.fall||k==='fall')return[null,'down','fall'];if(KIND[k])return[null,KIND[k],k];const id=e.def?.id;if(e.melee&&e.def?.cls!=='melee')return[null,'knife','melee'];return id&&WEAPONS[id]?[id,'gun',e.melee?'melee':e.head?'head':k==='explode'||e.def.proj?.explode?'explode':'any']:[null,k==='explode'?'boom':'gun',k==='explode'?'explode':'any']}
-const picture=c=>{if(c[0]){const v=h('canvas');v.width=v.height=160;photo(v,c[0]);return h('div.wd-pic',v)}return h('div.wd-pic',icon(c[1],{color:true,outline:true}))};
+const picture=c=>{if(c[0]){const v=h('canvas');v.width=v.height=160;photo(v,c[0]);requestAnimationFrame(()=>v.isConnected&&photo(v,c[0]));return h('div.wd-pic',v)}return h('div.wd-pic',icon(c[1],{color:true,outline:true}))};
 
 // ---- one set of messages per person, inside their view
 const STAR='<svg viewBox="0 0 32 32"><path d="M16 2l4 9 10 1-7.500 6.500L25 29l-9-5-9 5 2.500-10.500L2 12l10-1z" fill="var(--c)" stroke="#1d2129" stroke-width="3" stroke-linejoin="round"/></svg>';

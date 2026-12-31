@@ -61,7 +61,17 @@ function shoot(key,OUT){const r=G.renderer;if(studio?.r!==r||studio.OUT!==OUT){s
  try{frame(S,o,dir,roll,fill);r.autoClear=true;sm.enabled=true;sm.autoUpdate=true;r.info.autoReset=false;r.setClearColor(0,0);r.setRenderTarget(S.raw);r.render(S.scene,S.cam);r.setRenderTarget(S.out);r.render(S.qs,S.flat);
   const px=new Uint8Array(OUT*OUT*4);return r.readRenderTargetPixelsAsync(S.out,0,0,OUT,OUT,px).then(()=>{const c=document.createElement('canvas');c.width=c.height=OUT;const g=c.getContext('2d'),im=g.createImageData(OUT,OUT),n=OUT*4;for(let y=0;y<OUT;y++)im.data.set(px.subarray((OUT-1-y)*n,(OUT-y)*n),y*n);g.putImageData(im,0,0);return c})}
  finally{S.hold.clear();S.scene.remove(S.hold);r.setRenderTarget(old);r.autoClear=keep[0];sm.enabled=keep[1];sm.autoUpdate=keep[2];sm.needsUpdate=keep[3];r.setClearColor(keep[4],keep[5]);r.info.autoReset=keep[6];o.traverse(m=>{if(m.isMesh)m.geometry.dispose()})}}
-function paint(el,p){const g=el.getContext('2d');g.imageSmoothingQuality='high';g.clearRect(0,0,el.width,el.height);g.drawImage(p.im,p.x,p.y,p.s,p.s,0,0,el.width,el.height);el.classList.add('ready')}
+// Smaller by half, and half again, until the last step is less than half: one big leap skips dots and leaves rough edges (Safari).
+const steps=new Map();function shrunk(p,n){let{im,x,y,s}=p;while(s>n*2){const h=Math.max(n,Math.ceil(s/2));let c=steps.get(h);if(!c)steps.set(h,c=Object.assign(document.createElement('canvas'),{width:h,height:h}));const g=c.getContext('2d');g.imageSmoothingQuality='high';g.clearRect(0,0,h,h);g.drawImage(im,x,y,s,s,0,0,h,h);im=c;x=y=0;s=h}return{im,x,y,s}}
+/** The same for a canvas of somebody else: draws a finished picture (a canvas) into it, with as many dots as the screen shows of it. */
+export function copyPicture(to,from){const n=Math.round(Math.max(to.clientWidth,to.clientHeight)*(self.devicePixelRatio||1));if(n>7&&Math.abs(n-to.width)>1)to.width=to.height=Math.min(n,from.width);const g=to.getContext('2d'),p=shrunk({im:from,x:0,y:0,s:from.width},to.width);g.imageSmoothingQuality='high';g.clearRect(0,0,to.width,to.height);g.drawImage(p.im,0,0,p.s,p.s,0,0,to.width,to.height)}
+function paint(el,p){const n=el.width,g=el.getContext('2d');p=shrunk(p,n);g.imageSmoothingQuality='high';g.clearRect(0,0,n,n);g.drawImage(p.im,p.x,p.y,p.s,p.s,0,0,n,n);el.classList.add('ready')}
+/** A picture has exactly as many dots as the screen shows of it. The browser would shrink a larger one in one leap at every drawing, with rough edges. */
+const fitter=typeof ResizeObserver==='function'?new ResizeObserver(L=>{for(const{target:el}of L)refit(el)}):null;
+function refit(el){const w=el.clientWidth,h=el.clientHeight,n=Math.min(el._px,Math.round(Math.max(w,h)*(self.devicePixelRatio||1))),was=el.width;if(n<8||Math.abs(n-was)<2)return;if(n>was&&el._large){el._large=false;el.width=el.height=n;enlarge(el._key,el)}
+ else if(el._large){const c=document.createElement('canvas');c.width=c.height=was;c.getContext('2d').drawImage(el,0,0);el.width=el.height=n;paint(el,{im:c,x:0,y:0,s:was});return}
+ else el.width=el.height=n;if(el.clientWidth!==w){el.width=el.height=el._px;fitter.unobserve(el)}      // no size of its own in the style sheet: leave it as it was asked for
+ const p=pics.get(el._key);if(p)paint(el,p)}
 /** A fresh photo of one toy as a canvas of size x size: for a toy on no sheet, and for tools/mkcards.mjs, which makes the sheets. */
 export async function photograph(key,size=OUT){let c=null;try{c=await shoot(key,size)}catch(e){console.warn('photo '+key,e.message);if(key[0]==='c'&&ART[key.slice(2)]){delete ART[key.slice(2)];try{c=await shoot(key,size)}catch{}}}   // a broken model falls back to its token
  return c}
@@ -70,7 +80,7 @@ const develop=key=>photograph(key).then(c=>c&&done(key,{im:c,x:0,y:0,s:OUT}));
 function pump(){if(!queue.length){running=false;return}requestAnimationFrame(pump);if(!G.renderer)return;const urgent=wait.has(queue[0]),calm=G.phase==='menu'||G.paused,gun=queue[0][0]==='w';
  if(calm?!urgent&&++skip%3:!urgent||G.phase!=='loading'&&++skip%(gun?10:2))return;const key=queue.shift();if(!pics.has(key))develop(key)}
 function want(key,now){const i=queue.indexOf(key);if(now){if(i>=0){if(wait.get(key)?.length>1)return;queue.splice(i,1)}let n=0;while(n<queue.length&&wait.has(queue[n])&&(key[0]==='w'||queue[n][0]==='c'))n++;queue.splice(n,0,key)}else if(i<0)queue.push(key);if(!running){running=true;requestAnimationFrame(pump)}}
-function image(key,px){const el=document.createElement('canvas');el.width=el.height=Math.min(px||OUT,SMALL?512:768);el.className='toypic';const c=pics.get(key);if(c)paint(el,c);else{(wait.get(key)||wait.set(key,[]).get(key)).push(el);find(key)}if(px>LARGE)enlarge(key,el);return el}
+function image(key,px){const el=document.createElement('canvas');el.width=el.height=Math.min(px||OUT,SMALL?512:768);el.className='toypic';el._key=key;el._px=el.width;fitter?.observe(el);const c=pics.get(key);if(c)paint(el,c);else{(wait.get(key)||wait.set(key,[]).get(key)).push(el);find(key)}if(px>LARGE)enlarge(key,el);return el}
 export const cardImage=(id,px)=>image('c:'+id,px),weaponImage=(id,px)=>image('w:'+id,px);
 /** Open all sheets ahead of time, one after another. Only what is missing there is photographed, a little at a time while the player is in the menu. */
 export async function warmPictures(ids=[]){const j=await list();for(let n=0;n<(j?.sheets.length||0);n++)await open(n);if(!j&&!ids.length){await loadArt();ids=Object.keys(ART)}

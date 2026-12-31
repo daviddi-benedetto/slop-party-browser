@@ -1,7 +1,7 @@
 // HUD, one per person inside seat.el: live portrait and health bottom left; dash, shield, jetpack and ammo bottom right; the crosshair ring, scope, hit arcs, prompts and
 // friends' names, your cards as the toys you picked. The score race at the top is shared by everybody. Sizes: --p is one pixel of a 1080p picture, a bit less in a split view. Writes to the page only when a value changed.
 // Also exports face(char): round face as SVG text (moods as a class on any parent: mood-hurt, mood-happy, mood-blink).
-import {bus,clamp,damp,wrapPi,Spring,DEG,TAU,load,save} from '../util.js';import {G} from '../game/state.js';import {TIERS,WEAPONS} from '../weapons/index.js';import {seatOf} from '../game/seats.js';
+import {bus,clamp,smooth,damp,wrapPi,Spring,DEG,TAU,load,save} from '../util.js';import {G} from '../game/state.js';import {TIERS,WEAPONS} from '../weapons/index.js';import {seatOf} from '../game/seats.js';
 import {badge} from './customize.js';   // a person's badge is a photo of the real face
 let kit={},stats={},combat={},pics={};
 const INK='#2e333d',CREAM='#fff1d6',AMBER='#ffb52e',RED='#ff5a45',GREY='#d9dde2',hex=c=>'#'+(c>>>0).toString(16).padStart(6,'0');
@@ -99,10 +99,10 @@ ${FACECSS}
 .tk{position:absolute;left:0;right:0;top:${p(21)};height:${p(14)};border-radius:${p(7)};background:rgba(255,241,214,.92);border:max(1px,${p(3)}) solid ${INK}}
 .nt{position:absolute;top:${p(24)};width:max(1px,${p(3)});height:${p(8)};margin-left:${p(-1.5)};background:#b99a66}
 .goal{position:absolute;left:calc(100% - ${p(12)});top:${p(4)};min-width:${p(56)};height:${p(48)};padding:0 ${p(10)};border-radius:${p(15)};background:linear-gradient(#ffd272,${AMBER} 45%);border:max(1.5px,${p(3.5)}) solid ${INK};box-shadow:0 ${p(3)} 0 ${INK};color:${INK};font-size:${p(36)};line-height:${p(41)};text-align:center}
-.tok{position:absolute;left:${p(-23)};top:${p(5)};width:${p(46)};height:${p(46)};transition:transform .45s cubic-bezier(.3,1.5,.5,1)}.tok>div{width:100%;height:100%;border-radius:50%;box-shadow:0 0 0 max(1px,${p(3)}) ${INK}}
-.tok.me{left:${p(-29)};top:${p(-1)};width:${p(58)};height:${p(58)}}.tok.me>div{box-shadow:0 0 0 ${p(3)} #fffaf0,0 0 0 ${p(6)} ${INK}}.tok.out>div{filter:saturate(.25) brightness(.72)}
+.tok{position:absolute;left:${p(-23)};top:${p(5)};width:${p(46)};height:${p(46)};transition:transform .45s cubic-bezier(.3,1.5,.5,1)}.tok>div,.tl>div{box-sizing:content-box;border-radius:50%;padding:${p(3)};margin:${p(-3)};background:${INK}}.tok>div{width:100%;height:100%}   /* one disc under the face instead of a ring around it: nothing shines through between the two */
+.tok.me{left:${p(-29)};top:${p(-1)};width:${p(58)};height:${p(58)}}.tok.me>div{border:${p(3)} solid ${INK};margin:${p(-6)};background:#fffaf0}.tok.out>div{filter:saturate(.25) brightness(.72)}
 .cr{position:absolute;left:50%;top:${p(-23)};width:${p(34)};height:${p(27)};margin-left:${p(-17)};display:none}.lead .cr{display:block}.cr svg{display:block;width:100%;height:100%}.tok .sc{position:absolute;left:50%;top:${p(51)};transform:translateX(-50%);font-size:${p(34)};line-height:1;display:none}.tok.me .sc{top:${p(57)}}.tok.num .sc{display:block}
-.tally{position:absolute;left:50%;top:max(16px,calc(4.6vh + env(safe-area-inset-top)));transform:translateX(-50%);display:flex;align-items:center;gap:${p(26)}}.tl{position:relative;display:flex;align-items:center;gap:${p(11)}}.tl>div{width:${p(54)};height:${p(54)};border-radius:50%;box-shadow:0 0 0 max(1px,${p(3)}) ${INK}}.tl .cr{left:${p(27)};top:${p(-23)}}.tl b{font-size:${p(48)};line-height:1}.tl.skull{gap:${p(8)}}.tl.skull>div{box-shadow:none;width:${p(44)};height:${p(44)}}.tl svg{display:block;width:100%;height:100%}.six .race,.six .tally{top:max(8px,1.4vh)}.six .race{height:${p(48)}}
+.tally{position:absolute;left:50%;top:max(16px,calc(4.6vh + env(safe-area-inset-top)));transform:translateX(-50%);display:flex;align-items:center;gap:${p(26)}}.tl{position:relative;display:flex;align-items:center;gap:${p(11)}}.tl>div{width:${p(54)};height:${p(54)}}.tl .cr{left:${p(27)};top:${p(-23)}}.tl b{font-size:${p(48)};line-height:1}.tl.skull{gap:${p(8)}}.tl.skull>div{background:none;width:${p(44)};height:${p(44)}}.tl svg{display:block;width:100%;height:100%}.six .race,.six .tally{top:max(8px,1.4vh)}.six .race{height:${p(48)}}
 @media (prefers-reduced-motion:reduce){.tok{transition-duration:.01s}}`;
 
 /* ---------- small helpers ---------- */
@@ -165,7 +165,7 @@ function makeHud(seat){
  E.dJet.style.setProperty('--dc','#ff8a4a');host.className='hud-seat';
  const{m:cache,put,text,cls}=memory(),pen=E.xh.getContext('2d'),tags=new Map(),chips=new Map(),fight=new Map();
  const M={word:null,tag:null,tagT:0,slow:0,need:{dash:1,shield:1,jump:1},fresh:true,fuel:0,burn:false,low:0,eq:0,near:0,goo:0,goo1:1,bolt:0,go:-9,guardT:-1,stuck:0,gaveT:-1,hit:0,hs:0,ko:0,block:0,dmg:0,kick:new Spring(420,24),flash:0,arcs:[],mood:0,happy:0,sw:0,aimT:0,lastYaw:0,sx:new Spring(160,16),sy:new Spring(160,16),lastPitch:0,blink:2,turn:0,faceYaw:0,range:0,shotF:0,hurtF:0,laneT:0,tapT:0,tapOk:null};
- let W=0,C=1,room=320,sig='',shown=8,VW=0,VH=0,head=null,headAt='';
+ let W=0,C=1,dot=1,room=320,sig='',shown=8,VW=0,VH=0,head=null,headAt='';
  const reset=()=>{M.word=null;M.tagT=0;M.arcs.length=0;M.hit=M.hs=M.ko=M.block=M.dmg=M.flash=M.mood=M.happy=M.goo=M.bolt=M.low=M.stuck=0};
  /** A card pays off: its picture jumps, at most once per gap seconds. Cards you do not have are simply not there. */
  const pay=(id,gap=.5,s=1.5)=>{const k=chips.get(id);if(!k||Math.abs(G.time-(k.t??-9))<gap)return;k.t=G.time;pop(k.e,s,360,-16);k.e.animate([{filter:'brightness(1.6)'},{filter:'brightness(1)'}],{duration:360})};
@@ -190,7 +190,7 @@ function makeHud(seat){
 
  function update(dt,show){const a=seat.actor;show=show&&!!a;cls(root,'on',show);if(!show){noTaps();return}
   M.shotF=M.hurtF=0;const alive=a.alive,v=seat.view,n=G.seats.length;cls(root,'dead',!alive||!!seat.draft||seat.el.classList.contains('drafting'));const th=thumbs();cls(root,'touch',th);cls(root,'fallen',!!a.down);put('home',th,x=>{(x?E.tl:E.bl).append(E.cards);if(!x)E.bl.insertBefore(E.cards,E.bl.children[1]);cache.delete('hpw')});
-  put('size',innerWidth+'/'+innerHeight+'/'+v.w+'/'+v.h+'/'+n+'/'+devicePixelRatio+'/'+own1,()=>{const q=base();VW=innerWidth*v.w;VH=innerHeight*v.h;root.style.setProperty('--p',q*(SHRINK[n]||.72)*textScale(n)+'px');root.style.setProperty('--nk',v.h<1?.88:1);M.laneT=0;room=Math.max(140,(VW-2*Math.max(14,VW*.042))/(q*(SHRINK[n]||.72)*textScale(n))-120-(v.h<1?440:500));v.h<1?root.style.setProperty('--my',`calc(var(--vh)*6.4)`):root.style.removeProperty('--my');cache.delete('hpw');C=q*(v.h<1?.72:thumbs()?1.2:1);const css=Math.round(288*C),d=Math.min(devicePixelRatio||1,2);W=Math.round(css*d);S=W/288;E.xh.width=E.xh.height=W;E.xh.style.cssText=`width:${css}px;height:${css}px;margin:${-css/2}px 0 0 ${-css/2}px`;sig=''});
+  put('size',innerWidth+'/'+innerHeight+'/'+v.w+'/'+v.h+'/'+n+'/'+devicePixelRatio+'/'+own1,()=>{const q=base();VW=innerWidth*v.w;VH=innerHeight*v.h;root.style.setProperty('--p',q*(SHRINK[n]||.72)*textScale(n)+'px');root.style.setProperty('--nk',v.h<1?.88:1);M.laneT=0;room=Math.max(140,(VW-2*Math.max(14,VW*.042))/(q*(SHRINK[n]||.72)*textScale(n))-120-(v.h<1?440:500));v.h<1?root.style.setProperty('--my',`calc(var(--vh)*6.4)`):root.style.removeProperty('--my');cache.delete('hpw');C=q*(v.h<1?.72:thumbs()?1.2:1);const css=Math.round(288*C),d=clamp(devicePixelRatio||1,2,3);W=Math.round(css*d);S=W/288;dot=W/css/(devicePixelRatio||1)/S;E.xh.width=E.xh.height=W;E.xh.style.cssText=`width:${css}px;height:${css}px;margin:${-css/2}px 0 0 ${-css/2}px`;sig=''});
   if(th&&(M.laneT-=dt)<=0){M.laneT=.4;lane()}portrait(a,dt);health(a,dt);if(alive){ammo(a,dt);dials(a,dt)}if(alive&&!root.classList.contains('dead'))cards(a,dt);text(E.mine,n>1&&G.mode!=='zombies'?a.kos||0:'');prompts(a,alive,dt);friends(a,dt);goo(a,dt,alive);cross(a,dt,alive);if(th)taps(a,alive);else noTaps()}
 
  /** Where the thumbs are not: between the stick and the round buttons as they stand now (size, side and place are input.js' business; it also writes --thumb-l and --thumb-r, how far they reach in), a quarter of the picture wide and on the stick's side of it, because the gun stands in the other half (viewmodel.js). --ox: offers and knockouts keep closer to the ring. */
@@ -235,7 +235,7 @@ function makeHud(seat){
  function cards(a,dt){const c=a.cards||[];put('cards',c.length+':'+(c[c.length-1]||'')+a.id+G.seats.length+(thumbs()?'t':''),(v,o)=>{const m=new Map();for(const id of c)m.set(id,(m.get(id)||0)+1);const L=[...m];let over=L.length-(thumbs()?4:G.seats.length>1?5:6),cut=0;const V=L.filter(([id])=>over<1||LIVE.test(id)||(over--,cut++,false));
   for(const[id,k]of chips){cache.delete(k.s);cache.delete(k.b);for(const q of['off','hot','tx'])cache.delete('cd'+id+q)}chips.clear();
   E.cards.replaceChildren(...cut?[make(`<div class="cd more big">+${cut}</div>`)]:[],...V.map(([id,n])=>{const d=stats.cardById?.(id)||{},R=stats.RARITY?.[d.rarity],col=typeof R==='number'?hex(R):typeof R==='string'?R:R?.c||R?.color||RAR[d.rarity]||RAR.common;
-   const e=make(`<div class="cd" style="--c:${typeof col==='number'?hex(col):col}"><s></s><b class="big ol"></b></div>`),k={e,s:e.firstChild,b:e.lastChild,n};let im=null;try{im=pics.cardImage?.(id,96)}catch{}if(im)e.prepend(im);else e.insertAdjacentHTML('afterbegin',icon(d.icon||'star'));e.dataset.k='cd'+id;chips.set(id,k);return e}));M.cardT=0;
+   const e=make(`<div class="cd" style="--c:${typeof col==='number'?hex(col):col}"><s></s><b class="big ol"></b></div>`),k={e,s:e.firstChild,b:e.lastChild,n};let im=null;try{im=pics.cardImage?.(id,192)}catch{}if(im)e.prepend(im);else e.insertAdjacentHTML('afterbegin',icon(d.icon||'star'));e.dataset.k='cd'+id;chips.set(id,k);return e}));M.cardT=0;
   if(o===undefined||c.length<=parseInt(o))return;const k=chips.get(c[c.length-1]);if(k){k.t=G.time;k.e.style.zIndex=1;k.e.animate([{transform:'translateY(60%) scale(.3)'},{transform:'translateY(-12%) scale(2.5)',offset:.16},{transform:'translateY(-8%) scale(2.2)',offset:.3},{transform:'translateY(-8%) scale(2.2)',offset:.72,easing:'cubic-bezier(.5,0,.3,1.3)'},{transform:'none'}],{duration:1500,easing:'ease-out'})}});   // the new one stands up large, long enough to be seen after the respawn
   if(M.word){const x=M.word,q=parseFloat(root.style.getPropertyValue('--p'))||1,k=chips.size+(c.length&&E.cards.firstChild?.classList.contains('more')?1:0),th=thumbs(),w=th?Math.min(300,VW*.4):Math.min(q*600,VW*.64-Math.max(14,VW*.042)-(k*60+(k?40:8))*q),em=Math.max(14,q*26)*.52;M.word=null;M.tag?.remove();   // as wide as the way to the gun's name; more than two lines: the name alone
    const t=M.tag=make('<div class="got"><i></i><span><b class="big"></b></span></div>'),o=t.lastChild;t.style.setProperty('--c',x.color||AMBER);t.style.maxWidth=Math.max(120,w)+'px';o.firstChild.textContent=x.text;if(x.sub&&x.sub.length*em<(w-28*q)*1.85){const e=document.createElement('small');e.textContent=x.sub;o.append(e)}E.cards.append(t);M.tagT=o.childNodes[1]?2.8:1.7;
@@ -272,7 +272,7 @@ function makeHud(seat){
   let ox=0,oy=0;const e=cam?.rotation;if(e?.order==='YXZ'&&!seat.rig?.third){const h=VH/2/C/Math.tan((cam.fov||60)*DEG/2),X=-Math.tan(clamp(wrapPi(a.yaw-e.y),-.5,.5))*h,Y=Math.tan(clamp(a.pitch-e.x,-.5,.5))*h,c=Math.cos(e.z),n=Math.sin(e.z);ox=clamp(X*c+Y*n,-60,60);oy=-clamp(Y*c-X*n,-60,60)}
   M.low=Math.max(0,M.low-dt/.26);M.stuck=Math.max(0,M.stuck-dt*2);const r=shown+Math.sin(Math.PI*M.low)*(shown>15?-6:6),re=w.reload>=0?w.reload:-1,vis=(1-sc)*(d.aim==='sight'?1-clamp((ads-.1)/.5,0,1):1),red=!!a.stats?.redDot&&ads>.5&&sc<.5;
   const s=[r.toFixed(1),vis.toFixed(2),re.toFixed(2),ox.toFixed(1),oy.toFixed(1),red?1:0,M.hit.toFixed(2),M.ko.toFixed(2),M.block.toFixed(2),M.arcs.length?a.yaw.toFixed(3)+M.arcs.map(q=>q.t.toFixed(2)):''].join();if(s===sig)return;sig=s;
-  cx=pen;S=W/288;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,W,W);cx.translate(W/2+ox*S,W/2+oy*S);cx.lineCap='round';if(vis>.02)sightRing(r,vis,re,red);
+  cx=pen;S=W/288;DOT=dot;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,W,W);cx.translate(W/2+ox*S,W/2+oy*S);cx.lineCap='round';if(vis>.02)sightRing(r,vis,re,red);
   marks(sc>.5?10:r,M);cx.translate(-ox*S,-oy*S);for(const q of M.arcs)hitArc(q,a.yaw)}
 
  function scope(a,s,dt){const dy=wrapPi(a.yaw-M.lastYaw),dp=a.pitch-M.lastPitch;M.lastYaw=a.yaw;M.lastPitch=a.pitch;put('sc',Math.round(s*50),v=>{E.scope.style.visibility=v?'visible':'hidden';E.scope.style.opacity=v/50;E.scope.style.transform=v<50?`scale(${1.35-.35*v/50})`:'none'});if(!s)return;
@@ -280,16 +280,21 @@ function makeHud(seat){
  return{host,root,E,M,on,update,place(){if(seat.el&&host.parentNode!==seat.el)seat.el.prepend(host)}}}   // first in the box: cards and messages of this person lie on top
 
 /* ---------- the crosshair: one thin light grey ring, and nothing else ---------- */
-let cx,S=1;                                                                            // the pen of whoever draws right now; S = canvas pixels per 1080p pixel
-const line=(w,c,f)=>{cx.lineWidth=w*S;cx.strokeStyle=c;cx.beginPath();f();cx.stroke()},duo=(w,c,f,d=1.5,k=.5)=>{const g=cx.globalAlpha;cx.globalAlpha=g*k;line(w+d,'#16181e',f);cx.globalAlpha=g;line(w,c,f)};     // a hair of dark first, colour on top
+let cx,S=1,DOT=1;                                                                            // the pen of whoever draws right now; S = canvas pixels per 1080p pixel
+const line=(w,c,f)=>{cx.lineWidth=w*S;cx.strokeStyle=c;cx.beginPath();f();cx.stroke()};
+/** A round line without a stair in it: every dot takes its colour from its distance to the middle, over soft edges a good dot wide (DOT = one dot of the screen), so it is as smooth on a monitor with large dots as on a Retina one. A dark breath on both sides (d wide, k strong) keeps it readable on sky and snow. a..b = only a part of the round. */
+const rgbOf=c=>{const h=c.slice(1);return(h.length<6?[...h].map(x=>x+x):h.match(/../g)).map(x=>parseInt(x,16))},DARK=[22,24,30];
+function round(r,w,c,d=1.5,k=.5,a=0,b=TAU){const e=1.25*DOT,h=w/2,R0=Math.max(0,r-h-d-e),R1=r+h+d+e,g=cx.createRadialGradient(0,0,R0*S,0,0,R1*S),C=rgbOf(c),N=Math.min(48,Math.ceil((R1-R0)/DOT*3));
+ for(let i=0;i<=N;i++){const t=Math.abs(R0+(R1-R0)*i/N-r),L=1-smooth((t-h+e/2)/e),D=k*(1-smooth((t-h)/(d+e))),A=L+(1-L)*D,q=j=>Math.round((C[j]*L+DARK[j]*(1-L)*D)/(A||1));g.addColorStop(i/N,`rgba(${q(0)},${q(1)},${q(2)},${A.toFixed(3)})`)}
+ const cap=cx.lineCap;cx.lineCap='butt';cx.lineWidth=(R1-R0)*S;cx.strokeStyle=g;cx.beginPath();cx.arc(0,0,(R0+R1)/2*S,a,b);cx.stroke();cx.lineCap=cap}
 const arc=(r,a,b)=>{cx.moveTo(Math.cos(a)*r*S,Math.sin(a)*r*S);cx.arc(0,0,r*S,a,b)};
 /** True size -> size on screen (radius in pixels of a 1080p picture). Up to 11 it is exactly the cone the bullets use; above that it is squeezed, so wide guns still breathe but never pass 22. */
 export const squeeze=x=>x<=11?Math.max(5,x):11+11*(1-Math.exp(-(x-11)/24));
 function ringOf(a,cam){const d=a.weapon.def;if(d.cls==='melee'||d.proj?.kind==='melee')return 7;const deg=combat.ringOf?.(a)||(d.spread??1)*(1+(a.weapon.bloom||0));return squeeze(Math.tan(deg*DEG)/Math.tan((cam?.fov||60)*DEG/2)*540)}
-function sightRing(r,vis,re,red){const R=re>=0?Math.max(r,12):r;cx.globalAlpha=vis*(re>=0?.4:.85);duo(2.1,red?'#ff8f80':GREY,()=>arc(R,0,TAU),3,.8);   // a real dark hair on both sides, so it stays visible on sky and snow; the Red Dot card tints the ring instead of adding a dot
- if(re>=0){cx.globalAlpha=vis;line(3,AMBER,()=>arc(R,-Math.PI/2,-Math.PI/2+TAU*clamp(re,.001,1)))}cx.globalAlpha=1}              // reloading: the ring itself fills up
+function sightRing(r,vis,re,red){const R=re>=0?Math.max(r,12):r;cx.globalAlpha=vis*(re>=0?.4:.85);round(R,1.8+.6*Math.min(1,DOT),red?'#ff8f80':GREY,1.7,.8);   // a real dark hair on both sides, so it stays visible on sky and snow; the Red Dot card tints the ring instead of adding a dot
+ if(re>=0){cx.globalAlpha=vis;round(R,3,AMBER,0,0,-Math.PI/2,-Math.PI/2+TAU*clamp(re,.001,1))}cx.globalAlpha=1}              // reloading: the ring itself fills up
 /** Every answer is a ring that runs outward from the crosshair and leaves the middle free. Hit white, headshot gold and wider, knockout red, heavy and with an echo; a blocked shot is a blue ring falling inward. */
-function marks(b,M){const go=t=>1-(1-t)**3,wave=(from,to,t,w,c,al)=>{if(t<=0||t>=1)return;cx.globalAlpha=al*Math.min(1,(1-t)*1.8);duo(w*(1-.65*t),c,()=>arc(from+(to-from)*go(t),0,TAU),2)};
+function marks(b,M){const go=t=>1-(1-t)**3,wave=(from,to,t,w,c,al)=>{if(t<=0||t>=1)return;cx.globalAlpha=al*Math.min(1,(1-t)*1.8);round(from+(to-from)*go(t),w*(1-.65*t),c,1.2)};
  if(M.ko>0){const t=1-M.ko;wave(b+5,b+42,t*1.25,7.5,RED,1);wave(b+3,b+27,(t-.14)*1.5,3.5,'#fff',.9)}
  else if(M.hit>0){const t=1-M.hit,g=M.dmg/80;if(M.hs){wave(b+5,b+29+g*9,t,6,'#ffc53d',1);wave(b+3,b+16,t*1.2-.2,2.6,'#ffc53d',.9)}else wave(b+4,b+17+g*12,t,4+g*2.6,M.stuck?'#8df03a':'#fff',1)}
  if(M.block>0)wave(b+26,b+4,1-M.block,4.2,'#7fd6ff',1);cx.globalAlpha=1}

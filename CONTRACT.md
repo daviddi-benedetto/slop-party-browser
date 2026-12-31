@@ -35,6 +35,7 @@ Post: (1) what you decided to make and why, (2) **every picture worth seeing wit
 
 ## The look since 1.3 (the owner's list; it wins over anything older in this file)
 - **The middle of the picture belongs to the game.** Guns sit low and to the right like in Doom; the HUD is small and in the corners; the crosshair is one thin light grey ring and nothing else.
+- **No stairs on any edge** (owner's wish). Whatever the interface draws on a canvas has at least as many dots as the screen shows of it (`devicePixelRatio`, the crosshair at least two per page dot); thin rounds use the soft pen `round()` in `ui/hud.js`; card and weapon pictures come from `ui/cardpics.js`, which shrinks them step by step to the size they are shown at. Look at it at one dot per page dot too: most monitors on a desk are like that.
 
 ## The look and size since 1.4 (the owner played 1.3; this wins over everything older)
 - **Text is read from a sofa, on a television.** Panels keep their place, their margins and the calm layout of 1.3; the *text in them grows until it fills them*. Use only the sizes in `style.css`: `--t1` 20 px (the smallest text anywhere, for side notes), `--t2` 24 px body, `--t3` 29 px labels and buttons, `--t4` 38 px panel titles, `--t5` 54 px screen titles, `--t6` 80 px (px on a 1080p screen). Never write a smaller size, never a px number. If it does not fit: fewer words first, then less empty space, then a wider panel, then scrolling; never smaller text. Rows of text get weight 600, dark ink on cream or cream with a dark edge over the game.
@@ -133,6 +134,7 @@ World frame yaw 0 looks toward -Z; forward = (-sin yaw, 0, -cos yaw), right = (c
 | `game/match.js` | `startMatch({mode,map,bots,difficulty,target,char,team})`, `stepMatch(dt)`, `pickCard(a,cardId)`, `endMatch()`, `G.match={target,time,table(),leader,point}` |
 | `game/nav.js` | `buildNav(level,world)->nav`, `nav.path(from,to)->[Vector3]`, `nav.random()`, `nav.near(pos)` |
 | `game/bot.js` | `class Bot{constructor(actor,difficulty) think(dt)}` fills `actor.intent`, yaw and pitch |
+| `fx/standout.js` | the line in their team colour around every other player, plus a little light of their own, so nobody melts into the map. `dress(rig,actor)`, `show(rig,on)`; `G.stand` for tests; settings: Game, Player outline (`outline`: off, normal, strong). Measure with `tools/tests/standout.mjs` before you touch it: the part of an outline that melts away must stay under 10% |
 | `game/puppet.js` | `class Puppet{constructor(actor) update(dt) dispose()}` animates the third-person toy and the gun it holds |
 | `game/viewmodel.js` | `class ViewModel{constructor(seat) update(dt)}` one per person: their own gun on screen; `muzzleWorld(out,next,actor)` |
 | `game/camera.js` | `class CameraRig{constructor(seat) update(dt)}` one per person + `shake(amount,actor?)`, FOV, tilt, landing dip, death camera |

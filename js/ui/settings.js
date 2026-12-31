@@ -14,12 +14,12 @@ export const PRESETS={
 if(phone){for(const q of['low','medium','high'])PRESETS[q].resScale=1;Object.assign(PRESETS.medium,{ao:'off',aa:'fxaa',dof:false})}
 const PART=Object.keys(PRESETS.high),VER=5;
 export const DEFAULTS={sens:1,aimSens:1,padSens:1,touchSens:1,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false,autoQuality:phone,invertY:false,aimAssist:1,rumble:true,
- toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,rawMouse:true,shake:1,numbers:true,
+ toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,rawMouse:true,shake:1,numbers:true,outline:'normal',
  quality:phone?'medium':'high',...PRESETS[phone?'medium':'high'],resolution:'native',adaptive:true,adaptiveMin:.6,frameRate:'60',vsync:true,
  speedBlur:1,sharpen:.4,vignette:.5,brightness:1,contrast:1,saturation:1,fov:85,splitLayout:'side',showFps:false,textSize:1};
 const VOL={master:.8,sfx:.9,music:.5,ui:.8},
  LIMIT={sens:[.1,4],aimSens:[.2,2],padSens:[.3,2.5],touchSens:[.3,2.5],touchSize:[.8,1.3],touchAlpha:[.3,1],aimAssist:[0,1],fov:[60,120],shake:[0,1],resScale:[.5,1.5],adaptiveMin:[.5,.9],bloom:[0,1.5],speedBlur:[0,1],sharpen:[0,1],vignette:[0,1],brightness:[.7,1.4],contrast:[.8,1.2],saturation:[0,1.4]},
- ONE={quality:['low','medium','high','ultra','custom'],resolution:['native','2160','1440','1080','900','720'],frameRate:['30','60','120','display','max'],shadows:['off','low','medium','high','ultra'],ao:['off','low','high'],aa:['off','fxaa','smaa','smaaultra'],effects:['low','medium','high'],splitLayout:['side','stacked'],textSize:[.9,1,1.15,1.3]};
+ ONE={quality:['low','medium','high','ultra','custom'],resolution:['native','2160','1440','1080','900','720'],frameRate:['30','60','120','display','max'],shadows:['off','low','medium','high','ultra'],ao:['off','low','high'],aa:['off','fxaa','smaa','smaaultra'],effects:['low','medium','high'],splitLayout:['side','stacked'],outline:['off','normal','strong'],textSize:[.9,1,1.15,1.3]};
 const same=(a,b)=>PART.every(k=>a[k]===b[k]),parts=s=>Object.fromEntries(PART.map(k=>[k,s[k]]));
 /** Saved values, but only the ones that still make sense (right type, inside the range). Exported for tests. */
 export function restore(o){const s={...DEFAULTS};o=o&&typeof o==='object'?{...o}:{};
@@ -192,6 +192,7 @@ const K={
  // controls
  sens:{label:'Mouse speed',ic:'mouse',f:v=>v>0?'+'+v:v<0?'\u2212'+-v:'0',st:.5,lim:[-10,10],def:0,get:()=>Math.round(10*Math.log2(settings.sens))/2,set:v=>put('sens',2**(v/5)),why:'0 is your mouse just as it is. Left turns slower, right turns faster.'},   // settings.sens stays the factor it always was: five steps are twice as fast
  padSens:{label:'Stick speed',ic:'pad',f:x,st:.05,why:'How fast the view turns with the right stick.'},
+ outline:{label:'Player outline',ic:'target',cost:0,o:ops(['off','Off'],['normal','Normal'],['strong','Strong']),why:'A line in their own colour around everybody else, so you never lose them. Thicker for whoever you are fighting.'},
  touchSens:{label:'Swipe speed',ic:'target',f:x,st:.05,why:'How far the view turns when you swipe.'},
  touchSize:{label:'Button size',ic:'grow',f:pct,st:.05,why:'Bigger for big thumbs, smaller to see more of the game.'},
  touchAlpha:{label:'Button strength',ic:'eye',f:pct,st:.05,why:'Lower lets the game shine through the buttons.'},
@@ -252,7 +253,7 @@ const handy=()=>phone||G.input?.device==='touch',padHere=()=>padSeen||G.input?.d
 const fullRow=()=>asApp()?null:iphone?button({label:'Fill the whole screen',icon:'grow',wide:true,onClick:howTo}):'win';
 const PAGES={
  touch:()=>list('touchSens','aimSens','aimAssist','autoFire','#Buttons','touchSize','touchAlpha','touchLeft',(buzz||padHere())&&'rumble','invertY',padHere()&&'#Gamepad',padHere()&&'padSens',wipe()),
- game(){const pad=padHere(),t=handy();return t?list('textSize','shake','numbers','sprint',wipe()):list('textSize','shake','numbers',pad&&'aimAssist',pad&&'rumble','#Buttons','sprint','toggleAim','toggleCrouch',wipe())},
+ game(){const pad=padHere(),t=handy();return t?list('textSize','outline','shake','numbers','sprint',wipe()):list('textSize','outline','shake','numbers',pad&&'aimAssist',pad&&'rumble','#Buttons','sprint','toggleAim','toggleCrouch',wipe())},
  controls(){const pad=padHere(),t=handy();return list(!t&&'sens',!t&&'rawMouse',pad&&'padSens',t&&'touchSens','aimSens','invertY',wipe(),!t&&'#What the buttons do',!t&&keys())},
  display(){info=h('div.st-plate');queueMicrotask(facts);const t=handy();return t?list(fullRow(),'frameRate','fov','brightness','contrast','saturation',padHere()&&'splitLayout','#For the curious',info,'adaptive','adaptiveMin','showFps',wipe()):list(info,'win','resolution','resScale','adaptive','adaptiveMin','frameRate','vsync','#View','fov','splitLayout','brightness','contrast','saturation','showFps',wipe())},
  graphics:()=>list('quality','#One by one','shadows','ao','aa','effects','bloom','dof','#Taste','speedBlur','sharpen','vignette',wipe()),

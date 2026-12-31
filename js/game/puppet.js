@@ -1,6 +1,6 @@
 // Third-person toys: every plush player you see. Each animal is melted down once into a few skinned meshes (3 to 5 draw calls instead of 30+), then moved
 // entirely by code: the spring body in wobble.js (hips, belly, chest, head), aim-driven paws, a floppy tumbling rag doll after a knockout. Nothing is allocated per frame.
-let fadeDt=-1;import * as THREE from 'three';import * as kit from '../kit.js';import {bus,clamp,smooth,wrapPi,TAU} from '../util.js';import {G} from './state.js';import {WEAPONS} from '../weapons/index.js';import {Wobble} from './wobble.js';import {defSound,play} from '../audio.js';import {RACES,hexOf,sanitize,defaultOf} from '../characters/look.js';
+let fadeDt=-1;import * as THREE from 'three';import * as kit from '../kit.js';import {bus,clamp,smooth,wrapPi,TAU} from '../util.js';import {G} from './state.js';import {WEAPONS} from '../weapons/index.js';import {Wobble} from './wobble.js';import {defSound,play} from '../audio.js';import {RACES,hexOf,sanitize,defaultOf} from '../characters/look.js';import {dress,show as standOut} from '../fx/standout.js';
 const {sin,cos,abs,min,max,sqrt,PI,exp,atan2,acos,random}=Math,hypot=(x,y)=>sqrt(x*x+y*y),mix=(a,b,t)=>a+(b-a)*t,
  // like damp() in util.js, but the powers for whole numbers are worked out once per picture, not once per toy and limb
  FADE=new Float64Array(32),damp=(a,b,k,dt)=>{if(dt!==fadeDt){fadeDt=dt;for(let i=0;i<32;i++)FADE[i]=exp(-i*dt)}return b+(a-b)*(k<32&&k===(k|0)?FADE[k]:exp(-k*dt))},
@@ -46,10 +46,10 @@ function softSkin(I,inv,top,L,wild){return(bone,x,y,z,si,sw,o)=>{let a=bone,b=bo
   else if(bone===I.head){v.applyMatrix4(inv[I.head]);b=I.jowl;wb=.9*smooth((top-v.y)/.17)*(.4+.6*smooth((abs(v.x)-.03)/.17))*smooth((.12-v.z)/.22);if(L&&!wild){wb*=smooth((v.y-.07)/.12);c=I.chest;wc=(1-smooth((v.y+.03)/.16))*(1-smooth((hypot(v.x,v.z)-.155)/.05))}}
   else if(L&&(bone===I.legL||bone===I.legR)){v.applyMatrix4(inv[bone]);const r=bone===I.legR;b=r?I.kneeR:I.kneeL;c=r?I.footR:I.footL;wc=smooth((.15-L-v.y)/.08);wb=smooth((.085-L*.5-v.y)/.17)*(1-wc)}
   const B=Math.round(wb*255),C=Math.round(wc*255),D=min(255-B-C,Math.round(wd*255));si[o]=a;si[o+1]=b;si[o+2]=c;si[o+3]=d;sw[o]=255-B-C-D;sw[o+1]=B;sw[o+2]=C;sw[o+3]=D}}
-const solidBase=new THREE.MeshPhysicalMaterial({roughness:1,metalness:1,clearcoat:1,clearcoatRoughness:.25}),NOFLASH={value:0};
+const solidBase=new THREE.MeshPhysicalMaterial({roughness:1,metalness:1,clearcoat:1,clearcoatRoughness:.25}),NOFLASH={value:0},NOOWN={value:new THREE.Vector2()};
 /** Copy of a toy material that reads the vertex paint and can flash white. The fibres of fur follow the limb, not the whole toy. */
-function toyMat(kind,base,flash){const b=kind==='solid'?solidBase:base,m=b.clone(),old=b.onBeforeCompile,key=b.customProgramCacheKey();if(kind==='fur')m.color.set(0xffffff);
- m.onBeforeCompile=(s,r)=>{old.call(m,s,r);s.uniforms.uFlash=flash;const T=kind!=='tex',S=kind==='solid',F=kind==='fur',R=(a,x)=>s.fragmentShader=s.fragmentShader.replace(a,x);
+function toyMat(kind,base,flash,own=NOOWN){const b=kind==='solid'?solidBase:base,m=b.clone(),old=b.onBeforeCompile,key=b.customProgramCacheKey();if(kind==='fur')m.color.set(0xffffff);
+ m.onBeforeCompile=(s,r)=>{old.call(m,s,r);s.uniforms.uFlash=flash;s.uniforms.uOwn=own;const T=kind!=='tex',S=kind==='solid',F=kind==='fur',R=(a,x)=>s.fragmentShader=s.fragmentShader.replace(a,x);
   if(F){s.vertexShader=s.vertexShader.replace('vFN=objectNormal/fs;',`vFN=normal/fs;
 #ifdef USE_SKINNING
 vFB=mat3(modelViewMatrix*bindMatrixInverse*skinMatrix*bindMatrix);
@@ -58,10 +58,11 @@ vFB=mat3(modelViewMatrix);
 #endif
 `).replace('void main() {','varying mat3 vFB;\nvoid main() {');s.fragmentShader=s.fragmentShader.replace(/normalize\(modelViewMatrix\[(\d)\]\.xyz\)/g,'normalize(vFB[$1])');R('void main() {','varying mat3 vFB;\nvoid main() {')}
   if(T)s.vertexShader=s.vertexShader.replace('void main() {',`attribute vec3 aTint;varying vec3 vTint;${S?'attribute vec4 aSurf;varying vec4 vSurf;':''}\nvoid main() {vTint=aTint;${S?'vSurf=aSurf;':''}`);
-  R('void main() {',`uniform float uFlash;${T?'varying vec3 vTint;':''}${S?'varying vec4 vSurf;':''}\nvoid main() {`);if(T)R('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=vTint;');
+  R('void main() {',`uniform float uFlash;uniform vec2 uOwn;${T?'varying vec3 vTint;':''}${S?'varying vec4 vSurf;':''}\nvoid main() {`);if(T)R('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=vTint;');
   if(F)R('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.sheenColor=mix(vTint,vec3(1.),.3);');
   if(S){R('#include <roughnessmap_fragment>','float roughnessFactor=vSurf.x;');R('#include <metalnessmap_fragment>','float metalnessFactor=vSurf.y;');R('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.clearcoat=vSurf.z;');R('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vTint*vSurf.w;')}
-  R('#include <opaque_fragment>','outgoingLight=mix(outgoingLight,vec3(1.35,1.3,1.2),uFlash);\n#include <opaque_fragment>')};
+  R('#include <opaque_fragment>',`{float f=1.-saturate(dot(normal,normalize(vViewPosition)));f*=f;outgoingLight+=diffuseColor.rgb*uOwn.y+mix(diffuseColor.rgb,vec3(1.),.55)*f*f*uOwn.x;}
+`+'outgoingLight=mix(outgoingLight,vec3(1.35,1.3,1.2),uFlash);\n#include <opaque_fragment>')};
  m.customProgramCacheKey=()=>'toy'+kind+key;return m}
 
 /** The average colour of a piece of cloth, for the version from very far away. */
@@ -99,7 +100,7 @@ function*sewing(id,team,look){if(G.chars?.Person&&(look=dressed(id,look)))id='Pe
  // strip the meshes off: what is left is the skeleton. Mark nodes so that clones can find them again
  const rm=[];root.traverse(o=>o.isMesh&&rm.push(o));for(const o of rm)o.removeFromParent();const tag=o=>{for(const ch of[...o.children]){tag(ch);if(!ch.children.length&&!index.has(ch)&&ch!==p.hand)ch.removeFromParent()}};tag(root);root.traverse(o=>{o.userData={}});bones.forEach((b,i)=>b.userData.bone=i);for(const k in named)if(named[k])(named[k].userData.part||=[]).push(k);
  const colors=c.look?[hexOf(c.look,'skin'),hexOf(c.look,wild?'coat2':'hairColor')]:[];
- A={root,parts,inv,hats,legs,shape,name:c.name||def.name,n:bones.length,jig:(p.jiggle||[]).length,colors,wild,push:wild?clamp(front-.23,0,.15):0,back:back||.29,flop,wag,team,si:max(0,parts.findIndex(x=>x.kind==='solid')),_w:null,get whole(){return this._w||=whole(this.parts)}};animals.made=(animals.made||0)+1;animals.set(key,A);if(animals.size>24){const[k0,o]=animals.entries().next().value;animals.delete(k0);for(const x of o.parts){x.near.dispose();x._f?.dispose()}o._w?.dispose()}return A}
+ A={root,parts,inv,hats,legs,shape,name:c.name||def.name,n:bones.length,jig:(p.jiggle||[]).length,colors,wild,push:wild?clamp(front-.23,0,.15):0,back:back||.29,flop,wag,team,si:max(0,parts.findIndex(x=>x.kind==='solid')),_w:null,get whole(){return this._w||=whole(this.parts)}};animals.made=(animals.made||0)+1;animals.set(key,A);if(animals.size>24){const[k0,o]=animals.entries().next().value;animals.delete(k0);for(const x of o.parts){x.near.dispose();x._f?.dispose()}o._w?.dispose();o.hull?.dispose()}return A}
 /** The outline of a toy caught in the middle of a sprint, a few hundred triangles: what a dash leaves behind (fx/trails.js). Made from the far-away version, so it has the right ears, hat and tail and costs 2 ms instead of building everything again. */
 function silhouette(A,cell=.058){const root=A.root.clone(true),bones=[],p={},at=new Map(),P=[],n=[],I=[],had=new Set(),hide=new Set(),R=(o,x,z)=>{if(o){o.rotation.x=x;if(z!==undefined)o.rotation.z=z}};root.traverse(o=>{if(o.userData.bone!==undefined)bones[o.userData.bone]=o;for(const k of o.userData.part||[]){p[k]=o;if(/^eye[KLH]|^mOh|^mGrin/.test(k))hide.add(o.userData.bone)}});
  R(p.legL,1.05);R(p.legR,-.75);R(p.kneeL,-.7);R(p.kneeR,-.75);R(p.footR,-.5);R(p.armL,-1,-.5);R(p.armR,.8,.5);R(p.body,-.3);R(p.head,.2);R(p.earL,.6);R(p.earR,.6);R(p.tail,-.4);root.updateMatrixWorld(true);const M=bones.map((b,i)=>b.matrixWorld.clone().multiply(A.inv[i]));
@@ -130,9 +131,9 @@ function foldOf(R){const A=R.A,g=A.whole.attributes,i=R.sk.bones.indexOf(R.p.tai
 function eyeY(R){const A=R.A,g=A.whole.attributes,B=R.sk.bones,i=B.indexOf(R.p.eyeOpen),M=A.inv[B.indexOf(R.p.head)];let y0=9,y1=-9;for(let j=0;j<g.position.count;j++)if(g.skinIndex.getX(j)===i){v.fromBufferAttribute(g.position,j).applyMatrix4(M);y0=min(y0,v.y);y1=max(y1,v.y)}return y0<y1?(y0+y1)/2:.27}
 /** A living copy of an animal: skeleton, skin, and the gun in its paws. */
 class Rig{
- constructor(A){this.A=A;this.flash={value:0};this.root=A.root.clone(true);const bones=[];this.p={};this.root.traverse(o=>{if(o.userData.bone!==undefined)bones[o.userData.bone]=o;for(const k of o.userData.part||[])this.p[k]=o});
+ constructor(A){this.A=A;this.flash={value:0};this.own={value:new THREE.Vector2()};      /* a light of its own: at the edge, everywhere (fx/standout.js) */ this.root=A.root.clone(true);const bones=[];this.p={};this.root.traverse(o=>{if(o.userData.bone!==undefined)bones[o.userData.bone]=o;for(const k of o.userData.part||[])this.p[k]=o});
   const p=this.p;this.rest={};for(const k in p)this.rest[k]={r:p[k].rotation.clone(),y:p[k].position.y,x:p[k].position.x,z:p[k].position.z};
-  this.sk=new THREE.Skeleton(bones,A.inv.map(m=>m.clone()));this.skins=A.parts.map(x=>{const m=new THREE.SkinnedMesh(x.near,toyMat(x.kind,x.mat,this.flash));m.boundingSphere=x.near.boundingSphere;m.castShadow=x.shadow;m.receiveShadow=true;this.root.add(m);m.bind(this.sk,new THREE.Matrix4());return m});
+  this.sk=new THREE.Skeleton(bones,A.inv.map(m=>m.clone()));this.skins=A.parts.map(x=>{const m=new THREE.SkinnedMesh(x.near,toyMat(x.kind,x.mat,this.flash,this.own));m.boundingSphere=x.near.boundingSphere;m.castShadow=x.shadow;m.receiveShadow=true;this.root.add(m);m.bind(this.sk,new THREE.Matrix4());return m});
   this.root.rotation.order='YXZ';for(const k of['hips','body','chest','head'])p[k].rotation.order='YXZ';this.w=new Wobble(A.jig);A.hats.forEach((h,i)=>this.w.hat[i]=h);this.gun=new THREE.Group();p.hand.add(this.gun);this.gunT=null;this.gunM=[];this.knife=knife();this.knife.visible=false;p.armL.add(this.knife);this.knife.position.set(0,-.34,-.05);this.knife.scale.setScalar(1.15);this.knife.rotation.set(-2.65,0,0);this.far=false;this.lv=0;this.skins[A.si].castShadow=true;this.face('open');this.mouth('calm')}
  /** 'open' | 'shut' | 'ko' | 'happy' (two little arches, for toys that have them) */
  face(f){if(f==='happy'&&!this.p.eyeHappy)f='open';if(f===this.f)return;this.f=f;const p=this.p,s=(o,on)=>o&&o.scale.setScalar(on?1:1e-4);if(p.eyeOpen)p.eyeOpen.visible=true;s(p.eyeOpen,p.eyeHappy?f==='open':f!=='ko');s(p.eyeKo,f==='ko');s(p.eyeLid,f==='shut');s(p.eyeHappy,f==='happy')}
@@ -148,7 +149,7 @@ class Rig{
  leg(i,th,kn,ft){const p=this.p;(i?p.legR:p.legL).rotation.x=th;(i?p.kneeR:p.kneeL).rotation.x=kn;(i?p.footR:p.footL).rotation.x=ft}
  /** From now on the bones are worked out and sent to the graphics card once per picture, not once per view, shadow and pass. Set `moved` after changing the pose. */
  once(){const k=this.sk,f=k.update;this.moved=true;k.update=()=>{if(!this.moved)return;this.moved=false;f.call(k)}}
- free(){this.root.removeFromParent();this.gun.removeFromParent();for(const m of this.skins)m.material.dispose();this.sk.dispose()}
+ free(){this.root.removeFromParent();this.line?.material.dispose();this.gun.removeFromParent();for(const m of this.skins)m.material.dispose();this.sk.dispose()}
 }
 
 // Shadows are drawn from the far-away version of every toy (in one piece: one draw call instead of 3 to 8) and gun: a shadow map dot is 2.5 cm, nobody can see the difference, and it saves most of the triangles of that pass.
@@ -234,7 +235,7 @@ const HOLD={pistol:{at:[.15,.03,-.42],sup:.0,twist:-.12,up:0},smg:{at:[.17,.0,-.
 const SQ=0,RX=1,RZ=2,HX=3,HZ=4,KZ=5,KP=6,EX=7,EZ=8,TX=9,TZ=10,LX=11,LY=12,LZ=13,AX=14,AY=15,AZ=16,SC=17,NS=18;
 export class Puppet{
  constructor(actor,scene){this.a=actor;this.scene=scene||G.scene;this.center=new V3();this.root=new THREE.Group();this.root.name='puppet';this.scene?.add(this.root);this.sx=new Float32Array(NS);this.sv=new Float32Array(NS);this.t=random()*9;this.seed=random()*9;this.ph=0;this.blink=1+random()*3;this.shut=0;this.off=0;this.air=this.run=this.cr=this.sl=this.wr=0;this.wall=1;this.pv=new V3();this.ac=new V3();this.gunP=new V3(0,.2,-.4);this.flipT=9;this.flipAx=0;this.sw=null;this.spawnT=9;this.hurt=0;this.joy=0;this.dn=0;this.doll=new Doll();this.build();thinShadows()}
- build(){const a=this.a,A=animal(a.char,a.team,a.look);this.key=a.char+a.team;this.look=a.look;if(!A)return;for(const x of A.parts)x.far;A.whole;for(const r of this.rigs||[])r.free();this.rigs=[new Rig(A),new Rig(A)];for(const r of this.rigs){r.once();r.root.visible=false;this.root.add(r.root)}this.rig=this.rigs[0];this.parts=this.rig.p;this.reset()}
+ build(){const a=this.a,A=animal(a.char,a.team,a.look);this.key=a.char+a.team;this.look=a.look;if(!A)return;for(const x of A.parts)x.far;A.whole;for(const r of this.rigs||[])r.free();this.rigs=[new Rig(A),new Rig(A)];for(const r of this.rigs){dress(r,a);r.once();r.root.visible=false;this.root.add(r.root)}this.rig=this.rigs[0];this.parts=this.rig.p;this.reset()}
  /** The moving body (scaled, feet at its origin). `center` is its middle, also while it tumbles; `parts` are its joints. */
  get body(){return this.rig?.root}
 /** Which toy this is (the same object for the same look and colour), and its outline in a sprint. */
@@ -267,10 +268,10 @@ export class Puppet{
  jump(n){this.sv[SQ]+=3.6;if(n>1){this.flipT=0;this.flipAx=n>2?1:0}}
 
  update(dt){const a=this.a,D=this.doll;if(this.key!==a.char+a.team||this.look!==a.look){D.pop(true);this.build()}if(!this.rig)return;this.root.visible=true;for(const r of this.rigs)r.moved=true;D.update(dt);      // with several views engine.js hides this root while its owner's view is drawn
-  if(!a.alive){if(this.was)this.knock(null);if(!D.on)this.rig.root.visible=false;this.center.copy(D.mid);return}
+  if(!a.alive){if(this.was)this.knock(null);standOut(this.rig,false);if(!D.on)this.rig.root.visible=false;this.center.copy(D.mid);return}
   if(!this.was)this.spawn();const R=this.rig,r=R.root;this.center.set(a.pos.x,a.pos.y+.62*a.height,a.pos.z);
   if(a===G.me&&!this.force&&G.seats.length<2&&(G.phase!=='over'||!G.rig?.third)){r.visible=false;a.headAt?.set(0,0,0);return}r.visible=true;if(!(dt>0))return;      // alone: no body in your own eyes, not even for the one picture between the death camera and your new life
-  const far=seenFrom(a);R.lod(far>(R.lv>1?SOFT-2:SOFT)?2:far>(R.far?FAR-2:FAR)?1:0);this.pose(dt,R,far)}
+  standOut(R,G.phase!=='over');const far=seenFrom(a);R.lod(far>(R.lv>1?SOFT-2:SOFT)?2:far>(R.far?FAR-2:FAR)?1:0);this.pose(dt,R,far)}
 
  pose(dt,R,far){const a=this.a,p=R.p,rest=R.rest,sx=this.sx,t=this.t+=dt,def=a.weapon?.def,over=G.phase==='over'&&G.actors.includes(a),win=over&&(this.won||G.match?.leader===a),st=a.status||{};
   // --- what is the body doing
