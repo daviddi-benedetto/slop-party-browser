@@ -46,7 +46,7 @@ const zero=s=>{s.x=s.y=s.m=0};const usable=p=>!!p?.connected&&p.buttons.length>9
 /** One physical gamepad: which buttons went down or up since the last picture, sticks with a dead zone. */
 class Pad{
  constructor(i){this.i=i;this.on=false;this.id='';this.kind='xbox';this.raw=null;this.held=new Uint8Array(16);this.was=new Uint8Array(16);this.ls={x:0,y:0,m:0};this.rs={x:0,y:0,m:0};this.tr=[{on:false,peak:0,low:0},{on:false,peak:0,low:0}];
-  this.used=false;this.aAt=-1e4;this.leaveOk=false;this.hold=0;this.navKey=null;this.navT=0;this.navWait=false;this.wasUi=true;this.usedAt=-1e9;this.sit=0;this.told=false;this.guest=false}
+  this.used=false;this.aAt=-1e4;this.leaveOk=false;this.hold=0;this.navKey=null;this.navT=0;this.navWait=false;this.wasUi=true;this.usedAt=-1e9;this.sit=0;this.told=false;this.guest=false;this.busyAt=-1e4}
  read(p,dt){this.was.set(this.held);if(!usable(p)){if(this.on){this.on=false;this.held.fill(0);zero(this.ls);zero(this.rs);this.used=false}return}
   if(p.id!==this.id){this.id=p.id;this.kind=kindOf(p.id)}
   this.on=true;this.raw=p;stick(p.axes[0]||0,p.axes[1]||0,this.ls);stick(p.axes[2]||0,p.axes[3]||0,this.rs);let u=this.ls.m>.25||this.rs.m>.25;
@@ -340,7 +340,8 @@ export class Input{
   if(home&&p.down(9)&&G.home!==false){if(i===0&&s.device.kind==='any'&&this.fresh){T.clear();const q=join({kind:'pad',pad:p.i});if(q){q.split=true;bus.emit('split',{seat:q});p.navWait=true}return}
    if(i>0&&s.split){this.goodbye(s,p);return}}
   // B held in the menu: get up from the sofa
-  if(p.down(1))p.leaveOk=home&&i>0&&!s.busy;
+  if(s.busy)p.busyAt=performance.now();
+  if(p.down(1))p.leaveOk=home&&i>0&&!s.busy&&!(performance.now()-p.busyAt<500);                        // the B that closed the wardrobe, pressed once too often, sends nobody home
   if(home&&p.leaveOk&&p.held[1]){p.hold+=dt;s.leaving=clamp((p.hold-.15)/(LEAVE-.15),0,1);if(p.hold>LEAVE){this.goodbye(s,p);return}}else{if(p.hold>0&&p.hold<.35&&p.leaveOk&&home&&G.home===true&&!s.busy){this.goodbye(s,p);return}p.hold=0;s.leaving=0}
   for(let b=0;b<16;b++){if(!p.down(b))continue;
    if(b===9&&FIRSTPERSON()&&!G.paused&&!this.menu){this.press('pause',h);continue}

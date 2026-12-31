@@ -107,7 +107,7 @@ await(async()=>{
   SnoozeButton:{f:c=>{T.set(c);let n=0;while(me().alive&&n<9){me().protect=0;shoot(T.v,me(),500);n++}return n-1},want:n=>n},
   OnARoll:{f:c=>{T.set(c);me().streak=2;return S.damageMult(me(),T.v)},want:n=>1+.5*n,also:{max:[c=>{T.set(c);me().streak=9;return S.damageMult(me(),T.v)},n=>1+n]}},
   LuckyDraw:{f:c=>{T.set(c);return S.drawHand(me()).length},want:n=>Math.min(5,3+n)},
-  Sunflower:{f:c=>{guard(c,{n:1});return C.projectiles.filter(p=>p.alive).length},want:n=>12*n,also:{hitscan:[c=>{guard(c,{n:1,gun:'AssaultRifle'});return C.projectiles.filter(p=>p.alive).length},n=>12*n],hurts:[c=>{guard(c,{n:1,prep:()=>{T.put(T.v,0,0,-6);T.hp(T.v,1e4)}});T.step(30);return T.sum(T.v)},n=>n?null:0]}},
+  Sunflower:{f:c=>{guard(c,{n:1});return C.projectiles.filter(p=>p.alive).length},want:n=>12*n,also:{hitscan:[c=>{guard(c,{n:1,gun:'AssaultRifle'});return C.projectiles.filter(p=>p.alive).length},n=>12*n],hurts:[c=>{guard(c,{n:1,prep:()=>{T.put(T.v,0,0,-6);T.hp(T.v,1e4)}});T.step(30);return T.sum(T.v)},n=>n?20:0]}},
   DoubleTake:{f:c=>{guard(c);T.step(240);return T.ev('shield').filter(e=>e.on).length},want:n=>n?2:1},
   BuddyDrone:{f:c=>{T.set(c);T.put(me(),0,0,0);T.put(T.v,3,0,-7);T.hp(T.v,1e4);self.withFx=1;T.step(300);self.withFx=0;return T.sum(T.v,'drone')},want:n=>n?null:0},
   PartyPooper:{f:c=>{T.set(c);T.put(me(),0,0,0);T.put(T.v,0,0,-3,Math.PI);T.hp(T.v,1e4);shoot(T.v,me(),900);T.step(30);return T.sum(T.v)},want:n=>n?null:0},

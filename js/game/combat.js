@@ -216,7 +216,7 @@ function launch(a,def,s,o,d,dmg,from,x){const q=def.proj||{},p=slot();let k=q.ki
  p.id=++nextId;p.alive=true;p.def=def;p.kind=k;p.owner=a;p.pos.copy(o);p.prev.copy(o);p.vel.copy(d).multiplyScalar(s.speed);if(from)p.off.copy(from).sub(o);else p.off.set(0,0,0);
  p.damage=dmg;p.head=s.head;p.size=s.size;p.radius=(q.radius||.07)*s.size;p.gravity=s.drop;p.age=0;p.dist=0;p.life=q.life||Math.min(6,Math.max(1.2,s.range*1.5/s.speed));
  p.bounces=s.bounces;p.bounceDmg=s.bounceDmg;p.pierce=s.pierce;p.explode=s.explode;p.own=!!q.explode;p.sticky=s.sticky;p.cluster=s.cluster;p.pull=s.pull;p.homing=s.homing;p.frags=s.frags;p.frag=false;
- p.poison=s.poison;p.frost=s.frost;p.burn=s.burn;p.knock=s.knock/s.pellets;p.falloff=s.falloff;p.spin=q.spin||0;p.stuck=false;p.hold=null;p.fuse=0;p.hole=0;p.sub=false;p.prey=null;p.seek=0;p.hits.length=0;p.hits.push(a);p.bounced=0;p.back=-1;p.shot=pull;p.reflected=false;p.sender=null;p.rnd=Math.random;
+ p.poison=s.poison;p.frost=s.frost;p.burn=s.burn;p.knock=s.knock/s.pellets;p.falloff=s.falloff;p.spin=q.spin||0;p.stuck=false;p.hold=null;p.fuse=0;p.hole=0;p.sub=false;p.prey=null;p.seek=0;p.hits.length=0;p.hits.push(a);p.bounced=0;p.back=-1;p.shot=pull;p.reflected=false;p.sender=null;p.rnd=Math.random;p.hand=(a.weapon?.shots||0)&1;
  if(x)Object.assign(p,x);return p}
 /** Splinters and bomblets fly off the surface. */
 function scatter(p,n,normal,speed,dmg,bomb){const s=p.owner?.stats;if(!s)return;const was=dice;dice=p.rnd;
@@ -249,6 +249,9 @@ function suck(p,dt){for(const v of G.actors){const own=v===p.owner;if(!v.alive||
   if(v.shield.on)continue;const sp=8*(1.5-d/p.pull)*Math.min(1,d/1.6)*(own?.5:v.isMe?.7:1);t1.multiplyScalar(sp/Math.max(d,.01));const k=1-Math.exp(-11*dt);
   v.vel.x+=(t1.x-v.vel.x)*k;v.vel.z+=(t1.z-v.vel.z)*k;v.vel.y+=(Math.max(t1.y,.6)-v.vel.y)*k;if(v.vel.y>.4)v.onGround=false;if(own?d<p.pull*.35:!v.isMe||d<p.pull*.5||!(Math.hypot(v.intent?.x||0,v.intent?.z||0)>.3))v.knocked=Math.max(v.knocked||0,.12);      // near the rim running still gets you out
   if(p.owner&&!own){v.lastHitBy=p.owner;v.lastHitT=G.time}}}
+/** Twins: one hit from each hand, right after each other, shove. True for the second of the two. Every browser works it out for itself, the push comes from the shooter's. */
+function twice(p,v){const k=p.def?.trick;if(!k?.pair||p.sub||p.reflected||v===p.owner||v.protect>0)return null;const m=v.twin||={by:null,hand:0,t:-9};
+ if(m.by===p.owner&&m.hand!==p.hand&&G.time-m.t<k.pair&&G.time>=m.t){m.t=G.time+k.rest;return k}if(G.time>=m.t){m.by=p.owner;m.hand=p.hand;m.t=G.time}return null}
 /** p meets body h.actor. Returns true when the shot is over (or was sent back). */
 function strike(p,h){const v=h.actor;p.pos.copy(h.point);dir.copy(p.vel).normalize();
  if(v===p.owner){p.back=p.bounced;if(!(v.protect>0)&&!ghost(v)&&guarded(v,dir)===1){blockFx(v,v,p.pos);reflect(p,v);return true}}
@@ -258,8 +261,8 @@ function strike(p,h){const v=h.actor;p.pos.copy(h.point);dir.copy(p.vel).normali
   p.hits.push(v);
   if(p.own||G.time-(v.stuckT??-9)>.5){v.stuckT=G.time;bus.emit('stuck',{a:p.owner,v,def:p.def,fuse:p.sticky,pos:p.pos.clone()})}
   damage(v,p.damage*.15,{a:p.owner,def:p.def,pos:p.pos,dir:dir.clone(),knock:.3,bank:p.bounced,ret:ret(p.sender,v),shot:p.shot,from:p.prev});return true}
- const d=dir.clone(),knock=p.pull?0:p.knock;
- damage(v,p.damage*(p.pull>0?.25:1)*(h.head&&p.head>1?p.head:legs(p.def,v,p.pos))*fall(p.falloff,p.dist),{a:p.owner,def:p.def,pos:p.pos,dir:d,head:h.head&&p.head>1,knock,bank:p.bounced,ret:ret(p.sender,v),shot:p.shot,from:p.prev});      // a black hole only knocks on the door: the blast at its end does the work
+ const d=dir.clone(),knock=p.pull?0:p.knock,two=twice(p,v);
+ damage(v,p.damage*(p.pull>0?.25:1)*(h.head&&p.head>1?p.head:legs(p.def,v,p.pos))*fall(p.falloff,p.dist),{a:p.owner,def:p.def,pos:p.pos,dir:d,head:h.head&&p.head>1,knock,bank:p.bounced,ret:ret(p.sender,v),shot:p.shot,from:p.prev,...(two&&{throwBy:two.throw,up:two.up})});if(two)bus.emit('twice',{a:p.owner,v,def:p.def,pos:p.pos.clone(),dir:d});      // a black hole only knocks on the door: the blast at its end does the work
  p.hits.push(v);
  if(p.pierce-->0&&!p.pull){if(p.explode>0&&!p.own)explode(p.pos,p.explode,Math.max(8,p.damage*.9),{a:p.owner,def:p.def,mult:.5,bank:p.bounced,shot:p.shot,sender:p.sender});return false}
  burst(p,t3.copy(d).negate(),v,false);return true}
@@ -384,23 +387,25 @@ const KNIFE=120;                                                 // the pocket k
 const LEAD=.8;
 function ahead(a,s,o,d){const h=G.world?.actorRay?.(o,d,45,[a],.2),v=h?.actor;if(!v?.alive||!v.vel||mates(a,v))return;const L=h.dist;if(!(L>.5)||G.world.ray(o,d,L))return;
  const t=LEAD*L/s.speed;d.multiplyScalar(L);d.x+=v.vel.x*t;d.z+=v.vel.z*t;if(!v.onGround)d.y+=v.vel.y*t;d.normalize()}
+/** What a gun can do besides shooting (def.trick), as the numbers of this one shot. fit: held for that many rounds, its bullets go through `pierce` toys more. end: the last round of the magazine is a big slow ball with a blast. (pair: see twice.) */
+function tricked(w,def,s){if(w.trickOf!==s){const k=def.trick;w.trickOf=s;w.trickS=k.fit?{...s,pierce:s.pierce+k.pierce}:{...s,damage:s.damage*k.damage,speed:Math.min(s.speed,k.speed),size:s.size*k.size,explode:Math.max(s.explode,k.explode)}}return w.trickS}
 /** One pull of the trigger. */
-function fireShot(a,def,s){const w=a.weapon,free=endless(a);
- const last=s.overcharge>0&&(free?(w.shots+1)%s.mag===0:w.ammo===1),empower=!!a.status.empower;a.status.empower=false;
+function fireShot(a,def,s){const w=a.weapon,free=endless(a),k=def.trick;
+ const end=free?(w.shots+1)%s.mag===0:w.ammo===1,trick=!!k&&(k.fit?(w.run=(w.run||0)+1)>k.fit:k.end&&end),last=s.overcharge>0&&end;if(trick)s=tricked(w,def,s);const empower=!!a.status.empower;a.status.empower=false;
  eyePos(a,eye);lookDir(a,aim);const kind=def.proj?.kind||'hitscan',line=aim.clone();if(a.isMe&&!a.bot&&s.speed>=50&&kind!=='flame'&&kind!=='chain'&&(kind!=='hitscan'||s.physical))ahead(a,s,eye,line);
- const q={o:eye.clone(),aim:aim.clone(),line,cone:spreadOf(a)*DEG,seed:Math.random()*2**31|0,dmg:s.damage*surplus(s.interval/haste(a),def.rpm||300)*damageMult(a,null,{last,empower}),last,empower};
+ const q={o:eye.clone(),aim:aim.clone(),line,cone:spreadOf(a)*DEG,seed:Math.random()*2**31|0,dmg:s.damage*surplus(s.interval/haste(a),def.rpm||300)*damageMult(a,null,{last,empower}),last,empower,trick};
  w.shots++;w.fireT=1;if(!free)w.ammo--;a.protect=0;                                // shooting ends spawn protection
  G.net?.shot(a,def,q);volley(a,def,s,q);
  w.bloom=Math.min(1.6,w.bloom+clamp(s.interval*1.6,.1,.5)*(1-.5*a.ads))}
 /** What leaves the barrel. q = {o eye, aim, line (aim, or a little ahead of a runner), cone (rad), seed, dmg of one pellet, last, empower}. */
-function volley(a,def,s,q){const o=q.o,dmg=q.dmg,kind=def.proj?.kind||'hitscan',was=dice;pull++;eye.copy(o);aim.copy(q.aim);muzzle(a,muz);const from=muz.clone();dice=die(q.seed);
- bus.emit('shot',{a,def,pos:o,dir:q.aim,muzzle:from,last:q.last,empower:q.empower});eye.copy(o);aim.copy(q.aim);
+function volley(a,def,s,q){a.weapon.trick=!!q.trick;const o=q.o,dmg=q.dmg,kind=def.proj?.kind||'hitscan',was=dice;pull++;eye.copy(o);aim.copy(q.aim);muzzle(a,muz);const from=muz.clone();dice=die(q.seed);
+ bus.emit('shot',{a,def,pos:o,dir:q.aim,muzzle:from,last:q.last,empower:q.empower,trick:q.trick});eye.copy(o);aim.copy(q.aim);
  if(kind==='flame')flame(a,def,s,dmg);
  else if(kind==='chain')lightning(a,def,s,dmg,from);
  else{const n=s.pellets,turn=roll(TAU);
   for(let i=0;i<n;i++){const r=n>1?q.cone*Math.sqrt((i+.35)/n)*roll(.85,1):q.cone*roll(),t=n>1?turn+i*2.39996:roll(TAU);     // pellets: an even sunflower, so close shots never whiff
    bend(q.line,Math.cos(t)*r,Math.sin(t)*r,dir);const d=dir.clone();dice=die(q.seed+977*(i+1)|0);
-   if(kind==='hitscan'&&!s.physical)ray(a,def,s,o,d,dmg,from);else launch(a,def,s,o,d,dmg,from,{rnd:dice});dice=die(q.seed-977*(i+1)|0)}}
+   if(kind==='hitscan'&&!s.physical)ray(a,def,s,o,d,dmg,from);else launch(a,def,s,o,d,dmg,from,q.trick&&def.trick.end?{rnd:dice,own:true}:{rnd:dice});dice=die(q.seed-977*(i+1)|0)}}
  dice=was}
 
 /** A fresh press: it cuts a reload short, is remembered until the gun is ready when that is close, and is answered when it came too early. */
@@ -418,6 +423,7 @@ function stepGun(a,def,s,dt){const w=a.weapon,I=a.intent;
  if(I.reload){I.reload=false;startReload(a)}
  if(w.reload>=0){w.reload+=dt/s.reload;const c=shellsOf(def);if(c&&w.reload<1)feed(a,def,s,c);if(w.reload>=1){w.reload=-1;load(a,s);bus.emit('reloaded',{a})}}
  if(a.reserve){runDry(a,def,dt);if(w.def!==def)return}
+ if(!hold||w.reload>=0||w.equip<.85)w.run=0;                                      // rounds in this one pull (def.trick.fit)
  const free=w.reload<0&&w.equip>=.85&&a.melee.t<0&&playing()&&!(a.stagger>0&&a.bot),want=free&&(hold||w.buf>0||w.burstLeft>0);
  if(s.spinup>0){w.spin=clamp(w.spin+(want||a.ads>.5&&free?dt/s.spinup:-dt/.7),0,1)}else w.spin=damp(w.spin,want?1:0,want?16:7,dt);
  if(want&&(s.spinup<=0||w.spin>=1)){const step=beat(s,s.interval,def.rpm||300,haste(a));
@@ -492,7 +498,7 @@ function guardPerks(a,s){
  if(s.blockFrost)for(const v of G.actors)if(v!==a&&v.alive&&!mates(a,v)&&v.pos.distanceTo(a.pos)<=s.blockFrost)freeze(v,.75,2.6,a);
  if(s.blockPull)for(const v of G.actors){if(v===a||!v.alive||mates(a,v))continue;t1.copy(a.pos).sub(v.pos).setY(0);const d=t1.length();if(d>s.blockPull||d<1.3)continue;t1.divideScalar(d);v.vel.x=v.vel.z=0;shove(v,t1,Math.min(15,3+d)/(v.person?.7:1),2.4,false,a);v.lastHitBy=a;v.lastHitT=G.time}}
 /** Sunflower: a ring of your own bullets. */
-function ring(a,s){const def=a.weapon.def;mid(a,org);const o=org.clone(),r={...s,speed:clamp(s.speed,30,90),drop:s.drop*.25,pellets:1,pierce:s.pierce,sticky:0,cluster:0,pull:0},q=damageMult(a,null)*s.damage*.75;
+function ring(a,s){const def=a.weapon.def;mid(a,org);const o=org.clone(),r={...s,speed:clamp(s.speed,30,90),drop:s.drop*.25,pellets:1,pierce:s.pierce,sticky:0,cluster:0,pull:0},q=damageMult(a,null)*s.damage;
  for(let i=0;i<s.blockBurst;i++){const y=a.yaw+TAU*i/s.blockBurst;launch(a,def,r,o,dir.set(-Math.sin(y),.02,-Math.cos(y)).normalize(),q,null,{life:1.4,explode:Math.min(s.explode,2.2)})}}
 /** Blink Guard: jump along the way you move, never into a wall. */
 function blink(a,m){const f=Math.hypot(a.vel.x,a.vel.z),I=a.intent;t1.set(a.vel.x,0,a.vel.z);
@@ -536,7 +542,7 @@ export function stepWeapon(a,dt){if(!a?.alive||!(dt>0))return;const w=a.weapon,I
 
 // ---------------------------------------------------------------- toys of other browsers (net/sync.js)
 /** The trigger was pulled somewhere else: the same shot here, for the eyes and ears (and for our own shields, which send it back). */
-export function ghostShot(a,def,q){const w=a.weapon;if(w.def!==def)giveWeapon(a,def.id);if(!a.stats)refreshStats(a);w.shots++;w.fireT=1;w.reload=-1;a.protect=0;volley(a,def,a.stats,q)}
+export function ghostShot(a,def,q){const w=a.weapon;if(w.def!==def)giveWeapon(a,def.id);if(!a.stats)refreshStats(a);w.shots++;w.fireT=1;w.reload=-1;a.protect=0;volley(a,def,q.trick&&def.trick?tricked(w,def,a.stats):a.stats,q)}
 /** Its owner told us that something begins or ends. The event itself is sent out by whoever calls this. */
 export function ghostEvent(a,n,e){const w=a.weapon,s=a.stats,m=a.melee,h=a.shield;if(!s)return;
  if(n==='swing'){m.t=0;m.hit=false;m.def=e.def||null;m.side=e.side||1;m.lunge=0;m.stop=null;m.dur=beat(s,m.def||!s.melee?s.meleeCd:60/KNIFE,m.def?.rpm||KNIFE,haste(a));a.protect=0;if(m.def){w.shots++;w.fireT=1}}

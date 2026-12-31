@@ -159,7 +159,9 @@ export class Nav{
   if(best===b)run.push(E);flush();return out}
  _owner(l){let a=0,b=this.at.length-1;while(b-a>1){const m=a+b>>1;if(this.at[m]<=l)a=m;else b=m}return a}
  /** A closed door: no route leads through the box {x,z,w,d,ry,y,h} until open(id). Ask for it after building the map (the floor under a door counts as free). */
- shut(id,b){const cs=Math.cos(b.ry||0),sn=Math.sin(b.ry||0),q={id,b,cs,sn,l:[]};(this.gates||=[]).push(q);for(let n=0;n<this.at.length-1;n++)for(let l=this.at[n];l<this.at[n+1];l++){const m=this.lt[l],e=this.L[l],pts=[[this.nX[n],this.nY[n],this.nZ[n]]];
+ shut(id,b){const cs=Math.cos(b.ry||0),sn=Math.sin(b.ry||0),q={id,b,cs,sn,l:[]},{nX,nZ}=this,R=Math.hypot(b.w/2+.15,b.d/2+.15),x0=b.x-R,x1=b.x+R,z0=b.z-R,z1=b.z+R;(this.gates||=[]).push(q);for(let n=0;n<this.at.length-1;n++)for(let l=this.at[n];l<this.at[n+1];l++){const m=this.lt[l],e=this.L[l];let ax=Math.min(nX[n],nX[m]),bx=Math.max(nX[n],nX[m]),az=Math.min(nZ[n],nZ[m]),bz=Math.max(nZ[n],nZ[m]);
+   if(e.t>=0){const x=this._x(e.t),z=this._z(e.t);ax=Math.min(ax,x);bx=Math.max(bx,x);az=Math.min(az,z);bz=Math.max(bz,z)}if(e.l>=0){const x=this._x(e.l),z=this._z(e.l);ax=Math.min(ax,x);bx=Math.max(bx,x);az=Math.min(az,z);bz=Math.max(bz,z)}if(bx<x0||ax>x1||bz<z0||az>z1)continue;   // most links are nowhere near: a box that moves in mid-game may not cost 10 ms
+   const pts=[[this.nX[n],this.nY[n],this.nZ[n]]];
    for(const s of[e.t,e.l])if(s>=0)pts.push([this._x(s),this.sy[s],this._z(s)]);pts.push([this.nX[m],this.nY[m],this.nZ[m]]);if(pts.some((p,i)=>i&&this._cuts(q,pts[i-1],p)))q.l.push(l)}
   this._cost2()}
  open(id){const g=this.gates;if(!g)return;const i=g.findIndex(q=>q.id===id);if(i>=0){g.splice(i,1);this._cost2()}}

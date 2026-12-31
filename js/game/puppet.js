@@ -202,7 +202,7 @@ const hitN=new V3(),hitP=new V3();
 const cast=(o,d,l)=>{const h=G.world?.ray?.(o,d,l,true);if(!h)return false;hitN.copy(h.normal);hitP.copy(h.point);if(hitN.dot(d)>0)hitN.negate();return true};
 class Doll{
  constructor(){this.x=[];this.v=[];this.o=[];for(let i=0;i<NB;i++){this.x.push(new V3());this.v.push(new V3());this.o.push(new V3())}this.on=false;this.star=stars();this.star.visible=false;this.gp=new V3();this.gv=new V3();this.gw=new V3();this.mid=new V3();this.pv=new V3();this.sn=new V3(0,1,0);this.sq=0;this.sv=0}
- start(rig,a,push,spin,scene){this.rig=rig;const K=this.K=rig.A.shape;this.a=a;this.on=true;this.t=0;this.s=a.scale||1;this.floor=a.pos.y;this.sq=0;this.sv=3;this.bumps=0;this.sqk=-1;this.n=0;this.still=0;this.twitch=false;this.flat=0;this.pulled=0;this.cheek=0;this.side=random()<.5?-1:1;this.pv.copy(push);rig.w.drunk=0;rig.w.dizzy=0;const r=rig.root;scene?.add(this.star);
+ start(rig,a,push,spin,scene){this.rig=rig;const K=this.K=rig.A.shape;this.a=a;this.on=true;this.t=0;this.s=a.scale||1;this.floor=a.pos.y;this.sq=0;this.sv=3;this.bumps=0;this.sqk=-1;this.n=0;this.still=0;this.twitch=false;this.flat=0;this.pulled=0;this.cheek=0;this.who=-1;this.mk=0;this.side=random()<.5?-1:1;this.pv.copy(push);rig.w.drunk=0;rig.w.dizzy=0;const r=rig.root;scene?.add(this.star);
   q.copy(r.quaternion);for(let i=0;i<NB;i++){this.x[i].set(...K.at[i]).multiplyScalar(this.s).applyQuaternion(q).add(r.position);this.v[i].copy(push)}
   // tip it over in the direction it was thrown: the head end gets more, the feet less, plus a bit of twist
   v.crossVectors(UP,push).normalize();if(!v.lengthSq())v.set(1,0,0);v.multiplyScalar(spin);v2.set(0,(random()-.5)*7,0).add(v);v3.copy(this.x[HIP]).lerp(this.x[HEAD],.4);for(let i=0;i<NB;i++){d3.copy(this.x[i]).sub(v3);this.v[i].add(v.crossVectors(v2,d3))}
@@ -211,18 +211,24 @@ class Doll{
   const g=rig.gun;this.gunOn=!!rig.gunT&&!!scene;if(this.gunOn){g.updateWorldMatrix(true,false);g.matrixWorld.decompose(this.gp,q2,v);if(!rig.root.visible||!isFinite(this.gp.x)||this.gp.distanceTo(r.position)>4)this.gp.copy(this.x[SR]);scene.add(g);g.position.copy(this.gp);g.quaternion.copy(q2);g.scale.setScalar(this.s);this.gv.copy(push).multiplyScalar(.7).add(v.set(random()*3-1.5,3.5,random()*3-1.5));this.gw.set(random()*12-6,random()*12-6,random()*12-6)}
   rig.root.visible=true;rig.knife.visible=false;rig.face('ko');rig.mouth('oh');rig.p.hips.position.y=rig.rest.hips.y;rig.p.hips.rotation.set(0,0,0);for(const k of['legL','legR'])rig.p[k].scale.setScalar(1);rig.p.head.rotation.set(0,0,0);rig.p.hips.position.x=rig.rest.hips.x;rig.p.hips.position.z=rig.rest.hips.z;this.pose(0)}
  /** Arms and legs at the first moment, by character (SOULS). */
- manner(id,k){const{x,v:V}=this,to=(i,j,f)=>V[i].addScaledVector(d3.subVectors(x[j],x[i]),f*k);
+ manner(id,k){this.who=id;this.mk=k;const{x,v:V}=this,to=(i,j,f)=>V[i].addScaledVector(d3.subVectors(x[j],x[i]),f*k);
   if(id===0){V[PL].y+=4*k;V[PR].y+=4*k}      // arms in the air, as on a slide
   else if(id===1)for(const i of[PL,PR,FL,FR])V[i].lerp(V[HIP],.85*k);      // like a plank
   else if(id===2){to(PL,HEAD,9);to(PR,HEAD,9);to(FL,HIP,8);to(FR,HIP,8)}      // hides its face and curls up
-  else if(id===3)for(const i of[PL,PR,FL,FR]){to(i,HIP,-7);V[i].y+=1.5*k}      // a star, with a somersault
+  else if(id===3)for(let i=0;i<NB;i++){d3.subVectors(x[i],x[HIP]);V[i].x+=d3.z*12*k;V[i].z-=d3.x*12*k;if(i===PL||i===PR||i===FL||i===FR)to(i,HIP,-5)}      // a star that turns like a skater; act() does the rest
   else if(id===4)for(const i of[PL,PR,HEAD])V[i].y-=1.6*k;      // simply goes to bed
-  else{to(PR,HEAD,10);V[PL].y+=3*k;v.set(0,0,1).applyQuaternion(this.rig.root.quaternion);V[HEAD].addScaledVector(v,2.6*k);V[FL].addScaledVector(v,-1.2*k);V[FR].addScaledVector(v,-1.2*k)}}      // a hand to its forehead, and backwards
+  else{to(PR,HEAD,10);V[PL].y+=3*k;v.set(0,0,1).applyQuaternion(this.rig.root.quaternion);V[HEAD].addScaledVector(v,1.5*k);V[FL].addScaledVector(v,-.3*k);V[FR].addScaledVector(v,-.3*k)}}      // a hand to its forehead, and backwards
+ /** What three of them go on doing while they fall and lie there (thrown far by something big: only once they lie there). Weak springs on hands and feet; walls and floor still win. */
+ act(h){const{x,v:V,s,who}=this;if(who<3)return;const t=this.t,k=max(this.mk,.8*smooth((t-1.1)/.3)),T=t-(1-this.mk)*.6;if(k<.05)return;const U=h1.subVectors(x[HEAD],x[HIP]).normalize(),R=h2.subVectors(x[SR],x[SL]).normalize(),F=h3.crossVectors(U,R).normalize(),
+  go=(i,o,r,u,f,up,K)=>{h4.copy(x[o]).addScaledVector(R,r*s).addScaledVector(U,u*s).addScaledVector(F,f*s);h4.y+=up*s;h4.sub(x[i]);h5.subVectors(V[i],V[o]);const m=h4.length();if(m>.6)h4.multiplyScalar(.6/m);V[i].addScaledVector(h4,K*k*h).addScaledVector(h5,-9*k*h)};
+  if(who===3){if(t<1.05){go(PL,SL,-.4,.22,0,0,160);go(PR,SR,.4,.22,0,0,160);go(FL,HIP,-.34,-.34,0,0,160);go(FR,HIP,.34,-.34,0,0,160)}else if(T>1.35&&T<2.5)go(PR,SR,0,0,0,.5,190)}      // a perfect star; and when all is over one fist comes up once more
+  else if(who===4){const q=exp(-1.5*k*h);if(t<1.4)for(let i=0;i<NB;i++){V[i].x*=q;V[i].z*=q}if(t>.3){go(PL,HEAD,.1,-.16,.34,0,120);go(PR,HEAD,-.02,-.2,.36,0,120);go(FL,HIP,-.1,-.24,.24,0,60);go(FR,HIP,.1,-.24,.24,0,60)}}      // both hands under its cheek, knees up: good night
+  else{go(PR,HEAD,.08,.1,.36,0,170);if(t<.95){go(FL,HIP,-.1,-.5,0,0,90);go(FR,HIP,.1,-.5,0,0,90)}else if(T>.95&&T<2)go(FL,HIP,-.05,-.1,0,.55,150)}}      // stiff as a board with the hand at its forehead; then one leg stands up in the air for a while
  /** Shove it (explosions keep juggling it). */
  shove(p,r,power){this.still=0;for(let i=0;i<NB;i++){d3.copy(this.x[i]).sub(p);const l=d3.length();if(l<r){d3.y=max(d3.y,l*.2)+.5;this.v[i].addScaledVector(d3.normalize(),power*(1-l/r))}}}
  /** A black hole near by: it is dragged in on a spiral, and the final blast throws it out again. */
  drag(dt){const L=combat?.projectiles;if(L)for(let i=0;i<L.length;i++){const p=L[i];if(!p.alive||!(p.hole>0))continue;const far=max(7,p.pull||0),l=d3.subVectors(p.pos,this.x[HIP]).length();if(l>far)continue;this.still=0;this.pulled=.1;const g=(30+24*(1-l/far))*dt;for(let j=0;j<NB;j++){d3.subVectors(p.pos,this.x[j]);const m=d3.length()||1;d3.multiplyScalar(g*min(1,m*2)/m);this.v[j].add(d3);this.v[j].x+=d3.z*.35;this.v[j].z-=d3.x*.35;this.v[j].y+=9*dt;this.v[j].multiplyScalar(exp(-1.6*dt))}}}
- step(h){const {x,v:V,o,s}=this,{rb:RB,st:STICK,up:UPL}=this.K,grav=15.5*h,k=exp(-.25*h);let slam=0;this.odd=this.odd?0:1;
+ step(h){this.act(h);const {x,v:V,o,s}=this,{rb:RB,st:STICK,up:UPL}=this.K,grav=15.5*h,k=exp(-.25*h);let slam=0;this.odd=this.odd?0:1;
   // stuffing wants to be straight again: a weak push between hip and head, so it unfolds with a bounce
   d3.subVectors(x[HEAD],x[HIP]);{const l=d3.length()||1e-4,f=clamp((UPL*s-l)*95-(v.subVectors(V[HEAD],V[HIP]).dot(d3)/l)*1.6,-30,30)*h/l;V[HEAD].addScaledVector(d3,f);V[HIP].addScaledVector(d3,-f*.6)}
   for(let i=0;i<NB;i++){V[i].y-=grav;V[i].multiplyScalar(k);if(V[i].lengthSq()>900)V[i].setLength(30);o[i].copy(x[i]);x[i].addScaledVector(V[i],h)}
@@ -234,7 +240,7 @@ class Doll{
    if(hit){const vn=v3.dot(v2),un=V[i].dot(v2);V[i].addScaledVector(v2,-un);V[i].multiplyScalar(exp(-(i<2?3.2:5.5)*(this.pulled>0?.3:this.t<1.1?1:this.t<1.7?5.5:10)*h));if(i<2)this.flat=.12;if(vn<-1.6){V[i].addScaledVector(v2,-vn*(i<2?.55:.4));if(i<4&&-vn>slam){slam=-vn;this.sn.copy(v2)}}}}
   if(slam>2&&this.n<4&&this.t-this.sqk>.13){this.sqk=this.t;
    // the whole toy bounces, not just the ball that touched: up from the floor, and it keeps rolling the way it was thrown
-   const up=min(6.5,slam*(.62-.07*min(5,this.n))),sp=(random()-.5)*4;v3.copy(x[HIP]).lerp(x[HEAD],.5);v2.crossVectors(this.sn,V[HIP]).setY(0);const l=v2.length();l>.3?v2.multiplyScalar(min(5,l*.9+1.5)/l):v2.set(sp,0,-sp);v2.y=sp;
+   const calm=this.who>3?1-.8*this.mk:1,up=min(6.5,slam*(.62-.07*min(5,this.n)))*calm,sp=(random()-.5)*4*calm;v3.copy(x[HIP]).lerp(x[HEAD],.5);v2.crossVectors(this.sn,V[HIP]).setY(0);const l=v2.length();l>.3?v2.multiplyScalar(min(5,l*.9+1.5)/l*calm):v2.set(sp,0,-sp);v2.y=sp;
    for(let i=0;i<NB;i++){const u=V[i].dot(this.sn);if(u<up)V[i].addScaledVector(this.sn,(up-u)*.85);d3.copy(x[i]).sub(v3);V[i].add(v.crossVectors(v2,d3))}
    play('toysqueak',{pos:x[HIP],vol:min(1,.3+slam*.07)*.75**this.n,arg:{p:(1.1-.07*this.n++)/sqrt(s),k:min(1,slam/9)}})}
   if(slam>3.5&&this.bumps<5&&this.t>.08){this.bumps++;this.rig.w.v[6]-=min(slam,12)*.35;this.sv-=min(slam,14)*.9;burst({pos:this.x[HIP],n:min(4+slam|0,12),colors:DUST,kind:'puff',size:.16*s,size2:.42*s,speed:2.2,dir:UP,spread:1,life:.5,drag:3,jitter:.25*s});if(slam>6)burst({pos:this.x[HIP],n:4,colors:STUFF,kind:'fluff',size:.09*s,speed:3.5,dir:UP,spread:.8,life:.9,gravity:5,drag:1.5})}}
@@ -253,7 +259,8 @@ class Doll{
   this.mid.copy(x[HIP]).lerp(x[HEAD],.45);const S=this.star,p=smooth((this.t-.3)/.2)*(1-end);S.visible=p>.01;S.position.copy(x[HEAD]);S.position.y+=(K.star+.03*sin(this.t*6))*s;S.rotation.set(.12*sin(this.t*3),-this.t*5.5,.12*cos(this.t*3));S.scale.setScalar(max(.001,p*s))}
  update(dt){if(!this.on)return;this.t+=dt;const n=dt>.03?3:dt>.0175?2:1;this.flat-=dt;this.pulled-=dt;this.drag(dt);if(this.still<.3||!this.twitch){for(let i=0;i<n;i++)this.step(dt/n);let m=0;for(let i=0;i<NB;i++)m=max(m,this.v[i].lengthSq());this.still=m<.12&&this.t>.6?this.still+dt:0;
    if(this.still>.25&&!this.twitch){this.twitch=true;this.still=0;this.v[random()<.5?FL:FR].y+=2.6;this.v[HEAD].y+=.6}}      // it lies still, one last kick of a leg, then nothing moves any more (and costs nothing)
-  this.sv+=(-this.sq*340-this.sv*13)*dt;this.sq+=this.sv*dt;this.pose(dt);
+  this.sv+=(((this.who===4&&this.t>1.6?.08*sin(this.t*5):0)-this.sq)*340-this.sv*13)*dt;      // who sleeps breathes
+  this.sq+=this.sv*dt;this.pose(dt);
   if(this.gunOn){const g=this.rig.gun,l=this.gv.length()*dt;this.gv.y-=15.5*dt;if(l>1e-4&&cast(this.gp,d3.copy(this.gv).normalize(),l+.09*this.s)){this.gp.copy(hitP).addScaledVector(hitN,.09*this.s);const vn=this.gv.dot(hitN);this.gv.addScaledVector(hitN,-vn*1.4).multiplyScalar(.62);this.gw.multiplyScalar(-.45)}else if(!G.world&&this.gp.y<this.floor+.1){this.gp.y=this.floor+.1;this.gv.multiplyScalar(.5);this.gv.y=abs(this.gv.y);this.gw.multiplyScalar(.5)}else this.gp.addScaledVector(this.gv,dt);
    g.position.copy(this.gp);const w=this.gw.length();if(w>.05)g.quaternion.premultiply(q.setFromAxisAngle(d3.copy(this.gw).multiplyScalar(1/w),w*dt));g.scale.setScalar(this.s*(1-smooth((this.t-DOLL+.15)/.15)))}
   if(this.t>=DOLL||this.x[HIP].y<(G.level?.killY??-60)-6)this.pop()}
@@ -278,9 +285,9 @@ const soul=(id,o)=>({id,lean:0,nod:0,tilt:0,shrug:0,foot:0,live:1,L:[-.2,-.95,-.
 const SOULS={sunny:soul(0,{lean:.02,nod:.04,live:1.25,L:[-.52,-.8,-.16,1],gun:[-.42,-.05,.02],go:[.05,1.25,1,.25,.02,.04,.03],fall:[1,1.12,1.1]}),
  grumpy:soul(1,{lean:-.05,nod:-.07,shrug:.012,foot:-.55,live:.35,L:[-.24,-.62,-.12,1],R:[-.24,-.62,-.12,1],gun:[-.3,-.05,0],go:[.12,1.2,.97,.1,-.07,-.05,0],every:2.9,lose:2,fall:[.85,.75,.35]}),
  shy:soul(2,{lean:-.035,nod:-.15,tilt:.09,shrug:.022,foot:.3,live:.6,L:[.5,-.66,-.42,1],R:[.5,-.62,-.46,1],gun:[-.35,-.05,-.03],go:[-.15,.7,1.1,-.35,-.045,-.12,0],every:3.2,fall:[.7,.8,.6]}),
- cocky:soul(3,{lean:.065,nod:.09,tilt:-.07,foot:.85,live:.45,L:[-.26,-.6,-.12,1],R:[-.26,-.93,0,0],gun:[1.1,.05,.07],go:[.35,.9,.95,.7,.06,.05,.05],every:1.9,lose:2,fall:[1.1,1.3,1.9]}),
- sleepy:soul(4,{lean:-.075,nod:-.12,tilt:.11,shrug:-.012,foot:.35,live:1.7,L:[-.08,-1,-.12,1],R:[-.08,-1,-.12,1],gun:[-.55,-.07,0],go:[.12,.65,.93,-.4,-.06,-.1,.07],every:4.4,lose:2,fall:[.6,.65,.7]}),
- posh:soul(5,{lean:.05,nod:.1,shrug:.006,live:.3,L:[.2,-.74,.42,1],R:[.52,-.52,-.42,1],gun:[.75,0,.05],go:[-.2,.45,1.06,-.3,.045,.07,0],every:3.2,fall:[.8,.95,.75]})};
+ cocky:soul(3,{lean:.065,nod:.09,tilt:-.07,foot:.85,live:.45,L:[-.26,-.6,-.12,1],R:[-.26,-.93,0,0],gun:[1.1,.05,.07],go:[.35,.9,.95,.7,.06,.05,.05],every:1.9,lose:2,fall:[1.1,1.45,.35]}),
+ sleepy:soul(4,{lean:-.075,nod:-.12,tilt:.11,shrug:-.012,foot:.35,live:1.7,L:[-.08,-1,-.12,1],R:[-.08,-1,-.12,1],gun:[-.55,-.07,0],go:[.12,.65,.93,-.4,-.06,-.1,.07],every:4.4,lose:2,fall:[.35,.35,.08]}),
+ posh:soul(5,{lean:.05,nod:.1,shrug:.006,live:.3,L:[.2,-.74,.42,1],R:[.52,-.52,-.42,1],gun:[.75,0,.05],go:[-.2,.45,1.06,-.3,.045,.07,0],every:3.2,fall:[.5,.5,.12]})};
 /** How long its three moves take, and what it answers to the fifth poke in a row, in seconds (Soul.play); and the face that goes with each. */
 const BOAST=[[2.2,2.05,3,3.3],[2.9,1.9,2.7,3.7],[3.1,2.7,2.4,3.3],[2.1,2.75,2.8,3.6],[4,2.2,3.3,4],[3,1.95,2.8,3.5]],LOOKS=[['happy','happy','cheeky','happy'],['','proud','angry','angry'],['','scared','happy','scared'],['proud','proud','cheeky','cheeky'],['sleepy','','sleepy','sleepy'],['proud','proud','','angry']];
 /** What the character of one toy does right now. step() while it lives, party() while it wins; both write the numbers below, nobody else does. */
@@ -371,7 +378,8 @@ export class Puppet{
   for(let i=0;i<L.length;i++){const b=L[i];if(b===a||!b.alive)continue;if(over){if(b.puppet?.won||G.match?.leader===b)return b;continue}const dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z,d=dx*dx+dz*dz;if(d<best&&d>.01&&dx*x+dz*z>.2*sqrt(d)&&abs(b.pos.y-a.pos.y)<6){best=d;o=b}}return o}
  /** Somebody ran into it (kind 'slide' | 'dash' | 'stomp'), or something burst on it. (x,z) = where it pushes, power like damage. */
  bump(x,z,power,down){const R=this.rig;if(!R||!this.a.alive)return;const c=cos(this.yaw+this.off),n=sin(this.yaw+this.off);R.w.hit(x*c-z*n,x*n+z*c,power,{scale:this.a.scale||1});this.hurt=max(this.hurt,.25);this.sv[SQ]-=down?6:2.4;this.sv[LX]-=1.6;this.sv[LY]+=3;this.sv[AY]+=2}
- spring(i,to,k,c,dt){const s=this.sv,x=this.sx;s[i]+=((to-x[i])*k-s[i]*c)*dt;return x[i]+=s[i]*dt}
+ /** Stiff springs only hold with short steps: at 30 pictures a second or fewer one step is split, or the hands swing ever wider until they are no numbers any more. */
+ spring(i,to,k,c,dt){const s=this.sv,x=this.sx,n=dt>.021?Math.ceil(dt*60-.01):1,h=dt/n;for(let j=0;j<n;j++){s[i]+=((to-x[i])*k-s[i]*c)*h;x[i]+=s[i]*h}return x[i]}
  /** Back in play. If the rag doll is still lying around, it keeps its body and we wear the spare. */
  spawn(){if(this.doll.on&&this.doll.rig===this.rig){this.rig=this.rigs[this.rig===this.rigs[0]?1:0]||this.rig;this.parts=this.rig?.p}this.reset();this.rig?.L?.calm();this.was=true;this.spawnT=0;this.sv[SQ]=5}
  /** Knocked out: this body becomes the rag doll. */
@@ -380,7 +388,7 @@ export class Puppet{
   const big=ev?.kind==='explode'||def?.proj?.explode?1:0,push=v2.copy(a.vel).multiplyScalar(.55);if(push.length()>9)push.setLength(9);const F=(ev?.force??7+k*2+big*5)+clamp(((ev?.dmg||0)-30)*.09,0,8);push.addScaledVector(dir,1.8+F*.6);push.y=max(push.y,0)*.5+3.3+F*.17+big*2.2;const P=new V3().copy(push),low=(ev?.pos?.y??9)<a.pos.y+a.height*.4;
   // everybody falls in their own way; what a rocket does to you it does to everybody
   const S=this.soul.k,own=R.A.toy?1-smooth((F-13)/9):0;P.x*=mix(1,S.fall[0],own);P.z*=mix(1,S.fall[0],own);P.y*=mix(1,S.fall[1],own);
-  D.start(R,a,P,((low?-7:6)+(ev?.head?5:0)*(low?0:1)+k*1.2)*mix(1,S.fall[2],own),this.scene);if(own>.05)D.manner(S.id,own);this.center.copy(D.mid)}
+  D.start(R,a,P,((low?-7:6)+(ev?.head?5:0)*(low?0:1)+k*1.2)*mix(1,S.fall[2],own),this.scene);if(R.A.toy)D.manner(S.id,own);this.center.copy(D.mid)}
  hit(ev){const a=this.a,s=min(1.6,.35+(ev.dmg||10)/45)*(ev.melee?1.3:1),R=this.rig;if(!R)return;if(ev.kind==='burn'||ev.kind==='poison'){R.flash.value=max(R.flash.value,.1);R.w.nudge(random()-.5,random()-.5,.8);return}R.flash.value=max(R.flash.value,min(.6,.2+s*.22));                    // bright, but you still see who it is
   this.hurt=.16+s*.08;if(!ev.dir)return;const c=cos(this.yaw+this.off),n=sin(this.yaw+this.off),x=ev.dir.x*c-ev.dir.z*n,z=ev.dir.x*n+ev.dir.z*c;
   R.w.hit(x,z,(ev.dmg||10)*(ev.melee?1.25:1),{head:ev.head,scale:a.scale||1});R.L?.hit(x,z,(ev.dmg||10)*(ev.melee?1.6:1));this.sv[SQ]-=1.8*s;this.sv[LX]-=1.2*s;this.sv[LY]+=2.2*s;this.sv[AY]+=1.6*s;this.sv[EX]+=z*5*s;this.sv[EZ]-=x*5*s}
@@ -467,11 +475,12 @@ export class Puppet{
   {const H=a.headAt||=new V3(),s=a.scale||1;v.set(0,R.A.eyeY??=eyeY(R),0);for(let o=p.head;o&&o!==this.root;o=o.parent)v.multiply(o.scale).applyQuaternion(o.quaternion).add(o.position);H.set(v.x-a.pos.x,v.y-a.pos.y-min(a.height,(a.eye||1.5)+.23*s)+.17*s,v.z-a.pos.z)}
   // --- the gun: always along the aim, whatever the body does
   qB.copy(r.quaternion).multiply(hp.quaternion).multiply(p.body.quaternion).multiply(p.chest.quaternion).invert();e.set(pitch,a.yaw+spin,0,'YXZ');qAim.setFromEuler(e);q.copy(qB).multiply(qAim);if(flip)q.slerp(q2.identity(),.7);const rl=a.weapon?.reload??-1,eq=clamp(a.weapon?.equip??1,0,1);
-  let gx2=H.at[0],gy=H.at[1],gz2=H.at[2],up=H.up,gyaw=0,roll=0,la=H.sup;const sway=s1*.02*amp;gy+=(a.ads||0)*.06*(H.up?0:1)+abs(c1)*.03*amp+br*.006-lift+M.gy;gx2+=sway-.03*wt+(M.gx>0&&la>0?M.gx*2.4:M.gx);/* a long gun that points up stays clear of the cheek */gz2+=kz*.05*GUN-R.A.push+M.gz;up+=kp*.055+M.gu;roll+=M.gr;
+  let gx2=H.at[0],gy=H.at[1],gz2=H.at[2],up=H.up,gyaw=0,roll=0,la=H.sup,rk=0,rj=0;const sway=s1*.02*amp;gy+=(a.ads||0)*.06*(H.up?0:1)+abs(c1)*.03*amp+br*.006-lift+M.gy;gx2+=sway-.03*wt+(M.gx>0&&la>0?M.gx*2.4:M.gx);/* a long gun that points up stays clear of the cheek */gz2+=kz*.05*GUN-R.A.push+M.gz;up+=kp*.055+M.gu;roll+=M.gr;
   if(R.A.toy&&la>0&&R.gunT){const k=clamp(R.gunT.back-.12,0,.24);gx2+=k*.38;gy+=k*.28;gz2-=k*.3}      // a long stock goes to the shoulder, not into the chest
   if(a.sprint&&step>.8&&!H.up&&!(a.weapon?.fireT>0)){up-=.28;gyaw=.35;gx2-=.02}
   if(rl>=0&&rl<=1){const u=clamp((rl-.1)/.8,0,1),k=smooth(u/.25)*(1-smooth((u-.72)/.28));let j=0,n=1;if(def)for(const b of beatsOf(def).list){const q=(rl-b.t)/.13;if(q>=0&&q<1)j+=b.w*(1-q)*(1-q)*n;n=-n}   // held up to the chest and busy: it jolts on every beat of its own act (reload.js), left and right in turn
-   gy+=k*.36+abs(j)*.05;gz2-=k*.14;gx2+=k*.1;roll=k*.45+j*.3;gyaw+=k*.5+j*.12;up+=k*.42+abs(j)*.16-(rl<.1?rl*3:0)}
+   if(R.A.toy){rk=k;rj=min(1,abs(j)*2.5);gy+=abs(j)*.03-k*.03;gz2-=k*.03;roll=k*.4+j*.22;gyaw+=k*.42+j*.1;up+=k*(la>0?-.2:.32)+abs(j)*.12-(rl<.1?rl*3:0)}      // a big head is right above the chest: the gun stays in the right hand in front of the belly, long ones point down, and the left hand works on it
+   else{gy+=k*.36+abs(j)*.05;gz2-=k*.14;gx2+=k*.1;roll=k*.45+j*.3;gyaw+=k*.5+j*.12;up+=k*.42+abs(j)*.16-(rl<.1?rl*3:0)}}
   if(dn>.02){up+=wv*1.25;gy+=wv*.42-dn*.05;gz2+=wv*.1;gyaw+=wv*sin(t*12)*.45;roll+=dn*.22*(1-wv)}
   if(slump&&!H.up){up-=.8;gy-=.06}
   if(eq<1){up-=(1-eq)*1.3;gy-=(1-eq)*.12}
@@ -485,8 +494,8 @@ export class Puppet{
   if(R.gunT!==(def?guns.get(def.id):null)||def&&!R.gunT)R.setGun(def);
   // --- paws: on the weapon, or doing what the body does
   let lx,ly,lz,ax,ay,az;v.set(0,-.03,.015).applyQuaternion(q).add(hand.position);ax=v.x;ay=v.y;az=v.z;
-  if(rl>.12&&rl<.82&&!gunless){ax=.32;ay=.3+.12*sin(rl*9);az=-.32}
-  const back=.3*s1*amp;if(gunless||la<0||rl>=0&&rl<=1){lx=-.4;ly=.13+abs(back)*.35;lz=-.12+back;if(rl>=0){lx=-.12;ly=.3;lz=-.38}}else if(la===0){v.set(-.05,-.045,-.01).applyQuaternion(q).add(hand.position);lx=v.x;ly=v.y;lz=v.z}else{let s=min(la,(R.gunT?.len||.4)*.6);for(let i=0;i<7;i++){v.set(C?-.02:-.045,C?-.035:-.01,-s).applyQuaternion(q).add(hand.position);if(!C)break;const r=rest.armL,x=v.x-r.x,y=v.y+C.rack.y-r.y,z=v.z+C.rack.z-r.z;if(s<.08||x*x+y*y+z*z<(C.reach+.03)**2)break;s-=.035}lx=v.x;ly=v.y;lz=v.z}      // short arms take the barrel further back
+  if(rl>.12&&rl<.82&&!gunless&&!C){ax=.32;ay=.3+.12*sin(rl*9);az=-.32}
+  const back=.3*s1*amp;if(gunless||la<0||rl>=0&&rl<=1){lx=-.4;ly=.13+abs(back)*.35;lz=-.12+back;if(rl>=0){lx=-.12;ly=.3;lz=-.38}if(C&&rk>0){v.set(-.03,-.05-.11*(1-rj),la>0?-.2:-.09).applyQuaternion(q).add(hand.position);lx=mix(lx,v.x,rk);ly=mix(ly,v.y,rk);lz=mix(lz,v.z,rk)}}else if(la===0){v.set(-.05,-.045,-.01).applyQuaternion(q).add(hand.position);lx=v.x;ly=v.y;lz=v.z}else{let s=min(la,(R.gunT?.len||.4)*.6);for(let i=0;i<7;i++){v.set(C?-.02:-.045,C?-.035:-.01,-s).applyQuaternion(q).add(hand.position);if(!C)break;const r=rest.armL,x=v.x-r.x,y=v.y+C.rack.y-r.y,z=v.z+C.rack.z-r.z;if(s<.08||x*x+y*y+z*z<(C.reach+.03)**2)break;s-=.035}lx=v.x;ly=v.y;lz=v.z}      // short arms take the barrel further back
   if(gunless){ax=.4;ay=.13+abs(back)*.35;az=-.12-back}
   if(!ground&&!wall&&(la<=0||gunless)){const f=air*.9;lx+=(-.5-lx)*f;ly+=(.48+sin(t*17)*.07-ly)*f;lz+=(-.05-lz)*f}
   if(sl>.1&&la<.21){lx+=(-.42-lx)*sl;ly+=(.42-ly)*sl;lz+=(.18-lz)*sl}if(wr>.1&&la<.21){lx+=(-.5-lx)*wr;ly+=(.4-ly)*wr;lz+=(-.02-lz)*wr}
@@ -497,7 +506,7 @@ export class Puppet{
    if(wR>.003){const r=rest.armR,m=C.reach;ax=mix(ax,r.x-C.rack.x-M.rx*m,wR);ay=mix(ay,r.y-C.rack.y+M.ry*m,wR);az=mix(az,r.z-C.rack.z+M.rz*m,wR)}
    if(M.rub>.003){v.set(-.03,.02,-.1-.09*(1+sin(t*9))).applyQuaternion(q).add(hand.position);lx=mix(lx,v.x,M.rub);ly=mix(ly,v.y,M.rub);lz=mix(lz,v.z,M.rub)}}
   // a hand on a gun is ON the gun: no spring in between, and it lies on it like a hand
-  if(C){const free=rl>.12&&rl<.82,R1=gunless||free||clap?0:1-min(1,wR*1.6),off_=la<.21?max(fl>.05?fl:0,sl>.1?sl:0,wr>.1?wr:0,!ground&&!wall&&la<=0?air:0):0,L1=gunless||la<0||rl>=0||kn||win||clap||slump||a.shield?.on?0:(1-min(1,off_*1.4))*(1-min(1,M.wl*1.6))*(1-M.rub);R.gR=damp(R.gR,R1,16,dt);R.gL=damp(R.gL,L1,14,dt);if(R1>0)R.qR.copy(q).multiply(C.grip.R);if(L1>0)R.qL.copy(q).multiply(la===0?C.grip.L0:C.grip.L1);}
+  if(C){const R1=gunless||clap?0:1-min(1,wR*1.6),off_=la<.21?max(fl>.05?fl:0,sl>.1?sl:0,wr>.1?wr:0,!ground&&!wall&&la<=0?air:0):0,L1=gunless||la<0||rl>=0||kn||win||clap||slump||a.shield?.on?0:(1-min(1,off_*1.4))*(1-min(1,M.wl*1.6))*(1-M.rub);R.gR=damp(R.gR,R1,16,dt);R.gL=damp(R.gL,L1,14,dt);if(R1>0)R.qR.copy(q).multiply(C.grip.R);if(L1>0)R.qL.copy(q).multiply(la===0?C.grip.L0:C.grip.L1);}
   const K=kn||swg?1500:520,Cc=kn||swg?62:32;v.set(this.spring(LX,lx,K,Cc,dt),this.spring(LY,ly,K,Cc,dt),this.spring(LZ,lz,K,Cc,dt));if(C&&R.gL>.02){v2.set(lx,ly,lz);v.lerp(v2,R.gL)}R.arm('armL',v);v.set(this.spring(AX,ax,900,48,dt),this.spring(AY,ay,900,48,dt),this.spring(AZ,az,900,48,dt));if(C&&R.gR>.02){v2.set(ax,ay,az);v.lerp(v2,R.gR)}R.arm('armR',v);
   // --- soft bits, face, flash
   if(near){const k=1/big,ex=this.spring(EX,clamp(gz*.012+vy*.02*air+c1*c1*.22*amp+hx,-1,1),130*k,5.2,dt)+(vy<-7?sin(t*33)*.14:0),ez=this.spring(EZ,clamp(-gx*.012+s1*.12*amp+hz,-.8,.8),130*k,5.2,dt),tX=this.spring(TX,clamp(gz*.014-vy*.03*air+abs(c1)*.3*amp,-.9,.9),90*k,6,dt),tZ=this.spring(TZ,clamp(-gx*.02-s1*.45*amp+sin(t*(win?16:5))*(idle*.22+(win?.4:0)),-1,1),90*k,6,dt);

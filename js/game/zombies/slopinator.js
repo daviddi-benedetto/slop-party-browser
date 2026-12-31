@@ -4,7 +4,7 @@
 import * as THREE from 'three';import * as kit from '../../kit.js';
 import {Z,G,bus,RULES,addUse,dropUse,team,standing,seatOf,roomAt} from './state.js';
 import {WEAPONS} from '../../weapons/index.js';import {refreshStats} from '../stats.js';import {giveWeapon,fillAmmo,damage,explode,freeze} from '../combat.js';
-import {doorTo} from './allies.js';import {twin} from '../viewmodel.js';import {defSound,hasSound,play} from '../../audio.js';import {clamp,lerp,damp,rand,smooth,TAU} from '../../util.js';
+import {doorTo} from './allies.js';import {worldGun,castGun} from '../viewmodel.js';import {defSound,hasSound,play} from '../../audio.js';import {clamp,lerp,damp,rand,smooth,TAU} from '../../util.js';
 const {C}=kit,PI=Math.PI,H=PI/2,V3=THREE.Vector3;
 /** Damage per level, magazine, seconds in the machine and seconds to come and get it. */
 export const NUM={DMG:[1,2.6,4,5.5],MAG:1.5,COOK:4,TAKE:12,MAX:3};
@@ -38,27 +38,30 @@ function dip(m,F,level,lo,hi){const c=m.clone(),old=m.onBeforeCompile,key=m.cust
  c.customProgramCacheKey=()=>key+'|slop';return c}
 const plain=m=>m?.isMeshStandardMaterial&&!m.transparent&&!(m.emissiveIntensity>0&&m.emissive.getHex()>0);
 let dripGeo=null,dripMat=new Map();const ray=new THREE.Raycaster(),M4=new THREE.Matrix4(),P=new V3(),Q=new THREE.Quaternion(),S=new V3(),UP=new V3(0,1,0);
-/** Slime over a whole gun: paint, and seven heavy drops that hang from its belly. */
-function slime(g,F,level){const box=new THREE.Box3(),b=new THREE.Box3(),held=new Set(),mats=new Map(),see=(v,d)=>{if(!v||typeof v!=='object'||d>3)return;if(v.isMaterial){held.add(v);return}if(v.isObject3D||v.isBufferGeometry||ArrayBuffer.isView(v))return;for(const x of Object.values(v))see(x,d+1)};
+/** Slime over a whole gun: paint, and seven heavy drops that hang from its belly. In small bites (yield), because looking for the belly takes 5 to 20 ms: the machine does one bite a picture while it chews. */
+function*slimeBy(g,F,level){const box=new THREE.Box3(),b=new THREE.Box3(),held=new Set(),mats=new Map(),see=(v,d)=>{if(!v||typeof v!=='object'||d>3)return;if(v.isMaterial){held.add(v);return}if(v.isObject3D||v.isBufferGeometry||ArrayBuffer.isView(v))return;for(const x of Object.values(v))see(x,d+1)};
  g.updateMatrixWorld(true);g.traverse(o=>{see(o.userData,0);if(o.isMesh&&o.visible&&plain(o.material))box.union(b.setFromObject(o))});if(box.isEmpty())return g;                                     // paint an anim() holds in its hand stays as it is
  g.traverse(o=>{if(!o.isMesh||!plain(o.material)||held.has(o.material))return;let m=mats.get(o.material);if(!m)mats.set(o.material,m=dip(o.material,F,level,box.min.y,box.max.y));o.material=m});
  dripGeo||=kit.lathe([[0,-1],[.55,-.93],[.86,-.72],[.8,-.48],[.42,-.2],[.34,0],[.5,.12],[0,.16]],12);let m=dripMat.get(F.color+level);if(!m)dripMat.set(F.color+level,m=kit.mat(new THREE.Color(GOO).lerp(new THREE.Color(F.color),.25+.1*level).getHex(),{rough:.08,clear:1,glow:.22}));
- const n=7,I=new THREE.InstancedMesh(dripGeo,m,n),at=[];let k=0;g.add(I);I.count=0;
- for(let i=0;i<n;i++){const z=lerp(box.min.z*.92,Math.min(box.max.z,.12)*.6,(i+.5)/n)+rand(-.012,.012),x=(box.min.x+box.max.x)/2+rand(-.35,.35)*Math.min(.09,box.max.x-box.min.x);ray.set(P.set(x,box.min.y-1,z),UP);let h=null;try{h=ray.intersectObject(g,true)[0];if(!h){ray.ray.origin.x=lerp(box.min.x,box.max.x,i%2?.2:.8);h=ray.intersectObject(g,true)[0]}}catch{}
+ const n=7,I=new THREE.InstancedMesh(dripGeo,m,n),at=[];let k=0;g.add(I);I.count=0;yield;
+ for(let i=0;i<n;i++,yield){const z=lerp(box.min.z*.92,Math.min(box.max.z,.12)*.6,(i+.5)/n)+rand(-.012,.012),x=(box.min.x+box.max.x)/2+rand(-.35,.35)*Math.min(.09,box.max.x-box.min.x);ray.set(P.set(x,box.min.y-1,z),UP);let h=null;try{h=ray.intersectObject(g,true)[0];if(!h){ray.ray.origin.x=lerp(box.min.x,box.max.x,i%2?.2:.8);h=ray.intersectObject(g,true)[0]}}catch{}
   if(h)at[k++]=[h.point.x,h.point.y+.004,z,rand(.006,.0105),rand(.022,.05),rand(TAU)]}
  I.count=k;I.frustumCulled=false;g.userData.slopDrops={I,at};hang(g);return g}
+const slime=(...o)=>{const it=slimeBy(...o);let r;do r=it.next();while(!r.done);return r.value};
 /** The drops stretch, wobble and swing back at every shot. */
 function hang(g,s){const d=g.userData.slopDrops;if(!d?.I)return;const f=s?.fire||0;for(let i=0;i<d.at.length;i++){const p=d.at[i],u=(T.value*.33+p[5])%1,l=p[4]*(.55+.75*u*u+.1*Math.sin(T.value*3+p[5]*3))*(1-.35*f),w=p[3]*(1.15-.25*u);
   M4.compose(P.set(p[0],p[1],p[2]),Q.setFromAxisAngle(S.set(1,0,0),.12*Math.sin(T.value*2.1+p[5])+f*.7),S.set(w,l,w));d.I.setMatrixAt(i,M4)}d.I.instanceMatrix.needsUpdate=true}
 
 // ---------------------------------------------------------------- the sloppy copy of a weapon
-const made=new Map(),body=def=>{for(const s of G.seats||[]){const g=s.vm?.guns?.get(def)?.g;if(g)try{const t=twin(g);t.visible=true;return t}catch(e){console.warn('slop twin '+def.id,e.message)}}return def.build(kit)};   // a gun somebody already holds is copied in a blink
+const made=new Map(),body=def=>{try{return worldGun(def)}catch(e){console.warn('slop twin '+def.id,e.message);return def.build(kit)}};   // every gun is built once and then copied in a blink
 export function sloppyDef(id,level=1,fx='goo'){const key=id+level+fx;let d=made.get(key);if(d)return d;const b=WEAPONS[id],F=FX[fx]||FX.goo;if(!b)return null;const q=b.proj;
  d={...b,name:(SLOPPED[id]||'Sloppy '+b.name)+['',' II',' III'][level-1],desc:F.sub,sloppy:{level,fx,base:b,color:F.color},
-  build:()=>slime(body(b),F,level),anim(g,s,dt){b.anim?.(g,s,dt);hang(g,s)}};
+  build(){const g=d.spare;d.spare=null;return g||slime(body(b),F,level)},anim(g,s,dt){b.anim?.(g,s,dt);hang(g,s)}};
  if(q)d.proj={...q,color:F.color,...(q.trail?{trail:{...q.trail,color:F.color}}:{})};
  if(b.fire)d.fire=v=>{b.fire(v);v.noise({type:'bandpass',f:900,f2:260,q:2.5,t:.09,g:.22,delay:.012}).tone({f:240,f2:620,t:.07,g:.16,delay:.03})};
  made.set(key,d);return d}
+/** Makes that gun in bites, so that nobody sees it happen. After the last one castGun(d) has it. */
+function*sew(d){if(d.sewn)return;const{base,level,fx}=d.sloppy,g=body(base);yield;yield*slimeBy(g,FX[fx],level);d.spare=g;castGun(d);d.spare=null;d.sewn=true}
 /** The name somebody's gun has right now. */
 export const nameOf=(a,id)=>{const l=a?.slop?.[id];return l?sloppyDef(id,l,a.slopFx?.[id]).name:WEAPONS[id]?.name||id};
 function numbers(s,def,a){const l=def&&a.slop?.[def.id];if(!l)return;const k=NUM.DMG[l];s.damage*=k;if(s.melee)s.meleeDamage*=k;else s.mag=Math.min(999,Math.round(s.mag*NUM.MAG))}
@@ -197,7 +200,7 @@ function act(a){if(!canUse(a)||!Z.power)return false;if(M.st==='ready'&&M.owner=
  M.sold=true;M.deal=false;M.from.set(a.pos.x,a.pos.y+a.eye*.8,a.pos.z);show(body(d));                                                                        // the gun flies in
  const i=a.slots.indexOf(id);if(i>=0)a.slots.splice(i,1);M.loan=null;if(!a.slots.length)a.slots.push(M.loan=id==='PewPistol'?'ThrowingKnives':'PewPistol');   // never with empty hands: the machine lends you something
  giveWeapon(a,a.slots[Math.min(i<0?0:i,a.slots.length-1)]);sync(a,0);bus.emit('z:slop',{a,id,level:l});play('slop_toss',{pos:M.from});
- const n=sloppyDef(id,l,M.fx),s=seatOf(a);M.warm=()=>{try{const g=s?.vm?.get?.(n)?.g;if(g)G.engine?.prewarm?.([g])}catch(e){console.warn('slop warm',e.message)}};return true}
+ const n=sloppyDef(id,l,M.fx),s=seatOf(a);M.job=sew(n);M.warm=()=>{try{const g=s?.vm?.get?.(n)?.g||body(n);G.engine?.prewarm?.([g])}   /* a friend's gun too: it lies on the machine for all to see */catch(e){console.warn('slop warm',e.message)}};return true}
 /** Show a gun in or at the machine, scaled so that every gun reads equally well. */
 function show(g){hide();if(!g||!M.root)return;const b=new THREE.Box3().setFromObject(g),q=b.getSize(new V3()),h=new THREE.Group(),c=b.getCenter(new V3());g.position.sub(c);g.visible=true;h.add(g);h.userData.k=1/Math.max(q.x,q.y,q.z,.2);h.traverse(o=>{if(o.isMesh)o.castShadow=true});M.gun=h;G.scene?.add(h)}
 function hide(){M.gun?.removeFromParent();M.gun=null}
@@ -205,7 +208,7 @@ function take(a){const {id,level,fx,loan}=M;local(M.root.userData.parts.mouth,W)
  (a.slop||={})[id]=level;(a.slopFx||={})[id]=fx;giveWeapon(a,id);sync(a,0);fillAmmo?.(a,1,id);a.weapon.ammo=a.stats.melee?a.weapon.ammo:a.stats.mag;
  burst({pos:W,n:16,colors:[GOO,FX[fx].color,0xe6ff9a],kind:'drop',size:.12,speed:5.5,spread:1,life:.6,gravity:12});play('slop_take',{pos:W});
  bus.emit('notice',{a,text:sloppyDef(id,level,fx).name,sub:FX[fx].sub,color:'#'+FX[fx].color.toString(16).padStart(6,'0')});rest()}
-function rest(){hide();M.st='idle';M.t=0;M.owner=M.id=M.loan=M.warm=null;M.hic=rand(6,10)}
+function rest(){hide();M.st='idle';M.t=0;M.owner=M.id=M.loan=M.warm=M.job=null;M.hic=rand(6,10)}
 function lose(){const {owner:a,id}=M,n=nameOf(a,id);local(M.root.userData.parts.mouth,W);burst({pos:W,n:10,colors:[GOO,0x4d8f1c],kind:'drop',size:.1,speed:3,spread:1,life:.5,gravity:12});play('slop_gone',{pos:W});M.m.flash=.4;rest();if(a){drop(a,id);if(G.actors.includes(a))bus.emit('notice',{a,text:'Too late',sub:`The Slopinator kept your ${n}`,color:'#8be021'})}}
 
 // ---------------------------------------------------------------- what index.js calls
@@ -228,10 +231,10 @@ function work(dt){const m=M.m,p=M.root.userData.parts,on=Z.power?1:0,g=M.gun,a=M
    else if(u<1.05){const q=(u-.6)/.45;local(W2.copy(p.top).add(W.set(0,-.75*q,0)),W);g.position.copy(W);g.rotation.set(H,0,q*4);g.scale.setScalar(g.userData.k*.8*(1-.45*q))}
    else{const w=t*(1.5+3*k);local(W2.copy(p.win).add(W.set(.17*Math.sin(w),-.1+.15*Math.sin(w*1.3+1),-.02)),W);g.position.copy(W);g.rotation.set(w*.9,M.root.rotation.y+w,.4*w);g.scale.setScalar(g.userData.k*.52)}}
   if(u>.6&&!M.gulp){M.gulp=true;local(p.top,W);play('slop_crunch',{pos:W});burst({pos:W,n:14,colors:[GOO,0xd9ff6a],kind:'drop',size:.12,speed:5,dir:UP,spread:.5,life:.7,gravity:13});m.fat=1}
-  if(u>1.6&&M.warm){M.warm();M.warm=null}
+  if(u>.9&&M.job){if(M.job.next().done)M.job=null}else if(u>1.6&&M.warm){M.warm();M.warm=null}
   boil=.35+.65*k;shake=u>.6?.25+.75*k*k:0;press=.15+.85*k;blink=Math.sin(t*(8+14*k))>0?1.3:.1;lamp=1+1.4*Math.abs(Math.sin(t*(5+9*k)));open=u>.6?.12*Math.abs(Math.sin(t*(4+7*k))):0;
   if((M.snd-=dt)<=0&&u<NUM.COOK-.35){M.snd=lerp(.42,.17,k);local(p.win,W);play('slop_gurgle',{pos:W,arg:k,vol:hasSound('z_slop')?.35:1});local(p.pipe,W);burst({pos:W,n:3,colors:[0xc8f58a,0xffffff],kind:'puff',size:.25,size2:.8,speed:2.2,dir:UP,spread:.25,life:.9,gravity:-1.5,drag:1.5})}
-  if(u>=NUM.COOK){M.st='ready';M.t=0;M.left=NUM.TAKE;M.snd=0;m.flash=1;m.fat=1.5;m.open=1.35;m.honk=1;show(sloppyDef(M.id,M.level,M.fx).build(kit));local(p.mouth,W);bus.emit('z:slopped',{a,id:M.id,level:M.level});if(!hasSound('z_burp'))play('slop_burp',{pos:W});else play('slop_splat',{pos:W,vol:1.6});
+  if(u>=NUM.COOK){M.st='ready';M.t=0;M.left=NUM.TAKE;M.snd=0;m.flash=1;m.fat=1.5;m.open=1.35;m.honk=1;while(M.job&&!M.job.next().done);M.job=null;show(body(sloppyDef(M.id,M.level,M.fx)));local(p.mouth,W);bus.emit('z:slopped',{a,id:M.id,level:M.level});if(!hasSound('z_burp'))play('slop_burp',{pos:W});else play('slop_splat',{pos:W,vol:1.6});
    burst({pos:W,n:26,colors:[GOO,0xd9ff6a,FX[M.fx].color],kind:'drop',size:.15,speed:8,dir:M.f,spread:.45,life:.8,gravity:13});burst({pos:W,n:8,colors:[0xb8ef6a,0xe8ffc4],kind:'puff',size:.4,size2:1.5,speed:5,dir:M.f,spread:.35,life:.8,drag:3})}}
  else if(M.st==='ready'){const late=M.left<4;if(!a?.down)M.left-=dt;const q=clamp(M.t/.35,0,1),e=1-(1-q)**3;open=late?.75+.3*Math.sin(t*14):1;press=clamp(M.left/NUM.TAKE,0,1);blink=Math.sin(t*(late?22:7))>0?1.4:.2;boil=.2;                          // the clock waits while its owner is on the floor
   const mg=M.gun;if(mg){local(W2.copy(p.mouth).add(W.set(0,-.35*(1-e)+.05*Math.sin(t*2.2)-(late?.05*Math.abs(Math.sin(t*14)):0),-.75*(1-e))),W);mg.position.copy(W);mg.rotation.set(0,M.root.rotation.y+H+.5*Math.sin(t*.9),.06*Math.sin(t*1.7));mg.scale.setScalar(mg.userData.k*lerp(.3,.95,e));hang(mg.children[0]);

@@ -34,8 +34,8 @@ const plasma=THREE=>new THREE.ShaderMaterial({uniforms:{lv:{value:1},tilt:{value
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
   }`});
-export default {id:'PlasmaRifle',name:'Plasma Rifle',desc:'Crisp green plasma bolts\nthe all-rounder',tier:1,cls:'rifle',
- auto:true,aim:'sight',recoil:[.6,.25],rpm:520,damage:20,head:2,mag:30,reload:1.6,equip:.32,spread:1.8,pellets:1,knock:.45,range:90,
+export default {id:'PlasmaRifle',name:'Plasma Rifle',desc:'Crisp green plasma bolts\nthe last one is a big slow burp',tier:1,cls:'rifle',
+ auto:true,aim:'sight',recoil:[.6,.25],rpm:520,damage:20,head:2,mag:30,reload:1.6,equip:.32,spread:1.8,pellets:1,knock:.45,range:90,trick:{end:true,damage:2,speed:38,size:4,explode:2.2},   // the last bolt of the battery is one big slow burp
  proj:{kind:'bolt',color:GREEN,speed:135,radius:.065,length:1.5,trail:{color:GREEN,width:.05,life:.09}},
  hip:[.185,-.2,-.4],hipRot:[.1,.11,-.1],adsDist:.4,zoom:.85,kick:1.05,
  build(k){const {C,THREE,mesh,rbox,cyl,cylZ,ball,torus,lathe,extrude,tube,plastic,metal,mat,group,bake}=k,g=new THREE.Group(),st=new THREE.Group(),H=Math.PI/2,BY=.08;
@@ -108,7 +108,8 @@ export default {id:'PlasmaRifle',name:'Plasma Rifle',desc:'Crisp green plasma bo
   U.lv.value=u.lv;U.tilt.value=u.sl-.28;U.t.value=(s.t||0)%600;U.hot.value=f;
   u.slats.position.y=.1325+u.heat*.009+f*.003;                                                                          // heat pops the vents open
   u.rings.forEach((r,i)=>{const p=cl(1-Math.abs((1-f)*3.4-i)*.8)*(f>0?1:0);r.scale.setScalar(1+p*.2);r.material.emissiveIntensity=1.3+Math.sin((s.t||0)*3-i*1.1)*.3+u.heat*.8+p*3});
-  u.core.scale.set(1+f*.55,1+f*.55,.5+f*.9);u.core.material.emissiveIntensity=1.4+f*5+(s.spin||0)*.6;
+  const full=s.reload<0&&s.ammo>0&&s.ammo<.04?1.1+.18*Math.sin((s.t||0)*31):0;u.core.scale.set(1+f*.55+full,1+f*.55+full,.5+f*.9+full);                    // one bolt left: it holds its breath
+  u.core.material.emissiveIntensity=1.4+f*5+(s.spin||0)*.6;
   u.bolt.position.z=f*.032},
  // "tyoomp": a glassy snap, a round hollow plasma note and a short fizz. Rounder and lower than the Pew Pistol.
  fire(v){const r=.97+Math.random()*.06;v.noise({type:'highpass',f:5200,t:.018,g:.3}).tone({type:'sine',f:1050*r,f2:170,t:.13,g:.42,fm:{f:310*r,d:240},drive:.2})

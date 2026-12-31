@@ -40,7 +40,8 @@ export function relocate(z,at=null,how=null,win=null){if(!z.alive)return false;i
  leaveWindow(z);enter(z,at,how||'dirt',win);return true}
 /** After moving a body by hand: tell the physics that this was meant. */
 function sync(z){const s=z._phys;if(s){s.x=z.pos.x;s.y=z.pos.y;s.z=z.pos.z;s.off=0}z.vx=z.vel.x;z.vz=z.vel.z}
-export function start(){P.clear();list=[];crowd=null;stats.helped=stats.away=stats.burst=0;for(const w of Z.plan?.windows||[])Object.assign(w,{q:[],hands:0,climbing:0,busy:0,siege:0,at:false,free:0,user:null})}
+export function start(){P.clear();list=[];crowd=null;stats.helped=stats.away=stats.burst=0;for(const w of Z.plan?.windows||[])Object.assign(w,{q:[],hands:0,climbing:0,busy:0,siege:0,at:false,free:0,user:null});
+ watch(0)}                                                       // the first maps of the ways are worked out behind the loading picture, not in the first step of the fight (12 ms)
 
 // ---------------------------------------------------------------- what they know about the people
 function watch(dt){const nav=G.nav,T=team();list.length=0;

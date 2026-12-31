@@ -45,7 +45,7 @@ const CSS=`
 .st{--z:calc(var(--text)*var(--k,1));position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:flex-start;gap:1.7rem;padding:var(--my) var(--mx)}
 .st-pause{z-index:50;display:grid;grid-template-columns:auto minmax(0,auto);justify-content:start;align-content:center;align-items:start}.st::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(22,34,52,.62),rgba(22,34,52,.3) 45%,transparent 75%);pointer-events:none}.st>*{position:relative}
 /* every width that holds words grows with the player's own text size (--text) */
-.st-menu{width:calc(25rem*var(--z));flex:none}.st-menu .sp-panel-body{gap:.75rem}.st-menu .sp-cap{justify-content:flex-start;gap:.8rem;min-height:calc(3.4rem*var(--z));font-size:var(--t3)}.st-menu .sp-btn--lg .sp-cap{min-height:calc(4.4rem*var(--z));padding-left:1.2rem;font-size:var(--t4)}.st-menu.has-title,.st-cards.has-title{padding-top:calc(1.1rem + 2.1rem*var(--z))}
+.st-menu{width:calc(25rem*var(--z));flex:none}.st-menu .sp-panel-body{gap:.75rem}.st-menu .sp-cap{justify-content:flex-start;gap:.8rem;min-height:calc(3.4rem*var(--z));font-size:var(--t3)}.st-menu .sp-btn--lg .sp-cap{min-height:calc(4.4rem*var(--z));padding-left:1.2rem;font-size:var(--t4)}.st-menu .sp-btn--lg .sp-ico{margin-inline:calc((var(--t3) - var(--t4))*.62)}/* the big triangle sits right above the small icons, and all words start on one line */.st-menu.has-title,.st-cards.has-title{padding-top:calc(1.1rem + 2.1rem*var(--z))}
 .st-wide .st-menu{width:calc(35rem*var(--z))}.st-own[hidden]{display:none}.st-own .sp-row-ctl{width:calc(15rem*var(--z))!important}.st-own .sp-btn{margin-top:.35rem}
 .st-say{display:flex;align-items:center;gap:.6rem;padding:.1rem .3rem .15rem;font-weight:600;font-size:var(--t2);line-height:1.2;color:var(--ink-soft)}.st-say[hidden]{display:none}.st-say .sp-ico{flex:none;color:#c27a0e}
 .st-by-who{display:flex;align-items:center;gap:.6rem;font-weight:600;font-size:var(--t2);line-height:1.15}.st-by-who i{flex:none;width:1.2rem;height:1.2rem;border-radius:50%;background:var(--c);box-shadow:0 0 0 .16rem #fff}
@@ -98,7 +98,7 @@ const CSS=`
  .st{padding-left:max(.7rem,env(safe-area-inset-left));padding-right:max(.7rem,env(safe-area-inset-right));padding-top:max(1.1rem,env(safe-area-inset-top));padding-bottom:max(.7rem,env(safe-area-inset-bottom))}
  .st-grid{gap:8px}.st-grid .sp-row{min-height:52px;max-height:none;flex:none}.st-set>.sp-panel-body>.sp-tabs{gap:6px}.st-set>.sp-panel-body>.sp-tabs>.sp-tab{height:44px;min-height:44px}.st-tell{grid-template-columns:minmax(0,1fr) auto auto}.st-page{scroll-padding:8px}.st-page.sp-scroll{scrollbar-width:none}
  .st-menu .sp-cap{min-height:46px!important}.st-menu .sp-btn--lg .sp-cap{min-height:56px!important}.st-menu .sp-panel-body{gap:9px!important}.st-menu .sp-btn:not(.sp-btn--lg) .sp-cap{white-space:normal;line-height:1.05;padding:.15rem .8rem;gap:.55rem}.st-place,.st-by-who{grid-column:1/-1}.st-list{gap:8px;scrollbar-width:none}.st-pause .st-menu>.sp-panel-body{display:grid;grid-template-columns:1fr 1fr}.st-menu .sp-btn--lg,.st-pause .st-own,.st-pause .st-odd{grid-column:1/-1}#ui .st-x{right:-.4rem;top:-.7rem}#ui .st-x::before{content:"";position:absolute;inset:-6px}}
-@media (hover:none) and (pointer:coarse) and (max-height:560px) and (min-aspect-ratio:1/1){.st-pause .st-menu{width:min(29rem,54vw);padding-top:calc(1.2rem + 1.7rem*var(--z))!important;padding-bottom:1.4rem}.st-place{position:absolute;right:0;top:-1.95rem}.st-place b{font-size:var(--t3)}.st-w{display:none}.st-pause{grid-template-columns:auto minmax(0,1fr)!important}.st-cards{width:100%;max-width:calc(35rem*var(--z))}.st-pause{gap:1.2rem}.st-list{max-height:calc(100dvh - 8.5rem)}.st-set{width:100%;padding:calc(.7rem + 1.7rem*var(--z)) 1rem 1.1rem!important}.st-tell{min-height:58px;padding:.3rem .8rem .4rem .9rem}}
+@media (hover:none) and (pointer:coarse) and (max-height:560px) and (min-aspect-ratio:1/1){.st-pause .st-menu{width:min(29rem,54vw);padding-top:calc(1.2rem + 1.7rem*var(--z))!important;padding-bottom:1.4rem}.st-place{position:absolute;right:0;top:-1.95rem}.st-place b{font-size:var(--t3)}.st-w{display:none}.st-pause{grid-template-columns:auto minmax(0,1fr)!important}.st-cards{width:100%;max-width:calc(35rem*var(--z))}.st-pause{gap:1.2rem}.st-list{max-height:calc(100dvh - 8.5rem)}.st-set{width:100%;padding:calc(1rem + 1.7rem*var(--z)) 1rem 1.1rem!important}.st-tell{min-height:58px;padding:.3rem .8rem .4rem .9rem}}
 @media (hover:none) and (pointer:coarse) and (max-aspect-ratio:1/1){.st-tell{min-height:84px}.st-grid .sp-row{flex-wrap:nowrap}.st-pause{align-content:center}.st-list{max-height:max(8rem,calc(100dvh - 37rem))}}
 .st-fps:has(~.st .st-set){display:none}   /* a small screen has no room for both: the counter would lie on the X */
 @media (min-width:1000px) and (min-height:521px){.st-fps:has(~.st .st-set){display:block}.st-fps[hidden]{display:none}}
@@ -136,7 +136,7 @@ function place(){if(!isRace(G.mode)||!G.me||G.seats?.length>1)return null;const 
  return h('div.st-place',icon('trophy'),h('b',TH[r]||r+'th'),h('span',(G.me.kos||0)+(n>0?` of ${n}`:''),h('span.st-w',' knockouts')))}
 /** With several people: whose button was it? */
 const paused=s=>s&&G.seats?.length>1?h('div.st-by-who',h('i',{style:{'--c':hex(s.team)}}),h('span',(s.name||'Player '+(s.i+1))+' stopped the game')):null;
-function cardList(){const n=new Map();for(const id of G.me?.cards||[])n.set(id,(n.get(id)||0)+1);if(!n.size)return null;
+function cardList(a=G.me){const n=new Map();for(const id of a?.cards||[])n.set(id,(n.get(id)||0)+1);if(!n.size)return null;
  const list=h('div.st-list.sp-scroll'),p=panel({title:'Your cards',icon:'cards',class:'st-cards',screws:false},list);
  Promise.all([import('./draft.js'),import('./cardpics.js')]).then(([d,pics])=>{for(const [id,c] of n){const i=d.cardInfo(id);let art=null;try{art=i.weapon?pics.weaponImage(i.weapon,128):pics.cardImage(id,128)}catch{}
   list.append(h('div.st-card',h('span.st-pic',{style:{'--c':i.c}},art,icon(i.weapon?'gun':'star')),h('span',h('b',i.name),h('small',i.line||i.desc)),c>1&&h('span.st-n','\u00d7'+c)))}}).catch(e=>console.warn('pause cards',e.message));return p}
@@ -151,7 +151,7 @@ function mine(seat,rest){if(!(seat&&G.seats?.length>1&&seat.device?.kind==='pad'
  b.shut=()=>!box.hidden&&(flip(false),true);return[b,box]}
 function openPause(seat=null){if(open(pauseEl))return;closeAll();way++;openAt=performance.now();
  const first=button({label:'Resume',icon:'play',kind:'primary',size:'lg',wide:true,onClick:resume}),word=h('div.st-say',{hidden:true},icon('grow'),h('span')),small=button({label:'Stay in the window',icon:'close',wide:true,onClick(){stayOut();resume()}});
- const cards=G.seats?.length>1?null:cardList();if(cards)focusable(cards.querySelector('.st-list'),{sfx:'none',adjust:null});
+ const cards=cardList(G.seats?.length>1?seat?.actor||null:G.me);if(cards)focusable(cards.querySelector('.st-list'),{sfx:'none',adjust:null});
  const wide=fullWord(),many=G.seats?.length>1,far=!!G.net,host=far&&G.net.host,others=far&&G.room?.people.length>1;           // far: an online match; it does not wait for us
  const guest=seat&&G.seats?.indexOf(seat)>0,rest=[first,!phone&&small,button({label:'Weapons and cards',icon:'cards',wide:true,onClick:()=>bus.emit('playground',{seat:seat||G.seats?.[0],book:G.mode!=='practice',paused:true})}),
    button({label:'Settings',icon:'gear',wide:true,onClick:()=>openSettings()}),
@@ -222,26 +222,26 @@ const K={
  crosshair:{label:'Crosshair',ic:'target',why:'Off gives you a free picture. Your hits flash where they land, and one tiny dot shows while you aim a gun without a sight.'},
  aimAssist:{label:'Aim help',ic:'magnet',f:pct,st:.1,why:()=>phone&&!padSeen?'Your view sticks to a rival a little. At 0% you aim all by yourself.':'Slows the stick near a rival. Only for gamepad and touch, never for the mouse.'},
  rumble:{label:'Vibration',ic:'pad',why:()=>phone&&!padSeen?'A small buzz with every tap and every hit you take.':'The gamepad shakes with your shots, hits and landings.'},
- toggleAim:{label:'Aim',ic:'eye',o:HOLD,why:'Hold the button, or tap once to start and once to stop.'},
+ toggleAim:{label:'Aim',ic:'sight',o:HOLD,why:'Hold the button, or tap once to start and once to stop.'},
  toggleCrouch:{label:'Crouch',ic:'down',o:HOLD,why:'Hold the key, or tap once to go down and once to get up.'},
  sprint:{label:'Sprint',ic:'speed',o:ops(['hold','Hold'],['tap','Tap'],['auto','Always']),def:'hold',why:'Always: you run as soon as you push forward.',
   get:()=>settings.autoSprint?'auto':settings.toggleSprint?'tap':'hold',set:v=>{settings.toggleSprint=v==='tap';put('autoSprint',v==='auto')}},
  // controls
  sens:{label:'Mouse speed',ic:'mouse',f:v=>v>0?'+'+v:v<0?'\u2212'+-v:'0',st:.5,lim:[-10,10],def:0,get:()=>Math.round(10*Math.log2(settings.sens))/2,set:v=>put('sens',2**(v/5)),why:'0 is your mouse just as it is. Left turns slower, right turns faster.'},   // settings.sens stays the factor it always was: five steps are twice as fast
  padSens:{label:'Stick speed',ic:'pad',f:x,st:.05,why:'How fast the view turns with the right stick.'},
- outline:{label:'Player outline',ic:'target',cost:0,o:ops(['off','Off'],['normal','Normal'],['strong','Strong']),why:'A line in their own colour around everybody else, so you never lose them. Thicker for whoever you are fighting.'},
- touchSens:{label:'Swipe speed',ic:'target',f:x,st:.05,why:'How far the view turns when you swipe.'},
+ outline:{label:'Player outline',ic:'person',cost:0,o:ops(['off','Off'],['normal','Normal'],['strong','Strong']),why:'A line in their own colour around everybody else, so you never lose them. Thicker for whoever you are fighting.'},
+ touchSens:{label:'Swipe speed',ic:'swipe',f:x,st:.05,why:'How far the view turns when you swipe.'},
  touchSize:{label:'Button size',ic:'grow',f:pct,st:.05,why:'Bigger for big thumbs, smaller to see more of the game.'},
- touchAlpha:{label:'Button strength',ic:'eye',f:pct,st:.05,why:'Lower lets the game shine through the buttons.'},
+ touchAlpha:{label:'Button strength',ic:'half',f:pct,st:.05,why:'Lower lets the game shine through the buttons.'},
  touchLeft:{label:'Left-handed',ic:'restart',why:'Swaps the sides: shoot with the left thumb, walk with the right.'},
  autoFire:{label:'Shoot automatically',ic:'gun',why:'Fires as long as you point at a rival. You only move and aim.'},
- aimSens:{label:'Speed while aiming',ic:'target',f:x,st:.05,why:'Lower it for a calmer hand when you look down the sight.'},
+ aimSens:{label:'Speed while aiming',ic:'sight',f:x,st:.05,why:'Lower it for a calmer hand when you look down the sight.'},
  invertY:{label:'Invert up and down',ic:'restart',why:()=>phone&&!padSeen?'Swipe up to look down, like in a plane.':'Push forward to look down, like in a plane.'},
  pauseKey:{label:'Pause key',ic:'pause',o:()=>ops(...ONE.pauseKey.map(c=>[c,keyName(c)])),why:'Pauses and plays on, and never leaves full screen. Escape pauses too, but in some browsers it also ends full screen.'},
  rawMouse:{label:'Raw mouse input',ic:'mouse',why:()=>(G.input?.rawOk===false?'Raw input does not work in this browser, so the game uses the ordinary mouse.':'The view follows your hand exactly, without the mouse acceleration of your system. If the view does not move with it, switch it off.')+(G.input?.last?` Mouse in the game just now: ${G.input.last}.`:'')},
  // display
  win:{label:phone?'Screen':'Window',ic:'grow',o:ops([false,phone?'With browser':'In a window'],[true,'Full screen']),def:true,get:isFull,set:setWin,why:phone?'Nothing but the game on your screen.':()=>'Full screen runs smoothest. '+(self.desktop?'F11 does the same.':escOurs()?'Hold Escape to leave it.':`Pause with ${keyName()} there, because Escape may close it.`)},
- resolution:{label:'Resolution',ic:'eye',cost:()=>({native:2,720:0,900:1,1080:2,1440:3,2160:3})[settings.resolution],o:()=>{const D=sheet(),W=win(),own=D&&settings.resolution==='native'&&settings.resScale>=.995&&settings.resScale<=1.005?D:W;return ops(...sizes(W[1],settings.resolution,dots,by(own)))},
+ resolution:{label:'Resolution',ic:'screen',cost:()=>({native:2,720:0,900:1,1080:2,1440:3,2160:3})[settings.resolution],o:()=>{const D=sheet(),W=win(),own=D&&settings.resolution==='native'&&settings.resScale>=.995&&settings.resScale<=1.005?D:W;return ops(...sizes(W[1],settings.resolution,dots,by(own)))},
   why:'Native: one dot for every dot of your screen, also when the window grows. The others always draw that many lines, whatever screen you have.'},
  resScale:{label:'Picture scale',ic:'grow',f:pct,st:.05,cost:3,why:'100% is sharp. Lower is softer and faster, higher is extra smooth and slower.'},
  adaptive:{label:'Adaptive resolution',ic:'speed',cost:0,why:'On: the picture gets softer in heavy moments, so the motion stays smooth. Off: always sharp.'},
@@ -251,7 +251,7 @@ const K={
    return ops(...N,...beat()?[[c==='max'?'max':'display','Off']]:[['display','Same as screen'],['max','No limit']])},
   why:phone?'Pictures a second. 30 saves battery and keeps the phone cool.':()=>`Off: a new picture every time your screen can show one${hz>40?', '+hz+' times a second':''}. A limit only saves power.`},
  vsync:{label:'VSync',ic:'check',cost:0,off:()=>!desk()?.setSwitch,sub:()=>desk()?.setSwitch?'':'Always on in a browser',set:v=>{put('vsync',v);Promise.resolve(desk().setSwitch('vsync',v)).catch(e=>console.warn('vsync',e.message));again()},why:'No torn pictures. Off reacts a touch faster. Needs a restart.'},
- fov:{label:'Field of view',ic:'eye',f:v=>v+'\u00b0',st:1,cost:1,why:'How much you see to the sides. Wider feels faster, and everything looks smaller.'},
+ fov:{label:'Field of view',ic:'wide',f:v=>v+'\u00b0',st:1,cost:1,why:'How much you see to the sides. Wider feels faster, and everything looks smaller.'},
  splitLayout:{label:'Split screen for two',ic:'cards',o:ops(['side','Side by side'],['stacked','Top and bottom']),cost:0,why:'How two people share the screen. Three or more get a grid.'},
  brightness:{label:'Brightness',ic:'star',f:pct,st:.05,cost:0,why:'Turn it up until you can see into the darkest corner.'},
  contrast:{label:'Contrast',ic:'dice',f:pct,st:.02,cost:0,why:'Between dark and light. Too much hides things in the shade.'},
@@ -261,14 +261,14 @@ const K={
  quality:{label:'Quality',ic:'star',o:phone?()=>ops(['low','Smooth'],['medium','Balanced'],['high','Beautiful'],['ultra','Ultra'],['custom','My own mix']).filter(p=>p.value===settings.quality||(p.value!=='ultra'&&(p.value!=='custom'||settings.mine))):ops(['low','Low'],['medium','Medium'],['high','High'],['ultra','Ultra'],['custom','Custom']),
   why:()=>(phone?{low:'The fastest one. Simple shadows, and the battery lasts longer.',medium:'Smooth and pretty. Right for most phones.',high:'Fine shadows and soft light. For new, strong phones.',ultra:'Everything on. Too much for nearly every phone.',custom:'Your own mix. We remember it when you try the others.'}:{low:'For old laptops: soft picture, simple shadows.',medium:'For laptops: a bit softer, fewer sparks.',high:'What we made the game for. Runs well on any gaming computer.',ultra:'The finest shadows and edges, for strong graphics cards.',custom:'Your own mix. We remember it when you try the others.'})[settings.quality],cost:()=>({low:0,medium:1,high:2,ultra:3})[settings.quality]},
  shadows:{label:'Shadows',ic:'ghost',cost:3,o:ops(['off','Off'],['low','Low'],['medium','Medium'],['high','High'],['ultra','Ultra']),why:'How fine the sun\'s shadows are. Off makes everybody float a little.'},
- ao:{label:'Contact shadows',ic:'home',cost:2,o:ops(['off','Off'],['low','Low'],['high','High']),why:'The soft dark line where things touch (ambient occlusion).'},
- aa:{label:'Anti-aliasing',ic:'knife',cost:1,o:ops(['off','Off'],['fxaa','FXAA'],['smaa','SMAA'],['smaaultra','SMAA Ultra']),why:'No jagged edges. FXAA is quick and soft, SMAA stays sharp.'},
+ ao:{label:'Contact shadows',ic:'ground',cost:2,o:ops(['off','Off'],['low','Low'],['high','High']),why:'The soft dark line where things touch (ambient occlusion).'},
+ aa:{label:'Anti-aliasing',ic:'stairs',cost:1,o:ops(['off','Off'],['fxaa','FXAA'],['smaa','SMAA'],['smaaultra','SMAA Ultra']),why:'No jagged edges. FXAA is quick and soft, SMAA stays sharp.'},
  effects:{label:'Particles',ic:'flame',cost:1,o:ops(['low','Few'],['medium','Medium'],['high','All']),why:'Sparks, stuffing, smoke and stars.'},
  bloom:{label:'Glow',ic:'bolt',f:pct,st:.1,cost:1,why:'Bright things shine past their edges (bloom).'},
- dof:{label:'Depth of field',ic:'target',cost:2,why:'Soft focus past the edge of the arena. Where you fight stays sharp.'},
+ dof:{label:'Depth of field',ic:'focus',cost:2,why:'Soft focus past the edge of the arena. Where you fight stays sharp.'},
  speedBlur:{label:'Motion blur',ic:'dash',f:v=>v?pct(v):'Off',st:.1,cost:1,why:'The edges streak when you dash.'},
  sharpen:{label:'Sharpening',ic:'knife',f:pct,st:.05,cost:0,why:'Makes fine detail crisper. 100% is as crisp as it gets.'},
- vignette:{label:'Dark corners',ic:'eye',f:pct,st:.05,cost:0,why:'Slightly darker corners, like a photo (vignette).'}};
+ vignette:{label:'Dark corners',ic:'corners',f:pct,st:.05,cost:0,why:'Slightly darker corners, like a photo (vignette).'}};
 for(const [k,label,ic,why,test] of[['master','Everything','sound','All sound together.',pop],['sfx','Fight','gun','Shots, steps, bangs and squeaks.',pop],['music','Music','music','The songs in the menu and in the match.'],['ui','Menus','cards','Clicks, cards and the announcer.']])
  K['vol_'+k]={label,ic,f:pct,st:.05,lim:[0,1],def:VOL[k],get:()=>volumes[k],set:v=>{setVolume(k,v);test?.()},why};
 /** Build the row of one knob. Every row knows how to show itself again when something else changed it. */

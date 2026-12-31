@@ -50,7 +50,7 @@ export class Net{
  pack(v){if(v===null||typeof v==='boolean'||typeof v==='string')return v;if(typeof v==='number')return Number.isFinite(v)?r3(v):0;if(typeof v!=='object')return;if(v.nid!==undefined)return{n:v.nid};if(v.id&&WEAPONS[v.id]===v)return{w:v.id};const i=G.level?.pads?.indexOf(v)??-1;if(i>=0)return{p:i};if(typeof v.x==='number'&&typeof v.z==='number')return this.xyz(v)}
  open(v){if(Array.isArray(v))return V(...v);if(v&&typeof v==='object')return v.n!==undefined?this.A[v.n]||null:v.w?WEAPONS[v.w]||null:v.p!==undefined?G.level?.pads?.[v.p]:null;return v}
  /** One pull of a trigger (combat.js). */
- shot(a,def,q){if(this.mine(a))this.send(['b',a.nid,def.id,...this.xyz(q.o),r3(q.aim.x),r3(q.aim.y),r3(q.aim.z),q.line.equals(q.aim)?0:this.xyz(q.line),r3(q.cone),q.seed,r3(q.dmg),(q.last?1:0)|(q.empower?2:0)])}
+ shot(a,def,q){if(this.mine(a))this.send(['b',a.nid,def.id,...this.xyz(q.o),r3(q.aim.x),r3(q.aim.y),r3(q.aim.z),q.line.equals(q.aim)?0:this.xyz(q.line),r3(q.cone),q.seed,r3(q.dmg),(q.last?1:0)|(q.empower?2:0)|(q.trick?4:0)])}
  /** Harm for somebody else's toy: its owner decides. */
  harm(v,n,o,spell){this.send(['d',v.nid,o.a?.nid??-1,r3(n),o.kind||0,o.def?.id||0,...this.xyz(o.pos),...this.xyz(o.dir),(o.head?1:0)|(o.melee?2:0)|(o.back?4:0)|(o.ret&3)<<3,r3(o.knock??1),r3(o.throwBy||0),r3(o.up||0),o.bank|0,o.shot|0])}
  shove(v,d,s,up,quick,by){this.send(['v',v.nid,...this.xyz(d),r3(s),r3(up),quick?1:0,by.nid])}
@@ -75,7 +75,7 @@ export class Net{
   if(k==='swap'){if(this.host)return;const e=m[2];if(a&&e)this.swap(a,e,e.p!==this.me);return}
   if(!a)return;
   switch(k){
-   case'b':{const def=WEAPONS[m[2]];if(!a.remote||!a.alive||!def)return;const aim=V(m[6],m[7],m[8]).normalize();C.ghostShot(a,def,{o:V(m[3],m[4],m[5]),aim,line:Array.isArray(m[9])?V(...m[9]).normalize():aim.clone(),cone:fin(m[10]),seed:m[11]|0,dmg:fin(m[12]),last:!!(m[13]&1),empower:!!(m[13]&2)});return}
+   case'b':{const def=WEAPONS[m[2]];if(!a.remote||!a.alive||!def)return;const aim=V(m[6],m[7],m[8]).normalize();C.ghostShot(a,def,{o:V(m[3],m[4],m[5]),aim,line:Array.isArray(m[9])?V(...m[9]).normalize():aim.clone(),cone:fin(m[10]),seed:m[11]|0,dmg:fin(m[12]),last:!!(m[13]&1),empower:!!(m[13]&2),trick:!!(m[13]&4)});return}
    case'd':{if(a.remote)return;const by=this.A[m[2]]||null,f=m[12]|0;this.wire=true;try{C.damage(a,fin(m[3]),{a:by,kind:m[4]||undefined,def:WEAPONS[m[5]]||null,pos:V(m[6],m[7],m[8]),dir:V(m[9],m[10],m[11]),head:!!(f&1),melee:!!(f&2),back:!!(f&4),knock:fin(m[13]),throwBy:fin(m[14])||undefined,up:fin(m[15])||undefined,bank:m[16]|0,ret:f>>3&3,shot:m[17]|0,wire:true})}finally{this.wire=false}return}
    case'v':if(!a.remote){if(a.melee.lunge>0&&m[5]<13)a.melee.lunge=0;C.shove(a,V(m[2],m[3],m[4]),fin(m[5]),fin(m[6]),!!m[7]);a.lastHitBy=this.A[m[8]]||a.lastHitBy;a.lastHitT=G.time}return;
    case'f':if(!a.remote)C.freeze(a,fin(m[2]),fin(m[3]),this.A[m[4]]||null);return;

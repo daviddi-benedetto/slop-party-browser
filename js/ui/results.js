@@ -332,7 +332,7 @@ function paper(dt){const g=conf.g;if(!g)return;if(rain&&rain.t>0){rain.t-=dt;rai
 // Your toy on the podium: click it (or Y on your pad) and it shows off (puppet.js, show); in a room the others see it.
 /** Whose toy of this screen is there on the picture: from the feet to over the head, a good third of its height to both sides. */
 function mineAt(x,y){const c=G.engine?.camera||G.camera;if(!c||!open)return null;let b=null,d=1;for(const q of seats){const a=q.actor;if(!a?.alive||!a.puppet)continue;const p=a.pos.clone().project(c);if(p.z>1)continue;const x0=(p.x+1)/2*innerWidth,y0=(1-p.y)/2*innerHeight;p.copy(a.pos);p.y+=(a.height||1.65)*1.08;p.project(c);const h=y0-(1-p.y)/2*innerHeight,k=Math.abs(x-x0)/(h*.36);if(h>40&&k<d&&y<y0+h*.05&&y>y0-h*1.05){d=k;b=q}}return b}
-function showOff(a,n){if(!a.puppet?.show?.(n))return false;bus.emit('voice',{a,temper:a.look?.temper||'sunny',what:'poke'});return true}
+function showOff(a,n){if(!a.puppet?.show?.(n))return false;bus.emit('voice',{a,temper:a.look?.temper||'sunny',what:n===3?'sigh':'poke'});return true}
 /** Seat q pokes its own toy. false = there is none that could answer. */
 function poke(q){const a=q?.actor,S=a?.puppet?.soul;if(!S||!a.puppet.show)return false;const n=S.poked();if(n>=0){if(!showOff(a,n))return false;if(G.room&&a.pid===G.room.me)G.room.show(a.seat|0,n)}ui('boop');return true}
 /** Tells the camera which part of the middle is free: under the ribbon and its lines, above the cards, the plates or (upright window) the tables. The camera keeps the winner whole in it (game/camera.js, stand). */

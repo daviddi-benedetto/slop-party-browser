@@ -41,7 +41,7 @@ const CSS=`
 /* a fine line with a stone in the card's colour between the name and what it does */
 .sc-name:after{content:'';display:block;width:${u(48)};height:${u(CARD.rule-.9)};margin:${u(.9)} auto 0;background:linear-gradient(90deg,#c49a5a00,#c49a5ab0 26% 46%,var(--c) 47% 53%,#c49a5ab0 54% 74%,#c49a5a00);clip-path:polygon(0 43%,48% 43%,50% 0,52% 43%,100% 43%,100% 57%,52% 57%,50% 100%,48% 57%,0 57%)}
 .sc-desc{flex:1;min-height:0;width:${u(CARD.column)};align-content:center;font-weight:600;font-size:${u(CARD.text)};line-height:1.14;color:#434955;text-wrap:balance}
-.sc-desc b{font-weight:700;font-size:1.16em;line-height:0;color:#2e333d}.sc-desc b.good{color:#1d8a4d}.sc-desc b.bad{color:#d8402f}.sc-desc b.big{display:block;font:${u(CARD.number)}/.95 'Lilita One',Fredoka,sans-serif}.sc-desc i{display:block;font-style:normal;font-size:.9em;color:#8a6a35}.sc-desc p{margin:0;text-wrap:balance}
+.sc-desc b{font-weight:700;font-size:1.16em;line-height:0;color:#2e333d}.sc-desc b.good{color:#1d8a4d}.sc-desc b.bad{color:#d8402f}.sc-desc b.big{display:block;font:${u(CARD.number)}/.95 'Lilita One',Fredoka,sans-serif}.sc-desc i{display:block;font-style:normal;font-size:.9em;color:#8a6a35}.sc-desc i.pair{color:#a86a00;font-weight:700}.sc-desc p{margin:0;text-wrap:balance}
 .sc-tag,.sc-own,.sc .dr-key{position:absolute;top:${LINE};transform:translateY(-50%)}
 .sc-tag{left:50%;transform:translate(-50%,-50%);padding:.2em .95em .24em;border-radius:1em;white-space:nowrap;font-weight:700;font-size:${u(CARD.tag)};line-height:1.3;color:#fff;text-shadow:0 .08em 0 #0006;background:linear-gradient(var(--c),var(--d));box-shadow:inset 0 .12em 0 #fff6,0 .16em 0 var(--dd),0 .3em .4em #0005}
 .sc-own,.sc .dr-key{height:1.5em;min-width:1.5em;font-size:${u(5.2)};line-height:1.44em}.sc-own{right:${u(CARD.edge*1.5)}}.sc .dr-key{left:${u(CARD.edge*1.5)}}
@@ -68,6 +68,8 @@ const CSS=`
 #hud{transition:opacity .16s}.drafting>#hud,.drafting>.np{opacity:0!important}
 .dr-dim{position:absolute;inset:0;opacity:0;transition:opacity .22s;background:radial-gradient(ellipse at 50% 52%,#1c4a7c59,#0f2c508f)}.dr.multi .dr-dim{background:#12325a80}.dr.open .dr-dim{opacity:1}
 .dr-head{position:absolute;left:50%;top:0;z-index:9;display:flex;align-items:center;gap:.5em;padding:.3em .8em .38em;border-radius:0 0 .7em .7em;white-space:nowrap;background:linear-gradient(#3a404cf2,#2a2f39f2);box-shadow:inset 0 -.1em 0 #fff2,0 .14em 0 #14171d,0 .4em .7em #0006;transition:opacity .16s,transform .22s cubic-bezier(.3,1.5,.5,1);opacity:0;transform:translate(-50%,-110%)}.dr.open .dr-head{opacity:1;transform:translate(-50%,0)}
+/* two people: the race stands on the line between the views, so the title keeps to the outer half */
+.dr.outl .dr-head{left:2%;transform:translate(0,-110%)}.dr.outr .dr-head{left:auto;right:2%;transform:translate(0,-110%)}.dr.outl.open .dr-head,.dr.outr.open .dr-head{transform:none}
 .dr-oops{display:flex;font:1.4em/1 'Lilita One',Fredoka;color:var(--me);letter-spacing:.02em}.dr-oops span{display:block;white-space:pre;animation:drdrop .42s cubic-bezier(.3,1.7,.5,1) both}
 .dr-sub{font-weight:600;line-height:1;color:#fffaf0}
 @keyframes drdrop{from{transform:translateY(-1.6em) rotate(var(--a)) scale(1.3);opacity:0}60%{opacity:1}to{transform:rotate(calc(var(--a)*.35))}}
@@ -101,10 +103,11 @@ const rowsOf=(t,w,f)=>{let n=0;for(const part of t.split('\n')){let x=0;n++;for(
 /** The words of a card as running text: the line breaks in the lists are made for narrow cards, only the ones before a number stay. Two thoughts get a comma. */
 const flow=i=>i.desc.replace(/([^\n])\n(?![+\-])(\w+)/g,(m,p,q)=>p+(/[.,:;!?]/.test(p)||!i.weapon&&!/^(refuels|no)$/.test(q)||/^(and|from|with|that|then)$/.test(q)?' ':', ')+q);
 /** A line that begins with a number: the number stands alone and big above the words, it is what decides. Only where two lines are enough for the rest. */
-const LEAD=/^([+\-]?\d+(?:\.\d+)?(?:%|x)?)\s+(?=[a-z])/,split=(i,line)=>{const m=LEAD.exec(line),rest=m?line.slice(m[0].length):'',big=m&&rowsOf(rest,CARD.column/CARD.text,'d')+(i.swap?1:0)<=2;i.line=line;i.big=big?m[1]:'';i.rest=big?rest:line;return i};
+const LEAD=/^([+\-]?\d+(?:\.\d+)?(?:%|x)?)\s+(?=[a-z])/,split=(i,line)=>{const m=LEAD.exec(line),rest=m?line.slice(m[0].length):'',big=m&&rowsOf(rest,CARD.column/CARD.text,'d')+(i.swap||i.pair?1:0)<=2;i.line=line;i.big=big?m[1]:'';i.rest=big?rest:line;return i};
 /** What a card says to this person: the text of the next copy when they hold one, and which gun a new gun would replace. */
-export function tell(id,who){const i=cardInfo(id),gun=who?.gun;if(!i.weapon)i.desc=stats?.cardText?.(who,id)||i.desc;else if(gun&&gun!=='PewPistol'&&gun!==i.weapon&&WEAPONS[gun])i.swap='Swaps your '+WEAPONS[gun].name;return split(i,flow(i))}
-function speak(i){const L=words(i.rest);if(i.big){const b=document.createElement('b');b.className='big '+(i.big[0]==='-'?'bad':'good');b.textContent=i.big.replace('-','\u2212');L.unshift(b)}if(i.swap)L.push(Object.assign(document.createElement('i'),{textContent:i.swap}));return L}
+export function tell(id,who){const i=cardInfo(id),gun=who?.gun;if(!i.weapon)i.desc=stats?.cardText?.(who,id)||i.desc;else if(gun&&gun!=='PewPistol'&&gun!==i.weapon&&WEAPONS[gun])i.swap='Swaps your '+WEAPONS[gun].name;
+ const C=who?.cards||[],mate=!i.weapon&&!C.includes(id)&&stats?.pairOf?.(C,id);if(mate)i.pair='Pairs with '+cardInfo(mate).name;return split(i,flow(i))}                    // does something together with a card you have: what, stands beside its picture once you took it
+function speak(i){const L=words(i.rest);if(i.big){const b=document.createElement('b');b.className='big '+(i.big[0]==='-'?'bad':'good');b.textContent=i.big.replace('-','\u2212');L.unshift(b)}if(i.swap)L.push(Object.assign(document.createElement('i'),{textContent:i.swap}));if(i.pair)L.push(Object.assign(document.createElement('i'),{textContent:i.pair,className:'pair'}));return L}
 /** Where the picture goes, in card units: the toy itself (not its square photo) fills the window, a little over the edge of the frame at the top and the sides, and stops above the tag. */
 function pose(key){const[x0,y0,x1,y1]=pictureBox(key),W=x1-x0,H=y1-y0,{w,edge:b,window:wh}=CARD,bw=w-b,top=b*.95,bh=b+wh-3.6-top,size=Math.min(bw/W,bh/H,bh*1.55);return{size,x:w/2-size*(x0+x1)/2,y:top+bh/2-size*(y0+y1)/2}}
 const aim=(face,key)=>{const p=pose(key);face.style.setProperty('--ps',p.size.toFixed(2));face.style.setProperty('--px',p.x.toFixed(2));face.style.setProperty('--py',p.y.toFixed(2))};
@@ -152,18 +155,19 @@ class Deal{
  hide(){if(!this.cards.length&&!this.open)return;this.open=false;this.hold(false);for(const c of this.cards)c.d.remove();this.cards=[];this.dr.className='dr';this.time.classList.remove('on')}
  /** Measures this person's view: how large n cards are in it and where they start. Writes the unit every card is drawn in: as large as the chosen one gets, the others are held further away, so nothing is ever blown up. */
  plan(n){const v=this.seat.el&&!fake||many()?this.seat.view:{x:0,y:0,w:1,h:1},W=this.W=innerWidth*v.w,H=this.H=innerHeight*v.h,dr=this.dr;this.ox=innerWidth*v.x;this.oy=innerHeight*v.y;const T=this.touch=byHand(this.seat),I=insets(),l=v.x<.01?I.l:0,r=v.x+v.w>.99?I.r:0,top=v.y<.01?I.t:0,low=v.y+v.h>.99?I.b:0;
-  dr.classList.toggle('finger',T);dr.classList.toggle('multi',many());dr.classList.toggle('keys',desk(this.seat)&&!T);this.brief=H<400;
+  const two=G.seats.length===2&&v.w<.9&&!T;this.side=two;dr.classList.toggle('outl',two&&v.x<.01);dr.classList.toggle('outr',two&&v.x>=.01);dr.classList.toggle('finger',T);dr.classList.toggle('multi',many());dr.classList.toggle('keys',desk(this.seat)&&!T);this.brief=H<400;
   const aw=W-l-r,o=spread(n,aw,H-top-low,innerHeight,T),{hf,bar,g}=o;
   Object.assign(this,o,{k:clamp(o.w*o.near/300,.3,2.4),room:{x:l,y:top+bar,w:aw,h:H-top-low-bar}});const s=dr.style;s.fontSize=hf+'px';s.setProperty('--bar',bar+'px');s.setProperty('--top',top+(T?g*.4:0)+'px');s.setProperty('--u',(o.h*o.near/100).toFixed(3)+'px');dr.classList.toggle('near',o.near>1.04);this.title(hf,aw)}
  layout(){const n=this.cards.length;if(!n)return;this.plan(n);const{w,h,g,per,rows,near,room:R}=this,y0=R.y+(R.h-rows*h-(rows-1)*g)/2;
   for(const c of this.cards){const r=c.i/per|0,m=Math.min(per,n-r*per),i=c.i-r*per;c.w=w;c.h=h;c.hx=R.x+R.w/2+(i-(m-1)/2)*(w+g);c.hy=y0+h/2+r*(h+g);
    const a=w*near/2+g,b=h*near/2+g;c.fx=clamp(c.hx,R.x+a,R.x+R.w-a);c.fy=clamp(c.hy,R.y+b,R.y+R.h-b);aim(c.d,c.key);if(!this.picked){const s=c.i===this.sel;c.x.target=s?c.fx:c.hx;c.y.target=s?c.fy:c.hy}}}
  /** Who got you stands on top of the cards, in their colour, with their gun beside it. As much of it as fits. */
- title(hf,aw){const y=this.why,o=this.o,T=this.touch,W=(T?aw-8:this.W*.94)/hf,big=T?1.16:1.4,t=o.title||(!y?'OOPS!':y.self?'You got yourself':y.name+' got you'),w=em(t,'n')*big+1.7,sub=T||!this.brief&&w+4.6<W,gun=!T&&!!y?.gun&&!o.title&&w+(sub?4.6:0)+2.6<W,text=T&&!o.title?'':w<W||!y||y.self?t:y.name;if(T)this.ask();else this.sub.textContent='Pick one';
-  this.sub.style.display=sub?'':'none';this.pic.classList.toggle('on',gun);this.oops.style.display=text?'':'none';if(this.said===text)return;this.said=text;this.pic.replaceChildren();if(gun)try{const c=weaponImage(y.gun,128);c.style.cssText='width:100%;height:100%;display:block';this.pic.append(c)}catch{}
-  this.dr.style.setProperty('--me',o.title?o.color||'#ffc95a':y&&!y.self?hex(hx(y.team),255,.34):this.me);
+ title(hf,aw){const y=this.why,o=this.o,T=this.touch,first=o.title&&!o.color,nm=first&&many()&&this.seat.actor?.name,W=(T?aw-8:this.W*(this.side?.57:.94))/hf,big=T?1.16:1.4,t=(nm?nm+', '+o.title[0].toLowerCase()+o.title.slice(1):o.title)||(!y?'OOPS!':y.self?'You got yourself':y.name+' got you'),w=em(t,'n')*big+1.7,sub=T||!this.brief&&w+4.6<W,gun=!T&&!!y?.gun&&!o.title&&w+(sub?4.6:0)+2.6<W,text=T&&!o.title?'':w<W||!y||y.self?t:y.name;const long=T?'Tap one. It stays all match':'Pick one. It stays all match';this.long=first&&!nm&&w+em(long,'b')*(T?1.08:1)+1.2<W?long:'';if(T)this.ask();else this.sub.textContent=this.long||'Pick one'
+  this.sub.style.display=sub?'':'none';this.oops.style.fontSize=!T&&text===t&&w>W?Math.max(.85,big*W/w).toFixed(2)+'em':'';this.pic.classList.toggle('on',gun);      /* a long name: smaller letters, never over the race */
+  this.oops.style.display=text?'':'none';if(this.said===text)return;this.said=text;this.pic.replaceChildren();if(gun)try{const c=weaponImage(y.gun,128);c.style.cssText='width:100%;height:100%;display:block';this.pic.append(c)}catch{}
+  this.dr.style.setProperty('--me',o.title?o.color||(nm?this.me:'#ffc95a'):y&&!y.self?hex(hx(y.team),255,.34):this.me);
   this.oops.replaceChildren(...[...text].map((c,i)=>{const s=document.createElement('span');s.textContent=c;s.style.cssText=`--a:${text==='OOPS!'?[-9,6,-5,8,12][i]:0}deg;animation-delay:${(i*.17/text.length).toFixed(3)}s`;return s}))}
- ask(){const t=this.sel<0?'Tap a card':'Tap again to take it';if(this.sub.textContent!==t)this.sub.textContent=t}
+ ask(){const t=this.sel<0?this.long||'Tap a card':'Tap again to take it';if(this.sub.textContent!==t)this.sub.textContent=t}
  choose(i,quiet){if(i===this.sel||!this.open||this.picked)return;this.sel=i;if(this.touch)this.ask();this.dr.classList.toggle('some',i>=0);this.cards.forEach((c,j)=>{c.d.classList.toggle('sel',j===i);c.d.style.zIndex=j===i?5:''});if(i<0)return;const c=this.cards[i];c.s.kick(quiet?.2:.45);if(!quiet){c.rz.kick((i%2?1:-1)*14);this.tick('hover',{rarity:c.info.rarity})}}
  /** What you see is what you touch: the card that came forward lies over its neighbours. */
  at(x,y){const s=this.near>1.04&&this.cards[this.sel];if(s&&Math.abs(x-s.fx)<s.w*this.near*.5&&Math.abs(y-s.fy)<s.h*this.near*.5)return this.sel;return this.cards.findIndex(c=>Math.abs(x-c.hx)<c.w*.51&&Math.abs(y-c.hy)<c.h*.51)}
@@ -202,7 +206,7 @@ class Deal{
   this.tick('pick',{rarity:c.info.rarity,weapon:c.info.weapon});this.hold(false);this.dr.classList.remove('open');withPad(this.seat);if(!auto)this.give(c.id)}
  give(id){try{this.o.pick?this.o.pick(id):fake||match?.pickCard?.(this.seat.actor||G.me,id)}catch(e){console.error('pick',e)}}
  /** The button that takes this card, in the colours of the gamepad in your hand. */
- padKey(c){const k=G.input?.kind,e=c.d.querySelector('.dr-a');e.textContent=k==='sony'?'\u2715':k==='nintendo'?'B':'A';e.style.setProperty('--kc',k==='sony'?'#5b86d6':'#5fb548')}
+ padKey(c){const k=G.input?.of?.(this.seat)?.pad?.kind||G.input?.kind,e=c.d.querySelector('.dr-a');e.textContent=k==='sony'?'\u2715':k==='nintendo'?'B':'A';e.style.setProperty('--kc',k==='sony'?'#5b86d6':'#5fb548')}
  update(dt){if(!this.cards.length)return;const next=this.todo.shift();if(next)this.fill(next);this.age+=dt;const {age,cards,mouse,dr,W,H}=this;if(this.live)this.pad();if(!this.cards.length)return;const s=this.seat;this.left=this.o.left?.()??s.draft?.left??(!many()?G.match?.draft?.left:null)??this.left-dt;
   if(this.sel>=0&&!this.picked&&this.left<=.12){const c=cards[this.sel];this.take(c,true);this.give(c.id)}      // the clock takes the card in your hand (a little early, or the match would choose)
   const pad=onPad(s);if(pad!==this.onPad){this.onPad=pad;dr.classList.toggle('pad',pad);for(const c of cards)if(c.face)this.padKey(c)}

@@ -273,7 +273,9 @@ export function cardText(a,c){if(typeof c==='string')c=cardById(c);if(!c)return'
 const PAIRS={'ChainLightning FrostRounds':'Lightning shatters iced toys: +50% damage','ChainLightning FrostGuard':'Lightning shatters iced toys: +50% damage','DoubleTake Sunflower':'One shield, two rings of bullets','BlinkGuard DoubleTake':'One shield, two teleports',
  'ChainReaction PartyPooper':'Your last explosion sets theirs off','Firecrackers Vampire':'Every explosion heals you too','Bouncy Pinball':'More bounces, and each one adds 40% damage','Grudge ReloadGuard':'One shield: full magazine, charged shot','GroundSlam VacuumGuard':'Pull them in, then land on them',
  'Backstab BlinkGuard':'Teleport past them, stab from behind','Jetpack SkyHunter':'Fly and shoot: +50% all the way','Adrenaline SnoozeButton':'1 health left is when you get fast'};
-export function pairText(a,id){const C=a?.cards;if(!C||C.filter(x=>x===id).length!==1)return'';for(let i=C.length;i--;){const t=C[i]!==id&&PAIRS[C[i]<id?C[i]+' '+id:id+' '+C[i]];if(t)return t}return''}
+export function pairText(a,id){const C=a?.cards,b=C&&C.filter(x=>x===id).length===1?pairOf(C,id):'';return b?PAIRS[b<id?b+' '+id:id+' '+b]:''}
+/** Which of these cards does something together with this one? Its id (the newest first), or ''. The draft says it before you take the card. */
+export function pairOf(C,id){for(let i=C.length;i--;)if(C[i]!==id&&PAIRS[C[i]<id?C[i]+' '+id:id+' '+C[i]])return C[i];return''}
 /** For the row of cards in the HUD: {asleep: the gun in hand cannot use it, text: what it gives right now, '' when that never changes}. */
 export function cardNow(a,id){const c=byId[id],s=a?.stats,def=a?.weapon?.def;if(!c||!s)return{asleep:false,text:''};
  const asleep=c.needs==='mag'?!!def&&s.melee:c.needs==='bullet'&&!isBullet(def);
@@ -320,6 +322,9 @@ bus.on('hit',e=>{const{a,v,pos,dir}=e,C=a?.cards;if(!pos||!v||!C?.length||a===v|
 bus.on('jump',e=>{const a=e.a,s=a?.stats;if(!s||e.n>1||e.stomp||!a.cards?.includes('SpringLegs'))return;const k=Math.min(1.5,s.jump)/1.18;sound('boing',a,a.pos,v=>v.tone({f:175*k,f2:520*k,t:.26,g:.3,a:.004,fm:{f:24,d:60}}).tone({type:'triangle',f:350*k,f2:930*k,t:.2,g:.1,fm:{f:24,d:85},lp:2600}),.6)});
 /** Quick Hands: the new magazine goes home with a zip. */
 bus.on('reloaded',e=>{const a=e.a;if(!a?.isMe||e.instant||!a.cards?.includes('QuickHands'))return;sound('zip',a,a.pos,v=>v.noise({f:900,f2:4600,q:1.4,t:.08,g:.4,a:.01}).tone({type:'triangle',f:1500,f2:2700,t:.06,g:.2,delay:.04}),.6)});
+/** Twins: a hit from each hand right after each other. One, two: two mint stars, a ring and dust behind the one who is shoved (the shove itself: combat.js, twice). */
+bus.on('twice',e=>{const{a,v,pos,dir}=e;if(!pos)return;fx({pos,n:1,colors:[0x9ff5dd],kind:'ring',size:.35,size2:2,speed:0,life:.26,glow:1.8});fx({pos,n:8,colors:[0x9ff5dd,0xffffff,0xffd257],kind:'star',size:.24,size2:.06,speed:6,dir,spread:.7,life:.45,drag:3,glow:.8});
+ if(v)fx({pos:{x:v.pos.x,y:v.pos.y+.15,z:v.pos.z},n:5,colors:[0xfff1d6,0xe2d3b4],kind:'puff',size:.2,size2:.5,speed:2.4,dir:dir&&{x:-dir.x,y:.3,z:-dir.z},spread:.5,life:.45,drag:3});sound('twice',a,pos,v=>v.thump(.7,170,.08).tone({type:'triangle',f:620,f2:480,t:.07,g:.3}).thump(1,105,.17,.075).tone({type:'triangle',f:930,f2:600,t:.12,g:.34,delay:.075}).noise({f:1300,f2:500,q:1,t:.08,g:.45,delay:.075}),.9)});
 /** Pinball: every bounce that adds damage rings a step higher and throws a bigger spark. */
 bus.on('bounce',e=>{const s=e.a?.stats;if(!s?.bounceDmg||!e.pos||e.def?.proj?.bounceDmg)return;const n=e.n||1;fx({pos:e.pos,n:Math.min(4+n*3,16),colors:[0xffb52e,0xfff1b8],kind:'spark',size:.08+.025*n,size2:.02,speed:4+n,dir:e.normal,spread:.6,life:.3,gravity:5,glow:2});
  fx({pos:e.pos,n:1,colors:[0xffb52e],kind:'ring',size:.15,size2:.5+.25*n,speed:0,life:.2,glow:1.4});sound('ric'+n,e.a,e.pos,v=>v.tone({type:'triangle',f:620*1.26**Math.min(n,7),t:.1,g:.3}),.6)});

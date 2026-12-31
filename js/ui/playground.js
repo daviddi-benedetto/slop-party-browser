@@ -6,7 +6,7 @@ import {bus,clamp,save,load} from '../util.js';
 import {G,makeActor} from '../game/state.js';
 import {seats,seatOf,layout,join} from '../game/seats.js';
 import {WEAPONS,WEAPON_IDS} from '../weapons/index.js';
-import {h,icon,stepper,focusable,focusScope,setDevice,replay,hex,RARITY_UI,TIER_UI} from './kit.js';
+import {h,hide as leave,icon,stepper,focusable,focusScope,setDevice,replay,hex,RARITY_UI,TIER_UI} from './kit.js';
 import {cardImage,weaponImage,pictureBox,ART} from './cardpics.js';import {fingers} from './cursor.js';
 import * as THREE from 'three';
 const M={};const opt=(k,p)=>import(p).then(m=>M[k]=m).catch(e=>console.warn('playground: '+p,e.message));   // soft: a broken game module must not kill the shelf
@@ -220,11 +220,11 @@ class Shelf{
   this.open=true;this.inside=inside;this.stamp=performance.now();this.book=!(G.mode==='practice'&&playing()&&this.me);this.tap=n>1&&!G.paused&&s.device?.kind==='pad';
   const E=this.el,W=innerWidth*(inside?v.w:1),H=innerHeight*(inside?v.h:1),R=parseFloat(getComputedStyle(document.documentElement).fontSize)||16;E.className='pg'+(W/H<1.25?' narrow':'')+(H/R/Math.max(1,G.settings?.textSize||1)<40?' short':'')+(inside?' inside':'')+(this.tap?' tap':'')+(this.book?' book':'')+(n>1?' several':'');
   E.style.setProperty('--seat',hex(this.me?.team??s.team));this.who.textContent=n>1?(this.me?.name||s.name||'Player '+(s.i+1)):'';const zom=this.book&&G.mode==='zombies';E.classList.toggle('zom',zom);if(!this.kinds.includes(this.tab))this.tab='weapons';this.title.textContent=zom?'Good to know':this.book?'Weapons and cards':'Playground';this.tag.textContent=this.book?'Just to read':'';this.tag.hidden=!this.book;
-  (inside?s.el:root).append(E);E.hidden=false;if(inside)s.el.dataset.shelf='1';else root.classList.add('pg-open');
+  (inside?s.el:root).append(E);E._gone=0;E.classList.remove('sp-out');E.hidden=false;if(inside)s.el.dataset.shelf='1';else root.classList.add('pg-open');
   this.foot.hidden=this.book;if(!this.book){this.bots.setOptions([...Array(9-n).keys()],G.actors.filter(a=>!a.isMe).length);this.skill.set(G.match?.difficulty||'normal')}
   this.find.value='';this.shown=null;this.labels();if(n>1)s.busy=true;if(!G.paused&&playing()&&!this.tap)G.input?.unlock?.(s);if(this.book&&n<2&&playing()&&!G.paused)this.froze=G.paused=true;
   this.nav={k:null,t:0,hold:true};if(!this.tap)this.scope=focusScope(E,{first:this.left,back:()=>this.hide(),key:e=>this.key(e)});this.go(this.tab,true);this.home();snd('open')}
- hide(quiet){if(!this.open)return;this.open=false;this.stamp=performance.now();this.scope?.release();this.scope=null;this.el.hidden=true;if(this.seat.el)delete this.seat.el.dataset.shelf;if(!this.inside)root.classList.remove('pg-open');this.seat.busy=false;if(this.froze)this.froze=G.paused=false;
+ hide(quiet){if(!this.open)return;this.open=false;this.stamp=performance.now();this.scope?.release();this.scope=null;if(quiet===true)this.el.hidden=true;else leave(this.el);if(this.seat.el)delete this.seat.el.dataset.shelf;if(!this.inside)root.classList.remove('pg-open');this.seat.busy=false;if(this.froze)this.froze=G.paused=false;
   if(quiet===true)return;snd('back');if(!G.paused&&playing()&&!this.tap)G.input?.lock?.(this.seat)}
  /** Nothing can hurt you while you shop; the party goes on behind the shelf. */
  update(dt){if(!this.open)return;const me=this.me;if(!seats.includes(this.seat)||!me&&playing()){this.hide(true);return}
@@ -255,7 +255,7 @@ export async function init(r){root=r;document.head.append(h('style',{textContent
  bus.on('device',()=>{for(const s of shelves.values())if(s.open){s.labels();if(s.shown)s.detail(...s.shown,true)}})}
 
 const CSS=`
-.pg{--z:calc(var(--text)*var(--k,1));--gx:var(--mx,5%);--gy:var(--my,5%);position:absolute;inset:0;z-index:60;pointer-events:auto;font-size:var(--t2);line-height:1.2;color:var(--ink);background:linear-gradient(90deg,rgba(18,46,82,.62),rgba(18,46,82,.3) 48%,rgba(18,46,82,.08) 78%)}
+.pg.sp-out{animation:sp-fade .16s ease-in reverse forwards}.pg.sp-out .pg-left,.pg.sp-out .pg-right{animation:sp-outk .17s ease-in forwards}.pg{--z:calc(var(--text)*var(--k,1));--gx:var(--mx,5%);--gy:var(--my,5%);position:absolute;inset:0;z-index:60;pointer-events:auto;font-size:var(--t2);line-height:1.2;color:var(--ink);background:linear-gradient(90deg,rgba(18,46,82,.62),rgba(18,46,82,.3) 48%,rgba(18,46,82,.08) 78%)}
 #ui.pg-open #hud,#ui.pg-open #seats,#ui.pg-open .st-pause,.seat[data-shelf]>:not(.pg){visibility:hidden!important}
 /* every width that holds words grows with the player's own text size */
 .pg button{font:inherit}.pg .sp-panel{padding:0;border-radius:1.4rem}.pg .sp-panel::before{display:none}

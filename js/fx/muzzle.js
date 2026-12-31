@@ -82,14 +82,14 @@ let light,lightO;const lamps=pool(6,()=>({k:0,o:0,by:null,own:null,oth:null,p:ne
 function setLamps(s){const L=lamps[s.i];if(!light)return;light.position.copy(L.p);light.color.copy(L.c);light.intensity=L.i;lightO.position.copy(L.op);lightO.color.copy(L.oc);lightO.intensity=L.oi;light.updateMatrixWorld();lightO.updateMatrixWorld()}
 /** Hot Barrel and Overdrive: embers with every shot, and the smoke afterwards glows. */
 const toasty=a=>!!a.cards&&(a.cards.includes('HotBarrel')||a.cards.includes('Overdrive'));
-function onShot(e){const a=e.a,d=e.def||a?.weapon?.def;if(!a||!d||!geo)return;const s=styleOf(d),me=!!mine(a),far=eyeDist(a.pos);
- if(s.flash!=='none'){let f=flashes.find(f=>f.on&&f.a===a)||next(flashes);f.on=true;f.a=a;f.s=s;f.t=0;f.fresh=true;f.seed=Math.random();f.roll=rand(TAU);f.k=rand(.88,1.14)*(e.last||e.empower?1.4:1)*(f.m=a.stats?.might||1);f.hot=toasty(a);f.has=ok(e.muzzle);if(f.has){local(a,e.muzzle,f.off);if(f.off.lengthSq()>9)f.has=false}
+function onShot(e){const a=e.a,d=e.def||a?.weapon?.def;if(!a||!d||!geo)return;const s=styleOf(d),me=!!mine(a),far=eyeDist(a.pos),fit=!!e.trick&&d.trick?.fit>0;   // fit: the Hissy Fit after ten rounds in one pull
+ if(s.flash!=='none'){let f=flashes.find(f=>f.on&&f.a===a)||next(flashes);f.on=true;f.a=a;f.s=s;f.t=0;f.fresh=true;f.seed=Math.random();f.roll=rand(TAU);f.k=rand(.88,1.14)*(e.last||e.empower||e.trick?1.4:1)*(f.m=a.stats?.might||1);f.hot=toasty(a)||fit;f.has=ok(e.muzzle);if(f.has){local(a,e.muzzle,f.off);if(f.off.lengthSq()>9)f.has=false}
   for(const t of G.seats){const L=lamps[t.i],p=t.camera.position;if(t.actor===a){L.k=1;continue}const d=p.distanceTo(a.pos);if(d<45&&(L.o<.3||L.by===a||!L.by||d<p.distanceTo(L.by.pos))){L.o=1;L.by=a}}}
- let q=heat.get(a.id);if(!q)heat.set(a.id,q={a,h:0,last:0,wisp:0,next:0,big:false});q.hot=s.flash!=='none'&&toasty(a);if(s.smoke||q.hot){q.h=Math.min(9,q.h+(s.smoke||0)+(q.hot?1.1:0))}q.last=0;q.wisp=0;q.a=a;
+ let q=heat.get(a.id);if(!q)heat.set(a.id,q={a,h:0,last:0,wisp:0,next:0,big:false});q.hot=s.flash!=='none'&&(toasty(a)||fit);if(s.smoke||q.hot){q.h=Math.min(9,q.h+(s.smoke||0)+(q.hot?1.1:0))}q.last=0;q.wisp=0;q.a=a;
  if(s.shell)eject(a,s.shell,s.n,s.wait||0,s.scale||1,me,far)}
 function onTracer(e){const d=e.def;if(!d||e.chain||!ok(e.from)||!ok(e.to)||!geo)return;const k=d.proj?.kind;if(k&&k!=='hitscan')return;for(const r of sides(e.a)){const t=next(tracers);t.a=e.a;t.s=styleOf(d);t.from.copy(e.from);t.to.copy(e.to);t.t=0;t.fresh=true;t.on=true;t.seed=Math.random();t.own=r.me;t.eye=r.eye;
  t.pin=false;if(e.a&&!e.drone){eyePos(e.a,_a);t.pin=_a.distanceToSquared(e.from)<(e.a.isMe?2.6:1.4)}   // a drone's shots keep their own start
- t.w=d.cls==='sniper'?.035:d.pellets>1?.013:d.cls==='heavy'?.024:.019}}
+ t.w=(d.cls==='sniper'?.035:d.pellets>1?.013:d.cls==='heavy'?.024:.019)*(d.trick?.fit&&e.a?.weapon?.trick?1.9:1)}}
 
 /** Your own flash never takes more than about a third of the height of your view (a quarter when you share the screen), however close the barrel is to your eye. */
 function room(a,p){const s=mine(a),c=s.camera,z=Math.max(.12,-_b.copy(p).applyMatrix4(c.matrixWorldInverse).z);return z*Math.tan(c.fov*Math.PI/360)*(G.seats.length>1?.32:.39)}

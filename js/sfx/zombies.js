@@ -217,7 +217,10 @@ if(typeof window!=='undefined')setInterval(tick,100);
 // ---------------------------------------------------------------- events
 const on=(e,f)=>bus.on(e,x=>{if(actx())f(x||{})}),at=(o,y=1)=>o&&(o.pos||{x:o.x,y:(o.y||0)+y,z:o.z});
 on('z:round',e=>{calmT=now()+(e.kind==='boss'?4:3);play('z_round',{arg:e,life:7})});
-on('z:clear',e=>{calmT=now()+2;play('z_clear',{arg:e})});
+on('z:clear',e=>{calmT=now()+2;play('z_clear',{arg:e});cheer()});
+/** The last one of a round is down: one friend is glad about it, in their own way (voices.js, win): whoever got it, else the nearest who stands. After the jingle, three times out of four, and never into somebody else's words (combat.js, talk). */
+let lastBy=null;on('ko',e=>{if(e.v?.horde)lastBy=e.a});
+function cheer(){let b=null,d=18;for(const a of G.actors){if(a.side!=='sofa'||!a.alive||a.down||a.out||seatOf(a))continue;const q=hear(a.pos,h).d-(a===lastBy?9:0);if(q<d){d=q;b=a}}if(b&&Math.random()<.75)chat(b,'win',{vol:.85,delay:1.3,near:18})}
 on('z:over',()=>{calmT=now()+12;play('z_over',{life:12})});
 on('z:spawn',e=>{const p=e.v&&feet(e.v);if(!p)return;const w=e.v.kind==='pinata'?'rope':{dirt:'dirt',hatch:'hatch',gate:'gate'}[e.how];if(w&&hear(p,h).d<26)play('z_'+w,{pos:p,vol:.8})});
 on('z:roar',e=>{const p=e.v&&chest(e.v);if(e.small){if(e.v)say(e.v,T.boss.mad,{must:1,life:3.6});return}duck(.3,1.6);play('z_roar',{pos:p,vol:1.5})});
@@ -229,7 +232,7 @@ on('z:swell',e=>special(e.v,'swell'));on('z:leap',e=>special(e.v,e.v?.kind==='pi
 on('z:zig',e=>{if(e.v&&hear(e.v.pos,h).d<9&&Math.random()<.5)special(e.v,'zig')});on('z:cake',e=>play('z_splat',{pos:e.pos}));
 /** Helping bots talk: a friendly little mumble, nothing like a zombie. */
 const WORDS={coming:[['A','i',1.2,1.5,.14,.04],['x','i',1.5,1.1,.2]],help:[['e','x',1.6,1.8,.16,.05],['e','x',1.8,1.3,.26]],behind:[['i','A',1.7,1.9,.12,.03],['A','i',1.9,1.4,.22]],bought:[['u','u',1.2,1.7,.3]],ready:[['x','e',1,1.3,.12,.03],['e','i',1.3,1.5,.16]]};
-on('z:shout',e=>{if(e.what==='thanks'){chat(e.a,'hi',{vol:.9,first:1});return}const L=WORDS[e.what];if(L&&e.a?.pos&&hear(e.a.pos,h).d<25)play('z_word',{pos:chest(e.a),arg:{L,f:170+70*((e.a.name?.charCodeAt(0)||0)%5)/4}})});
+on('z:shout',e=>{if(e.what==='thanks'){chat(e.a,'sigh',{vol:.9,first:1});return}const L=WORDS[e.what];if(L&&e.a?.pos&&hear(e.a.pos,h).d<25)play('z_word',{pos:chest(e.a),arg:{L,f:170+70*((e.a.name?.charCodeAt(0)||0)%5)/4}})});
 on('hit',e=>{if(!e.v?.horde||e.killed||Math.random()>.3)return;say(e.v,throat(e.v).hit,{vol:.6,gap:['zhit',.16],life:.8,busy:.25})});
 on('ko',e=>{const z=e.v;if(!z?.horde)return;say(z,throat(z).die,{vol:z.kind==='boss'?1.2:.72,gap:z.kind==='boss'?null:['zko',.1],cap:12,must:z.kind==='boss',life:z.kind==='boss'?5:2.2,busy:.5})});
 /** Tickets come with every hit: small ones stay silent (the hit itself clicks), the rest gets softer the more often it comes. */
@@ -262,5 +265,5 @@ on('z:box',e=>{const n={open:'claw',ready:'won',taken:'buy',shut:'shut',gone:'ho
 on('z:sweets',e=>play('z_sweets',{pos:e.pos,vol:1.4}));
 on('z:drop',e=>play('z_drop',{pos:e.pos,vol:1.2}));
 on('z:grab',e=>{duck(.45,1);play('z_grab',{arg:e})});on('z:dropend',e=>{if(e.id==='tap'||e.id==='double'||e.id==='dayoff')play('z_dropend')});
-on('z:down',e=>{both(e.a,'down',e);if(!seatOf(e.a))chat(e.a,'down',{vol:1,delay:.35,near:30})});on('z:up',e=>{both(e.a,'up',e);if(e.a&&!e.a.bot&&ears()+(seatOf(e.a)?0:1)>1)chat(e.a,'hi',{seat:seatOf(e.a)||undefined,vol:seatOf(e.a)?.7:.9,first:1,delay:.95})});on('z:out',e=>both(e.a,'out',e));on('z:life',e=>{if(e.more){play('z_more');return}duck(.3,1.2);play('z_life',{arg:e})});
+on('z:down',e=>{both(e.a,'down',e);if(!seatOf(e.a))chat(e.a,'ko',{vol:1,delay:.35,near:30})});on('z:up',e=>{both(e.a,'up',e);if(e.a&&!e.a.bot&&ears()+(seatOf(e.a)?0:1)>1)chat(e.a,'sigh',{seat:seatOf(e.a)||undefined,vol:seatOf(e.a)?.7:.9,first:1,delay:.95})});on('z:out',e=>both(e.a,'out',e));on('z:life',e=>{if(e.more){play('z_more');return}duck(.3,1.2);play('z_life',{arg:e})});
 on('menu',()=>{dim(1,1);lit=false;forgetThroats()});

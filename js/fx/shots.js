@@ -258,14 +258,14 @@ function onShot(e){const o=e.a,d=e.def,pr=d?.proj;if(!o||!pr||!e.pos)return;if(p
  const h=G.world?.ray?.(e.pos,e.dir||FWD,range+1);j.stop=h?Math.max(.2,h.dist-.25):1e9}
 /** Instant guns: the bodies a piercing shot left behind it (hits come just before the tracer), and the air a heavy one pushes away from the barrel. */
 const thru=[],last={a:null,t:-1};
-function onHit(e){const d=e.def;if(e.a&&e.pos&&d?.proj?.kind==='hitscan'&&!e.melee&&e.kind!=='explode'&&e.kind!=='chain'&&lookOf(null,e.a,d).pierce&&thru.length<8)thru.push(e.a,b.copy(e.pos).clone())}
+function onHit(e){const d=e.def;if(e.a&&e.pos&&d?.proj?.kind==='hitscan'&&!e.melee&&e.kind!=='explode'&&e.kind!=='chain'&&(lookOf(null,e.a,d).pierce||d.trick?.fit&&e.a.weapon?.trick)&&thru.length<8)thru.push(e.a,b.copy(e.pos).clone())}
 function air(e,k){const me=!!e.a.isMe,who=sides(e.a),len=dir.copy(e.to).sub(e.from).length();if(len>.5){dir.divideScalar(len);
   for(let i=0;i<thru.length;i+=2)if(thru[i]===e.a&&thru[i+1].distanceTo(e.to)>.7)exit_(thru[i+1].addScaledVector(dir,.45),dir,e.a);
   if(k.heavy&&(last.a!==e.a||last.t!==T)){last.a=e.a;last.t=T;for(let i=0,x=.75;i<(me?2:5)&&x<len*.8;i++,x=x*1.45+.5)puffRing(c.copy(e.from).addScaledVector(dir,x),dir,me?.1+i*.015:.27+i*.04,CREAM,.2+i*.04,who)}}
  thru.length=0}
 /** Lightning links, and for instant guns a short-lived wake wearing the cards' colours. */
 function onTracer(e){if(!e.from||!e.to)return;const d=e.def,pr=d?.proj||{};if(e.chain||pr.kind==='chain'){arc(e.from,e.to,pr.kind==='chain'||pr.chain?col(pr.color??0x8fd0ff):SPARK,e.chain&&pr.kind!=='chain'?.7:1);puffs({pos:e.to,n:5,colors:[0xffffff,pr.color??0x8fd0ff],kind:'spark',size:.06,size2:.01,speed:4,life:.25,gravity:6,glow:3});return}
- if(pr.kind!=='hitscan'||!e.a)return;const k=lookOf(null,e.a,d);if(!glows(k)){thru.length=0;return}if(k.heavy||k.pierce)air(e,k);const w=freshWake();if(!w)return;w.look=k;w.mine=!!e.a.isMe;w.who=sides(e.a);w.r=.06;w.k=1;w.live=false;w.c=col(pr.color??0xffd890);
+ if(pr.kind!=='hitscan'||!e.a)return;const k=lookOf(null,e.a,d);if(!glows(k)){if(d.trick?.fit&&e.a.weapon?.trick)air(e,k);thru.length=0;return}if(k.heavy||k.pierce)air(e,k);const w=freshWake();if(!w)return;w.look=k;w.mine=!!e.a.isMe;w.who=sides(e.a);w.r=.06;w.k=1;w.live=false;w.c=col(pr.color??0xffd890);
  const len=e.from.distanceTo(e.to),n=8;for(let i=0;i<n;i++){a.copy(e.from).lerp(e.to,i/(n-1)*Math.min(1,40/len));if(i===0)a.lerp(e.to,Math.min(.5,1.2/len));pushPoint(w,a,0);w.t[i]=T-.12*(1-i/(n-1))}}
 
 export function init(s){scene=s;D=dashes(512);R=ribbons(12000);L=lobes(360);for(const x of[D,R,L]){x.o.name='shots';x.o.visible=false;scene.add(x.o)}makeLens();for(const n in DECO)deco[n]=new Pool(DECO[n](),72,false);

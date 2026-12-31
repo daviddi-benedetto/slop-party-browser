@@ -47,8 +47,8 @@ let AT=null;
 /** The egg stands at one place of the screen, where the jaws will be at .6, whatever the gun is doing: the pose of the gun taken off again. */
 function prey(p,o,t){const A=AT;if(!A.ok){A.ok=true;for(const c in A.o)A.o[c]=0;act(A.o,.6,MOVE);A.e.set(A.o.rx,A.o.ry,A.o.rz);A.home.set(0,.03,-.475).applyEuler(A.e);A.home.x+=A.o.x/KS;A.home.y+=A.o.y/KS;A.home.z+=A.o.z/KS}
  A.e.set(o.rx,o.ry,o.rz);A.q.setFromEuler(A.e).invert();p.position.set(A.home.x+track(t,PREY.x)-o.x/KS,A.home.y+track(t,PREY.y)-o.y/KS,A.home.z+track(t,PREY.z)-o.z/KS).applyQuaternion(A.q);p.quaternion.copy(A.q)}
-export default {id:'AssaultRifle',name:'Hissy Fit',desc:'Full auto, 30 rounds\nkicks up as you hold it',tier:3,cls:'rifle',
- auto:true,aim:'sight',recoil:[.85,.35],rpm:560,damage:25,head:2,mag:30,reload:1.7,equip:.35,spread:2,pellets:1,knock:.6,range:90,falloff:[35,90,.7],move:.97,
+export default {id:'AssaultRifle',name:'Hissy Fit',desc:'Full auto, kicks as you hold it\nten rounds in, it shoots through toys',tier:3,cls:'rifle',
+ auto:true,aim:'sight',recoil:[.85,.35],rpm:560,damage:25,head:2,mag:30,reload:1.7,equip:.35,spread:2,pellets:1,knock:.6,range:90,falloff:[35,90,.7],move:.97,trick:{fit:10,pierce:1},   // it throws a fit: from the 11th round of one pull on, bullets go through one toy
  proj:{kind:'hitscan',color:0xffb52e,length:2.2,radius:.03},
  hip:[.195,-.182,-.43],hipRot:[.03,.12,-.02],adsDist:.3,zoom:.78,kick:1.35,
  build(k){AT||={ok:false,o:{x:0,y:0,z:0,rx:0,ry:0,rz:0},e:new k.THREE.Euler(),q:new k.THREE.Quaternion(),home:new k.THREE.Vector3()};const {C,THREE,cyl,cylZ,ball,lathe,extrude,group,bake,mat}=k,rbox=(w,h,d,r)=>k.rbox(w,h,d,r,Math.max(w,h)>.03?2:1),torus=(R,r,n=28)=>new THREE.TorusGeometry(R,r,8,n),S=new THREE.Group(),V=THREE.Vector3,M=skin(k);

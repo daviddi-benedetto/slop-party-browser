@@ -13,8 +13,8 @@ const _p=new THREE.Vector3(),_b=new THREE.Vector3(),_q=new THREE.Quaternion(),_r
 function pass(e,o,s,h){const A=e.gun,B=o.gun,a=.16*EASE.out(seg(s,0,.28)),b=.16*(1-EASE.in(seg(s,.74,1))),k=EASE.io(seg(s,.1,.86));A.updateMatrix();B.updateMatrix();
  _p.set(0,-.06-a,.018+a*.2).applyMatrix4(A.matrix).lerp(_b.set(0,-.06-b,.018+b*.2).applyMatrix4(B.matrix),k);_p.y+=h*4*k*(1-k);_q.copy(A.quaternion).slerp(B.quaternion,k).premultiply(_r.setFromAxisAngle(_Z,e.side*Math.PI*2*k));
  _p.sub(_b.set(0,-.06,.018).applyQuaternion(_q)).sub(A.position).applyQuaternion(_r.copy(A.quaternion).invert()).divide(A.scale);e.mag.position.copy(_p);e.mag.quaternion.copy(_r.multiply(_q))}
-export default {id:'Twins',name:'Twins',desc:'A pistol for each side\nquick shots, right then left',tier:1,cls:'pistol',
- auto:false,aim:'zoom',recoil:[1,.5],rpm:380,damage:37,head:1.7,mag:24,reload:1.3,equip:.3,spread:1.4,pellets:1,knock:.28,range:130,falloff:[20,60,.55],
+export default {id:'Twins',name:'Twins',desc:'A pistol for each side\ntwo quick hits shove them back',tier:1,cls:'pistol',
+ auto:false,aim:'zoom',recoil:[1,.5],rpm:380,damage:37,head:1.7,mag:24,reload:1.3,equip:.3,spread:1.4,pellets:1,knock:.28,range:130,falloff:[20,60,.55],trick:{pair:.3,throw:4.6,up:1.8,rest:.5},   // a hit from each hand within .3 s shoves
  proj:{kind:'bolt',color:GLOW,speed:85,radius:.055,length:.7,life:1.6,trail:{color:GLOW,width:.05,life:.12},
   build(k){const {mesh,ball,torus,glow,group}=k;return group(mesh(ball(.034,14),glow(0xd6fff4,3),0,0,-.05,0,0,0,[1,1,3.2]),mesh(torus(.046,.011,20),glow(GLOW,2.6),0,0,-.02),mesh(torus(.031,.008,16),glow(GLOW,2.4),0,0,.055))}},
  hip:[0,-.166,-.325],adsDist:.4,zoom:.8,kick:0.8,

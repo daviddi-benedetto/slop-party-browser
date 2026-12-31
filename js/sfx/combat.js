@@ -239,23 +239,24 @@ const BREATH={
 const ANSWER={Magnum:'cylinder',PumpShotgun:'pump',NosyNeighbour:'bolt',GumballCannon:'drum',Sticky:'drum',Cluster:'drum',FlyingSaucers:'drum',Vortex:'gem'},BYCLASS={pistol:'spring',sniper:'bolt',shotgun:'pump',heavy:'breech',staff:'gem',melee:'grip',rifle:'spring',thrown:'grip'},GEM={FlameStaff:.75,FrostStaff:1.5,StormStaff:1.12,Vortex:.5};
 /** The long end of a slow shot: the bang rolls away and the ground keeps humming. Grows with the wait, so 60 a minute sounds twice as big as 300. */
 function tail(v,T,w){const t=clamp(T*.95,.2,1.15),g=clamp(T,.2,1)*(.45+.55*w);v.noise({type:'lowpass',f:1150,f2:110,t,g:.4*g,delay:.045,a:.03}).tone({f:lerp(96,58,clamp(w,0,1)),f2:33,t:t*.8,g:.42*g,delay:.03,a:.02})}
-const fired=new WeakMap(),foe=new WeakMap();                     // foe: when this one last hurt somebody here
+const fired=new WeakMap(),fits=new WeakMap(),foe=new WeakMap();                     // foe: when this one last hurt somebody here
 /** The magazine tells you it is nearly empty: a dry tick on each of the last rounds (five of fifteen or more, a third of a small one), one step higher every time; the last one also shuts with a clack. */
 function ebb(v,i,last){const f=1500+180*i;v.tone({type:'triangle',f,t:.034,g:.34}).tone({f:f*2,t:.022,g:.12}).noise({f:3400,q:4,t:.013,g:.5});if(last)clack(v,.045,1.25,1.5)}
 /** Is this shot meant for somebody here? It passes within arm's reach of their head, or the shooter hurt one of us in the last three seconds. The most important threat is the loudest. */
 function threat(a,p,dir){const hurt=now()-(foe.get(a)??-9)<3;for(let i=0;i<people();i++){const c=earAt(i),me=c.seat?.actor;if(me&&(!me.alive||me.side&&me.side===a.side))continue;if(hurt)return true;if(!dir)continue;
   const X=c.x-p.x,Y=c.y-p.y,Z=c.z-p.z,k=X*dir.x+Y*dir.y+Z*dir.z;if(k>0&&X*X+Y*Y+Z*Z-k*k<(1.4+.03*k)**2)return true}return false}
-function gun(e,vol=1){const d=e.def,a=e.a;if(!d?.fire||!a)return;const s=who(a),t=now();if(t-(fired.get(a)||-9)<(s?.03:.075))return;fired.set(a,t);const w=weight(d),T=clamp(a.stats?.interval||60/(d.rpm||300),.03,2),n=people();const lv=LEVEL[d.id]||1,big=/heavy|shotgun|sniper/.test(d.cls);
- if(s){const m=of(s);quiet(m);if(e.last||e.empower)go('own',S.charged,{seat:s,vol:.75,must:1,life:.6});
+function gun(e,vol=1){const d=e.def,a=e.a;if(!d?.fire||!a)return;const s=who(a),t=now();if(t-(fired.get(a)||-9)<(s?.03:.075))return;fired.set(a,t);const w=weight(d),T=clamp(a.stats?.interval||60/(d.rpm||300),.03,2),n=people();const lv=(LEVEL[d.id]||1)*(e.trick?1.15:1),big=/heavy|shotgun|sniper/.test(d.cls),low=e.trick?d.trick?.fit?.84:.62:1;      // e.trick: the Hissy Fit in its fit barks deeper, the last plasma bolt is a burp
+ if(e.trick){const o=s?{seat:s,vol:.95,must:1,life:.9}:{pos:e.muzzle||e.pos||a.pos,vol:.9,life:.9};if(!d.trick?.fit)go(s?'own':'gunW',v=>d.click?.burp?.(v,.04,1),o);else{if(t-(fits.get(a)??-9)>.4)go(s?'own':'gunW',v=>{d.click?.hiss?.(v,0,1.4);d.click?.tail?.(v,.02,1)},o);fits.set(a,t)}}
+ if(s){const m=of(s);quiet(m);if(e.last||e.empower||e.trick&&!d.trick?.fit)go('own',S.charged,{seat:s,vol:.75,must:1,life:.6});
   const door=d.cls==='melee'?'own':big?'big':'gun',mag=Math.round(a.stats?.mag||0),n5=Math.min(5,mag/3|0),left=a.weapon?.ammo,mt=a.stats?.might||1;                          // mt: damage cards make the bang deeper, with a kick below it
   if(mt>1.1&&T>.1)go(door,v=>v.thump(.5*(mt-.7),84,.13),{seat:s,vol:.7,life:.4});
-  go(door,d.fire,{seat:s,vol:vol*lv,p:rand(.975,1.025)*mt**-.25,send:.05+.16*w+(T>.3?.06:0),must:1,life:n>2&&T<.2?.7:1.8,layers:n>2&&T<.15?6:99});
+  go(door,d.fire,{seat:s,vol:vol*lv,p:rand(.975,1.025)*mt**-.25*low,send:.05+.16*w+(T>.3?.06:0),must:1,life:n>2&&T<.2?.7:1.8,layers:n>2&&T<.15?6:99});
   if(left<n5&&d.cls!=='melee'&&!(G.mode==='practice'&&a.isMe))go('own',v=>ebb(v,n5-1-left,left<=0),{seat:s,vol:1.45,must:1,life:.4,delay:.012});
   if(T>.3&&d.cls!=='melee')go(door,tail,{seat:s,arg:T,x:w,vol:.8,send:.18,must:n<4,life:T+.6});
   if(T>.19)m.mech=go('own',BREATH[ANSWER[d.id]||BYCLASS[d.cls]||'spring'],{seat:s,arg:T,x:w,y:GEM[d.id],vol:1.05,must:1,life:T+.6});return}
  const p=e.muzzle||e.pos||a.pos,x=ear(p);const hot=threat(a,p,e.dir),near=x.d<14,far=x.d>=32;if(x.d>(hot?120:80)||far&&d.cls==='melee'||!near&&live>(hot?42:30))return;vol*=hot?1.3:.82;     // in a crowd the near guns win, and the one that aims at you
  if(far){go('gunW',S.far,{pos:p,arg:{w,T,staff:d.cls==='staff'},vol:vol*lerp(1.05,1.4,w),p:rand(.94,1.06),send:.35,life:1.6,delay:Math.min(x.d/340,.2)});return}
- go(d.cls==='melee'?'world':'gunW',d.fire,{pos:p,vol:(near?1.05:.85)*vol*lv,p:rand(.95,1.05),layers:near?6:4,send:near?0:.12+.1*w,life:1.4,delay:Math.min(x.d/340,.12)});
+ go(d.cls==='melee'?'world':'gunW',d.fire,{pos:p,vol:(near?1.05:.85)*vol*lv,p:rand(.95,1.05)*low,layers:near?6:4,send:near?0:.12+.1*w,life:1.4,delay:Math.min(x.d/340,.12)});
  if(T>.45&&x.d<9&&d.cls!=='melee')go('world',BREATH[ANSWER[d.id]||BYCLASS[d.cls]||'spring'],{pos:p,arg:T,x:w,y:GEM[d.id],vol:.6,layers:9,life:T+.5})}     // close by you hear a rival's hands too: now it's your turn
 bus.on('shot',e=>gun(e));
 bus.on('swing',e=>{const d=e.def,s=who(e.a),own=!!s,w=d?.cls==='melee'?weight(d)+(d.melee?.style==='slam'?.4:0):.3;if(own)quiet(of(s));if(d?.cls==='melee')gun(e,.9);

@@ -72,6 +72,8 @@ Target: a rarer gun wins more duels (45 / 48 / 51 / 55 / 59%). 20,412 duels, +-3
 | Ultimate | 53% | Pirate 59, Smoothie 54, Rocket 51, Assault Rifle 50 |
 | Magical | 59% | Frost 63, Flame 60, Storm 57, Vortex 55 |
 
+- **Dec 31, three guns got a trick, their duels stayed** (each about 1,200 duels with and without, +-3): Hissy Fit 51 -> 53% (from the 11th round of one pull on, bullets go through one toy), Twins 46 -> 44% (a hit from each hand within .3 s shoves, at most every half second), Plasma Rifle 48 -> 47% (the last bolt of the battery is a slow ball: 40 damage, blast 2.2 m).
+- **Dec 31, Sticky Rounds in Zombies:** knockouts a minute from round 7 on, Popcorn SMG 19 -> 27, Hissy Fit 24 -> 33, so 35 to 45% more, not double; Firecrackers give about the same or more (30 and 33). Left as it is. (Slop Palace, 12 rounds, one good player with endless ammo, two nights each.)
 - **Court Order: Ultimate -> Epic.** 48% is an Epic's number, and it is a close-up weapon.
 - **Assault Rifle** (50%) sits on the edge and stays. Watch it.
 - **Cards** kept their rarity. In a duel only a few stand out (Nosy Bullets 70, Thick Skin 67, Beefy, Couch Potato and Deadeye 66, all +-6), most cannot be told from 50%. Beefy is strong for a common card.
@@ -150,6 +152,7 @@ Knockout cards (Fresh Mag, On a Roll, Party Pooper, Victory Snack...) can't show
 | Loose Marbles | 41% | 60% | +15 -> +35% damage |
 | Sticky Rounds | 39% | 54% | fire rate -35 -> -20%, fuse .8 -> .6 s. Dec 31: measured again 43% (+-4, 720 fights); no fire rate cost any more, fuse .4 s, radius 2.2 -> 2.8 m: 51% (+-3, 1080 fights) |
 | Teacup Cannon | 48% (+-4) | 55% (+-3) | Dec 31: health -40 -> -30% |
+| Sunflower | 50% (+-3) | 50% (+-3) | Dec 31: its 12 bullets 75 -> 100% damage, as the card says (960 fights each; 720 more with four heavy guns: 50 and 50) |
 | Overdrive | 42% | 49% | makes any gun automatic |
 
 **Open:** the four strongest cards did not get measurably weaker. Health tins (50 health, 15 s), shield (4 s) and dash (3 s) were left as they are and not tested on their own.
