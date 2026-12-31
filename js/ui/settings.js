@@ -258,7 +258,7 @@ const PAGES={
  display(){info=h('div.st-plate');queueMicrotask(facts);const t=handy();return t?list(fullRow(),'frameRate','fov','brightness','contrast','saturation',padHere()&&'splitLayout','#For the curious',info,'adaptive','adaptiveMin','showFps',wipe()):list(info,'win','resolution','resScale','adaptive','adaptiveMin','frameRate','vsync','#View','fov','splitLayout','brightness','contrast','saturation','showFps',wipe())},
  graphics:()=>list('quality','#One by one','shadows','ao','aa','effects','bloom','dof','#Taste','speedBlur','sharpen','vignette',wipe()),
  sound:()=>list('vol_master','vol_sfx','vol_music','vol_ui',wipe()),
- news:()=>h('div.st-news'),credits};
+ credits};
 const OLD={aim:'controls',video:'graphics',keys:'controls',settings:null};
 /** The last row of a page puts the whole page back. */
 const wipe=()=>button({label:'Reset this page',icon:'restart',kind:'ghost',size:'sm',onClick:()=>{let n=0;for(const k in R)if(k!=='win'&&R[k].reset())n++;toast({text:n?'Back to our defaults':'Nothing to reset',sub:n?n+(n===1?' change undone':' changes undone'):'',icon:'restart'})}});
@@ -278,22 +278,22 @@ const KEYS=[['Move',['W','A','S','D'],'LS','Run around. You never have to stand 
 const SONY={A:'Cross',B:'Circle',X:'Square',Y:'Triangle',LB:'L1',RB:'R1',LT:'L2',RT:'R2',View:'Share',Menu:'Options'},NIN={A:'B',B:'A',X:'Y',Y:'X',LB:'L',RB:'R',LT:'ZL',RT:'ZR',View:'-',Menu:'+'};
 function padcap(n){const k=G.input?.kind,t=k==='sony'?SONY[n]||n:k==='nintendo'?NIN[n]||n:n,c=k==='xbox'||!k?{A:'#5fb548',B:'#e0523f',X:'#3f86d8',Y:'#e8a821'}[n]:null;return h('kbd.sp-key.sp-key--pad',{class:c?'sp-key--round':'',style:c?{'--kc':c}:{}},h('span',t))}
 function keys(){return[h('div.st-key.top',h('b'),h('span',icon('mouse')),h('span',icon('pad'))),...KEYS.map(([a,k,p])=>{const r=focusable(h('div.st-key',h('b',{style:{fontWeight:600}},a),h('span',k.map(t=>t==='to'?h('i','to'):keycap(t))),h('span',padcap(p))),{sfx:'none'});r.dataset.k='key_'+a;return r})]}
-function draw(p=page){page=p;R={};now=null;info=null;news.unmount();const n=PAGES[p]();n.classList.add('st-page');if(p!=='news')n.classList.add('sp-scroll');body.replaceWith(n);body=n;
- const f=n.querySelector('[data-k]');explain(f?.dataset.k);if(p==='news'){news.mount(n,{root:setEl,scope:()=>sScope});tabBar.querySelector('.st-dot')?.remove()}
+function draw(p=page){page=p;R={};now=null;info=null;const n=PAGES[p]();n.classList.add('st-page');n.classList.add('sp-scroll');body.replaceWith(n);body=n;
+ const f=n.querySelector('[data-k]');explain(f?.dataset.k);
  if(sScope&&document.documentElement.dataset.nav==='keys'&&!tabBar.contains(document.activeElement))(n.querySelector('[data-f]')||tabBar.querySelector('.on')).focus({preventScroll:true});if(R.vsync&&left!==null&&left!==settings.vsync)again()}
-/** Open the settings over whatever is showing (main menu, pause screen). tab: 'game' | 'controls' | 'display' | 'graphics' | 'sound' | 'news' | 'credits'. */
+/** Open the settings over whatever is showing (main menu, pause screen). tab: 'game' | 'controls' | 'display' | 'graphics' | 'sound' | 'credits'. */
 export function openSettings(tab){if(!root)return;tab=PAGES[tab]?tab:OLD[tab];if(open(setEl)){if(tab)tabBar._go?.(tab);return}if(tab)page=tab;setEl?.remove();left??=settings.vsync;
  body=h('div');card=h('div.st-tell');const t=handy();if(page==='controls'&&t||!page)page=t?'touch':'game';if(page==='touch'&&!t)page='controls';
- tabBar=tabs({items:[...t?[['touch','Touch','target'],['game','Game','play']]:[['game','Game','play'],['controls','Controls','pad']],['display','Display','grow'],['graphics','Graphics','eye'],['sound','Sound','sound'],['news','News','star'],['credits','Credits','heart']].map(([value,label,icon])=>({value,label,icon})),value:page,onChange:draw});
+ tabBar=tabs({items:[...t?[['touch','Touch','target'],['game','Game','play']]:[['game','Game','play'],['controls','Controls','pad']],['display','Display','grow'],['graphics','Graphics','eye'],['sound','Sound','sound'],['credits','Credits','heart']].map(([value,label,icon])=>({value,label,icon})),value:page,onChange:draw});
  tabBar._go=v=>{tabBar.set(v);draw(v)};
  const box=panel({title:'Settings',icon:'gear',class:'st-set',screws:false},tabBar,body,card);box.append(button({icon:'close',title:'Close',class:'st-x',sfx:'back',onClick:closeSettings}));box.querySelector('.st-x').removeAttribute('data-f');
  let out=false;setEl=h('div.sp-screen.st',{onpointerdown(e){out=e.target===setEl},onclick(e){if(e.target===setEl){if(out)closeSettings()}else{const k=e.target.closest?.('[data-k]')?.dataset.k;if(k&&k!==now)explain(k)}}},box);   // closes on the click, not on the touch: or the same tap would press what lies behind
  setEl.addEventListener('focusin',e=>{const k=e.target.closest?.('[data-k]')?.dataset.k;if(k&&k!==now)explain(k)});
  let rest=0;setEl.addEventListener('pointerover',e=>{clearTimeout(rest);if(e.pointerType!=='mouse')return;const k=e.target.closest?.('[data-k]')?.dataset.k;if(k&&k!==now)rest=setTimeout(()=>{if(setEl&&R[k]||k.startsWith('key_'))explain(k)},160)});   // the mouse rests on a row: explain that one (passing over it on the way to Reset does not)
- root.append(setEl);draw();if(pauseEl)pauseEl.style.visibility='hidden';show(setEl);bus.emit('sheet',{el:box});look();news.fresh().then(n=>{if(n&&setEl&&page!=='news')[...tabBar.querySelectorAll('.sp-tab')].find(b=>/News/.test(b.textContent))?.append(h('i.st-dot'))}).catch(()=>{});
- sScope=focusScope(setEl,{first:body.querySelector('[data-f]')||tabBar.querySelector('.on'),tabs:tabBar,back(){if(!(page==='news'&&news.back()))closeSettings()},
-  key(e){if(/^(KeyX|Minus|Delete|Backspace)$/.test(e.code)&&!e.repeat)return undoOne();if(page==='news'&&news.key(e))return true;return false}})}
-export function closeSettings(){if(!setEl)return;const e=setEl;setEl=null;news.unmount();info=null;card=null;R={};if(pauseEl)pauseEl.style.visibility='';sScope?.release();sScope=null;bus.emit('sheet',{el:null});hide(e).then(()=>e.remove())}
+ root.append(setEl);draw();if(pauseEl)pauseEl.style.visibility='hidden';show(setEl);bus.emit('sheet',{el:box});look();
+ sScope=focusScope(setEl,{first:body.querySelector('[data-f]')||tabBar.querySelector('.on'),tabs:tabBar,back(){closeSettings()},
+  key(e){if(/^(KeyX|Minus|Delete|Backspace)$/.test(e.code)&&!e.repeat)return undoOne();return false}})}
+export function closeSettings(){if(!setEl)return;const e=setEl;setEl=null;info=null;card=null;R={};if(pauseEl)pauseEl.style.visibility='';sScope?.release();sScope=null;bus.emit('sheet',{el:null});hide(e).then(()=>e.remove())}
 
 // ---------------------------------------------------------------- wiring
 export function init(r){root=r;document.head.append(h('style',CSS));
@@ -315,7 +315,7 @@ export function update(dt){if(!root)return;const i=G.input;
  const need=lost>1.3;if(hint.hidden===need)hint.hidden=!need;
  if(!settings.showFps)return;look();frames++;const t=performance.now();if(t-since>500){const f=Math.round(frames*1000/(t-since));if(since&&t-since<2000)count(f);frames=0;since=t}}
 function count(f){const s=screenHz(),want=Math.min(s.hz||60,{30:30,60:60,120:120}[settings.frameRate]||999);fps.replaceChildren(h('b',f+' fps'),h('small',(s.hz?s.hz+' Hz screen, ':'')+gpu()));fps.classList.toggle('bad',f<want*.85)}
-/** view.html?kind=ui&file=settings&state=pause | rounds | sofa | click | game | controls | display | graphics | sound | news | credits | pad | tv30 */
+/** view.html?kind=ui&file=settings&state=pause | rounds | sofa | click | game | controls | display | graphics | sound | credits | pad | tv30 */
 export async function preview(state){G.phase='play';G.input={device:state==='pad'?'pad':'keyboard',kind:'xbox'};
  if(state==='pause'||state==='rounds'||state==='sofa'){G.mode=state==='pause'?'practice':'rounds';G.me={isMe:true,kos:4,cards:state==='rounds'?['BiggerMag','BiggerMag','Vampire','Jetpack','QuickHands','FastFeet']:[]};G.match={target:10,table:()=>[{isMe:false,rank:1},{isMe:true,rank:2}]};G.paused=true;await (await import('./draft.js')).init(h('div'));const s=state==='sofa'?join({kind:'pad',pad:1}):null;openPause(s);if(s&&/mine/.test(location.hash))[...pauseEl.querySelectorAll('.sp-btn')].find(b=>/My gamepad/.test(b.textContent))?.click();return}
  if(state==='click'){show(clicker);return}
