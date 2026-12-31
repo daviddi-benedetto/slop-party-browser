@@ -165,8 +165,9 @@ export class Input{
   this.desk=this.device;               // the same without gamepads: 'keyboard' (with the mouse) or 'touch'
   this.menu=true;                      // true: a screen for everybody has the controls (UI called unlock)
   this.want=false;this.locked=false;   // we want the mouse / we have it
-  this.free=!canvas.requestPointerLock;// the page may not take the mouse (embedded frame): steer with the plain cursor
-  this.mx=this.my=0;this.edge=0;this.wheel=0;this.wheelT=0;this.fails=0;this.lostAt=-1e4;this.avg=0;
+  this.framed=self!==self.top;this.free=!canvas.requestPointerLock;   // free: this page may never take the mouse (a frame that forbids it): steer with the plain cursor. Nothing else makes it free: a browser that says no today says yes at the next click
+  this.rawOk=null;this.raw=false;this.again=0;this.askT=-1e4;         // rawOk: does this browser hand over the bare mouse (null: not asked yet); raw: the mouse we hold is bare; again: a second try is on its way
+  this.mx=this.my=0;this.edge=0;this.wheel=0;this.wheelT=0;this.lostAt=-1e4;this.avg=0;
   this.pads=[];this.padI=-1;this.kind='xbox';this.layout=null;this.touchAt=-1e4;                          // padI: the gamepad of somebody playing alone
   this.deskAt=this.padAt=-1e6;this.t={x:0,z:0,m:0,lx:0,ly:0,v:0,eye:false};this.waiting=[];                                                         // touch stick; seats whose gamepad is gone
   for(let i=0;i<4;i++)this.pads.push(new Pad(i));
@@ -183,20 +184,24 @@ export class Input{
  get active(){return this.of(G.seat||seats[0]).active}
  /** Give the controls to the game (and take the mouse). Call it from a click or key press when you can. With a seat and several people: only that person's panel closes. */
  lock(seat){if(seat&&seats.length>1&&!this.menu){seat.busy=false;const d=this.deskHands;if(d?.seat===seat&&this.desk!=='touch'){this.want=true;this.grab()}return}
-  if(seat)seat.busy=false;this.menu=false;const d=this.deskHands;this.want=!!d&&d.device!=='touch';this.fails=0;this.mx=this.my=this.edge=0;for(const s of seats)this.of(s).queue={};if(this.want)this.grab()}
+  if(seat)seat.busy=false;this.menu=false;const d=this.deskHands;this.want=!!d&&d.device!=='touch';this.mx=this.my=this.edge=0;for(const s of seats)this.of(s).queue={};if(this.want)this.grab()}
  /** Give the mouse back to a screen. Does not pause. With a seat and several people: only that person gets a panel, the others play on. */
  unlock(seat){if(seat&&seats.length>1&&!this.menu&&FIRSTPERSON()){seat.busy=true;if(this.deskHands?.seat===seat)this.letGo();return}
   this.menu=true;this.clear();this.letGo()}
- letGo(){this.want=false;this.canvas.style.cursor='';if(document.pointerLockElement)document.exitPointerLock?.()}
+ letGo(){this.want=false;clearTimeout(this.again);this.again=0;this.canvas.style.cursor='';if(document.pointerLockElement)document.exitPointerLock?.()}
  clear(){this.touch?.dropAll();for(const s of seats)this.of(s).clear();this.edge=0;this.mx=this.my=0}
- grab(raw=opt('rawMouse')){if(this.free||this.locked||!this.want||this.asking)return;
-  this.asking=true;const gesture=navigator.userActivation?.isActive??true,done=()=>{this.asking=false},no=e=>{done();
-   if(raw&&e?.name==='NotSupportedError')return this.grab(false);                                         // no raw movement on this system
-   if(e?.name==='SecurityError'||/sandbox/i.test(e?.message||''))return this.setFree();
-   if(gesture&&performance.now()-this.lostAt>2500&&++this.fails>2)return this.setFree();                  // refused three real clicks: stop asking
-   if(gesture&&this.want)setTimeout(()=>this.grab(raw),350)};                                             // browsers refuse for about a second after Esc
-  this.refused=no;try{const p=this.canvas.requestPointerLock(raw?{unadjustedMovement:true}:undefined);if(p?.then)p.then(done,no);else setTimeout(done,400)}catch(e){no(e)}}
- setFree(){if(this.free)return;this.free=true;bus.emit('notice',{text:'Move the mouse to look',sub:'Push the edge of the screen to keep turning',color:'#ffb52e'})}
+ /** The click on PLAY takes the mouse at once and it stays ours while the arena is built. Safari hands it over only within about a second of a click, so asking when the arena stands (2 to 40 seconds later) came too late.
+  *  Must be called straight from the click or key press. */
+ early(){const d=this.deskHands;if(!d||this.device!=='keyboard')return;this.want=true;this.grab()}
+ grab(){if(this.free||this.locked||!this.want||this.asking)return;const raw=opt('rawMouse')&&this.rawOk!==false;let told=false;clearTimeout(this.again);this.again=0;
+  this.asking=true;this.askT=performance.now();const done=()=>{this.asking=false},no=e=>{if(told)return;told=true;done();const m=(e?.name||'')+' '+(e?.message||'');
+   if(raw&&/NotSupported/.test(m)){this.rawOk=false;return this.grab()}                                   // no raw movement on this system
+   if(this.framed&&/SecurityError|sandbox/i.test(m))return this.setFree();
+   if(performance.now()-this.lostAt<1700&&this.want)this.again=setTimeout(()=>{this.again=0;this.grab()},250)};   // Chrome refuses for a good second after Esc. Any other no: settings.js holds the game and asks for a click
+  this.refused=null;try{let read=false;const p=this.canvas.requestPointerLock(raw?{get unadjustedMovement(){read=true;return true}}:undefined);this.wasRaw=raw&&read;if(raw&&!read)this.rawOk=false;if(p?.then)p.then(done,no);else{this.refused=no;setTimeout(done,400)}}catch(e){no(e)}}
+ /** We want the mouse, do not have it, and nothing is on its way that could still bring it. */
+ get lacking(){return this.want&&!this.locked&&!this.free&&!this.asking&&!this.again&&this.device==='keyboard'}
+ setFree(){if(this.free)return;this.free=true;bus.emit('notice',{text:'This window can\'t hold your mouse',sub:'Open the game in its own tab for full control. Here, the edge of the picture keeps turning',color:'#ffb52e'})}
  pause(on=true,seat=null){if(on===!!G.paused||(on&&!FIRSTPERSON()))return;bus.emit('pause',{on,seat})}
  setDevice(d,kind){if(d!=='pad')this.desk=d;if(seats[0].device.kind!=='any'&&!this.menu&&!G.paused)return;             // several people play on several devices: nothing on screen should flip back and forth
   if(this.device===d&&(!kind||kind===this.kind))return;this.device=d;if(kind)this.kind=kind;bus.emit('device',{device:d})}
@@ -236,22 +241,23 @@ export class Input{
   on(window,'contextmenu',e=>{if(FIRSTPERSON()||this.device==='touch')e.preventDefault()});
   on(window,'mousemove',e=>{if(e.seat||ghost())return;const x=e.movementX||0,y=e.movementY||0,m=Math.abs(x)+Math.abs(y);if(this.device!=='keyboard'){if(m<4)return;this.setDevice('keyboard')}   // not deskAt: a nudged mouse on the TV table is nobody at the desk, a click or a key is
    
-   if(!live())return;if(!this.locked){if(!ours(e)){this.edge=0;return}
+   if(!live())return;if(!this.locked){const out=e.clientX<0||e.clientY<0||e.clientX>=innerWidth||e.clientY>=innerHeight;if(out||!ours(e)||!(this.free||this.asking||this.again)){this.edge=0;return}      // a mouse that is not ours turns nothing; outside of the picture (a held button still reports from there) nothing goes on turning
     const f=clamp(e.clientX/innerWidth*2-1,-1,1);this.edge=this.free&&Math.abs(f)>.8?Math.sign(f)*((Math.abs(f)-.8)/.2)**1.5:0}
-   if(m>260&&m>14*(this.avg+6)){this.avg=m*.2;return}this.avg=lerp(this.avg,m,.35);                       // some browsers report one wild jump now and then
+   if(m>(this.locked&&this.raw?4000:600)&&m>14*(this.avg+6)){this.avg=m*.2;return}this.avg=lerp(this.avg,m,.35);   // Chrome on Windows reports one wild jump now and then, but never with the bare mouse. A quick flick from rest is no jump: 300 in one picture is an ordinary hand
    this.mx+=x;this.my+=y});
-  on(document,'mouseleave',()=>{this.edge=0});
+  for(const t of[document,document.documentElement])for(const n of['mouseleave','pointerleave'])on(t,n,()=>{this.edge=0});on(window,'mouseout',e=>{if(!e.relatedTarget)this.edge=0});     // Safari tells only some of these
   on(window,'wheel',e=>{if(!live())return;e.preventDefault();const now=performance.now();if(now-this.wheelT>250)this.wheel=0;this.wheelT=now;
    this.wheel+=e.deltaMode?e.deltaY*40:e.deltaY;if(Math.abs(this.wheel)>=40){this.deskHands.cycle(Math.sign(this.wheel));this.wheel=0}},{passive:false});
   on(document,'pointerlockchange',()=>{const had=this.locked;this.locked=document.pointerLockElement===c;this.asking=false;
-   if(this.locked){this.fails=0;this.mx=this.my=this.edge=0;if(!this.want)document.exitPointerLock()}
+   if(this.locked){this.raw=!!this.wasRaw;if(this.raw)this.rawOk=true;clearTimeout(this.again);this.again=0;this.mx=this.my=this.edge=0;if(!this.want)document.exitPointerLock()}
    else if(had){this.lostAt=performance.now();if(this.want&&!this.menu)this.pause(true,this.deskHands?.seat)}});     // the player pressed Esc or left the window
-  on(document,'pointerlockerror',()=>{if(this.asking)this.refused?.({name:'',message:''})});
+  on(document,'pointerlockerror',()=>{if(this.asking)this.refused?.({name:'',message:''})});    // only for browsers that answer without a promise: the others would count one no twice
+  bus.on('play',()=>this.early());
   on(window,'blur',()=>{this.clear()});
   on(document,'visibilitychange',()=>{if(!document.hidden)return;this.touch.dropAll();if(this.touch.waits)this.touch.pauseMenu();else if(!this.menu)this.pause()});
   on(window,'beforeunload',e=>{if(FIRSTPERSON()&&this.deskHands?.down.crouch&&this.desk==='keyboard')e.preventDefault()});   // Ctrl (slide) + W would close the tab
   on(document,'fullscreenchange',()=>{const k=navigator.keyboard;if(document.fullscreenElement)k?.lock?.(['KeyW','KeyA','KeyS','KeyD','KeyR','KeyE','KeyF','KeyQ','KeyC','KeyV','Tab']).catch(()=>{});else k?.unlock?.()});
-  bus.on('pause',e=>{const o=!!e?.on;G.paused=o;if(o)this.unlock();else if(FIRSTPERSON())this.lock()});
+  bus.on('pause',e=>{const o=!!e?.on;G.paused=o;if(o)this.unlock();else if(FIRSTPERSON())this.lock()});on(document,'fullscreenchange',()=>{if(this.want)this.grab()});
   bus.on('levelready',()=>{this.menu=false;for(const s of seats)s.busy=false;this.clear()});bus.on('menu',()=>{for(const s of seats){s.busy=false;if(s.standin)this.standIn(s,false)}this.unlock()});bus.on('matchend',()=>this.unlock());
   bus.on('draft',e=>{const s=e?.a?seatOf(e.a):seats[0],h=s&&this.of(s);if(h){h.queue={};h.latch.ads=h.latch.crouch=false;h.down.fire=0;h.hold=0}});
   for(const n of['shot','swing'])bus.on(n,e=>{const h=seatOf(e.a)?.hands;if(h)h.hold=0});

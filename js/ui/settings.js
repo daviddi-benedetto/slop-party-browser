@@ -198,7 +198,7 @@ const K={
  autoFire:{label:'Shoot by itself',ic:'gun',why:'Fires as long as your ring is on a rival. You only move and aim.'},
  aimSens:{label:'Speed while aiming',ic:'target',f:x,st:.05,why:'Lower it for a calmer hand when you look down the sight.'},
  invertY:{label:'Invert up and down',ic:'restart',why:()=>phone&&!padSeen?'Swipe up to look down, like in a plane.':'Push forward to look down, like in a plane.'},
- rawMouse:{label:'Exact mouse',ic:'mouse',why:'Takes the mouse as it is, without the speed-up of your system.'},
+ rawMouse:{label:'Raw mouse input',ic:'mouse',why:()=>G.input?.rawOk===false?'This browser has no raw input. Chrome, Edge, Safari 18.4 and Firefox 152 or newer do.':'The view follows your hand exactly, without the mouse acceleration of your system.'},
  // display
  win:{label:phone?'Screen':'Window',ic:'grow',o:ops([false,phone?'With browser':'In a window'],[true,'Full screen']),def:true,get:isFull,set:setWin,why:phone?'Nothing but the game on your screen.':'Full screen gives the most even picture. F11 does the same.'},
  resolution:{label:'Resolution',ic:'eye',cost:3,o:()=>{const n=lines();return ops(['native','Automatic'],...['2160','1440','1080','900','720'].filter(v=>+v<n+8||v===settings.resolution).map(v=>[v,dots(+v)]))},why:'How many dots the world is drawn with. The blue plate shows the true size.'},
@@ -252,7 +252,7 @@ const fullRow=()=>asApp()?null:iphone?button({label:'Fill the whole screen',icon
 const PAGES={
  touch:()=>list('touchSens','aimSens','aimAssist','autoFire','#Buttons','touchSize','touchAlpha','touchLeft',(buzz||padHere())&&'rumble','invertY',padHere()&&'#Gamepad',padHere()&&'padSens',wipe()),
  game(){const pad=padHere(),t=handy();return t?list('textSize','shake','numbers','sprint',wipe()):list('textSize','shake','numbers',pad&&'aimAssist',pad&&'rumble','#Buttons','sprint','toggleAim','toggleCrouch',wipe())},
- controls(){const pad=padHere(),t=handy();return list(!t&&'sens',pad&&'padSens',t&&'touchSens','aimSens','invertY',!t&&'rawMouse',wipe(),!t&&'#What the buttons do',!t&&keys())},
+ controls(){const pad=padHere(),t=handy();return list(!t&&'sens',!t&&'rawMouse',pad&&'padSens',t&&'touchSens','aimSens','invertY',wipe(),!t&&'#What the buttons do',!t&&keys())},
  display(){info=h('div.st-plate');queueMicrotask(facts);const t=handy();return t?list(fullRow(),'frameRate','fov','brightness','contrast','saturation',padHere()&&'splitLayout','#For the curious',info,'adaptive','adaptiveMin','showFps',wipe()):list(info,'win','resolution','resScale','adaptive','adaptiveMin','frameRate','vsync','#View','fov','splitLayout','brightness','contrast','saturation','showFps',wipe())},
  graphics:()=>list('quality','#One by one','shadows','ao','aa','effects','bloom','dof','#Taste','speedBlur','sharpen','vignette',wipe()),
  sound:()=>list('vol_master','vol_sfx','vol_music','vol_ui',wipe()),
@@ -297,7 +297,7 @@ export function closeSettings(){if(!setEl)return;const e=setEl;setEl=null;news.u
 export function init(r){root=r;document.head.append(h('style',CSS));
  fps=h('div.st-fps.sp-num.sp-outline',{hidden:!settings.showFps});hint=h('div.st-hint.sp-chip',{hidden:true},icon('mouse'),'Click to look around');
  clicker=focusable(h('div.sp-screen.st.st-click',{hidden:true},h('span.st-mouse',icon('mouse')),h('div.sp-title','Click to play')),{click:go,sfx:'confirm'});r.append(fps,hint,clicker);
- bus.on('pause',e=>{if(e?.on)openPause(e.seat);else closeAll()});bus.on('menu',()=>{closeAll();fps.hidden=true});bus.on('play',()=>{closeAll();fps.hidden=!settings.showFps});bus.on('matchend',closeAll);bus.on('opensettings',e=>openSettings(e?.tab));
+ bus.on('pause',e=>{if(e?.click){closeAll();show(clicker);cScope=focusScope(clicker,{first:clicker,back:go})}else if(e?.on)openPause(e.seat);else closeAll()});bus.on('menu',()=>{closeAll();fps.hidden=true});bus.on('play',()=>{closeAll();fps.hidden=!settings.showFps});bus.on('matchend',closeAll);bus.on('opensettings',e=>openSettings(e?.tab));
  // somebody else (the desktop app's command line, the bench) wrote settings.quality: bring the single values along before the engine reads them
  bus.on('settings',()=>{if(settings.quality!==step){step=settings.quality;if(PRESETS[step])Object.assign(settings,PRESETS[step])}});
  for(const n of['resize','fullscreenchange'])addEventListener(n,()=>{if(R.win)setTimeout(()=>{R.win?.again();facts()},200)});
@@ -308,8 +308,9 @@ export function init(r){root=r;document.head.append(h('style',CSS));
 let frames=0,since=0,lost=0;
 export function update(dt){if(!root)return;const i=G.input;
  if(pauseEl&&!setEl){const v=root.classList.contains('pg-open')||root.querySelector('.seat[data-shelf]')?'hidden':'';if(pauseEl.style.visibility!==v)pauseEl.style.visibility=v}   // the weapon book lies on top
- // the browser refused the mouse (it does for a second after Esc, or after a long load): say what to do
- lost=i&&inFight()&&!G.paused&&!G.draft&&i.want&&!i.locked&&!i.free&&i.device==='keyboard'?lost+dt:0;const need=lost>1.3;if(hint.hidden===need)hint.hidden=!need;
+ // the browser did not hand over the mouse (it wants a click close by): somebody playing alone gets a waiting game and "Click to play" instead of a mouse that wanders out of the window; with others on the sofa the game goes on and a line asks for the click
+ lost=i?.lacking&&inFight()&&!G.paused&&!G.draft&&!G.seats[0].auto?lost+dt:0;if(lost>.2&&G.seats.length<2&&(!navigator.webdriver||/[?&]mouse/.test(location.search))){lost=0;bus.emit('pause',{on:true,click:true});return}
+ const need=lost>1.3;if(hint.hidden===need)hint.hidden=!need;
  if(!settings.showFps)return;look();frames++;const t=performance.now();if(t-since>500){const f=Math.round(frames*1000/(t-since));if(since&&t-since<2000)count(f);frames=0;since=t}}
 function count(f){const s=screenHz(),want=Math.min(s.hz||60,{30:30,60:60,120:120}[settings.frameRate]||999);fps.replaceChildren(h('b',f+' fps'),h('small',(s.hz?s.hz+' Hz screen, ':'')+gpu()));fps.classList.toggle('bad',f<want*.85)}
 /** view.html?kind=ui&file=settings&state=pause | rounds | sofa | click | game | controls | display | graphics | sound | news | credits | pad | tv30 */

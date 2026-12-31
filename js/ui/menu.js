@@ -102,7 +102,7 @@ const CSS=`.mn{position:absolute;inset:0;pointer-events:none;overflow:hidden}.mn
 @media (prefers-reduced-motion:reduce){.mn *{animation:none!important}}`;
 
 const openSettings=t=>import('./settings.js').then(m=>m.openSettings(t)).catch(e=>console.warn('settings',e.message));
-function go(){if(busy)return;busy=true;playFull();keep();const s=seats[0],m=modeOf(o.mode);for(const t of seats)cz.close(t);el.classList.remove('come');el.classList.add('go');stage.cheer();
+function go(){if(busy)return;busy=true;G.input?.early?.();playFull();keep();const s=seats[0],m=modeOf(o.mode);for(const t of seats)cz.close(t);el.classList.remove('come');el.classList.add('go');stage.cheer();
  setTimeout(()=>{busy=false;bus.emit('play',{mode:o.mode,map:o.map,difficulty:o.difficulty,bots:ui.bots.value,target:m.target?ui.kills.value:0,char:s.char,team:s.team,name:nameOf(s),look:s.char==='Person'?s.look:undefined})},300)}
 /** The mark is @wordmark's; if it cannot load, the name in plain letters stands in. */
 async function mark(){const box=h('div.mn-logo',{'aria-label':'Slop Party',role:'img'});try{const m=await import('./logo.js');box.append(m.logo({w:'100%'}))}catch(e){box.append(h('h1.mn-plain','SLOP',h('b','PARTY')))}return box}

@@ -270,7 +270,7 @@ function makeHud(seat){
   const cam=seat.camera,want=ringOf(a,cam);shown=damp(shown,want,want>shown?45:16,dt);   // jumps open with the shot, settles softly
   // The ring sits on the line the bullets really take, also while the picture shakes around it.
   let ox=0,oy=0;const e=cam?.rotation;if(e?.order==='YXZ'&&!seat.rig?.third){const h=VH/2/C/Math.tan((cam.fov||60)*DEG/2),X=-Math.tan(clamp(wrapPi(a.yaw-e.y),-.5,.5))*h,Y=Math.tan(clamp(a.pitch-e.x,-.5,.5))*h,c=Math.cos(e.z),n=Math.sin(e.z);ox=clamp(X*c+Y*n,-60,60);oy=-clamp(Y*c-X*n,-60,60)}
-  M.low=Math.max(0,M.low-dt/.26);M.stuck=Math.max(0,M.stuck-dt*2);const r=shown+Math.sin(Math.PI*M.low)*(shown>15?-6:6),re=w.reload>=0?w.reload:-1,vis=(1-sc)*(d.aim==='sight'?1-.35*ads:1),red=!!a.stats?.redDot&&ads>.5&&sc<.5;
+  M.low=Math.max(0,M.low-dt/.26);M.stuck=Math.max(0,M.stuck-dt*2);const r=shown+Math.sin(Math.PI*M.low)*(shown>15?-6:6),re=w.reload>=0?w.reload:-1,vis=(1-sc)*(d.aim==='sight'?1-clamp((ads-.1)/.5,0,1):1),red=!!a.stats?.redDot&&ads>.5&&sc<.5;
   const s=[r.toFixed(1),vis.toFixed(2),re.toFixed(2),ox.toFixed(1),oy.toFixed(1),red?1:0,M.hit.toFixed(2),M.ko.toFixed(2),M.block.toFixed(2),M.arcs.length?a.yaw.toFixed(3)+M.arcs.map(q=>q.t.toFixed(2)):''].join();if(s===sig)return;sig=s;
   cx=pen;S=W/288;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,W,W);cx.translate(W/2+ox*S,W/2+oy*S);cx.lineCap='round';if(vis>.02)sightRing(r,vis,re,red);
   marks(sc>.5?10:r,M);cx.translate(-ox*S,-oy*S);for(const q of M.arcs)hitArc(q,a.yaw)}

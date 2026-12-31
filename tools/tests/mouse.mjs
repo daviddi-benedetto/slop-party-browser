@@ -1,0 +1,14 @@
+// node tools/tests/mouse.mjs   The mouse in the menu, through PLAY and into the match, with real clicks: is it held, does the game wait for a click when the browser says no, does nothing slide.
+import {createRequire} from 'module';const {chromium}=createRequire(import.meta.url)('/opt/node-tools/node_modules/playwright');
+const b=await chromium.launch({args:['--use-angle=swiftshader','--use-gl=angle','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required']});const p=await b.newPage({viewport:{width:800,height:450}});p.on('pageerror',e=>console.log('PAGE',e.message));
+const no=process.argv[2]||'';   // no: 'load' = the browser refuses unless a click is less than a second old, like Safari; 'frame' = never
+await p.addInitScript(no=>{self.asks=[];const R=Element.prototype.requestPointerLock;let click=-1e9;addEventListener('mousedown',()=>click=performance.now(),true);
+ Element.prototype.requestPointerLock=function(o){const age=performance.now()-click;asks.push(Math.round(age)+(o?.unadjustedMovement?' raw':' plain'));if(no==='load'&&age>1000&&!self.held)return Promise.reject(new DOMException('Pointer lock requires a user gesture.','NotAllowedError'));if(no==='early'&&!self.ok)return Promise.reject(new DOMException('no','NotAllowedError'));return R.call(this,o)};
+ document.addEventListener('pointerlockchange',()=>{self.held=!!document.pointerLockElement;asks.push(held?'HELD':'GONE')})},no);
+const st=n=>p.evaluate(n=>[n,JSON.stringify({phase:G.phase,locked:G.input.locked,free:G.input.free,want:G.input.want,raw:G.input.raw,paused:!!G.paused,click:!!document.querySelector('.st-click:not([hidden])'),yaw:+(G.me?.yaw??0).toFixed(3),edge:G.input.edge,asks:asks.splice(0)})].join('  '),n).then(console.log);
+await p.goto('http://127.0.0.1:8123/index.html?boot=show&mouse=1&low=1');await p.waitForFunction(()=>!document.getElementById('boot'),null,{timeout:90000});await p.waitForTimeout(800);await st('menu');
+await p.click('.mn-play');await p.waitForTimeout(500);await st('just after PLAY');await p.waitForFunction(()=>G.phase==='countdown'||G.phase==='play',null,{timeout:120000});await p.waitForFunction(()=>!G.input.menu||G.paused,null,{timeout:120000});await p.waitForTimeout(2500);await st('match');
+if(no==='early')await p.waitForSelector('.st-click:not([hidden])',{timeout:20000});if(no==='early'){await p.evaluate(()=>{self.ok=1});await p.screenshot({path:'/tmp/click.png'});await p.mouse.click(400,300);await p.waitForTimeout(700);await st('after the click')}
+await p.mouse.move(700,225);await p.waitForTimeout(400);await st('moved right');await p.waitForTimeout(1500);await st('hand still, 1.5 s later');
+await p.keyboard.press('Escape');await p.evaluate(()=>document.exitPointerLock());await p.waitForTimeout(500);await st('let go');await p.screenshot({path:'/tmp/pause.png'});
+await b.close();
