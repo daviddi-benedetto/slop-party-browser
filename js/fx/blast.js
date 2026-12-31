@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {mergeVertices} from './../../vendor/addons/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from './../../vendor/addons/RoundedBoxGeometry.js';
-import {bus,rand,pick,TAU,clamp,OLD} from '../util.js';import {G} from '../game/state.js';import {level} from './particles.js';import {REACH,spread,settle,surfaceAt} from './impacts.js';
+import {bus,rand,pick,TAU,clamp,OLD} from '../util.js';import {G} from '../game/state.js';import {level,eyeDist} from './particles.js';import {REACH,spread,settle,surfaceAt} from './impacts.js';
 
 /* ---------- palettes: hot -> cold, how strongly each step glows, dust colour, decal style (0 soot, 1 frost, 2 goo, 3 void, 4 dust) ---------- */
 const MAXP=16,ramp=Array.from({length:MAXP*5},()=>new THREE.Color()),info=Array.from({length:MAXP},()=>new THREE.Vector4()),pals=[],byColor=new Map();
@@ -142,11 +142,14 @@ class Pool{constructor(geo,vs,fs,n,o={}){this.n=n;this.h=0;this.top=0;this.end=-
  flush(){const on=clock<=this.end;this.mesh.visible=on||warm>0;this.g.instanceCount=Math.max(1,this.top);if(this.hi<0)return;
   for(const a of this.a){a.clearUpdateRanges();a.addUpdateRange(this.lo*a.itemSize,(this.hi-this.lo+1)*a.itemSize);a.needsUpdate=true}this.lo=1e9;this.hi=-1}
  clear(){this.a[2].array.fill(0);this.end=-1;this.h=this.top=0;this.lo=0;this.hi=this.n-1}}
-let LOBE,ROCK,CRYS,CARD,RING,MARK,FLASH,scene0=null;const lights=[];
+const o2=new THREE.Vector3();let LOBE,ROCK,CRYS,CARD,RING,MARK,FLASH,scene0=null;const lights=[];
 const lumpy=()=>{let g=new THREE.IcosahedronGeometry(.5,2);g.deleteAttribute('uv');g.deleteAttribute('normal');g=mergeVertices(g,1e-4);const p=g.attributes.position,v=new THREE.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const m=Math.max(Math.abs(v.x),Math.abs(v.y)*1.15,Math.abs(v.z)*.9),k=.4/m*.55+.42;v.multiplyScalar(k*(1+.07*Math.sin(v.x*9+v.y*7)+.06*Math.sin(v.z*11)));p.setXYZ(i,v.x,v.y*.85,v.z)}g.computeVertexNormals();return g};
 export function init(scene){scene=scene||G.scene;if(!scene||LOBE)return;scene0=scene;
  let s=new THREE.IcosahedronGeometry(1,3);s.deleteAttribute('uv');s.deleteAttribute('normal');s=mergeVertices(s,1e-4);
- LOBE=new Pool(s,lobeV,lobeF,420,{side:THREE.DoubleSide});ROCK=new Pool(lumpy(),bitV,bitF,160);
+ LOBE=new Pool(s,lobeV,lobeF,420,{side:THREE.DoubleSide});
+ if(!OLD('lobelod')){let f=new THREE.IcosahedronGeometry(1,1);f.deleteAttribute('uv');f.deleteAttribute('normal');f=mergeVertices(f,1e-4);const small=new Pool(f,lobeV,lobeF,420,{side:THREE.DoubleSide}),near=LOBE,put=near.put;        // lobes under some 40 dots across: a quarter of the triangles (one blast has up to 420). Decided when they are born, so none changes shape. ?old=lobelod
+  near.put=function(x,y,z,...a){put.call(eyeDist(o2.set(x,y,z))>a[5]*50?small:near,x,y,z,...a)}}
+ROCK=new Pool(lumpy(),bitV,bitF,160);
  const cr=new THREE.LatheGeometry([[0,0],[.2,0],[.27,.55],[.2,.8],[0,1]].map(a=>new THREE.Vector2(...a)),6).toNonIndexed();cr.computeVertexNormals();CRYS=new Pool(cr,bitV,bitF,120);
  CARD=new Pool(new RoundedBoxGeometry(1,.6,.14,1,.06),bitV,bitF,260);
  const tr=new THREE.PlaneGeometry(1,1,72,9);RING=new Pool(tr,ringV,ringF,14,{side:THREE.DoubleSide});

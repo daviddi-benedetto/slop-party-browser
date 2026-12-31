@@ -3887,6 +3887,10 @@ function WebGLGeometries( gl, attributes, info, bindingStates ) {
 
 		}
 
+		// Slop Party: a changed index now and not between two draws (as COPY_WRITE_BUFFER, so that no vertex array notices)
+		const index = geometry.index;
+		if ( EARLY && index !== null && index.version > 0 && attributes.get( index ) !== undefined ) attributes.update( index, gl.COPY_WRITE_BUFFER );
+
 	}
 
 	function updateWireframeAttribute( geometry ) {
@@ -4319,9 +4323,42 @@ function WebGLMorphtargets( gl, capabilities, textures ) {
 
 }
 
-function WebGLObjects( gl, geometries, attributes, info ) {
+// Slop Party (changed 2026-12-31, not part of three.js): whatever goes to the graphics chip goes there before a pass begins. In the middle of one the chip would have to put the half finished picture away and fetch it back. ?old=midpass
+const EARLY = ! /[?&]old=([\w,-]*,)?(midpass|all)\b/.test( ( typeof location === 'undefined' ? '' : location.search ) || '' );
+
+function WebGLObjects( gl, geometries, attributes, info, textures ) {
 
 	let updateMap = new WeakMap();
+
+	// Slop Party
+	let start = 0;
+	const casters = [];
+
+	function begin() {
+
+		start ++;
+		casters.length = 0;
+
+	}
+
+	function beforeShadows( shadows ) {
+
+		for ( let i = 0; i < shadows.length; i ++ ) {
+
+			const shadow = shadows[ i ].shadow;
+
+			if ( shadow.autoUpdate || shadow.needsUpdate ) {
+
+				for ( let j = 0; j < casters.length; j ++ ) update( casters[ j ] );
+				break;
+
+			}
+
+		}
+
+		casters.length = 0;
+
+	}
 
 	function update( object ) {
 
@@ -4368,11 +4405,16 @@ function WebGLObjects( gl, geometries, attributes, info ) {
 
 			const skeleton = object.skeleton;
 
-			if ( updateMap.get( skeleton ) !== frame ) {
+			// Slop Party: three.js counts the frame between the search for objects and the shadow map, so every skeleton was worked out twice and sent in the middle of the shadow map
+			const now = EARLY ? start : frame;
+
+			if ( updateMap.get( skeleton ) !== now ) {
 
 				skeleton.update();
 
-				updateMap.set( skeleton, frame );
+				if ( EARLY && skeleton.boneTexture !== null ) textures.setTexture2D( skeleton.boneTexture, 0 ); // Slop Party: here and not in setProgram
+
+				updateMap.set( skeleton, now );
 
 			}
 
@@ -4402,6 +4444,9 @@ function WebGLObjects( gl, geometries, attributes, info ) {
 
 	return {
 
+		begin: begin,
+		beforeShadows: beforeShadows,
+		casters: casters,
 		update: update,
 		dispose: dispose
 
@@ -15308,7 +15353,7 @@ class WebGLRenderer {
 			attributes = new WebGLAttributes( _gl );
 			bindingStates = new WebGLBindingStates( _gl, attributes );
 			geometries = new WebGLGeometries( _gl, attributes, info, bindingStates );
-			objects = new WebGLObjects( _gl, geometries, attributes, info );
+			objects = new WebGLObjects( _gl, geometries, attributes, info, textures ); // Slop Party: textures
 			morphtargets = new WebGLMorphtargets( _gl, capabilities, textures );
 			clipping = new WebGLClipping( properties );
 			programCache = new WebGLPrograms( _this, cubemaps, cubeuvmaps, extensions, capabilities, bindingStates, clipping );
@@ -16464,6 +16509,8 @@ class WebGLRenderer {
 
 			}
 
+			objects.begin(); // Slop Party
+
 			projectObject( scene, camera, 0, _this.sortObjects );
 
 			currentRenderList.finish();
@@ -16488,6 +16535,8 @@ class WebGLRenderer {
 			if ( _clippingEnabled === true ) clipping.beginShadows();
 
 			const shadowsArray = currentRenderState.state.shadowsArray;
+
+			if ( EARLY && shadowMap.enabled ) objects.beforeShadows( shadowsArray ); // Slop Party
 
 			shadowMap.render( shadowsArray, scene, camera );
 
@@ -16641,6 +16690,8 @@ class WebGLRenderer {
 					}
 
 				} else if ( object.isMesh || object.isLine || object.isPoints ) {
+
+					if ( EARLY && object.castShadow && ( object.isSkinnedMesh || object.isInstancedMesh ) ) objects.casters.push( object ); // Slop Party: only its shadow may be in the picture
 
 					if ( ! object.frustumCulled || _frustum.intersectsObject( object ) ) {
 

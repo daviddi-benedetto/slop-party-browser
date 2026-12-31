@@ -1,6 +1,6 @@
 // Tiling world materials. surface('stone',0xddd0b8) -> cached material with that texture set and tint.
 // Each texture lives in js/surfaces/<name>.js (default export {size, rough, build(THREE,canvasTex)->{map,normalMap?,roughnessMap?}}).
-import {THREE,canvasTex,C} from './kit.js';import {PHONE} from './util.js';
+import {THREE,canvasTex,C} from './kit.js';import {PHONE,OLD} from './util.js';const FLAT=OLD('slant')?8:2;
 export const SURFACES=['grass','dirt','sand','snow','cobble','stone','brick','plaster','planks','woodboard','rooftile','metalpanel','grate','rubber','concrete','carpet','tiles','ice','hazard','asphalt','marble','fabric'];
 const defs={},cache=new Map();
 /** Loads every surface file. Missing ones fall back to plain colour. */
@@ -29,7 +29,7 @@ export function paintAhead(names=SURFACES){const n=names.find(n=>defs[n]&&!texs[
 /** o: {rough, metal, scale} scale multiplies the tile size. UVs are in metres (the level builder does that). */
 export function surface(name,color=C.white,o={}){const k=name+color+JSON.stringify(o);let m=cache.get(k);if(m)return m;
  const d=defs[name];m=new THREE.MeshStandardMaterial({color,roughness:o.rough??d?.rough??.85,metalness:o.metal??d?.metal??0});
- if(d){const t=texs[name]||=painted(name),r=1/(d.size||4)/(o.scale||1);for(const p of['map','normalMap','roughnessMap'])if(t[p]){const q=t[p].source,v=q.version,x=t[p].clone();x.wrapS=x.wrapT=THREE.RepeatWrapping;x.repeat.set(r,r);x.anisotropy=PHONE?4:8;x.needsUpdate=true;q.version=v;if(p!=='map')x.colorSpace=THREE.NoColorSpace;m[p]=x}   // the picture itself is the same: without the old number three.js would load all of it onto the card again for every new tint
+ if(d){const t=texs[name]||=painted(name),r=1/(d.size||4)/(o.scale||1);for(const p of['map','normalMap','roughnessMap'])if(t[p]){const q=t[p].source,v=q.version,x=t[p].clone();x.wrapS=x.wrapT=THREE.RepeatWrapping;x.repeat.set(r,r);x.anisotropy=PHONE?4:p==='map'?8:FLAT;x.needsUpdate=true;q.version=v;if(p!=='map')x.colorSpace=THREE.NoColorSpace;m[p]=x}   // seen at a slant the colours stay sharp (8 looks), the bumps need fewer (2). The picture itself is the same: without the old number three.js would load all of it onto the card again for every new tint
   if(t.normalMap)m.normalScale=new THREE.Vector2(d.bump??1,d.bump??1)}
  m.name='surf_'+name;m.userData.surf={name,o};cache.set(k,m);return m}
 /** The same surface without a colour of its own: the colour comes from the corners, so all tints in a map are one draw call (level.js uses it). */

@@ -6,15 +6,16 @@
 // Point at a row of the table (mouse, tap, arrow keys, pad) and that person's cards lie beside it.
 // Also here: the live standings in the empty quarter when three (or five) people play (#seats .spare).
 // The room answers: click the open middle for a confetti cannon, click a toy in the table to cheer for it in its own colour.
-import {bus,rand,clamp,save,load} from '../util.js';import {G} from '../game/state.js';import {seats,seatOf,grid,join,layout as layViews} from '../game/seats.js';import {WEAPONS} from '../weapons/index.js';import {keep,favourite} from '../game/records.js';import {stand} from '../game/camera.js';import {rematch} from '../game/match.js';import {nextMatch} from './menu.js';
+import {bus,rand,clamp,save,load,OLD} from '../util.js';import {G} from '../game/state.js';import {seats,seatOf,grid,join,layout as layViews} from '../game/seats.js';import {WEAPONS} from '../weapons/index.js';import {keep,favourite} from '../game/records.js';import {stand} from '../game/camera.js';import {rematch} from '../game/match.js';import {nextMatch} from './menu.js';
 import {h,hex,icon,button,panel,cardFrame,RARITY_UI,focusable,focusScope,replay,keycap} from './kit.js';
 /** Is a finger playing? (body.touch only stands during the fight.) */
 const touchy=()=>!many()&&(G.input?G.input.device==='touch':!!self.__touch);
 const soft=p=>import(p).catch(e=>(console.warn('results: '+p,e.message),{}));
 /** In somebody else's online room the host decides about the next match. `waits` paints the button again when that changes. */
 const guest=()=>!!G.room&&!G.room.host;let waits=null;bus.on('room',e=>{if(e?.what!=='toy')return waits?.();if(open){const a=G.actors.find(a=>a.pid===e.p&&a.seat===e.s&&a.remote&&!a.npc);if(a)showOff(a,e.n)}});
+const SLICES=!OLD('slices');                                        // the tables are built piece by piece while the podium has the screen, not all at once when they come
 const SHOW=2.5,DAWN=1.5,QUIET=300,CLICK=450;                          // s the podium has the screen alone after a match and after a night · ms without a press before one counts · ms before the new buttons can be pressed
-let hud={},stats={},pics={},root,el=null,scope=null,timers=[],counts=[],age=0,open=false,left=false,next=null,inAt=0,fair=false;       // next = {at,f}: the second step, while it still waits
+let hud={},stats={},pics={},root,el=null,scope=null,timers=[],counts=[],starts=[],age=0,open=false,left=false,next=null,inAt=0,fair=false;       // next = {at,f}: the second step, while it still waits
 const mix=(c,t,k)=>{const n=typeof c==='number'?c:parseInt(c.slice(1),16);return'#'+[16,8,0].map(s=>Math.round(((n>>s)&255)*(1-k)+t*k).toString(16).padStart(2,'0')).join('')};
 const later=(ms,f)=>timers.push(setTimeout(f,ms)),ui=(name,o)=>bus.emit('ui',{name,...o});
 
@@ -175,8 +176,8 @@ function gunPic(id){const b=h('span.rs-gun');if(id&&WEAPONS[id]&&pics.weaponImag
 const MEDAL=[['#ffc53a','#a86a08'],['#d3dbe4','#7d8895'],['#e29a5c','#8c4d1c']];
 function row(r,i,n,win){const w=r.a===win,m=MEDAL[r.rank-1],ko=h('span.rs-n','0'),wait=.3+(n-1-i)*.075+(w?.16:0);                      // last place first, the winner lands last
  const e=tint(h('div.rs-tr',{class:(w?'win ':'')+(r.isMe?'me ':'')+(w?'mood-happy':''),style:{animationDelay:wait+'s'},onclick:v=>cheerFor(e,r,v)},h('span.rs-pos'+(m?'.m':''),{style:m?{'--m':m[0],'--md':m[1]}:{}},String(r.rank)),badge(r),h('span.rs-name'+(nameOf(r).length>10?'.lang':''),tagOf(r.a),nameOf(r)),gunPic(r.fav||r.gun),ko,h('span.rs-n.d',String(r.deaths))),r.team);
- counts.push({e:ko,to:r.kos,at:age+wait+.2,shown:0,w});later(wait*1000+90,()=>ui('tick'));return wire(e,r)}
-function award(w,i){const wait=.45+i*.16,c=hex(w.team);later(wait*1000+60,()=>ui('tick'));
+ starts.push(()=>{counts.push({e:ko,to:r.kos,at:age+wait+.2,shown:0,w});later(wait*1000+90,()=>ui('tick'))});return wire(e,r)}
+function award(w,i){const wait=.45+i*.16,c=hex(w.team);starts.push(()=>later(wait*1000+60,()=>ui('tick')));
  const e=tint(h('div.rs-aw',{class:w.isMe?'me':'',style:{animationDelay:wait+'s'},onclick:v=>cheerFor(e,w,v)},h('div.rs-ros.mood-happy',{html:`<svg class="b" viewBox="0 0 100 100"><path d="M30 62L18 104 34 97 44 108 52 70zM70 62L82 104 66 97 56 108 48 70z" fill="${mix(c,0,.32)}" stroke="${mix(c,0,.46)}" stroke-width="2" stroke-linejoin="round"/><g transform="translate(0 -6)"><path d="${SCALLOP}" fill="${mix(c,0,.4)}" transform="translate(0 4)"/><path d="${SCALLOP}" fill="${c}"/><path d="${SCALLOP}" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="2.4" transform="translate(4 4) scale(.92)"/><circle cx="50" cy="50" r="35" fill="#ffcf5c" stroke="#b57912" stroke-width="2.4"/></g></svg>`},badge(w)),h('div',h('b',w.title,h('span.rs-who',nameOf(w))),h('p',(w.isMe&&seats.length<2?w.blurb.replace('their own','your own'):w.blurb).replace(/(\d) m\b/g,'$1\u00a0m')))),w.team);return e}
 /** Each card once with its count, the rare ones first. */
 const RANK={epic:0,rare:1,common:2},pile=ids=>{const n=new Map();for(const id of ids||[])n.set(id,(n.get(id)||0)+1);return[...n].map(([id,count])=>({id,count,c:stats.cardById?.(id)||{name:id}})).sort((p,q)=>(RANK[p.c.rarity]??3)-(RANK[q.c.rarity]??3))};
@@ -207,23 +208,27 @@ export function show(e){hide();let tab=e?.table||[];if(!tab.length)return;night=
  const rib=night?nightRibbon():tint(h('div.rs-rib',h('i.rs-tail.l'),h('i.rs-tail.r'),h('div.rs-win.mood-happy',badge(wr),h('span.rs-crown',icon('crown',{color:'#ffc53a',outline:true}))),h('div.rs-title'+(text.length>10?'.long':''),[...text].map((c,i)=>h('span',{style:{animationDelay:.22+i*.03+'s'}},c)))),wr.team),party=night?NIGHTS:colors(wr.team),top=h('div.rs-top',rib);
  let rec=null;if(!team&&!night&&me)try{rec=e.book||(G.mode==='rounds'&&!seats[0].auto?keep({fun:me.fun||me.a.fun,won:mine,name:id=>WEAPONS[id]?.name||id}):null)}catch(x){console.error('records',x)}
  el=h('div.rs'+(team?'.many':'')+(night?'.night':'')+(touchy()?'.finger':''),{onpointerdown:v=>{if(v.target===el&&!poke(mineAt(v.clientX,v.clientY)))pop(v.clientX,v.clientY,party,46)},onpointermove:v=>{const on=v.pointerType!=='touch'&&v.target===el&&!!mineAt(v.clientX,v.clientY);if(on!==!!el.style.cursor)el.style.cursor=on?'pointer':''}},conf.c,top);el.addEventListener('pointerdown',v=>{if(kept&&!v.target.closest?.('.rs-tr')){kept=null;lay()}if(v.pointerType==='touch')el.classList.add('finger');if(!v.target.closest?.('.rs-next'))press(v.seat||0)},true);root.append(el);resize();   // leafing through maps is no hammering: the golden button right after it must work
- next={at:night?DAWN:SHOW,f:()=>tables({e,tab,wr,me,team,go,top,rec})};
+ starts=[];const T=tables({e,tab,wr,me,team,go,top,rec});next={at:night?DAWN:SHOW,n:0,done:!SLICES,step(){if(!this.done&&age>.7&&++this.n%3===0)this.done=!!T.next().value},f:()=>{while(!T.next().done);}};
  scope=focusScope(el,{back:()=>ready()&&go(false),key:v=>{const c=v.code;if(/^(Enter|NumpadEnter|Space|Escape|KeyR)$/.test(c)&&!(!votes&&/Enter|Space/.test(c)&&nx?.el.contains(document.activeElement))&&!press(v.seat||0,v.repeat))return true;if(next||performance.now()-inAt<CLICK)return true;if(/^Key[QE]$/.test(c)&&nx&&(!v.seat||v.seat===seats[0])){nx.turn(c==='KeyQ'?-1:1,v.repeat);return true}if((c==='ArrowUp'||c==='KeyW')&&(!votes||v.seat===seats[0]||!v.seat&&deskSeat()===seats[0])&&document.activeElement===nx?.el.querySelector('.sp-row:not([hidden])')){document.documentElement.dataset.nav='keys';el.querySelector('.rs-tr')?.focus({preventScroll:true});return true}if(votes)return teamKey(v);if(c==='KeyR'){ui('confirm');go(true);return true}}});
  const glad=!night||night.fresh||night.first;later(260,()=>{pop(W*.31,H*1.02,party,60,-1.25);pop(W*.69,H*1.02,party,60,-1.89)});later(1500,()=>{if(glad)pop(W*.5,H*.2,party,40)});rain={c:party,t:glad&&(night||mine)?14:night?3:7,n:0}}
 /** The second step: everything that is not the winner. */
-function tables({e,tab,wr,me,team,go,top,rec}){
+function*tables({e,tab,wr,me,team,go,top,rec}){
+ const rows=[],prizes=[];if(night)for(const r of nightTable(tab)){rows.push(typeof r==='function'?r():r);yield}else for(let i=0;i<tab.length;i++){rows.push(row(tab[i],i,tab.length,wr.a));yield}
+ const aw=night?titles(tab):scorers(e.awards||[],tab);for(let i=0;i<aw.length;i++){prizes.push(award(aw[i],i));yield}
+ const label=h('span',''),many1=(me?.cards||[]).length>1,say=(n,d)=>label.replaceChildren(...n?[h('b',n),d||'']:[night?'Your cards tonight':e.ladder?`You got through ${Math.min(me.kos,e.ladder.length)} of ${e.ladder.length} guns`:many1?`${me.cards.length} cards made you this`:'What you built']),cards=me&&!team?hand(me,say,e.ladder):[];yield;
+ const book=rec&&bookPlate(rec);yield;
+ let nm=null;try{const o=G.match?.opts||G.playOpts;nm=nextMatch({mode:G.mode||'rounds',map:o?.map||G.map?.id||'Castle'},()=>{if(votes?.at)votes.at=age+SOON;paint()});nm.el.classList.add('rs-next')}catch(x){console.error('next match',x)}yield true;      // from here on it is on the screen: the last step waits for its moment
  const use=(e,again)=>{if(!ready())return;if(!votes)return go(again);const q=e?.seat||e?.detail?.seat||deskSeat();vote(q,again?'in':'ask')};
  const re=button({label:'Rematch',kind:'primary',size:'lg',class:'rs-re',onClick:e=>use(e,true)}),menu=button({label:'Menu',kind:'dark',size:'sm',class:'rs-out',sfx:'back',key:{kb:'Esc',pad:'B'},onClick:e=>use(e,false)}),btns=h('div.rs-btns.lock',menu,re);
  const paint=()=>{const g=guest();nx?.paint();menu.set({label:G.room?'Lobby':'Menu'});re.classList.toggle('rs-wait',g);if(votes){votes.b=re;votes.label=null;for(const q of seats)face(q)}else re.set(g?{label:'Waiting for '+(G.room.people.find(p=>p.p===0)?.seats[0]?.name||'the host'),sub:null,icon:null,key:null,disabled:true}:{...call(),key:{kb:'R',pad:'A'},disabled:false})};
- nx=null;try{const o=G.match?.opts||G.playOpts;nx=nextMatch({mode:G.mode||'rounds',map:o?.map||G.map?.id||'Castle'},()=>{if(votes?.at)votes.at=age+SOON;paint()});nx.el.classList.add('rs-next')}catch(x){console.error('next match',x)}waits=paint;paint();
- const aw=night?titles(tab):scorers(e.awards||[],tab),label=h('span',''),many1=(me?.cards||[]).length>1,say=(n,d)=>label.replaceChildren(...n?[h('b',n),d||'']:[night?'Your cards tonight':e.ladder?`You got through ${Math.min(me.kos,e.ladder.length)} of ${e.ladder.length} guns`:many1?`${me.cards.length} cards made you this`:'What you built']),cards=me&&!team?hand(me,say,e.ladder):[];
+ nx=nm;waits=paint;paint();
  const tale=night?[h('div.sp-chip.rs-sub',(night.fresh||night.first)&&h('b',night.fresh?'New best!':'First night here'),nightLine())]:team?[]:[(e.story?.text||me?.story?.text)&&h('div.sp-chip',e.story?.text||me.story.text),e.duel&&tint(h('div.sp-chip.rs-duel',badge(e.duel),h('span',e.duel.name),h('b',`${e.duel.them} : ${e.duel.you}`),h('span','You')),e.duel.team)].filter(Boolean);
  if(tale.length)top.append(h('div.rs-tale',tale));
  el.append(...[
-  h('div.rs-cols',h('div.rs-l',night?panel({title:'Who did what',icon:'trophy',screws:false},...nightTable(tab)):panel({title:'Final score',icon:'trophy',screws:false},h('div.rs-hd',h('span'),h('span'),h('span'),h('span',e.ladder?'Best':'Gun'),h('span',e.ladder?'Guns':'KOs'),h('span','Out')),tab.map((r,i)=>row(r,i,tab.length,wr.a))),rec&&bookPlate(rec)),
-   h('div.rs-r'+(aw.length>4?'.tight':''),aw.length?panel({title:'Awards',icon:'star',screws:false},aw.map(award)):null,nx?.el,btns)),
+  h('div.rs-cols',h('div.rs-l',night?panel({title:'Who did what',icon:'trophy',screws:false},...rows):panel({title:'Final score',icon:'trophy',screws:false},h('div.rs-hd',h('span'),h('span'),h('span'),h('span',e.ladder?'Best':'Gun'),h('span',e.ladder?'Guns':'KOs'),h('span','Out')),rows),book),
+   h('div.rs-r'+(aw.length>4?'.tight':''),aw.length?panel({title:'Awards',icon:'star',screws:false},prizes):null,nx?.el,btns)),
   team&&h('div.rs-ps.n'+seats.length,seats.map((q,i)=>plate(q,tab,i))),
-  cards.length&&h('div.rs-cards',h('div.sp-chip.rs-tell',label),h('div.rs-hand',{onpointerleave:()=>say()},cards))].filter(Boolean));
+  cards.length&&h('div.rs-cards',h('div.sp-chip.rs-tell',label),h('div.rs-hand',{onpointerleave:()=>say()},cards))].filter(Boolean));for(const f of starts)f();starts=[];
  say();void el.offsetWidth;for(const c of el.querySelectorAll('.rs-l,.rs-r')){const K=[...c.children].filter(x=>x!==btns||getComputedStyle(x).position!=='absolute'),need=K.reduce((n,x)=>n+x.offsetHeight,0)+(K.length-1)*(parseFloat(getComputedStyle(c).rowGap)||0);if(need>c.clientHeight+2)c.classList.add('tight')}el.classList.add('in');ui('tick');
  later(CLICK,()=>{btns.classList.remove('lock');if(!votes)scope?.focus(guest()?menu:re)})}
 /** Four numbers that stay, and the one line about today. */
@@ -247,7 +252,7 @@ function nightLine(){const m=Math.round(night.time/60),t=m<1?'Under a minute':m=
  return t+' · '+(night.fresh?`old best${who}: ${night.was}`:!night.was?(night.first?`round ${night.round} is the one to beat${who}`:`first night here${who}`):night.round===night.was?`your best${who} again`:`best${who}: round ${night.was}`)}
 /** One line for each on the team: tickets earned, knockouts, heads, times down, friends helped (not when you were alone). */
 function nightTable(tab){const C=[['tickets','Tickets'],['kos','KOs'],['heads','Heads'],['downs','Down'],['revives','Helped']];C.splice(tab.length<2?4:2,1);const c='.c'+C.length,n=tab.length;
- return[h('div.rs-hd.z'+c,h('span'),h('span'),C.map(x=>h('span',x[1]))),tab.map((r,i)=>{const wait=.3+(n-1-i)*.075,N=C.map(([k])=>h('span.rs-n'+(k==='tickets'||k==='kos'?'':'.d'),'0'));C.forEach(([k],j)=>counts.push({e:N[j],to:r[k]|0,at:age+wait+.2+j*.07,shown:0,f:comma}));later(wait*1000+90,()=>ui('tick'));
+ return[h('div.rs-hd.z'+c,h('span'),h('span'),C.map(x=>h('span',x[1]))),...tab.map((r,i)=>()=>{const wait=.3+(n-1-i)*.075,N=C.map(([k])=>h('span.rs-n'+(k==='tickets'||k==='kos'?'':'.d'),'0'));starts.push(()=>{C.forEach(([k],j)=>counts.push({e:N[j],to:r[k]|0,at:age+wait+.2+j*.07,shown:0,f:comma}));later(wait*1000+90,()=>ui('tick'))});
   const e=tint(h('div.rs-tr.z'+c,{class:r.isMe?'me':'',style:{animationDelay:wait+'s'},onclick:v=>cheerFor(e,r,v)},badge(r),h('span.rs-name'+(nameOf(r).length>10?'.lang':''),tagOf(r.a),nameOf(r)),N),r.team);return wire(e,r)})]}
 const n1=(n,w)=>`${n} ${w}${n===1?'':'s'}`,twice=n=>n===1?'once':n===2?'twice':n+' times';
 // [title, smallest value that counts, value of a row (s = sums of the whole team), what it says]. The words state only what this one did, so a second place is never a lie.
@@ -314,7 +319,7 @@ function standings(dt){if((beat-=dt)>0)return;beat=.2;const zom=G.mode==='zombie
  L.forEach((a,i)=>{let e=rows.get(a);if(!e){e=tint(h('div.spr-r'+(seatOf(a)?'.p':''),h('i'),badge(a),h('b',nameOf(a)),h('em',icon('cards')),h('u')),a.team);rows.set(a,e);list.append(e)}
   const y=i*2.85+'em';if(e._y!==y){e._y=y;e.style.transform=`translateY(${y})`}put(e.firstChild,String(i+1));if(put(e.lastChild,zom?comma(a.tickets):String(a.kos))&&a.kos&&!zom)replay(e.lastChild,'rs-pop');
   const out=!a.alive||!!a.down||!!a.out;if(e._o!==out){e._o=out;e.classList.toggle('out',out);mood(e,out?'mood-hurt':'')}const pk=!!(seatOf(a)?.draft||a._m?.hand);if(e._p!==pk){e._p=pk;e.classList.toggle('pick',pk)}})}
-export function hide(){waits=nx=deck=kept=null;timers.forEach(clearTimeout);timers=[];votes=next=null;if(!el)return;open=false;look=0;scope?.release();scope=null;el.remove();el=null;rain=null;for(const p of P)p.life=0}
+export function hide(){waits=nx=deck=kept=null;timers.forEach(clearTimeout);timers=[];votes=next=null;starts=[];if(!el)return;open=false;look=0;scope?.release();scope=null;el.remove();el=null;rain=null;for(const p of P)p.life=0}
 function cheerFor(e,r,v){if(!open)return;const b=e.getBoundingClientRect();replay(e.querySelector('.rs-face'),'rs-pop');mood(e,'mood-happy');pop(v?.clientX||b.right,v?.clientY||b.top,colors(r.team),22);later(1100,()=>e.classList.contains('win')||mood(e))}
 
 // ---------------------------------------------------------------- confetti: one canvas, a fixed pool of paper
@@ -339,7 +344,7 @@ function poke(q){const a=q?.actor,S=a?.puppet?.soul;if(!S||!a.puppet.show)return
 let look=0;
 function lens(dt=0){if((look-=dt)>0)return;look=.12;const H=innerHeight||1,box=q=>{const e=el.querySelector(q);return e&&e.offsetHeight?e.getBoundingClientRect():null},rib=box('.rs-top'),low=[box('.rs-cards'),box('.rs-ps')],up=innerWidth<innerHeight&&!next;
  let b=.955;for(const x of low)if(x)b=Math.min(b,x.top/H+.012);if(up)b=Math.min(b,.45);const t=clamp((rib?rib.bottom/H:.2)+.03,.05,b-.3);stand.top=t;stand.bottom=b}
-export function update(dt){if(!open){if(riding)ride();standings(dt);return}if(votes){poll(dt);if(!open)return}for(const q of seats)if(q.tap?.has('y'))poke(q);age+=dt;if(next&&age>=next.at)reveal();paper(dt);lens(dt);
+export function update(dt){if(!open){if(riding)ride();standings(dt);return}if(votes){poll(dt);if(!open)return}for(const q of seats)if(q.tap?.has('y'))poke(q);age+=dt;if(next)age>=next.at?reveal():next.step();paper(dt);lens(dt);
  for(const c of counts){const v=Math.min(c.to,Math.floor(clamp((age-c.at)/.55,0,1)*(c.to-(c.from||0))+(c.from||0)+.001));if(v!==c.shown){c.shown=v;c.e.textContent=c.f?c.f(v):v;if(c.tick)ui('tick');if(v===c.to)replay(c.e,'rs-pop')}}}
 // The night is lost: five seconds over the map (zombies/downs.js, Z.lost.t). A fresh press ends that ride.
 let riding=false;

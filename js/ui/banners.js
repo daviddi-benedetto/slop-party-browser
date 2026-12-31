@@ -2,7 +2,7 @@
 // Zombies: no 'who got you', no leader, no winner. A friend goes down, gets up or is out; the last one standing; many at once with one shot; and at the end the night won.
 // And the loading picture: the same blue sky as the boot screen and the menu. It moves with CSS animations of transform and opacity only, which run beside the main thread, so it stays even while the map is built.
 // Every class here starts with wd- or wl-: an older name, 'st', was also the settings screen's, and every double knockout borrowed its dark backdrop.
-import {bus,clamp,save,load} from '../util.js';import {G} from '../game/state.js';import {h,hex,icon,iconSVG} from './kit.js';import {weaponImage,copyPicture} from './cardpics.js';import {WEAPONS} from '../weapons/index.js';
+import {bus,clamp,save,load,OLD} from '../util.js';import {G} from '../game/state.js';import {h,hex,icon,iconSVG} from './kit.js';import {weaponImage,copyPicture} from './cardpics.js';import {WEAPONS} from '../weapons/index.js';
 import {seatOf,layout,join,grid} from '../game/seats.js';import {modeOf,MODES,isRace} from '../game/modes.js';import {pick as joke,fill} from './jokes.js';import {verb,deed,trick,feats,between,lead} from './words.js';import {hudFor,thumbs} from './hud.js';
 const reach=(r,y,c,n=14)=>Array.from({length:n},(_,i)=>`${(r*Math.cos(i*6.2832/n)).toFixed(3)}em ${(y+r*Math.sin(i*6.2832/n)).toFixed(3)}em 0 ${c}`).join(',');
 const edge=n=>`text-shadow:0 .025em 0 var(--bs),0 .05em 0 var(--bs),0 .075em 0 var(--bs),${reach(.085,0,'#1d2129',n)},${reach(.085,.075,'#1d2129',n)}`;   // no soft shadow behind the letters: nothing may darken the view
@@ -101,7 +101,13 @@ const gun=n=>/^(the|twins|throwing)/i.test(n)?n:'the '+n;
 
 // ---- weapon photos: one source per weapon, copied into the small pictures when it is developed
 const SRC={},src=id=>SRC[id]||=weaponImage(id,256),waiting=new Map();
-function photo(cv,id){const s=src(id);if(s.classList.contains('ready')){copyPicture(cv,s);waiting.delete(cv)}else{cv.getContext('2d').clearRect(0,0,cv.width,cv.height);waiting.set(cv,id)}}
+function photo(cv,id){const s=src(id);if(s.classList.contains('ready')){copyPicture(cv,s);waiting.delete(cv)}else{cv.getContext('2d').clearRect(0,0,cv.width,cv.height);waiting.set(cv,id);cv._id=null}}
+/** The same for a row of the feed, which is used again and again: the same gun as last time is there already, and the size is asked for only when the window or the letters changed. */
+const FEED=!OLD('feed');let look='',rowPx=0;const small={};
+function rowPhoto(cv,id,hidden){const s=src(id);if(!FEED||!s.classList.contains('ready'))return photo(cv,id);waiting.delete(cv);let n=cv.width;      // a row that is not on the page has no size: its picture stays as large as it is
+ if(!hidden){const k=innerWidth+'/'+innerHeight+'/'+devicePixelRatio+'/'+document.documentElement.style.getPropertyValue('--text');if(k!==look||!rowPx){look=k;rowPx=Math.round(Math.max(cv.clientWidth,cv.clientHeight)*(devicePixelRatio||1))}if(rowPx>7&&Math.abs(rowPx-n)>1)n=Math.min(rowPx,s.width)}
+ if(cv._id===id&&cv.width===n)return;let c=small[id];if(!c||c.width!==n){c=small[id]||=h('canvas');c.width=c.height=n;copyPicture(c,s,n)}if(cv.width!==n)cv.width=cv.height=n;const g=cv.getContext('2d');g.clearRect(0,0,n,n);g.drawImage(c,0,0);cv._id=id}      // shrinking takes several steps: once for each gun is enough
+const rowIcon=(e,n)=>{if(FEED&&e._ic===n)return;e._ic=n;e.innerHTML=iconSVG(n,{color:true,outline:true})};
 /** What did it, as [weapon id or null, icon]. A knife or a burn is not the gun in the hand. */
 function cause(e){const k=e.kind;if(e.fall||k==='fall')return[null,'down','fall'];if(KIND[k])return[null,KIND[k],k];const id=e.def?.id;if(e.melee&&e.def?.cls!=='melee')return[null,'knife','melee'];return id&&WEAPONS[id]?[id,'gun',e.melee?'melee':e.head?'head':k==='explode'||e.def.proj?.explode?'explode':'any']:[null,k==='explode'?'boom':'gun',k==='explode'?'explode':'any']}
 const picture=c=>{if(c[0]){const v=h('canvas');v.width=v.height=160;photo(v,c[0]);requestAnimationFrame(()=>v.isConnected&&photo(v,c[0]));return h('div.wd-pic',v)}return h('div.wd-pic',icon(c[1],{color:true,outline:true}))};
@@ -160,12 +166,12 @@ function ungot(P){drop(P.gotT);if(P.got.hidden)return;an(P.got,[{opacity:1},{opa
 const LIFE=5.5,OTHER=3.5,mine=(...L)=>L.some(a=>a&&(a.isMe||seatOf(a))),rowsMax=()=>innerHeight<480?2:G.mode==='zombies'&&G.seats.length>4?1:(G.phase==='countdown'?[7,7,6,4,4,4,4]:[3,3,2,2,2,2,2])[G.seats.length]||2;   // news about somebody here stays longer
 function feed(e,n){const a=e.a&&e.a!==e.v?e.a:null,v=e.v,c=cause(e);let r=E.rows.find(x=>x.t<=0)||M.feed[M.feed.length-1];const i=M.feed.indexOf(r);if(i>=0)M.feed.splice(i,1);
  r.t=r.life=mine(a,v)?LIFE:OTHER;r.a=a;r.A.hidden=!a;if(a){r.A.textContent=called(a);r.A.style.setProperty('--c',hex(a.team))}r.V.textContent=called(v);r.V.style.setProperty('--c',hex(v.team));{const own=!a&&!v.horde&&c[2]!=='fall';r.W.hidden=!own;if(own)r.W.textContent='own goal'}
- r.el.classList.toggle('me',alone()&&!!(a?.isMe||v.isMe));r.pic.hidden=!c[0];r.ico.hidden=!!c[0];if(c[0])photo(r.pic,c[0]);else r.ico.innerHTML=iconSVG(c[1],{color:true,outline:true});r.head.hidden=!e.head;r.n.hidden=n<2;r.n.textContent='x'+n;
+ r.el.classList.toggle('me',alone()&&!!(a?.isMe||v.isMe));r.pic.hidden=!c[0];r.ico.hidden=!!c[0];if(c[0])rowPhoto(r.pic,c[0],r.el.hidden);else rowIcon(r.ico,c[1]);r.head.hidden=!e.head;r.n.hidden=n<2;r.n.textContent='x'+n;
  r.el.hidden=false;r.el.style.opacity=1;M.feed.unshift(r);M.feed.forEach((x,k)=>{x.el.style.transform=`translateY(${k*2.5}em)`;if(k>=rowsMax()&&x.t>.25){x.t=.25;x.el.style.opacity=0}});
  an(r.el,[{translate:'60% 0',opacity:0},{translate:'-3% 0',opacity:1,offset:.65},{translate:'0 0',opacity:1}],{duration:260,fill:'none'})}
 /** A row in plain words, for things that are no knockout: [who] picture [whom] words. */
 function tell(a,ic,v,words){const r=E.rows.find(x=>x.t<=0)||M.feed[M.feed.length-1],i=M.feed.indexOf(r);if(i>=0)M.feed.splice(i,1);r.t=r.life=mine(a,v)?LIFE:OTHER;r.a=null;r.A.hidden=!a;if(a){r.A.textContent=called(a);r.A.style.setProperty('--c',hex(a.team))}r.V.textContent=called(v);r.V.style.setProperty('--c',hex(v.team));
- r.W.textContent=words||'';r.W.hidden=!words;r.pic.hidden=r.head.hidden=r.n.hidden=true;r.ico.hidden=false;r.ico.innerHTML=iconSVG(ic,{color:true,outline:true});r.el.classList.toggle('me',alone()&&!!(a?.isMe||v.isMe));r.el.hidden=false;r.el.style.opacity=1;M.feed.unshift(r);M.feed.forEach((x,k)=>{x.el.style.transform=`translateY(${k*2.5}em)`;if(k>=rowsMax()&&x.t>.25){x.t=.25;x.el.style.opacity=0}});
+ r.W.textContent=words||'';r.W.hidden=!words;r.pic.hidden=r.head.hidden=r.n.hidden=true;r.ico.hidden=false;rowIcon(r.ico,ic);r.el.classList.toggle('me',alone()&&!!(a?.isMe||v.isMe));r.el.hidden=false;r.el.style.opacity=1;M.feed.unshift(r);M.feed.forEach((x,k)=>{x.el.style.transform=`translateY(${k*2.5}em)`;if(k>=rowsMax()&&x.t>.25){x.t=.25;x.el.style.opacity=0}});
  an(r.el,[{translate:'60% 0',opacity:0},{translate:'-3% 0',opacity:1,offset:.65},{translate:'0 0',opacity:1}],{duration:260,fill:'none'})}
 function mark(a,n){const r=M.feed[0];if(r&&r.a===a&&r.t>r.life-.05){r.n.hidden=false;r.n.textContent='x'+n}}
 

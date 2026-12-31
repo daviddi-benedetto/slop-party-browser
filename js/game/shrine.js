@@ -5,7 +5,7 @@ import {surface} from '../surfaces.js';
 import {WEAPONS,TIERS} from '../weapons/index.js';
 import {fuse} from '../level.js';import {rollGun} from './odds.js';
 import {G} from './state.js';import {worldGun} from './viewmodel.js';
-import {OLD,bus,clamp,damp,lerp,smooth,easeOutBack,rand,TAU,Spring} from '../util.js';import {seatOf} from './seats.js';
+import {OLD,bus,clamp,damp,lerp,smooth,easeOutBack,rand,TAU,Spring,sendTop,sendAll} from '../util.js';import {seatOf} from './seats.js';
 const {THREE,C,mesh,group,rbox,cyl,ball,torus,lathe,extrude,tube,mat,plastic,matte,metal}=K;
 export const REFILL=12,HEAL_TIME=15,HEAL=50;
 const SWAP=1.8,SLOWER=1.3,SLOWEST=5,CALM=3,STAND=1,GRACE=.18,REACH=1.45,GRAB=2.3,HIGH=2,LOW=1,EARLY=.35,LATE=.35,AHEAD=4.2,RUNES=12,PIPS=15,WAKE=9;                 // WAKE: a person this near (m) wakes an empty circle: its clock runs 3 times as fast, 6 times while they stand in it. Not for the one who just emptied it, not while a rival stands in it
@@ -34,14 +34,14 @@ class Copies{constructor(shapes,n,parent,{per=1,tint=false,still=false,floor=nul
  color(i,c){c.toArray(this.tint,i*3);this.v++}
  /** near[spot] = its shadow can fall into the picture: only those bodies go into the shadow map of the moving things. */
  cast(near){if(!this.few)return;let same=this.cv===this.v;for(let i=0;i<near.length;i++)if(this.cw[i]!==near[i]){this.cw[i]=near[i];same=false}if(same)return;this.cv=this.v;const I=this.sh,A=I.instanceMatrix.array,p=this.per;let c=0;
-  for(let s=0;s<near.length;s++)if(near[s])for(let i=s*p;i<s*p+p;i++,c++)for(let j=0;j<16;j++)A[c*16+j]=this.at[i*16+j];I.count=c;I.visible=c>0;if(c)I.instanceMatrix.needsUpdate=true}
+  for(let s=0;s<near.length;s++)if(near[s])for(let i=s*p;i<s*p+p;i++,c++)for(let j=0;j<16;j++)A[c*16+j]=this.at[i*16+j];I.count=c;I.visible=c>0;if(c)sendTop(I.instanceMatrix,c)}
  /** pick[spot] = which shape it wears in this view, -1 = not in the picture. */
  view(pick){let same=this.done===this.v;for(let i=0;i<pick.length;i++)if(this.was[i]!==pick[i]){this.was[i]=pick[i];same=false}if(same)return;this.done=this.v;const p=this.per;
   for(let l=0;l<this.L.length;l++){const M=this.L[l];if(!M?.length)continue;let last=l;while(this.L[last+1]===null)last++;const at=M[0].instanceMatrix,k=M[0].instanceColor;let c=0;
    for(let s=0;s<pick.length;s++)if(pick[s]>=l&&pick[s]<=last)for(let i=s*p;i<s*p+p;i++,c++){for(let j=0;j<16;j++)at.array[c*16+j]=this.at[i*16+j];if(k)for(let j=0;j<3;j++)k.array[c*3+j]=this.tint[i*3+j]}
-   for(const I of M){I.count=c;I.visible=c>0}if(c){at.needsUpdate=true;if(k)k.needsUpdate=true}}}
+   for(const I of M){I.count=c;I.visible=c>0}if(c){sendTop(at,c);if(k)sendTop(k,c)}}}
  /** Everything at once in every shape: for the warm-up behind the loading picture. */
- whole(){this.done=0;for(const M of this.L){if(!M?.length)continue;M[0].instanceMatrix.array.set(this.at);M[0].instanceMatrix.needsUpdate=true;if(this.tint){M[0].instanceColor.array.set(this.tint);M[0].instanceColor.needsUpdate=true}for(const I of M){I.count=this.n;I.visible=true}}if(this.few){this.cv=0;this.sh.instanceMatrix.array.set(this.at);this.sh.instanceMatrix.needsUpdate=true;this.sh.count=this.n;this.sh.visible=true}}
+ whole(){this.done=0;for(const M of this.L){if(!M?.length)continue;M[0].instanceMatrix.array.set(this.at);sendAll(M[0].instanceMatrix);if(this.tint){M[0].instanceColor.array.set(this.tint);sendAll(M[0].instanceColor)}for(const I of M){I.count=this.n;I.visible=true}}if(this.few){this.cv=0;this.sh.instanceMatrix.array.set(this.at);sendAll(this.sh.instanceMatrix);this.sh.count=this.n;this.sh.visible=true}}
  dispose(){if(this.floor)this.sh.removeFromParent();for(const I of this.m)I.dispose()}}
 const BALL=new THREE.Sphere(new THREE.Vector3(),1e3);
 /** All spots of a map. three.js asks before every view it draws (isLOD), so six people each get their own choice. */
@@ -121,6 +121,7 @@ const thrift=(g,n,pick)=>{const b=shadowBody(g,n,pick);if(pick)dim(g);if(b)g.add
 // The signs on the ring, as strokes on a small grid: [x1,y1,x2,y2]… Paw, star, spring, cake, duck, bolt, twice round
 const TOYS=[[-.7,-1.4,.7,-1.4,-.35,-.8,.35,-.8,-1.4,-.1,-1.4,.25,-.5,.9,-.5,1.3,.5,.9,.5,1.3,1.4,-.1,1.4,.25],[0,1.9,1.05,-1.45,1.05,-1.45,-1.7,.62,-1.7,.62,1.7,.62,1.7,.62,-1.05,-1.45,-1.05,-1.45,0,1.9],[-1.1,-1.9,1.1,-1.9,1.1,-1.9,-1.1,-.6,-1.1,-.6,1.1,.6,1.1,.6,-1.1,1.9,-1.1,1.9,1.1,1.9],[-1.4,-1.8,1.4,-1.8,1.4,-1.8,1.4,-.2,1.4,-.2,-1.4,-.2,-1.4,-.2,-1.4,-1.8,0,.4,0,1.1,0,1.95,0,1.95],[-1,-1.5,.7,-1.5,-1,-1.5,-1.65,0,-1.65,0,-.1,-.2,-.1,-.2,-.1,1.4,-.1,1.4,.9,1.4,.9,1.4,.7,-1.5,.9,.7,1.75,.7],[.8,2,-.8,.1,-.8,.1,.8,.1,.8,.1,-.8,-2]],GLYPH=[...TOYS,...TOYS];
 function strokes(gl,th,h,box){const out=[],k=.062;for(let i=0;i<gl.length;i+=4){const [a,b,c,d]=gl.slice(i,i+4).map(v=>v*k),L=Math.hypot(c-a,d-b),g=box?new THREE.BoxGeometry(th,h,L+th):rbox(th,h,L+th,th*.3,1);g.rotateY(Math.atan2(c-a,-(d-b)));g.translate((a+c)/2,0,-(b+d)/2);out.push(g)}return out}
+const LEAN=!OLD('posts');      // the brass of a circle: rods of 4 cm with 6 sides instead of 10, and so on: 9,000 triangles instead of 16,000. ?old=posts
 let protos=null;
 function buildProtos(){if(protos)return protos;
  const stone=surface('stone',0xd8c8ac),pale=surface('stone',0xf0e3c8),dark=surface('stone',0x9b8d78),slate=mat(0x34464d,{rough:.75}),pit=mat(0x2f2a26,{rough:1}),brass=mat(0xe2a63c,{rough:.28,metal:.9}),old=mat(0xa06a28,{rough:.45,metal:.8});
@@ -130,8 +131,8 @@ function buildProtos(){if(protos)return protos;
   const w=mesh(uvm(wedge(.98,1.56,step*.965,h,.022)),i%2?stone:pale);w.rotation.y=Math.PI/2;g.add(w);
   g.add(mesh(rbox(.3,.012,.4,.05,2),slate,0,h-.001,-R-.03));for(const s of strokes(GLYPH[i],.06,.016,1))g.add(mesh(s,pit,0,h+.001,-R-.03));
   st.add(g);for(const box of[0,1])for(const s of strokes(GLYPH[i],.036,.03,box)){s.translate(0,h+.006,-R-.03);s.rotateY(-a);(box?runes2:runes).push(tag(s,i))}}
- st.add(mesh(cyl(.98,.98,.05,48),slate,0,.052),mesh(torus(.93,.028,64),brass,0,.079,0,Math.PI/2,0,0,[1,1,.55]),mesh(torus(.5,.02,48),brass,0,.079,0,Math.PI/2,0,0,[1,1,.6]));
- st.add(...around(12,.715,i=>mesh(rbox(i%3?.022:.05,.02,i%3?.3:.36,.008,2),brass,0,.08,0)));
+ const ring=(R,r,n)=>LEAN?new THREE.TorusGeometry(R,r,7,n):torus(R,r,n);st.add(mesh(cyl(.98,.98,.05,48),slate,0,.052),mesh(ring(.93,.028,64),brass,0,.079,0,Math.PI/2,0,0,[1,1,.55]),mesh(ring(.5,.02,48),brass,0,.079,0,Math.PI/2,0,0,[1,1,.6]));
+ st.add(...around(12,.715,i=>mesh(rbox(i%3?.022:.05,.02,i%3?.3:.36,.008,LEAN?1:2),brass,0,.08,0)));
  st.add(...around(6,.715,()=>mesh(ball(.036,12),old,0,.084,0),.5));
  st.add(mesh(lathe([[.0,.05],[.36,.05],[.38,.099],[.35,.129],[.3,.134],[.27,.109],[0,.109]],40),brass),...around(8,.325,()=>mesh(ball(.017,8),old,0,.132,0)));
  for(const g of [torus(.255,.016,40).rotateX(Math.PI/2).translate(0,.116,0),top([[0,.139],[.12,.132],[.2,.112],[.2,.104]],32)])runes.push(tag(g,0));runes2.push(tag(top([[0,.139],[.12,.132],[.26,.114],[.27,.104]],12),0));
@@ -140,7 +141,7 @@ function buildProtos(){if(protos)return protos;
    mesh(uvm(rbox(.4,.12,.4,.035,2)),stone,0,.06),mesh(uvm(rbox(.3,.09,.3,.03,2)),pale,0,.16),
    mesh(lathe([[.13,.2],[.135,.225],[.1,.25],[.066,.29],[.058,.34],[.076,.4],[.084,.47],[.07,.56],[.05,.63],[.048,.66],[.078,.68],[.078,.705],[.05,.725],[.052,.76],[.1,.8],[.108,.825],[.09,.84],[0,.84]],28),brass),
    mesh(torus(.074,.016,24),old,0,.4,0,Math.PI/2),mesh(torus(.082,.014,24),old,0,.52,0,Math.PI/2),
-   ...around(4,0,()=>mesh(tube([[0,.81,.085],[0,.87,.142],[0,.96,.146],[0,1.03,.095]],.018,10),brass)),...around(4,0,()=>mesh(ball(.026,10),brass,0,1.035,.093)));
+   ...around(4,0,()=>mesh(LEAN?new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0,.81,.085],[0,.87,.142],[0,.96,.146],[0,1.03,.095]].map(a=>new THREE.Vector3(...a))),7,.018,6):tube([[0,.81,.085],[0,.87,.142],[0,.96,.146],[0,1.03,.095]],.018,10),brass)),...around(4,0,()=>mesh(LEAN?new THREE.SphereGeometry(.026,8,5):ball(.026,10),brass,0,1.035,.093)));
   p.position.set(Math.sin(a)*1.78,0,Math.cos(a)*1.78);p.rotation.y=a;st.add(p);orbs.push([p.position.x,.935,p.position.z])}
  const hoop=group(mesh(torus(.8,.04,72),brass,0,0,0,Math.PI/2,0,0,[1,1,1.5]),mesh(torus(.8,.047,72),old,0,0,0,Math.PI/2,0,0,[1,1,.35]),...around(12,.8,i=>i%3?mesh(ball(.03,10),old,0,.055,0):mesh(rbox(.12,.16,.13,.03,2),brass)));
  const beads=around(4,.8,()=>mesh(ball(.044,12),lamp,0,0,.055)).map(g=>g);
@@ -191,8 +192,17 @@ function castOf(g,k){g.updateMatrixWorld(true);const plain=[],many=[],seen=o=>{f
    if(!own.has(ma)){if(!lacquer&&!bare)continue;col.copy(ma.color||AMBER);if(ma.vertexColors)meanOf(m.geometry,col);if(m.instanceColor)col.multiply(TINT.fromArray(m.instanceColor.array,i*3));const t=Math.max(1,col.r,col.g,col.b);q=mat(col.multiplyScalar(1/t).getHex(),{rough:ma.roughness??.4,metal:ma.metalness??0,...bare?{}:{clear:.6}})}
    const at=new THREE.Matrix4().multiplyMatrices(m.matrixWorld,M4);for(const x of cut||[[m.geometry,q]])parts.push([...x,at])}}
  let f=null;for(let c=.034/k,i=0;i<3&&(!f||triOf(f)>(parts.length?6400:5600));c*=1.35,i++){const o=new THREE.Group();for(const p of whole)put(o,...p);for(const p of parts)put(o,...p);f=fuse(o,{cell:c})}f.traverse(m=>{m.castShadow=false});return f}
+/** The cast once more for across the map: corners that share a cell of the grid melt into one, everything a corner knows (colour, shine) stays, and so does every paint. So it looks the same and is nothing new for the graphics card: no shader, no kind of corner that the cast does not have already. */
+const thinOf=(far,cell)=>{const out=new THREE.Group();for(const m of far.children){const n=new THREE.Mesh(thin(m.geometry,cell),m.material);n.position.copy(m.position);n.quaternion.copy(m.quaternion);n.scale.copy(m.scale);n.matrixAutoUpdate=m.matrixAutoUpdate;n.matrix.copy(m.matrix);n.receiveShadow=m.receiveShadow;n.renderOrder=m.renderOrder;out.add(n)}return out};
+function thin(g,cell){const A=g.attributes,P=A.position,N=A.normal,C=A.color,I=g.index,n=P.count,box=new Map(),at=new Map(),own=new Int32Array(n),cel=new Int32Array(n),mid=[],rep=[],nor=[],J=[],had=new Set();if(!I||n<60)return g;
+ for(let i=0;i<n;i++){const h=(Math.round(P.getX(i)/cell)+512)*1048576+(Math.round(P.getY(i)/cell)+512)*1024+Math.round(P.getZ(i)/cell)+512;let c=box.get(h);if(c===undefined){box.set(h,c=mid.length/4);mid.push(0,0,0,0)}cel[i]=c;mid[c*4]+=P.getX(i);mid[c*4+1]+=P.getY(i);mid[c*4+2]+=P.getZ(i);mid[c*4+3]++;
+  const x=N.getX(i),y=N.getY(i),z=N.getZ(i),a=Math.abs(x),b=Math.abs(y),d=Math.abs(z),side=a>=b&&a>=d?x>0?0:1:b>=d?y>0?2:3:z>0?4:5,k=(c*6+side)*4096+(C?(C.getX(i)*15|0)<<8|(C.getY(i)*15|0)<<4|C.getZ(i)*15|0:0);let v=at.get(k);if(v===undefined){at.set(k,v=rep.length);rep.push(i);nor.push(0,0,0)}own[i]=v;nor[v*3]+=x;nor[v*3+1]+=y;nor[v*3+2]+=z}
+ for(let i=0;i+2<I.count;i+=3){const p=I.getX(i),q=I.getX(i+1),r=I.getX(i+2),a=cel[p],b=cel[q],c=cel[r];if(a===b||b===c||a===c)continue;const k=[own[p],own[q],own[r]].sort((x,y)=>x-y).join();if(had.has(k))continue;had.add(k);J.push(own[p],own[q],own[r])}
+ if(!J.length)return g;const o=new THREE.BufferGeometry();for(const k in A){const w=A[k].itemSize,F=A[k].array.constructor,z=new F(rep.length*w);for(let v=0;v<rep.length;v++)for(let j=0;j<w;j++)z[v*w+j]=A[k].array[rep[v]*w+j];o.setAttribute(k,new THREE.BufferAttribute(z,w,A[k].normalized))}
+ for(let v=0;v<rep.length;v++){const c=cel[rep[v]]*4,m=mid[c+3],l=Math.hypot(nor[v*3],nor[v*3+1],nor[v*3+2])||1;o.attributes.position.setXYZ(v,mid[c]/m,mid[c+1]/m,mid[c+2]/m);o.attributes.normal.setXYZ(v,nor[v*3]/l,nor[v*3+1]/l,nor[v*3+2]/l)}
+ o.setIndex(J);return o}
 /** One display copy per weapon (a twin of the one gun viewmodel.js built), centred, about a metre long. Made once, lent to one circle at a time. */
-function show(id){if(id in shows)return shows[id];const d=WEAPONS[id];let o=null;try{const g=worldGun(d),h=new THREE.Group();box.setFromObject(g);const s=box.getSize(new THREE.Vector3()),k=Math.min(1.15/Math.max(s.x,s.y,s.z),3);box.getCenter(g.position).multiplyScalar(-1);const sh=shadowBody(g),far=castOf(worldGun(d),k);const tiny=OLDST?null:fuse(far,{cell:.055/k});tiny?.traverse(m=>{m.castShadow=false});h.add(new Pick(g,far,tiny));far.position.copy(g.position);tiny?.position.copy(g.position);if(sh){sh.position.copy(g.position);h.add(sh);if(!OLDST)mute(sh)}h.scale.setScalar(k);const w=new THREE.Group();w.add(h);w.userData={g,d,used:null,sh};w.visible=false;o=w}catch(e){console.warn('shrine show '+id,e.message)}return shows[id]=o}
+function show(id){if(id in shows)return shows[id];const d=WEAPONS[id];let o=null;try{const g=worldGun(d),h=new THREE.Group();box.setFromObject(g);const s=box.getSize(new THREE.Vector3()),k=Math.min(1.15/Math.max(s.x,s.y,s.z),3);box.getCenter(g.position).multiplyScalar(-1);const sh=shadowBody(g),far=castOf(worldGun(d),k);const tiny=OLDST?null:thinOf(far,.055/k);h.add(new Pick(g,far,tiny));far.position.copy(g.position);tiny?.position.copy(g.position);if(sh){sh.position.copy(g.position);h.add(sh);if(!OLDST)mute(sh)}h.scale.setScalar(k);const w=new THREE.Group();w.add(h);w.userData={g,d,used:null,sh};w.visible=false;o=w}catch(e){console.warn('shrine show '+id,e.message)}return shows[id]=o}
 /** For view.html?kind=obj&file=game/shrine.js&fn=onShow&arg=Smoothie: the gun as a circle shows it. */
 export const onShow=id=>{const o=show(id);if(o)o.visible=true;return o};
 const held=a=>a?.weapon?.def?.tier??0,own=a=>a?.weapon?.def?.id;

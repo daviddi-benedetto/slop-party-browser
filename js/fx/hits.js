@@ -16,7 +16,7 @@ const join=(...g)=>mergeGeometries(g,false);
 function ownColor(m,extra=''){m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 own;varying vec4 vOwn;varying vec3 vBP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvOwn=own;vBP=position;');
  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vOwn;varying vec3 vBP;').replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vOwn.rgb,vOwn.a);'+extra)};m.customProgramCacheKey=()=>'hitbit'+extra.length;return eyeMask(m)}
 /** A torn tuft of cotton: a soft, pulled-out wad (metaballs, so lobes melt together), about 1 across. */
-function fluffGeo(){const g=new THREE.IcosahedronGeometry(1,3),p=g.attributes.position,L=[[0,0,0,.4],[.33,.08,.1,.25],[-.3,.13,.04,.28],[.02,-.13,-.24,.22],[-.1,-.05,.27,.21],[.12,.24,-.05,.2],[-.52,-.02,-.06,.13],[.54,.17,.05,.12]],v=new V3(),N=[],F=(x,y,z)=>{let s=0;for(const[a,b,c,q]of L)s+=exp(-((x-a)**2+(y-b)**2+(z-c)**2)/(q*q)*1.4);return s-.45+.035*sin(x*19+2*sin(y*13))*sin(y*17+z*9)*sin(z*21)};
+function fluffGeo(D=3){const g=new THREE.IcosahedronGeometry(1,D),p=g.attributes.position,L=[[0,0,0,.4],[.33,.08,.1,.25],[-.3,.13,.04,.28],[.02,-.13,-.24,.22],[-.1,-.05,.27,.21],[.12,.24,-.05,.2],[-.52,-.02,-.06,.13],[.54,.17,.05,.12]],v=new V3(),N=[],F=(x,y,z)=>{let s=0;for(const[a,b,c,q]of L)s+=exp(-((x-a)**2+(y-b)**2+(z-c)**2)/(q*q)*1.4);return s-.45+.035*sin(x*19+2*sin(y*13))*sin(y*17+z*9)*sin(z*21)};
  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).normalize();let a=0,b=1;for(let k=0;k<14;k++){const m=(a+b)/2;F(v.x*m,v.y*m,v.z*m)>0?a=m:b=m}const x=v.x*a,y=v.y*a,z=v.z*a,e=.02,f=F(x,y,z);N.push(...new V3(f-F(x+e,y,z),f-F(x,y+e,z),f-F(x,y,z+e)).normalize().toArray());p.setXYZ(i,x,y,z)}
  g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));return OLD('fluff')?paint(g):mergeVertices(paint(g),1e-4)}
 /** Sewn-on button, flat in y: moulded rim, dished face, four holes, a cross of leftover thread. */
@@ -24,12 +24,17 @@ function buttonGeo(){const s=new THREE.Shape();s.absarc(0,0,.4,0,TAU);for(const[
  const face=new THREE.ExtrudeGeometry(s,{depth:.09,bevelEnabled:false,curveSegments:7}).translate(0,0,-.045).rotateX(PI/2),rim=lathe([[.36,-.09],[.46,-.085],[.5,-.03],[.5,.04],[.455,.1],[.4,.1],[.365,.05],[.36,-.09]],16);
  const th=[1,-1].map(k=>paint(new THREE.CapsuleGeometry(.035,.34,3,6).rotateZ(PI/2).rotateY(k*PI/4).translate(0,.065,0),0xfff1d6,1));return join(paint(face),paint(rim),...th)}
 /** Torn felt patch, flat in y: pinked edge, a curl, and running stitches along the rim. */
-function patchGeo(){const o=[],n=8;for(let k=0;k<4;k++)for(let i=0;i<n;i++){const t=(i/n-.5)*.92,q=.5+(i%2?-.045:.02),a=k*PI/2;o.push([cos(a)*q-sin(a)*t,sin(a)*q+cos(a)*t])}
+function patchGeo(far=0){const o=[],n=8;for(let k=0;k<4;k++)for(let i=0;i<n;i++){const t=(i/n-.5)*.92,q=.5+(i%2?-.045:.02),a=k*PI/2;o.push([cos(a)*q-sin(a)*t,sin(a)*q+cos(a)*t])}
  const curl=g=>{const p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,p.getY(i)+.5*(x+z*.4)**2+.12*x*z-.09)}g.computeVertexNormals();return g};
  const sh=new THREE.Shape(o.map(p=>new THREE.Vector2(...p))),slab=[];// a grid sheet so the curl is smooth
  const G1=new THREE.PlaneGeometry(1,1,8,8).rotateX(-PI/2);for(const s of[1,-1]){const g=G1.clone();if(s<0){const I=g.index.array;for(let k=0;k<I.length;k+=3){const t=I[k];I[k]=I[k+1];I[k+1]=t}}const p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),e=max(abs(x),abs(z))>.49,j=Math.round((abs(x)>abs(z)?z:x)*8)&1;p.setXYZ(i,x*(e?j?.9:1.03:1),s*(e?.008:.035),z*(e?j?.9:1.03:1))}slab.push(paint(curl(g)))}
- const st=[];for(let k=0;k<4;k++)for(let i=-1;i<=1;i++){const g=new THREE.CapsuleGeometry(.022,.13,2,5);k%2?g.rotateX(PI/2):g.rotateZ(PI/2);g.translate(...(k%2?[(k-2)*.36,.045,i*.24]:[i*.24,.045,(k-1)*.36]));st.push(paint(curl(g),0xfff1d6,1))}
+ const st=[];for(let k=0;k<4;k++)for(let i=-1;i<=1;i++){const g=far?new THREE.PlaneGeometry(...k%2?[.044,.174]:[.174,.044]).rotateX(-PI/2).translate(0,.022,0):new THREE.CapsuleGeometry(.022,.13,...FEW?[1,4]:[2,5]);if(!far)k%2?g.rotateX(PI/2):g.rotateZ(PI/2);g.translate(...(k%2?[(k-2)*.36,.045,i*.24]:[i*.24,.045,(k-1)*.36]));st.push(paint(curl(g),0xfff1d6,1))}
  return join(...slab,...st)}
+// The same bits for when they are under some 32 dots across, and for every shadow: a quarter of the triangles. A knockout throws up to 200 tufts and 90 patches, and each was drawn a second time for its shadow. ?old=bits
+const FEW=!OLD('bits'),slim=g=>mergeVertices(g,1e-4);
+function patchFar(){const g=slim(patchGeo(1));return g}
+function buttonFar(){const f=lathe([[0,-.09],[.46,-.085],[.5,0],[.455,.1],[.38,.08],[.34,.045],[0,.045]],10),t=[1,-1].map(k=>paint(new THREE.BoxGeometry(.4,.06,.07).rotateY(k*PI/4).translate(0,.065,0),0xfff1d6,1));return slim(join(paint(f),...t))}
+function starFar(){const P=[];for(let i=0;i<10;i++){const a=i/10*TAU+PI/2,r=i%2?.27:.45;P.push([cos(a)*r,sin(a)*r])}return slim(paint(extrude(P,.12,.06,1).rotateX(-PI/2)))}
 /** Fat moulded star, flat in y. */
 function starGeo(){const s=new THREE.Shape(),P=[];for(let i=0;i<10;i++){const a=i/10*TAU+PI/2,r=i%2?.27:.47;P.push([cos(a)*r,sin(a)*r])}
  for(let i=0;i<10;i++){const a=P[(i+9)%10],b=P[i],c=P[(i+1)%10],k=i%2?.12:.3,m=(p,q)=>[p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k],u=m(b,a),w=m(b,c);s[i?'lineTo':'moveTo'](...u);s.quadraticCurveTo(...b,...w)}s.closePath();
@@ -39,16 +44,20 @@ const confettiGeo=()=>{const g=new THREE.PlaneGeometry(.62,1,1,4).rotateX(-PI/2)
 function iceGeo(){const g=new THREE.CylinderGeometry(.3,.5,.62,6,1),t=new THREE.CylinderGeometry(.1,.3,.24,6,1).translate(0,.43,0),b=new THREE.CylinderGeometry(.5,.36,.2,6,1).translate(0,-.41,0),m=mergeGeometries([g,t,b].map(x=>x.toNonIndexed()));const p=m.attributes.position;
  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);p.setXYZ(i,x*(1+.16*sin(y*5+z*3))+y*.12,y+.1*x,z*(1+.14*cos(x*6+y*2)))}m.computeVertexNormals();return paint(m)}
 
+const ghost=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});ghost.name='shadow only';
 const S=27,WHO=26,PX=0,VX=3,Q=6,W=10,AGE=13,LIFE=14,SIZE=15,GY=16,REST=17,SEED=18,YAW=19,WALL=20,CR=21,FLAT=24,GQ=25,qa=new THREE.Quaternion(),va=new V3(),vb=new V3(),col=new THREE.Color();
 class Pool{
  constructor(geo,material,max,o){Object.assign(this,{max,n:0,o:{g:12,drag:.4,rest:.4,thick:.1,flat:true,...o}});this.d=new Float32Array(max*S);this.who=new THREE.InstancedBufferAttribute(new Float32Array(max),1).setUsage(THREE.DynamicDrawUsage);geo.setAttribute('aWho',this.who);const m=this.mesh=new THREE.InstancedMesh(geo,material,max);m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3),3);
-  for(const a of[m.instanceMatrix,m.instanceColor])a.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.castShadow=!o.noShadow;m.receiveShadow=true;m.count=0;m.visible=false}
+  for(const a of[m.instanceMatrix,m.instanceColor])a.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.castShadow=!o.noShadow;m.receiveShadow=true;m.count=0;m.visible=false;this.all=[m];
+  if(o.far){const A=()=>new THREE.InstancedBufferAttribute(new Float32Array(max),1).setUsage(THREE.DynamicDrawUsage),L=this.low=new THREE.InstancedMesh(o.far,material,max);L.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3),3);L.who=A();o.far.setAttribute('aWho',L.who);for(const a of[L.instanceMatrix,L.instanceColor])a.setUsage(THREE.DynamicDrawUsage);
+   const s=this.shade=new THREE.InstancedMesh(o.far,ghost,max);s.instanceMatrix=m.instanceMatrix;m.castShadow=false;let n=0;s.onBeforeRender=()=>{n=s.count;s.count=0};s.onAfterRender=()=>{s.count=n};      // only its shadow is drawn
+   for(const q of[L,s]){q.frustumCulled=false;q.castShadow=true;q.receiveShadow=q===L;q.count=0;q.visible=false;this.all.push(q)}}}
  add(x,y,z,vx,vy,vz,color,size,life){const i=this.n<this.max?this.n++:Math.random()*this.max|0,d=this.d,k=i*S;d[k+WHO]=eye;d[k]=x;d[k+1]=y;d[k+2]=z;d[k+3]=vx;d[k+4]=vy;d[k+5]=vz;
   qa.set(rand(-1,1),rand(-1,1),rand(-1,1),rand(-1,1)).normalize();d[k+6]=qa.x;d[k+7]=qa.y;d[k+8]=qa.z;d[k+9]=qa.w;const s=min(16,5+hypot(vx,vy,vz)*1.6);d[k+10]=rand(-s,s);d[k+11]=rand(-s,s);d[k+12]=rand(-s,s);
   d[k+AGE]=0;d[k+LIFE]=life;d[k+SIZE]=size;d[k+GY]=-1e4;d[k+GQ]=0;d[k+REST]=0;d[k+SEED]=rand(TAU);d[k+YAW]=rand(PI);d[k+WALL]=1e4;d[k+FLAT]=Math.random()<.5?1:0;
   const v=hypot(vx,vz);if(v>1.5&&G.world?.ray&&!this.o.air){va.set(x,y,z);vb.set(vx/v,0,vz/v);const h=G.world.ray(va,vb,min(6,v*.8));if(h)d[k+WALL]=max(0,h.dist-size*.5)}
   col.setHex(color);d[k+CR]=col.r;d[k+CR+1]=col.g;d[k+CR+2]=col.b;return i}
- update(dt){const d=this.d,o=this.o,M=this.mesh,m=M.instanceMatrix.array,C=M.instanceColor.array,dk=exp(-o.drag*dt);
+ update(dt){const d=this.d,o=this.o,M=this.mesh,L=this.low,dk=exp(-o.drag*dt);let m=M.instanceMatrix.array,C=M.instanceColor.array,who=this.who.array,a0=0,b0=0;
   for(let i=0;i<this.n;i++){let k=i*S,age=d[k+AGE]+=dt;if(age>=d[k+LIFE]){o.end?.(d,k);if(--this.n>i)d.copyWithin(k,this.n*S,this.n*S+S);i--;continue}
    const s=d[k+SIZE],r=s*o.thick;
    if(!d[k+REST]){d[k+4]-=o.g*dt;d[k+3]*=dk;d[k+4]*=dk;d[k+5]*=dk;if(o.flutter){const a=age*7+d[k+SEED],f=min(1,age*2)*o.flutter*dt;d[k+3]+=sin(a)*f;d[k+5]+=cos(a*.83)*f}
@@ -60,10 +69,10 @@ class Pool{
     const x=d[k+6],y=d[k+7],z=d[k+8],w=d[k+9],a=d[k+10]*dt/2,b=d[k+11]*dt/2,c=d[k+12]*dt/2;let X=x+a*w+b*z-c*y,Y=y+b*w+c*x-a*z,Z=z+c*w+a*y-b*x,A=w-a*x-b*y-c*z,l=1/hypot(X,Y,Z,A);d[k+6]=X*l;d[k+7]=Y*l;d[k+8]=Z*l;d[k+9]=A*l}
    else if(o.flat&&d[k+REST]<1.4){d[k+REST]+=dt;// topple over and lie flat
     const f=1-exp(-14*dt),up=d[k+FLAT],h=d[k+YAW],tx=up?sin(h):0,ty=up?0:sin(h),tz=up?cos(h):0,tw=up?0:cos(h),g=d[k+6]*tx+d[k+7]*ty+d[k+8]*tz+d[k+9]*tw<0?-1:1;let X=d[k+6]+(tx*g-d[k+6])*f,Y=d[k+7]+(ty*g-d[k+7])*f,Z=d[k+8]+(tz*g-d[k+8])*f,A=d[k+9]+(tw*g-d[k+9])*f,l=1/hypot(X,Y,Z,A);d[k+6]=X*l;d[k+7]=Y*l;d[k+8]=Z*l;d[k+9]=A*l}
-   const left=d[k+LIFE]-age,q=s*min(1,.35+age*11)*(o.swell?1+.12*sin(age*9+d[k+SEED]):1)*(left<.35?o.swell?1+(.35-left)*.9:sqrt(max(0,left)/.35):1),x=d[k+6],y=d[k+7],z=d[k+8],w=d[k+9],j=i*16;
+   const left=d[k+LIFE]-age,q=s*min(1,.35+age*11)*(o.swell?1+.12*sin(age*9+d[k+SEED]):1)*(left<.35?o.swell?1+(.35-left)*.9:sqrt(max(0,left)/.35):1),x=d[k+6],y=d[k+7],z=d[k+8],w=d[k+9];let t=i;if(L){const f=eyeDist(va.set(d[k],d[k+1],d[k+2]))>s*33,T=f?L:M;t=f?b0++:a0++;m=T.instanceMatrix.array;C=T.instanceColor.array;who=(f?L.who:this.who).array}const j=t*16;
    m[j]=(1-2*(y*y+z*z))*q;m[j+1]=2*(x*y+z*w)*q;m[j+2]=2*(x*z-y*w)*q;m[j+4]=2*(x*y-z*w)*q;m[j+5]=(1-2*(x*x+z*z))*q;m[j+6]=2*(y*z+x*w)*q;m[j+8]=2*(x*z+y*w)*q;m[j+9]=2*(y*z-x*w)*q;m[j+10]=(1-2*(x*x+y*y))*q;m[j+12]=d[k];m[j+13]=d[k+1];m[j+14]=d[k+2];m[j+15]=1;
-   C[i*3]=d[k+CR];C[i*3+1]=d[k+CR+1];C[i*3+2]=d[k+CR+2];this.who.array[i]=d[k+WHO]}
-  flush(M,this.n,this.who)}}
+   C[t*3]=d[k+CR];C[t*3+1]=d[k+CR+1];C[t*3+2]=d[k+CR+2];who[t]=d[k+WHO]}
+  if(L){flush(M,a0,this.who);flush(L,b0,L.who);this.shade.count=a0;this.shade.visible=a0>0}else flush(M,this.n,this.who)}}
 const sent=(a,n)=>{if(a){a.clearUpdateRanges();a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true}};
 function flush(M,n,who){M.count=n;M.visible=n>0;if(!n)return;sent(M.instanceMatrix,n);sent(M.instanceColor,n);sent(who,n)}
 
@@ -222,7 +231,7 @@ export function init(scene){
  const sb=soft.onBeforeCompile;soft.onBeforeCompile=x=>{sb(x);x.fragmentShader=x.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n{float f=1.-saturate(dot(normal,geometryViewDir));reflectedLight.indirectDiffuse*=1.35+f*1.1;reflectedLight.directDiffuse*=1.+f*.5;}')};// light glows through cotton
  const felt=ownColor(new THREE.MeshStandardMaterial({color:0xffffff,roughness:.95}),`diffuseColor.rgb*=.9+.14*sin(vBP.x*70.+4.*sin(vBP.z*31.))*sin(vBP.z*66.+4.*sin(vBP.x*27.));`),shiny=ownColor(new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.3,clearcoat:.7,clearcoatRoughness:.2}),'totalEmissiveRadiance+=diffuseColor.rgb*.1;'),paper=ownColor(new THREE.MeshStandardMaterial({color:0xffffff,roughness:.45,side:THREE.DoubleSide}),'totalEmissiveRadiance+=diffuseColor.rgb*.3;');
  const icy=ownColor(new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.12,clearcoat:1,clearcoatRoughness:.08,flatShading:true,transparent:true,opacity:.88,emissive:0x2a7fb8,emissiveIntensity:.28}),'  ');
- fluff=new Pool(fluffGeo(),soft,200,{g:7.5,drag:2.1,rest:.22,thick:.32,flat:false});patch=new Pool(patchGeo(),felt,90,{g:9,drag:1.7,rest:.12,thick:.06,flutter:5});button=new Pool(buttonGeo(),shiny,70,{g:15.7,drag:.15,rest:.52,thick:.1});starP=new Pool(starGeo(),shiny,90,{g:13,drag:.7,rest:.5,thick:.13});
+ const far=f=>FEW?f():null;fluff=new Pool(fluffGeo(),soft,200,{far:far(()=>fluffGeo(1)),g:7.5,drag:2.1,rest:.22,thick:.32,flat:false});patch=new Pool(FEW?slim(patchGeo()):patchGeo(),felt,90,{far:far(patchFar),g:9,drag:1.7,rest:.12,thick:.06,flutter:5});button=new Pool(FEW?slim(buttonGeo()):buttonGeo(),shiny,70,{far:far(buttonFar),g:15.7,drag:.15,rest:.52,thick:.1});starP=new Pool(FEW?slim(starGeo()):starGeo(),shiny,90,{far:far(starFar),g:13,drag:.7,rest:.5,thick:.13});
  conf=new Pool(confettiGeo(),paper,340,{g:5,drag:2.6,rest:0,thick:.06,flutter:9,noShadow:true});shard=new Pool(iceGeo(),icy,90,{g:14,drag:.3,rest:.35,thick:.3,flat:false});
  const bm=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.08,clearcoat:1,transparent:true,opacity:.95,depthWrite:false});bm.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`float fr=1.-saturate(dot(normal,normalize(vViewPosition)));outgoingLight+=diffuseColor.rgb*(.12+.3*fr);diffuseColor.a*=.5+.5*fr+.6*smoothstep(.9,.97,dot(normal,normalize(vec3(-.4,.6,.7))));\n#include <opaque_fragment>`)};
  bubble=new Pool(new THREE.SphereGeometry(.5,16,12),eyeMask(bm),120,{g:-1.6,drag:2.4,air:true,swell:true,noShadow:true,end:(d,k)=>{if(Math.random()<.5)pt({pos:va.set(d[k],d[k+1],d[k+2]),n:3,colors:[0x9be03c,0xc3ee5a],kind:'drop',size:.04,size2:.015,speed:1.3,spread:1,life:.3,gravity:6})}});
@@ -235,10 +244,10 @@ export function init(scene){
 }`});
  flameW=wh(fg,FN);flame=new THREE.InstancedMesh(fg,fm,FN);flame.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(FN*3),3);
  for(const m of[ice,flame]){m.frustumCulled=false;m.count=0;m.visible=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage)}ice.castShadow=true;flame.renderOrder=3;bubble.mesh.renderOrder=4;
- for(const p of[fluff,patch,button,starP,conf,shard,bubble])scene.add(p.mesh);scene.add(ice,flame);makeQuads(scene);
+ for(const p of[fluff,patch,button,starP,conf,shard,bubble])scene.add(...p.all);scene.add(ice,flame);makeQuads(scene);
  bus.on('hit',onHit);bus.on('ko',onKO);bus.on('frozen',onFrozen);bus.on('react',onReact);bus.on('bump',onBump);bus.on('block',onClang);bus.on('stuck',e=>{if(e.a&&e.a!==e.v&&e.v?.pos)tell(seatOf(e.a),GOO,e.pos||e.v.pos,e.v)});bus.on('menu',clear);bus.on('levelready',warm);
  bus.on('pop',e=>{let a=e.a,b=1e9;if(!a)for(const v of G.actors){const d=(v.puppet?.center||v.pos).distanceToSquared(e.pos);if(d<b){b=d;a=v}}pop(a,e.pos)})}
 /** Show one empty copy of everything behind the loading screen, so no effect stutters the first time it is seen. */
-function warm(){clear();for(const m of[fluff,patch,button,starP,conf,shard,bubble].map(p=>p.mesh).concat(ice,flame)){m.instanceMatrix.array.fill(0,0,16);m.instanceMatrix.needsUpdate=true;m.count=1;m.visible=true}A.iR.setXYZW(0,0,0,0,0);A.iR.needsUpdate=true;quads.geometry.instanceCount=1;quads.visible=true}
-export function update(dt){if(!fluff)return;fT.value=(fT.value+dt)%1000;for(const p of[fluff,patch,button,starP,conf,shard,bubble])if(p.n||p.mesh.visible)p.update(dt);stepStatus(dt);
+function warm(){clear();for(const m of[fluff,patch,button,starP,conf,shard,bubble].flatMap(p=>p.all).concat(ice,flame)){m.instanceMatrix.array.fill(0,0,16);m.instanceMatrix.needsUpdate=true;m.count=1;m.visible=true}A.iR.setXYZW(0,0,0,0,0);A.iR.needsUpdate=true;quads.geometry.instanceCount=1;quads.visible=true}
+export function update(dt){if(!fluff)return;fT.value=(fT.value+dt)%1000;for(const p of[fluff,patch,button,starP,conf,shard,bubble])if(p.n||p.mesh.visible||p.low?.visible)p.update(dt);stepStatus(dt);
  qn=0;if(G.camera){drawSparks(dt);drawTells(dt);drawNumbers(dt)}quads.geometry.instanceCount=qn;quads.visible=qn>0;if(qn)for(const k in A)sent(A[k],qn)}

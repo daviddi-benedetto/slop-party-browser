@@ -30,7 +30,7 @@ SC.dithering_fragment+=`
 #endif
 `;
 const LOOK=PH?4:6,SOFT=PH?6:12;                       // looks into the shadow map: first to find what throws the shadow (one near the middle and three round the rim; only where one of those four is in shadow the others too), then to soften its edge. A phone's dots are so small that fewer are enough
-const FEW=!OLD('sunlook'),disk=(name,n,o)=>`const vec2 ${name}[${n}]=vec2[${n}](${Array.from({length:n},(_,j)=>{const i=o?o[j]:j,q=Math.sqrt((i+.5)/n),t=i*2.3999632;return`vec2(${(q*Math.cos(t)).toFixed(7)},${(q*Math.sin(t)).toFixed(7)})`}).join()});`;      // the places of the looks: worked out once here, and only turned in the shader
+const FEW=!OLD('sunlook'),TURN=!OLD('turn'),DARK=!OLD('dark'),disk=(name,n,o)=>`const vec2 ${name}[${n}]=vec2[${n}](${Array.from({length:n},(_,j)=>{const i=o?o[j]:j,q=Math.sqrt((i+.5)/n),t=i*2.3999632;return`vec2(${(q*Math.cos(t)).toFixed(7)},${(q*Math.sin(t)).toFixed(7)})`}).join()});`;      // the places of the looks: worked out once here, and only turned in the shader
 const SUN_GLSL=`
 #if ${RIG}
  float sunNoise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -38,13 +38,14 @@ const SUN_GLSL=`
  ${disk('SUNL',LOOK,FEW&&LOOK===6?[0,5,4,3,1,2]:0)}
  ${disk('SUNS',SOFT)}
  // Soft shadow that is crisp where the caster touches the ground and widens with distance. maxR: widest blur (uv), pen: blur per depth (uv).
- float sunSoft(sampler2D m,vec3 c,float maxR,float pen,float texel,float bias){
+ ${TURN?'mat2 sunTurn(){float a=sunNoise(gl_FragCoord.xy)*6.2831853,s=sin(a),c=cos(a);return mat2(c,s,-s,c);}':''}
+ float sunSoft(sampler2D m,vec3 c,float maxR,float pen,float texel,float bias${TURN?',mat2 T':''}){
   if(c.x<=.001||c.y<=.001||c.x>=.999||c.y>=.999||c.z>=1.)return 1.;
   vec3 dx=dFdx(c),dy=dFdy(c);float det=dx.x*dy.y-dx.y*dy.x;vec2 g=abs(det)>1e-18?vec2(dy.y*dx.z-dx.y*dy.z,dx.x*dy.z-dy.x*dx.z)/det:vec2(0.);g=clamp(g,-3.,3.);
-  float z=c.z-bias,a=sunNoise(gl_FragCoord.xy)*6.2831853;mat2 T=mat2(cos(a),sin(a),-sin(a),cos(a));
+  float z=c.z-bias;${TURN?'':'float a=sunNoise(gl_FragCoord.xy)*6.2831853;mat2 T=mat2(cos(a),sin(a),-sin(a),cos(a));'}
   if(maxR<=0.){float s=0.;for(int i=0;i<4;i++){vec2 o=T*SUN4[i]*(texel*1.6);s+=step(z+dot(o,g),unpackRGBAToDepth(texture2D(m,c.xy+o)));}return s*.25;}
   float n=0.,sum=0.;
-  for(int i=0;i<${LOOK};i++){vec2 o=T*SUNL[i]*maxR;float d=unpackRGBAToDepth(texture2D(m,c.xy+o));if(d<z+dot(o,g)){n+=1.;sum+=d;}${FEW?'if(i==3&&n<.5)return 1.;':''}}
+  for(int i=0;i<${LOOK};i++){vec2 o=T*SUNL[i]*maxR;float d=unpackRGBAToDepth(texture2D(m,c.xy+o));if(d<z+dot(o,g)){n+=1.;sum+=d;}${FEW?'if(i==3&&n<.5)return 1.;':''}${FEW&&DARK&&LOOK===6?'if(i==3&&n>3.5&&(z-sum*.25)*pen<maxR*.6)return 0.;':''}}      // all four in shadow, and what throws it so near that its soft edge is narrower than their ring: dark for certain
   if(n<.5)return 1.;if(n>${LOOK-.5})return 0.;
   float r=clamp((z-sum/n)*pen,texel*1.5,maxR),s=0.;
   for(int i=0;i<${SOFT};i++){vec2 o=T*SUNS[i]*r;s+=step(z+dot(o,g),unpackRGBAToDepth(texture2D(m,c.xy+o)));}
@@ -60,9 +61,9 @@ if(!SC.slopRig){SC.slopRig='1';SC.shadowmap_pars_fragment+=SUN_GLSL;
   SC.lights_fragment_begin=SC.lights_fragment_begin.slice(0,at)+`#if ${RIG} && defined( RE_Direct )
  DirectionalLight directionalLight=directionalLights[0];getDirectionalLightInfo(directionalLight,directLight);
  float sunLit=1.,sunUp=dot(geometryNormal,directLight.direction);
- if(receiveShadow&&sunUp>0.){
-  sunLit=sunSoft(directionalShadowMap[0],vDirectionalShadowCoord[0].xyz,directionalLightShadows[0].shadowRadius,directionalLightShadows[0].shadowIntensity,1./directionalLightShadows[0].shadowMapSize.x,directionalLightShadows[0].shadowBias);
-  if(sunLit>0.)sunLit*=sunSoft(directionalShadowMap[1],vDirectionalShadowCoord[1].xyz,directionalLightShadows[1].shadowRadius,directionalLightShadows[1].shadowIntensity,1./directionalLightShadows[1].shadowMapSize.x,directionalLightShadows[1].shadowBias);
+ if(receiveShadow&&sunUp>0.){${TURN?'mat2 T=sunTurn();':''}
+  sunLit=sunSoft(directionalShadowMap[0],vDirectionalShadowCoord[0].xyz,directionalLightShadows[0].shadowRadius,directionalLightShadows[0].shadowIntensity,1./directionalLightShadows[0].shadowMapSize.x,directionalLightShadows[0].shadowBias${TURN?',T':''});
+  if(sunLit>0.)sunLit*=sunSoft(directionalShadowMap[1],vDirectionalShadowCoord[1].xyz,directionalLightShadows[1].shadowRadius,directionalLightShadows[1].shadowIntensity,1./directionalLightShadows[1].shadowMapSize.x,directionalLightShadows[1].shadowBias${TURN?',T':''});
   directLight.color*=sunLit;}
  ${OLD('lobes')?'':'if(sunLit>0.&&sunUp>0.)'}RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
  #pragma unroll_loop_start
@@ -77,7 +78,7 @@ ${stock}
   // a small lamp costs nothing where it does not reach or where the surface looks away from it (the flashes of guns and blasts wait at zero all the time)
   SC.lights_pars_begin=SC.lights_pars_begin.replace(/light\.color = pointLight\.color;/,'if(dot(lVector,lVector)>=pointLight.distance*pointLight.distance&&pointLight.distance>0.||pointLight.color==vec3(0.)){light.color=vec3(0.);light.visible=false;return;}$&');
   const p0=SC.lights_fragment_begin.indexOf('getPointLightInfo('),p1=SC.lights_fragment_begin.indexOf('RE_Direct(',p0);if(p0>0&&p1>0)SC.lights_fragment_begin=SC.lights_fragment_begin.slice(0,p1)+'if(directLight.visible&&dot(geometryNormal,directLight.direction)>0.)'+SC.lights_fragment_begin.slice(p1);
-  surfaceDiet();rowLamps(SC);
+  surfaceDiet();SC.lights_fragment_begin=SC.lights_fragment_begin.replace('#if defined( USE_LIGHT_PROBES )',`#if defined( USE_LIGHT_PROBES ) && !( ${RIG} )`);rowLamps(SC);
   SC.lights_fragment_maps+=`
 #if ${RIG} && defined( RE_IndirectDiffuse )
  float openSky=skyOpen(),roof=mix(.62,1.,openSky);irradiance*=roof;iblIrradiance*=roof;
@@ -116,7 +117,7 @@ void RE_Direct_Physical(const in IncidentLight directLight,const in vec3 geometr
  #endif
  #pragma unroll_loop_start
  for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
-  {vec3 l=pointLights[ i ].position-geometryPosition;float e=dot(l,l),w=pointLights[ i ].distance;w*=w;
+  ${DARK?'if(pointLights[ i ].color.g>0.)':''}{vec3 l=pointLights[ i ].position-geometryPosition;float e=dot(l,l),w=pointLights[ i ].distance;w*=w;
   if(e<w){float nl=dot(geometryNormal,l);vec3 C=pointLights[ i ].color;if(nl>0.&&C.g>0.){
    float k=inversesqrt(e),t=e/w;nl*=k;t=1.-t*t;C*=t*t/max(pow(e,.5*pointLights[ i ].decay),.01);vec3 I=C*nl;lit+=I;
    float h=max(2.+2.*k*dot(l,geometryViewDir),1e-5),vh=.5*sqrt(h),f=exp2((-5.55473*vh-6.98316)*vh),s=max(nl+nr,0.),d=min(s*s/h,1.)*(q-1.)+1.;
@@ -137,24 +138,46 @@ ${stock}
 #endif
 `);
  // the mirrored sky: three.js reads two blurs of it and mixes them, for the body and again for the lacquer. Here the mix happens only in the middle of the way from one blur to the next, and matt things (4 percent mirror, blurred to nothing) take the read that lights them anyway
+ // the light of the whole sky on a surface is so soft that nine numbers a colour hold all of it (skySums below): no look into its picture and no search for the right side of the cube. The body under a lacquer mirrors what the lacquer mirrors: one look for both
  if(!OLD('mirror')){const at=`#if ${RIG} && defined( USE_ENVMAP ) && defined( STANDARD ) && defined( ENVMAP_TYPE_CUBE_UV ) && defined( RE_IndirectSpecular ) && !defined( USE_ANISOTROPY ) && !defined( USE_LIGHTMAP )`;
-  SC.envmap_physical_pars_fragment+=`
+  SC.lights_physical_pars_fragment+=`
 #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
+ #if ${RIG} && defined( USE_LIGHT_PROBES )
+  #ifndef SUN_DIR
+   #define SUN_DIR directionalLights[0].direction
+   #define SUN_COL directionalLights[0].color
+  #endif
+  vec3 slopAir(vec3 v){float y=dot(v,viewMatrix[1].xyz),d=dot(v,SUN_DIR),yy=y*y,dd=d*d;return max(lightProbe[0]+y*lightProbe[1]+yy*lightProbe[2]+(yy*y)*lightProbe[3]+d*lightProbe[4]+dd*lightProbe[5]+(dd*d)*lightProbe[6]+(d*y)*lightProbe[7]+(d*yy)*lightProbe[8],0.)*envMapIntensity;}
+ #else
+  #define slopAir(v) slopSky(v,cubeUV_m0)
+ #endif
  vec3 slopSky(vec3 d,float mip){return bilinearCubeUV(envMap,envMapRotation*inverseTransformDirection(d,viewMatrix),mip)*envMapIntensity;}
  vec3 slopMirror(vec3 V,vec3 N,float r){vec3 d=normalize(mix(reflect(-V,N),N,r*r));float m=clamp(roughnessToMip(r),cubeUV_m0,CUBEUV_MAX_MIP),i=floor(m),f=saturate((m-i)*4.-1.5);
   if(f<=0.)return slopSky(d,i);if(f>=1.)return slopSky(d,i+1.);return mix(slopSky(d,i),slopSky(d,i+1.),f);}
 #endif
 `;
   SC.lights_fragment_maps=at+`
- {vec3 air=slopSky(geometryNormal,cubeUV_m0);iblIrradiance+=PI*air;
- if(material.roughness>=.8&&material.specularColor.g<.1)radiance+=air;else radiance+=slopMirror(geometryViewDir,geometryNormal,material.roughness);}
- #ifdef USE_CLEARCOAT
-  clearcoatRadiance+=slopMirror(geometryViewDir,geometryClearcoatNormal,material.clearcoatRoughness);
+ {vec3 air=slopAir(geometryNormal);iblIrradiance+=PI*air;bool matt=material.specularColor.g<.1;
+ ${OLD('onecoat')?'':`#ifdef USE_CLEARCOAT
+  if(material.clearcoat>0.)clearcoatRadiance+=slopMirror(geometryViewDir,geometryClearcoatNormal,material.clearcoatRoughness);
+  if(matt&&material.clearcoat>.25)radiance+=clearcoatRadiance;else
  #endif
+ `}if(matt&&material.roughness>=.8)radiance+=air;else radiance+=slopMirror(geometryViewDir,geometryNormal,material.roughness);}
+ ${OLD('onecoat')?`#ifdef USE_CLEARCOAT
+  clearcoatRadiance+=slopMirror(geometryViewDir,geometryClearcoatNormal,material.clearcoatRoughness);
+ #endif`:''}
 #else
 `+SC.lights_fragment_maps+`
 #endif
 `}}
+
+/** The blurriest picture of the sky (6 sides of 16 dots in the corner of the PMREM sheet) as nine numbers a colour, fitted by least squares. A sky changes with height (y) and toward the sun (d), so the nine go with 1, y, yy, yyy, d, dd, ddd, dy, dyy: 2 to 3 percent off, 6 in the dark Slop Palace (the usual x, y, z formula: 6 to 19). t: the sheet, sun: where it stands, out: nine vectors. Returns the mean error as a share of the mean light. */
+export function skySums(r,t,sun,out){const g=r.getContext(),pb=g.getParameter(g.PIXEL_PACK_BUFFER_BINDING),px=new Float32Array(48*32*4),A=[...Array(9)].map(()=>new Float64Array(12)),B=new Float64Array(9),all=[];r.setRenderTarget(t);if(pb)g.bindBuffer(g.PIXEL_PACK_BUFFER,null);g.readPixels(288,t.height-64,48,32,g.RGBA,g.FLOAT,px);if(pb)g.bindBuffer(g.PIXEL_PACK_BUFFER,pb);
+ for(let f=0;f<6;f++)for(let j=1;j<15;j++)for(let i=1;i<15;i++){const s=(i-.5)/7-1,q=(j-.5)/7-1,l=1/Math.sqrt(1+s*s+q*q),[x,y,z]=[[1,q,s],[-s,1,-q],[-s,q,1],[-1,q,-s],[-s,-1,q],[s,q,-1]][f].map(v=>v*l),o=((f>2?16:0)+j)*192+((f%3)*16+i)*4,c=[px[o],px[o+1],px[o+2]],w=l*l*l;
+  const d=x*sun.x+y*sun.y+z*sun.z;B.set([1,y,y*y,y*y*y,d,d*d,d*d*d,d*y,d*y*y]);all.push([B.slice(),c]);for(let a=0;a<9;a++){for(let b=0;b<9;b++)A[a][b]+=w*B[a]*B[b];for(let k=0;k<3;k++)A[a][9+k]+=w*B[a]*c[k]}}
+ for(let a=0;a<9;a++){let p=a;for(let b=a+1;b<9;b++)if(Math.abs(A[b][a])>Math.abs(A[p][a]))p=b;[A[a],A[p]]=[A[p],A[a]];for(let b=0;b<9;b++)if(b!==a){const k=A[b][a]/A[a][a];for(let c=a;c<12;c++)A[b][c]-=k*A[a][c]}}
+ for(let a=0;a<9;a++)out[a].set(A[a][9]/A[a][a],A[a][10]/A[a][a],A[a][11]/A[a][a]);
+ let e=0,m=0;for(const[b,c]of all){let v=0;for(let a=0;a<9;a++)v+=b[a]*out[a].y;e+=Math.abs(v-c[1]);m+=c[1]}return m>0?e/m:NaN}
 
 /* ---------- 2. Sky: lives in fx/sky.js (colours of each arena, real clouds baked once, the dome) ---------- */
 
@@ -238,6 +261,7 @@ const r1=v=>Math.round(v*10)/10,num=(v,d)=>Number.isFinite(+v)&&v!==null&&v!==''
 
 /** Adaptive sharpness: decides from many pictures, never from one, jumps straight to the size that fits, then waits. It only acts when pictures really come late AND the graphics card is the reason.
  *  A bored card lowers its own clock and then looks busy, and a slow screen makes every picture look late: neither is a reason to blur the game. */
+const KEEP=OLD('keepdepth');
 export class Pacer{
  constructor(quick=false,old=false){this.quick=quick;this.old=old||quick;this.few=quick?18:45;this.F=.24;this.B=.76;/* what a picture costs, split: the share that stays whatever the sharpness, and the share that goes with the dots (measured on an M4; tune() in class Engine puts in this machine's own) */this.iv=new Float32Array(60);this.g=new Float32Array(31);this.sort=new Float32Array(60);this.scale=1;this.relief=0;this.changes=0;this.rest=quick?12:20;this.forget();this.clear();this.hold=2}
  clear(){this.n=this.gn=0;this.calm=this.slow=0;this.test=null;this.up=null}
@@ -276,8 +300,20 @@ export class Pacer{
   this.slow=Math.max(0,this.slow-s*2);this.calm+=s;if(this.scale>=1&&!this.relief||late>.05)return false;
   if(this.calm<(know?8:this.rest))return false;
   if(this.scale>=1){if(know&&load>.55||this.calm<this.rest)return false;this.relief--;this.up={t:0,from:1};return this._to(1,2)}
-  const fit=know?Math.min(1,O?this.scale*Math.sqrt(.78/Math.max(load,.05)):this._fits(.78,Math.max(load,.05))):Math.min(1,this.scale+.1);this.up&&=this.up.t<20?this.up:null;if(know&&fit>this.wall+.08){if(O)this.forget();else if(this.calm>=90)this.wall+=.04}const try1=this.calm>=this.rest,to=Math.min(this.wall,try1?Math.min(1,Math.max(fit,this.scale+.1)):fit);if(to<this.scale+.03&&to<1)return false;if(!try1&&fit<this.scale+.04&&fit<1)return false;   // a bored card always looks busy: every so often just try a little more
-  this.up={t:0,from:this.scale};return this._to(Math.floor(to*50+.01)/50,this.quick?.5:2)}}
+  const fit=know?Math.min(1,O?this.scale*Math.sqrt(.78/Math.max(load,.05)):this._fits(.78,Math.max(load,.05))):Math.min(1,this.scale+.1);this.up&&=this.up.t<20?this.up:null;if(know&&fit>this.wall+.08){if(O)this.forget();else if(this.calm>=90)this.wall+=.04}const try1=this.calm>=this.rest,to=Math.min(this.wall,try1?Math.min(1,Math.max(fit,this.scale+.1)):fit);if(to<this.scale+(O?.03:.05)&&to<1)return false;if(!try1&&fit<this.scale+.04&&fit<1)return false;   // a bored card always looks busy: every so often just try a little more
+  this.up={t:0,from:this.scale};return this._to(Math.floor((O?to:Math.min(to,this.scale+.06))*50+.01)/50,this.quick?.5:2)/* down at once, up in small steps: in a quiet moment a jump would be seen */}}
+/** Who may stand in the moving things' shadow map? three.js asks this instead of its own frustum: whoever is in the box of the map AND can throw a shadow into the picture. A shadow runs from the thing along the sun's rays down to the lowest floor; if all of that way lies outside of one side of the picture, nobody can see it.
+ *  The picture is taken 6 degrees wider on every side and .6 m further back, because one map may serve up to three pictures (fx/due.js), and never narrower than without a sight. ?old=casters = everything in the box. */
+class Casters{
+ constructor(l){const h=l.shadow;this.box=h.getFrustum();this.on=false;this.all=OLD('casters');this.p=new Float64Array(16);this.d=new THREE.Vector3();this.low=0;this.s=new THREE.Sphere();this.left=this.kept=0;h.getFrustum=()=>this}
+ /** cam = the eye, sun = the way to the sun, low = height of the lowest floor. */
+ look(cam,sun,low){if(this.all)return;const e=cam.matrixWorld.elements,P=cam.projectionMatrix.elements,p=this.p,v=Math.max(1/P[5],.6),w=v*P[5]/P[0],a=Math.atan(w)+.11,b=Math.atan(v)+.11;
+  for(let i=0;i<4;i++){const c=i>>1?Math.cos(b):Math.cos(a),s=i>>1?Math.sin(b):Math.sin(a),k=i>>1?4:0,q=i&1?-c:c,x=e[k]*q-e[8]*s,y=e[k+1]*q-e[9]*s,z=e[k+2]*q-e[10]*s;p[i*4]=x;p[i*4+1]=y;p[i*4+2]=z;p[i*4+3]=.6-(x*e[12]+y*e[13]+z*e[14])}
+  this.d.copy(sun).multiplyScalar(-1/Math.max(.05,sun.y));this.low=low;this.on=true;this.left=this.kept=0}
+ intersectsObject(o){const s=this.s;if(o.boundingSphere!==undefined){if(o.boundingSphere===null)o.computeBoundingSphere();s.copy(o.boundingSphere)}else{const g=o.geometry;if(g.boundingSphere===null)g.computeBoundingSphere();s.copy(g.boundingSphere)}s.applyMatrix4(o.matrixWorld);
+  if(!this.box.intersectsSphere(s))return false;if(!this.on)return true;const c=s.center,r=s.radius,p=this.p,d=this.d,h=Math.max(0,c.y+r-this.low);
+  for(let i=0;i<16;i+=4){const a=p[i]*c.x+p[i+1]*c.y+p[i+2]*c.z+p[i+3]+r;if(a<0&&a+(p[i]*d.x+p[i+1]*d.y+p[i+2]*d.z)*h<0){this.left++;return false}}this.kept++;return true}
+ intersectsSphere(s){return this.box.intersectsSphere(s)}}
 /** What the graphics card has to remember: adds up every picture, drawing surface and shape the moment it is made and takes it off when it is thrown away. Megabytes in E.memory(). Only in tests (?phone=1, ?memory=1, ?bench=30). */
 const BYTES={0x8058:4,0x8C43:4,0x881A:8,0x8814:16,0x8229:1,0x822B:2,0x822D:2,0x822F:4,0x8C3A:4,0x81A5:2,0x81A6:4,0x8CAC:4,0x88F0:4,0x8D48:1,0x1908:4,0x1907:4,0x1903:1,0x8051:3,0x8C41:3,0x8230:8,0x822E:4,0x8815:12};
 class Ledger{
@@ -311,8 +347,8 @@ export class Engine{
   const S=this.scene=new THREE.Scene();light_(S);this.camera=new THREE.PerspectiveCamera(75,1,.03,900);this.camera.rotation.order='YXZ';S.add(this.camera);
   this.sunDir=new THREE.Vector3(.5,.6,.6).normalize();
   const light=(name)=>{const l=new THREE.DirectionalLight(0xffffff,0);l.name=name;l.castShadow=true;l.shadow.autoUpdate=false;l.shadow.needsUpdate=false;S.add(l,l.target);return l};
-  this.sun=light('sun');this.sunLive=light('sunLive');this.skyLight=light('skyHeight');     // order matters: the shader uses them by number
-  this.hemi=new THREE.HemisphereLight(0xbfe0ff,0x9c9468,.4);S.add(this.hemi);
+  this.sun=light('sun');this.sunLive=light('sunLive');this.casters=new Casters(this.sunLive);{const h=this.sunLive.shadow;let v=false;Object.defineProperty(h,'needsUpdate',{get:()=>v,set:x=>{if(v&&!x&&h.map&&r.getRenderTarget()===h.map)this._forgetDepth(h.map);v=x}})}/* three.js says 'done' right after the last draw */this.skyLight=light('skyHeight');     // order matters: the shader uses them by number
+  this.hemi=new THREE.HemisphereLight(0xbfe0ff,0x9c9468,.4);S.add(this.hemi);if(!OLD('skysum')&&!OLD('mirror'))S.add(this.air=new THREE.LightProbe());     // air: the soft light of the whole sky in nine numbers (skySums)
   this.sky=new Sky(S);this.pmrem=new THREE.PMREMGenerator(r);
   this._heightRig();this.q={...SHADOWS.high};
   const C=this.composer=new EffectComposer(r,{frameBufferType:THREE.HalfFloatType,multisampling:0});
@@ -348,7 +384,7 @@ export class Engine{
  /** The night breathes (zombies/night.js, every step): moonlight and the light that is everywhere, as shares of what the map's sky asks for. */
  nightMood(moon,all){if(this._calm){this.sun.intensity=this._calm.sun*moon;this.hemi.intensity=this._calm.hemi*all}}
  /** What shiny things reflect: the sky as it is now. Drawn again when the clouds are ready. */
- _env(){const old=this.env;this.env=this.pmrem.fromScene(this.sky.envScene,.025,1,900);this.scene.environment=this.env.texture;this.scene.environmentIntensity=this.envK;old?.dispose();const t=this.renderer.getRenderTarget();this._depthless(this.env);this.renderer.setRenderTarget(t)}
+ _env(){const old=this.env;this.env=this.pmrem.fromScene(this.sky.envScene,.025,1,900);this.scene.environment=this.env.texture;this.scene.environmentIntensity=this.envK;old?.dispose();const t=this.renderer.getRenderTarget();this._depthless(this.env);if(this.air){const a=this.air.sh.coefficients;if(!((this.airMiss=skySums(this.renderer,this.env,this.sunDir,a))<.15)){for(const v of a)v.set(0,0,0);a[0].set(this.hemi.color.r,this.hemi.color.g,this.hemi.color.b);a[0].multiplyScalar(.6);console.warn('engine: sky light could not be read')}}this.renderer.setRenderTarget(t)}
  /** Shader programs are made for the lamps of one arena, and the next one has other lamps: every arena left 170 programs behind for good. renew(roots): all paint in these scenes lets go of its programs. They stay on the card at least until the function that comes back is called, when the new arena stands and has all it needs: whatever it needs too was found again by then, so nothing is made twice and nothing is missing. The arena before this one keeps its own a while longer (KEPT). The menu's own programs stay for ever (house). */
  renew(...roots){const P=this.renderer.info.programs,held=P.filter(p=>p.usedTimes>(p.held||0)),M=new Set();for(const p of held){p.usedTimes++;p.held=(p.held||0)+1}for(const r of this._worn||[]){const m=r.deref();if(m)M.add(m)}this._worn=null;
   for(const R of[...roots,this._cast])R?.traverse?.(o=>{for(const m of[o.material,o.customDepthMaterial,o.customDistanceMaterial].flat())if(m)M.add(m)});for(const m of M)m.dispose();
@@ -468,6 +504,22 @@ export class Engine{
   try{cam.layers.mask=7;r.toneMapping=THREE.NoToneMapping;r.autoClear=true;this.sunLive.shadow.needsUpdate=true;r.setRenderTarget(rt);r.render(S,cam)}catch(e){console.warn('upload',e.message)}
   finally{for(const o of lod)o.autoUpdate=true;for(const o of hid)o.visible=false;for(const o of cull)o.frustumCulled=true;for(const d of dark)d[0].visible=d[1];cam.layers.mask=mask;r.toneMapping=tm;r.autoClear=ac;r.setRenderTarget(null);for(const o of extra)S.remove(o)}
   this._shadowKinds();this._finishes();this._drawn=1}
+ /** What upload() does, but in helpings of about 25 ms with a breath in between: the page goes on listening, so the toy workshops next door get their next job at once (one big drawing kept them waiting for seconds). Whatever has its shaders is drawn first, while the driver still makes the others.
+  *  wear(f) calls f(things that are not in the scene) and puts them away again. Every helping leaves the scene as it found it: a match is being put together in it meanwhile. */
+ async bits(wear){const P=this.renderer.properties,S=this.scene,lamps=[],breath=()=>new Promise(f=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();f()};c.port2.postMessage(0)}),nap=()=>new Promise(f=>setTimeout(f,12)),id=o=>[].concat(o.material)[0].id,out={pieces:0,things:0,waits:0,longest:0};let left=[],k=8;
+  const list=o=>{if((o.isMesh||o.isPoints||o.isLine||o.isSprite)&&o.material&&![].concat(o.material).some(m=>m.transmission>0))left.push(o)};S.traverseVisible(o=>{if(o.isLight&&o.layers.mask&7)lamps.push(o)});S.traverse(list);wear(X=>{for(const x of X)x.traverse(list)});left.sort((a,b)=>id(a)-id(b));out.things=left.length;
+  for(const t0=performance.now();left.length&&performance.now()-t0<(navigator.webdriver?1e6:15e3);){const seen=new Map(),some=[],rest=[],ready=p=>{let v=seen.get(p);if(v===undefined)seen.set(p,v=!p.isReady||p.isReady());return v};
+   for(const o of left)if(some.length<k&&[].concat(o.material).every(m=>{const L=P.get(m).programs;return L&&[...L.values()].every(ready)}))some.push(o);else rest.push(o);
+   if(!some.length){if(![...seen.values()].includes(false))break;out.waits++;await nap();continue}      // what never got a shader here is upload()'s business
+   left=rest;const a=performance.now();wear(X=>this._bit(some,lamps,X));const ms=performance.now()-a;out.pieces++;out.longest=Math.max(out.longest,Math.round(ms));k=Math.round(clamp(k*clamp(25/ms,.3,2),3,400));await breath()}
+  this._shadowKinds();out.left=left.length;return out}
+ _bit(some,lamps,extra){const r=this.renderer,S=this.scene,cam=this.camera,L=7,back=[],lend=(o,k,v)=>{if(o[k]!==v){back.push(o,k,o[k]);o[k]=v}},mask=cam.layers.mask,tm=r.toneMapping,ac=r.autoClear;for(const x of extra)S.add(x);
+  try{lend(S,'onBeforeRender',()=>{});lend(S,'matrixWorldAutoUpdate',false);for(const o of lamps)o.layers.enable(L);
+   for(const o of some){const g=o.geometry;o.layers.enable(L);lend(o,'frustumCulled',false);for(let q=o;q&&q!==S;q=q.parent){lend(q,'visible',true);if(q.isLOD)lend(q,'autoUpdate',false)}if(o.isInstancedMesh&&!o.count&&o.instanceMatrix.count)lend(o,'count',1);if(g?.isInstancedBufferGeometry&&g.instanceCount===0)lend(g,'instanceCount',1);if(g?.drawRange.count===0)lend(g.drawRange,'count',3)}
+   cam.layers.set(L);r.toneMapping=THREE.NoToneMapping;r.autoClear=true;this.sunLive.shadow.needsUpdate=true;r.setRenderTarget(this._thumb||=slimLight(new THREE.WebGLRenderTarget(64,64,{type:THREE.HalfFloatType})));r.render(S,cam)}catch(e){console.warn('bit',e.message)}
+  finally{for(let i=back.length-3;i>=0;i-=3)back[i][back[i+1]]=back[i+2];for(const o of some)o.layers.disable(L);for(const o of lamps)o.layers.disable(L);cam.layers.mask=mask;r.toneMapping=tm;r.autoClear=ac;r.setRenderTarget(null);for(const x of extra)S.remove(x)}}
+ /** The passes after the picture (haze, blur, glow, smoothing, lens) do not depend on the arena or on who plays: ready before the first person stands there. */
+ finish(){const n=Math.max(1,G.seats.length);this._fit(n,n<2?FULL:G.seats[0].view);this._finishes()}
  /** Phones, Zombies: machines that never move cost 400,000 triangles in the shadow map, mostly under a roof. */
  _still(){if(G.mode==='zombies')for(const o of this.scene.children)if(/^(drink |zpower|prizebox|barriers)/.test(o.name))o.traverse(m=>{m.castShadow=false})}
  /** PHONES. An iPhone closes the page without a word when too much is asked of its graphics chip at once, and upload() above asks for everything in one picture. So here only what can really be seen goes to the card, a handful of things at a time: their shaders first (idle() waits until those are made), then their shapes and pictures, then a pause in which the card finishes and the phone can sweep up.
@@ -501,7 +553,8 @@ export class Engine{
   if(ms>14.5&&this.opt.adaptive!==false){this.pacer.scale=Math.max(this._floor(),Math.round(Math.sqrt(12.5/ms)*50)/50);T.push(['sharpness',this.pacer.scale])}this.pacer.clear();this.pacer.hold=1.5}
  /** Computers: with what sharpness should this match begin? Behind the loading picture the first view is drawn at full sharpness and at 70%, and the card must hand back one dot each time, which it can only do when all is finished. Two measurements give what stays and what goes with the dots. It begins with the sharpness that needs at most 72% of the time (a busy moment costs about 1.3 times the first view), and the Pacer never goes above the one that needs 85%.
   *  At most .4 s, in two pieces. Kept per arena, window and people for this visit, together with what the match itself taught us. E.tried = what it found. ?old=tune: begin with full sharpness and find out in the fight. */
- async tune(force=false){const P=this.pacer,S=G.settings||{},r=this.renderer,g=r.getContext();if(PH||OLD('tune')||!force&&!this.autoScale||this.opt.adaptive===false||this.wanted==='custom'||document.hidden)return null;
+ async tune(force=false){const P=this.pacer,S=G.settings||{},r=this.renderer,g=r.getContext();if(PH||OLD('tune')||!force&&!this.autoScale||this.opt.adaptive===false||document.hidden)return null;const own=this.wanted==='custom';      // a mix of your own: only the sharpness moves, nothing you picked is made simpler
+
   r.getDrawingBufferSize(_v2);const look=[_v2.x,_v2.y,S.quality,S.frameRate,G.seats.length].join(),key=[G.map?.id||G.map?.name,G.mode,!!this.level?.night,look].join(),M=this._tunes||=new Map(),was=this._tuned,T=S.frameRate==='30'?1000/30:Math.min(1000/60,G.clock?.budget||17),floor=this._floor();
   if(was&&was.look===look){was.scale=P.scale;was.relief=P.relief}
   const set=v=>{const R=P.relief;P.scale=v.scale;P.relief=v.relief;P.F=v.F;P.B=v.B;P.fails=null;P.wall=v.wall;P.clear();P.hold=.7;if(R!==P.relief)this._apply();this._tuned=v;return v},had=M.get(key);if(had)return set(had);
@@ -509,7 +562,7 @@ export class Engine{
   const had1=P.scale,rel=P.relief;let v=null;try{if(rel){P.relief=0;this._apply()}const full=time(1,5);await new Promise(f=>setTimeout(f));if(now()-t0>400&&full<T*.72)return set({scale:1,relief:0,F:.24,B:.76,wall:2,look});const soft=now()-t0>280?full*.6124:time(.7,2),b=(full-soft)/.51,a=full-b;this.tried=[[this.base,r1(full)],['at 70%',r1(soft)]];
    if(b<full*.12)v={scale:1,relief:0,F:.24,B:.76,wall:2};      // sharpness changes next to nothing: something else is slow
    else{const fit=t=>Math.sqrt(Math.max(0,t*T-a)/b),s=Math.floor(fit(.72)*50)/50,w=fit(.85);v={scale:clamp(s,floor,1),relief:0,F:clamp(a/full,.05,.7),B:0,wall:w>=1?2:Math.max(floor,w)};v.B=1-v.F;
-    if(s<floor)for(let need=a+b*floor*floor;need>T*.72&&v.relief<2;){v.relief++;if(now()-t0>280){need*=.88;continue}P.relief=v.relief;this._apply();need=time(floor,2);this.tried.push(['simpler '+v.relief,r1(need)])}}
+    if(s<floor&&!own)for(let need=a+b*floor*floor;need>T*.72&&v.relief<2;){v.relief++;if(now()-t0>280){need*=.88;continue}P.relief=v.relief;this._apply();need=time(floor,2);this.tried.push(['simpler '+v.relief,r1(need)])}}
    if(v.scale<1)this.tried.push(['sharpness',v.scale])}catch(e){console.warn('tune',e.message)}
   v||={scale:had1,relief:rel,F:.24,B:.76,wall:2};v.look=look;v.took=Math.round(now()-t0);if(P.relief!==v.relief){P.relief=v.relief;this._apply()}M.set(key,v);return set(v)}
  _floor(){return clamp(num(this.opt.adaptiveMin,.7),.5,.9)}
@@ -554,6 +607,8 @@ export class Engine{
  /** The first buffer without its depth: the blur reads that depth and may write its result straight back, no copy needed before the glows are drawn on top. */
  _deep(M,A){const r=this.renderer,g=r.getContext(),q=r.properties,D=A.depthTexture,c=q.get(M.texture).__webglTexture,d=q.get(D).__webglTexture,f=this._deepRT||={rt:slimLight(new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType}))};
   if(f.c!==c||f.d!==d||f.g!==g){if(f.fb)g.deleteFramebuffer(f.fb);f.c=c;f.d=d;f.g=g;f.fb=g.createFramebuffer();f.rt.setSize(M.width,M.height);r.state.bindFramebuffer(g.FRAMEBUFFER,f.fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,c,0);g.framebufferTexture2D(g.FRAMEBUFFER,D.format===THREE.DepthStencilFormat?g.DEPTH_STENCIL_ATTACHMENT:g.DEPTH_ATTACHMENT,g.TEXTURE_2D,d,0);r.setRenderTargetFramebuffer(f.rt,f.fb)}return f.rt}
+ /** Nobody reads the depth of this surface any more before it is wiped: so the chip need not write it back to memory at the end of the pass (4 bytes a dot, 2 in the live shadow map). Only works right after the last draw into it. ?old=keepdepth. */
+ _forgetDepth(t){if(KEEP||!t)return;const r=this.renderer,g=r.getContext(),was=r.getRenderTarget();if(was!==t)r.setRenderTarget(t);g.invalidateFramebuffer(g.FRAMEBUFFER,[t.dstencil?g.DEPTH_STENCIL_ATTACHMENT:g.DEPTH_ATTACHMENT]);if(was!==t)r.setRenderTarget(was)}
  _bare(A){const r=this.renderer,g=r.getContext(),t=r.properties.get(A.texture).__webglTexture,f=this._bareRT||={rt:new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,depthBuffer:false})};
   if(f.t!==t||f.g!==g){if(f.fb)g.deleteFramebuffer(f.fb);f.t=t;f.g=g;f.fb=g.createFramebuffer();f.rt.setSize(A.width,A.height);r.state.bindFramebuffer(g.FRAMEBUFFER,f.fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,t,0);r.setRenderTargetFramebuffer(f.rt,f.fb)}return f.rt}
  _lens(s){const c=this.camera,e=s.camera;e.aspect=c.aspect;c.position.copy(e.position);c.quaternion.copy(e.quaternion);c.fov=e.fov;c.near=e.near;c.far=e.far;c.updateProjectionMatrix()}
@@ -569,11 +624,11 @@ export class Engine{
    if(G.vm?.guns)for(const e of G.vm.guns.values())if(e.g&&!e.g._lazy){e.g._lazy=true;e.g.updateMatrixWorld=lazyMatrix}}                                              // the 27 guns you are not holding need no sums either
   if(!this.q.live){if(n<2)this._noSun()}else if(n<2&&this._n%this.q.every===0&&due(cam,dt)){       // moving-things shadow (fx/due.js: only when its lateness would show): a box ahead of the camera, snapped to whole texels so edges never crawl
    const e=cam.matrixWorld.elements;c0.set(-e[8],0,-e[10]).normalize().multiplyScalar(LIVE*.58);c0.x+=e[12];c0.y=e[13]-1;c0.z+=e[14];X.set(0,1,0).cross(this.sunDir).normalize();Y.copy(this.sunDir).cross(X);const tx=LIVE*2/this.q.live;
-   const a=Math.round(c0.dot(X)/tx)*tx,b=Math.round(c0.dot(Y)/tx)*tx,d=c0.dot(this.sunDir);c0.copy(X).multiplyScalar(a).addScaledVector(Y,b).addScaledVector(this.sunDir,d);this._aim(this.sunLive,c0,LIVE,110);this.sunLive.shadow.needsUpdate=true}
+   const a=Math.round(c0.dot(X)/tx)*tx,b=Math.round(c0.dot(Y)/tx)*tx,d=c0.dot(this.sunDir);c0.copy(X).multiplyScalar(a).addScaledVector(Y,b).addScaledVector(this.sunDir,d);this._aim(this.sunLive,c0,LIVE,110);this.sunLive.shadow.needsUpdate=true;this.casters.look(cam,this.sunDir,this.area?this.area.min.y:-3)}
   const tm=r.toneMapping,ac=r.autoClear;r.toneMapping=THREE.NoToneMapping;
   try{const A=this.composer.inputBuffer,M=this.mid,[P,Q]=this.fin;const dof=this.blur.aim(cam,k,this.dof,A.height,A.width,seat),late=dof&&!this.blur.w.all;if(late&&this._n%40===1&&seat===G.seats[0]||!this._fx)this._sortFx();const orb=!!G.glass?.some(shown),lens=orb||this._glass?.some(shown);cam.layers.mask=late||lens?1:3;
-   this.renderPass.render(r,A,M,k);for(const e of r.renderLists.get(S,0).transmissive)this._toGlass(e.object);if(lens){if(!orb)this._drawGlass(A);if(!late){if(orb)this._under(A);this._more(A,2)}}{const h=this.haze.uniforms,w=h.get('uShade').value,o=this.ao;if(o.enabled&&o.draw){const t=Math.tan(cam.fov*DEG/2)/cam.zoom,c=this._cc.set(0x1d1626).convertSRGBToLinear();o.draw(r,cam,t*cam.aspect,t);h.get('tShade').value=o.map;h.get('uHalf').value.set(t*cam.aspect,t,2);w.set(c.r,c.g,c.b,3.2)}else if(o.enabled){o.render(r,A,M,k);h.get('tShade').value=o.writeTargetInternal.texture;const t=Math.tan(cam.fov*DEG/2)/cam.zoom,f=o.configuration.halfRes;h.get('uHalf').value.set(t*cam.aspect,t,f?1:0);h.get('tDeep').value=f?o.depthDownsampleTarget.textures[0]:null;const c=this._cc.copy(o.configuration.color).convertSRGBToLinear();w.set(c.r,c.g,c.b,o.configuration.intensity)}else w.w=0}
-   this.haze.uniforms.get('uReady').value=dof?1:0;if(dof&&LENS){this.blur.far3(r,A,this.composer.depthTexture,this.dof);this.hazePass.render(r,A,M,k);if(late&&(orb||this._fx.some(o=>shown(o)&&o.count!==0))){if(orb)this._under(M);this._more(this._deep(M,A),2)}this.gradePass.render(r,M,P,k)}
+   this.renderPass.render(r,A,M,k);this.casters.on=false;for(const e of r.renderLists.get(S,0).transmissive)this._toGlass(e.object);if(lens){if(!orb)this._drawGlass(A);if(!late){if(orb)this._under(A);this._more(A,2)}}{const h=this.haze.uniforms,w=h.get('uShade').value,o=this.ao;if(o.enabled&&o.draw){const t=Math.tan(cam.fov*DEG/2)/cam.zoom,c=this._cc.set(0x1d1626).convertSRGBToLinear();o.draw(r,cam,t*cam.aspect,t);h.get('tShade').value=o.map;h.get('uHalf').value.set(t*cam.aspect,t,2);w.set(c.r,c.g,c.b,3.2)}else if(o.enabled){o.render(r,A,M,k);h.get('tShade').value=o.writeTargetInternal.texture;const t=Math.tan(cam.fov*DEG/2)/cam.zoom,f=o.configuration.halfRes;h.get('uHalf').value.set(t*cam.aspect,t,f?1:0);h.get('tDeep').value=f?o.depthDownsampleTarget.textures[0]:null;const c=this._cc.copy(o.configuration.color).convertSRGBToLinear();w.set(c.r,c.g,c.b,o.configuration.intensity)}else w.w=0}
+   this.haze.uniforms.get('uReady').value=dof?1:0;if(dof&&LENS){this.blur.far3(r,A,this.composer.depthTexture,this.dof);this.hazePass.render(r,A,M,k);if(late&&(orb||this._fx.some(o=>shown(o)&&o.count!==0))){if(orb)this._under(M);const D=this._deep(M,A);D.dstencil=A.depthTexture.format===THREE.DepthStencilFormat;this._more(D,2);this._forgetDepth(D)}this.gradePass.render(r,M,P,k)}
    else if(dof){this.hazePass.render(r,A,M,k);const more=late&&this._fx.some(o=>o.visible);this.blur.render(r,M,this.composer.depthTexture,more?A:this._bare(A),this.dof,undefined,true,more);
     if(more){if(orb)this._under(A);this._more(A,2)}
     this.gradePass.render(r,A,P,k)}

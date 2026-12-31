@@ -2,7 +2,7 @@
 // Two rules worth knowing: the gun in your hand is yours, also after a knockout; and a mode with its own file (modes.js) gets a `ctx` (contextOf below) and makes its own rules.
 // What one person should read goes out as notice{a:that person,…}; a notice without `a` is for the whole room and never says "you" when several people sit here.
 import {Vector3} from 'three';
-import {bus,clamp,rand,pick,TAU,wrapPi} from '../util.js';import {G,makeActor} from './state.js';import {seatOf,home} from './seats.js';import {modeOf,targetFor} from './modes.js';import {WEAPONS,WEAPON_IDS} from '../weapons/index.js';import {rollGun} from './odds.js';import {PRESETS,RACE_IDS,randomLook,sanitize,lookKey,charOf,hexOf} from '../characters/look.js';
+import {OLD,load,save,bus,clamp,rand,pick,TAU,wrapPi} from '../util.js';import {G,makeActor} from './state.js';import {seatOf,home} from './seats.js';import {modeOf,targetFor} from './modes.js';import {WEAPONS,WEAPON_IDS} from '../weapons/index.js';import {rollGun} from './odds.js';import {PRESETS,RACE_IDS,randomLook,sanitize,lookKey,charOf,hexOf} from '../characters/look.js';
 export {targetFor};
 const M={};                                                          // the other game modules, loaded softly: a broken one must not stop the match
 const FILES={stats:'./stats.js',combat:'./combat.js',bot:'./bot.js',puppet:'./puppet.js',fair:'./fair.js'};
@@ -56,13 +56,20 @@ const crowd=(def,o)=>clamp(Math.round(o.bots??def.botsDefault),solo()?def.bots[0
 /** The shirts: everybody on the sofa keeps their own; if two want the same, the later one gets the strongest free one. rest = what is left for the rivals. */
 function shirts(o){const rest=TEAMS.slice(),own=G.seats.map((s,i)=>{let c=!i&&o.team!=null?(o.team>7?o.team:(TEAMS[o.team]||TEAMS[0]).c):s.team,t=near(c);if(!rest.includes(t)){t=rest[0];c=t.c}rest.splice(rest.indexOf(t),1);return{c,name:t.name}});return{own,rest}}
 const wear=(c,look)=>sanitize(M.puppet?.dressed?.(c,look)||look);
+/** Whoever played here before lies finished on the browser's shelf (characters/toy/index.js) and is there in a moment, a stranger takes seconds of modelling. So the first match of a visit is played mostly against old acquaintances (three in four, so new faces come every time), as far as there are any in the right shirt; every later one against strangers, whose toys are made while nobody waits. PALS: a few less than the shelf has room for. ?old=pals = always strangers. */
+const PALS=OLD('pals')?0:30,pals=()=>{if(met||!PALS)return[];if(!friends){const l=load('pals',[]);friends=(Array.isArray(l)?l:[]).filter(q=>typeof q?.name==='string'&&q.look&&q.team).map(q=>({...q,look:sanitize(q.look)}))}return friends};let met=false,friends=null;
+const recall=L=>{if(!PALS)return;const k=q=>q.team+lookKey(q.look),now=L.map(q=>({name:q.name.replace(/ \d+$/,''),look:q.look,team:q.team})),had=new Set(now.map(k)),was=load('pals',[]);met=true;friends=null;save('pals',[...now,...(Array.isArray(was)?was:[]).filter(q=>q?.look&&!had.has(k(q)))].slice(0,PALS))};
+/** One of them for this shirt, or null. The same rules as for a stranger: nobody who looks like somebody here, no fur in somebody else's colour. */
+function pal(here,team,wild,teams){const L=here.map(a=>a.look).filter(Boolean),names=new Set(here.map(a=>a.name)),l=pals().filter(q=>q.team===team&&(q.look.race!=='human')===wild&&!names.has(q.name)&&!L.some(p=>alike(p,q.look)>5||wild&&p.race===q.look.race)&&!(wild&&teams.some(t=>gap(hexOf(q.look,'coat'),t)<(t===team?0:100))));if(!l.length)return null;const q=pick(l);return{name:q.name,char:G.chars?.Person?'Person':charOf(q.look),look:sanitize(q.look)}}
 let guests=null;                                                       // the rivals of the next match, if they are invited already: {key,at,odd,colours,list:[{name,char,look,team,teamName,old,on}]}. on = false: does not come after all
+/** People and animals take turns; who begins? Whatever brings more acquaintances. */
+const turnFor=(teams,n)=>{const l=pals(),c=o=>teams.slice(0,n).filter((t,i)=>l.some(q=>q.team===t.c&&(q.look.race!=='human')===(i%2!==o))).length,a=l.length?c(0):0,b=l.length?c(1):0;return a===b?null:a>b?0:1};
 /** Who plays against you (in Zombies: with you): every colour once, people and animals in turn, everybody dressed differently. here = the people [{name,look,team}], teams = the free colours. Whoever is invited already stays, only those who no longer fit are replaced: then no toy is made in vain. */
 function rivals(id,n,here,teams,fresh){const at=cast?.at||0,key=[id,n,at,...here.map(p=>p.team+(p.look?lookKey(p.look):''))].join('|');if(guests?.key===key)return guests.list;
- const was=guests?.at===at?guests:null,odd=was?was.odd:Math.random()<.5?1:0,old=fresh?[]:oldFaces(id,n),gone=old.length?cast.rivals.map(q=>q.name):[],free=teams.slice(),colours=[...here.map(a=>a.team),...teams.slice(0,n).map(t=>t.c)],L=here.slice(),list=[],take=t=>free.splice(free.indexOf(t),1)[0],add=(q,t)=>{q.name=once(q.name,L);q.team=t.c;q.teamName=t.name;q.on=true;L.push(q);list.push(q)};
+ const was=guests?.at===at?guests:null,odd=was?was.odd:turnFor(teams,n)??(Math.random()<.5?1:0),old=fresh?[]:oldFaces(id,n),gone=old.length?cast.rivals.map(q=>q.name):[],free=teams.slice(),colours=[...here.map(a=>a.team),...teams.slice(0,n).map(t=>t.c)],L=here.slice(),list=[],take=t=>free.splice(free.indexOf(t),1)[0],add=(q,t)=>{q.name=once(q.name,L);q.team=t.c;q.teamName=t.name;q.on=true;L.push(q);list.push(q)};
  for(const q of old)add({name:q.name,char:q.char,look:q.look,old:true},take(free.find(t=>t.c===q.team)||free.find(t=>!old.some(b=>b.team===t.c))||free[0]));
  const fits=q=>!L.some(p=>p.look&&alike(p.look,q.look)>5)&&!(q.look.race!=='human'&&colours.some(c=>c!==q.team&&!was.colours.includes(c)&&gap(hexOf(q.look,'coat'),c)<100));
- for(let i=old.length;i<n;i++){const t=take(free[0]);let f=was?.list.find(q=>!q.old&&q.team===t.c&&!gone.includes(q.name)&&fits(q)),k=0;if(!f)do f=stranger(L,t.c,i%2!==odd,colours);while(gone.includes(f.name)&&++k<6);add(f,t)}      // a new face is new: not the one who just left
+ for(let i=old.length;i<n;i++){const t=take(free[0]);let f=was?.list.find(q=>!q.old&&q.team===t.c&&!gone.includes(q.name)&&fits(q)),k=0;if(!f&&!gone.length&&Math.random()<.75)f=pal(L,t.c,i%2!==odd,colours);if(!f)do f=stranger(L,t.c,i%2!==odd,colours);while(gone.includes(f.name)&&++k<6);add(f,t)}      // a new face is new: not the one who just left
  for(const q of guests?.list||[])if(!list.includes(q)){q.on=false;if(!list.some(p=>p.team===q.team&&lookKey(p.look)===lookKey(q.look)))M.puppet?.dismiss?.(q)}
  guests={key,at,odd,colours,list};return list}
 /** Long before anybody waits (main.js): decide who comes and have their toys made next door. From the menu with later = true: whatever somebody looks at goes first. Right after Play without it: your own toy first, then the rivals. Online the host's list says who plays. */
@@ -89,7 +96,7 @@ export async function startMatch(o={}){
   s.team=col;                                               // the menu's shades differ a little: no rival may get your green
   const a=makeActor({isMe:true,name:once(s.name||first&&o.name||(alone?'You':'Player '+(s.i+1)),list),char:G.chars?.Person?'Person':c,look:wear(c,look),team:col,teamName});s.actor=a;list.push(a)}
  // then the rivals: those invited while the arena was built, or whoever is found now
- const own1=!!mod&&!def.race,L=rivals(def.id,n,list.slice(),teams,own1),back=L.some(q=>q.old);guests=null;if(!own1&&!back&&!again(def.id,n))cast=null;mt.back=back?cast.last:null;
+ const own1=!!mod&&!def.race,L=rivals(def.id,n,list.slice(),teams,own1),back=L.some(q=>q.old);guests=null;if(!own1&&!back&&!again(def.id,n))cast=null;mt.back=back?cast.last:null;recall(L);
  for(const q of L)list.push(makeActor({name:once(q.name,list),char:q.char,look:q.look,team:q.team,teamName:q.teamName}))}
  M.puppet?.order?.(list,0);for(const a of list)await M.puppet?.knit?.(a);                       // sewn one by one with a breath in between, so the loading picture keeps moving
  for(const a of list)enlist(a);

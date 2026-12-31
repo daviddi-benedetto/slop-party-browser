@@ -3,6 +3,11 @@
 export const PHONE=(()=>{const g=globalThis,q=/[?&]phone=([01])/.exec(g.location?.search||''),n=g.navigator;return q?q[1]==='1':!!(g.matchMedia?.('(hover:none) and (pointer:coarse)').matches||n?.platform==='MacIntel'&&n.maxTouchPoints>1)})();
 /** ?old=name,name in the address: the way it was before a saving was made, so a real machine can measure each saving by itself. ?old=all: none of them. */
 export const OLD=(()=>{const L=new Set((/[?&]old=([\w,-]+)/.exec(globalThis.location?.search||'')?.[1]||'').split(',').filter(Boolean));return n=>L.has(n)||L.has('all')})();
+/** What of an attribute goes to the graphics chip. sendTop: the first n things, nothing else counts; sendOne: also n things from number s on; sendAll: everything. Never a bare needsUpdate beside them: with ranges waiting it would send only those. ?old=ranges */
+const WHOLE=OLD('ranges');
+export const sendAll=a=>{a.clearUpdateRanges();a.needsUpdate=true;if(!WHOLE)a.addUpdateRange(0,a.array.length)};
+export const sendTop=(a,n)=>{a.clearUpdateRanges();a.needsUpdate=true;if(!WHOLE)a.addUpdateRange(0,n*a.itemSize)};
+export const sendOne=(a,s,n=1)=>{if(WHOLE||a.updateRanges.length>24)return sendAll(a);a.addUpdateRange(s*a.itemSize,n*a.itemSize);a.needsUpdate=true};
 export const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 export const lerp=(a,b,t)=>a+(b-a)*t;
 export const damp=(a,b,k,dt)=>lerp(a,b,1-Math.exp(-k*dt));      // frame-rate independent lerp

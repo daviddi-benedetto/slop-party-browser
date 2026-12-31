@@ -1,7 +1,7 @@
 // Movement effects: rolling clay dust rings, slide plumes and skid marks, paw prints, wall scuffs, dash after-images and
 // ribbons, jump pad burst, the toy jetpack with its flames, the ground slam rock wave, and wind streaks when you are fast.
 import * as THREE from 'three';
-import {bus,clamp,lerp,rand,TAU,smooth,easeOut} from '../util.js';import {G} from '../game/state.js';
+import {bus,clamp,lerp,rand,TAU,smooth,easeOut,OLD,sendTop,sendOne} from '../util.js';import {G} from '../game/state.js';
 import * as kit from '../kit.js';import {sides,eyeDist,beforeView,eyeMask,share} from './particles.js';import {seatOf} from '../game/seats.js';import {surfaceAt,waterAt,ripple,splash} from './impacts.js';import {mergeVertices} from '../../vendor/addons/BufferGeometryUtils.js';
 const V=THREE.Vector3,UP=new V(0,1,0),v1=new V(),v2=new V(),v3=new V(),v4=new V(),pp=new V(),pd=new V(),M=new THREE.Matrix4(),q=new THREE.Quaternion(),q2=new THREE.Quaternion(),sc=new V(),t1=new V(),t2=new V(),t3=new V(),t4=new V(),t5=new V(),col=new THREE.Color(),ZERO=new THREE.Matrix4().makeScale(0,0,0);
 const NOISE=`float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -31,17 +31,18 @@ function chips(p,dir,n,L,o={}){P({pos:p,n,colors:L.chip,kind:L.grass?'shard':'ch
 // ---- the clay dust ring: lumpy cauliflower puffs that start as one thick roll, tumble outward and shrink one by one -------
 let rolls=null;const RN=22,BN=420,roll=Array.from({length:RN},()=>({t:9,life:1,p:new V(),q:new THREE.Quaternion(),r0:0,r1:1,w:.2,k:9,seed:0,eye:0,c:new THREE.Color()}));let ri=0;
 const h1=x=>{x=Math.sin(x*127.1+3.7)*43758.5453;return x-Math.floor(x)};
-function puffGeo(){const g=new THREE.IcosahedronGeometry(1,5);g.deleteAttribute('normal');g.deleteAttribute('uv');const m=mergeVertices(g,1e-3),p=m.attributes.position,L=[],d=new V();for(let i=0;i<15;i++){const y=1-(i+.5)/7.5,a=i*2.39996+h1(i)*.5,r=Math.sqrt(1-y*y);L.push(new V(Math.cos(a)*r,y,Math.sin(a)*r).multiplyScalar(.85+.3*h1(i+40)))}
+function puffGeo(D=5){const g=new THREE.IcosahedronGeometry(1,D);g.deleteAttribute('normal');g.deleteAttribute('uv');const m=mergeVertices(g,1e-3),p=m.attributes.position,L=[],d=new V();for(let i=0;i<15;i++){const y=1-(i+.5)/7.5,a=i*2.39996+h1(i)*.5,r=Math.sqrt(1-y*y);L.push(new V(Math.cos(a)*r,y,Math.sin(a)*r).multiplyScalar(.85+.3*h1(i+40)))}
  for(let i=0;i<p.count;i++){d.fromBufferAttribute(p,i).normalize();let b=0;for(const l of L){const c=d.dot(l)/l.length();b=Math.max(b,Math.sqrt(Math.max(0,1-((1-c)/.17)))*.36*l.length())}d.multiplyScalar(.68+b);p.setXYZ(i,d.x,d.y,d.z)}m.computeVertexNormals();return m}
-function initRolls(){const m=new THREE.MeshLambertMaterial();m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=diffuseColor.rgb*.42;')};rolls=inst(puffGeo(),eyeMask(m),BN,{aWho:1});rolls.receiveShadow=true}
+function initRolls(){const m=new THREE.MeshLambertMaterial();m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=diffuseColor.rgb*.42;')};const w=eyeMask(m);rolls=inst(puffGeo(),w,BN,{aWho:1});rolls.receiveShadow=true;if(!OLD('puffs')){rollsFar=inst(puffGeo(2),w,BN,{aWho:1});rollsFar.receiveShadow=true}}
+let rollsFar=null;      // rings of dust smaller than about 40 dots a puff: a quarter of the triangles. Decided when the ring is born, so nothing changes shape. ?old=puffs
 /** Rolling dust ring: radius r0 -> r1 over life, w = how fat, L = colours, k = number of puffs. */
-function dustRing(p,n,r0,r1,w,life,L,k,eye=0){const r=roll[ri++%RN];r.t=0;r.life=life;r.p.copy(p).addScaledVector(n,w*.4);r.q.setFromUnitVectors(UP,n);r.r0=r0;r.r1=r1;r.w=w;r.eye=eye;r.k=Math.max(6,Math.round((k||clamp(r1/w*3,9,26))*(.4+.6*share())));r.seed=rand(100);r.c.copy(L.isColor?L:L.roll)}
-function stepRolls(dt){let n=0;for(const r of roll){if(r.t>=r.life)continue;r.t+=dt;if(r.t>=r.life)continue;const t=r.t/r.life,e=1-(1-t)**3.2,grow=Math.min(1,.4+t*6);
-  for(let i=0;i<r.k&&n<BN;i++){const a=h1(r.seed+i),b=h1(r.seed+i+50),c=h1(r.seed+i+90),u=(i+.5*a)/r.k*TAU+r.seed,R=lerp(r.r0,r.r1*(.86+.22*b),e),s=r.w*(.72+.6*c)*grow*(1-smooth((t-.12-a*.3)/(.88-a*.3)));if(s<.008)continue;
+function dustRing(p,n,r0,r1,w,life,L,k,eye=0){const r=roll[ri++%RN];r.t=0;r.life=life;r.p.copy(p).addScaledVector(n,w*.4);r.q.setFromUnitVectors(UP,n);r.r0=r0;r.r1=r1;r.w=w;r.eye=eye;r.far=!!rollsFar&&eyeDist(p)-r1>w*56;r.k=Math.max(6,Math.round((k||clamp(r1/w*3,9,26))*(.4+.6*share())));r.seed=rand(100);r.c.copy(L.isColor?L:L.roll)}
+function stepRolls(dt){let near=0,far=0;for(const r of roll){if(r.t>=r.life)continue;r.t+=dt;if(r.t>=r.life)continue;const t=r.t/r.life,e=1-(1-t)**3.2,grow=Math.min(1,.4+t*6);
+  const X=r.far?rollsFar:rolls;let n=r.far?far:near;for(let i=0;i<r.k&&n<BN;i++){const a=h1(r.seed+i),b=h1(r.seed+i+50),c=h1(r.seed+i+90),u=(i+.5*a)/r.k*TAU+r.seed,R=lerp(r.r0,r.r1*(.86+.22*b),e),s=r.w*(.72+.6*c)*grow*(1-smooth((t-.12-a*.3)/(.88-a*.3)));if(s<.008)continue;
    pp.set(Math.cos(u)*R,(b-.4)*r.w*.5+t*t*r.w*(.4+1.6*c),Math.sin(u)*R).applyQuaternion(r.q).add(r.p);v1.set(Math.sin(u),0,-Math.cos(u));q.setFromAxisAngle(v1,-(R-r.r0)/r.w*.5).premultiply(r.q).multiply(q2.setFromAxisAngle(v2.set(a-.5,b-.5,c-.45).normalize(),a*6));
-   rolls.setMatrixAt(n,M.compose(pp,q,sc.set(s,s*.92,s)));rolls.setColorAt(n,col.copy(r.c).multiplyScalar(.93+.12*b));rolls.aWho.array[n]=r.eye;n++}}
- flush(rolls,n)}
-function flush(m,n){m.count=n;m.visible=n>0;if(!n)return;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;if(m.aF)m.aF.needsUpdate=true;if(m.aWho)m.aWho.needsUpdate=true}
+   X.setMatrixAt(n,M.compose(pp,q,sc.set(s,s*.92,s)));X.setColorAt(n,col.copy(r.c).multiplyScalar(.93+.12*b));X.aWho.array[n]=r.eye;n++}if(r.far)far=n;else near=n}
+ flush(rolls,near);if(rollsFar)flush(rollsFar,far)}
+function flush(m,n){m.count=n;m.visible=n>0;if(!n)return;sendTop(m.instanceMatrix,n);if(m.instanceColor)sendTop(m.instanceColor,n);if(m.aF)sendTop(m.aF,n);if(m.aWho)sendTop(m.aWho,n)}
 
 // ---- marks on the ground: skids, paw prints, wall scuffs (they darken what is there, so they sit in the light) -----------
 let marks=null,mi=0,markU=null;const MN=420;
@@ -93,12 +94,13 @@ function stepRibs(dt){let any=false;if(!G.camera)return;const many=G.seats.lengt
   if(a&&a.alive&&(!a.isMe||many&&eye)){const sp=Math.hypot(a.vel.x,a.vel.y*.6,a.vel.z),S=st(a);str=a.dash.t>0||S.hot>0?1:a.slide?.on||a.wall?.on?.75:smooth((sp-15)/6)*.7;if(sp<4)str=0;const h=a.height*(a.crouch||a.slide?.on?.35:.5),w=a.radius*.8,cx=Math.cos(a.yaw)*w,cz=-Math.sin(a.yaw)*w;
    r.acc+=dt;if((str>0||r.n)&&(r.acc>.022||!r.n)){r.acc=0;X.copyWithin(7,0,(RP-1)*7);if(r.n<RP)r.n++;if(str<=0&&r.live<.03)r.n=0}
    if(r.n){X[0]=a.pos.x-cx;X[1]=a.pos.y+h;X[2]=a.pos.z-cz;X[3]=a.pos.x+cx;X[4]=a.pos.y+h;X[5]=a.pos.z+cz;X[6]=str}}else r.n=0;
-  r.live=0;if(!r.n){if(r.z)continue;r.z=true}else r.z=false;if(a)col.set(a.team).lerp(v0col,.2);
+  r.live=0;if(!r.n){if(r.z)continue;r.z=true}else r.z=false;const at=s*RP*4,seen=ribW[at]!==eye;if(a)col.set(a.team).lerp(v0col,.2);
   for(let e=0;e<2;e++)for(let i=0;i<RP;i++){const o=(s*2+e)*RP+i,j=Math.min(i,Math.max(0,r.n-1)),b=j*7+e*3,V6=o*6,C8=o*8;if(!r.n){ribP.fill(0,V6,V6+6);ribC.fill(0,C8,C8+8);continue}
    const nx=Math.min(j+1,r.n-1)*7+e*3,pv=Math.max(j-1,0)*7+e*3,x=X[b],y=X[b+1],z=X[b+2];v1.set(X[pv]-X[nx],X[pv+1]-X[nx+1],X[pv+2]-X[nx+2]);const k=1-i/(RP-1),wd=.075*Math.sqrt(k)*Math.min(1,.25+i*.35)*(a.scale||1),T8=o*8,al=i<r.n?X[j*7+6]*k*k*.55:0;r.live=Math.max(r.live,al);
    ribP[V6]=ribP[V6+3]=x;ribP[V6+1]=ribP[V6+4]=y;ribP[V6+2]=ribP[V6+5]=z;ribT[T8]=ribT[T8+4]=v1.x;ribT[T8+1]=ribT[T8+5]=v1.y;ribT[T8+2]=ribT[T8+6]=v1.z;ribT[T8+3]=wd;ribT[T8+7]=-wd;ribW[o*2]=ribW[o*2+1]=eye;for(let c=0;c<8;c+=4){ribC[C8+c]=col.r;ribC[C8+c+1]=col.g;ribC[C8+c+2]=col.b;ribC[C8+c+3]=al}}
+  sendOne(A.position,at,RP*4);sendOne(A.color,at,RP*4);if(r.n){sendOne(A.aT,at,RP*4);if(seen)sendOne(A.aWho,at,RP*4)}
   if(r.live>.004)any=true}
- rib.visible=any;if(any)A.position.needsUpdate=A.color.needsUpdate=A.aT.needsUpdate=A.aWho.needsUpdate=true}
+ rib.visible=any}
 const v0col=new THREE.Color(0xffffff);
 
 // ---- wind streaks around the camera: they hang still in the world and you fly past them, edges of the screen only --------

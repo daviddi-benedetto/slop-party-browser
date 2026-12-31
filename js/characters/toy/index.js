@@ -8,9 +8,11 @@ export {aimedAt,SKIN,Face,place,Loose};
 export const keyOf=(look,team)=>lookKey(look)+'|'+team;
 export const stats={made:0,kept:0,ms:[],size:0};
 // ---- the store in the browser: {k: code|key, at, o}. Everything may fail (private windows, full disks): then there is no store
+/** Two seconds of silence, but only those in which the page is awake: while an arena is built it stands still for seconds, and with a plain timer the disk's answer then always came "too late" and every toy was modelled again. */
+const patience=(f,n=10)=>{const t=()=>--n>0?setTimeout(t,200):f(null);setTimeout(t,200)};
 let db=null;const open=()=>db||=new Promise(ok=>{if(local&&!/[?&]keep=1/.test(location.search))return ok(null);      // while we work on the toys nothing old may come back
- try{const r=indexedDB.open('slop-toys',1);r.onupgradeneeded=()=>r.result.createObjectStore('toys',{keyPath:'k'}).createIndex('at','at');r.onsuccess=()=>{ok(r.result);setTimeout(()=>prune(r.result),8000)};r.onerror=r.onblocked=()=>ok(null);setTimeout(ok,2000,null)}catch{ok(null)}});      // Safari sometimes never answers: go on without
-const ask=f=>open().then(d=>d?new Promise(ok=>{try{const r=f(d);r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null);setTimeout(ok,2000,null)}catch{ok(null)}}):null).catch(()=>null);
+ try{const r=indexedDB.open('slop-toys',1);r.onupgradeneeded=()=>r.result.createObjectStore('toys',{keyPath:'k'}).createIndex('at','at');r.onsuccess=()=>{db=Promise.resolve(r.result);ok(r.result);setTimeout(()=>prune(r.result),8000)};r.onerror=r.onblocked=()=>ok(null);patience(ok)}catch{ok(null)}});      // Safari sometimes never answers: go on without
+const ask=f=>open().then(d=>d?new Promise(ok=>{try{const r=f(d);r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null);patience(ok)}catch{ok(null)}}):null).catch(()=>null);
 const load=k=>ask(d=>d.transaction('toys').objectStore('toys').get(CODE+'|'+k)).then(r=>{if(r)ask(d=>d.transaction('toys','readwrite').objectStore('toys').put({...r,at:Date.now()}));return r?.o||null});
 const save=(k,o)=>ask(d=>d.transaction('toys','readwrite').objectStore('toys').put({k:CODE+'|'+k,at:Date.now(),o}));
 /** Only the newest 40 stay, and nothing of an older version. */

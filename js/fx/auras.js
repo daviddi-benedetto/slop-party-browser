@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import * as k from '../kit.js';
 import {mergeGeometries,mergeVertices} from '../../vendor/addons/BufferGeometryUtils.js';
-import {bus,clamp,damp,easeOutBack,OLD,rand,smooth,TAU} from '../util.js';
+import {bus,clamp,damp,easeOutBack,OLD,rand,smooth,sendTop,TAU} from '../util.js';
 import {G} from '../game/state.js';import {seatOf} from '../game/seats.js';import {sides,eyeNear,eyeDist,beforeView,eyeMask,level} from './particles.js';
 import {playFn} from '../audio.js';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),{sin,cos,PI,min,max,abs,exp,hypot}=Math,UP=V(0,1,0);
@@ -65,13 +65,13 @@ const SUN=V(.45,.75,.5).normalize();
 function glassMat(kind,col=0xffffff,body=.1){const m=new THREE.ShaderMaterial({vertexShader:GV,fragmentShader:GF,transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,premultipliedAlpha:true,fog:true,
  uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),uK:{value:kind},uCol:{value:new THREE.Color(col)},uSun:{value:SUN},uIn:{value:0},uFade:{value:1},uB:{value:-1},uS:{value:0},uT:{value:9},uBody:{value:body},uFlash:{value:0},uH:{value:[0,1,2,3].map(()=>new THREE.Vector4(0,1,0,-1))}}});return m}
 /** The shield: rounded, pillowed hexagon tiles (the dual of an icosphere) over the front of a unit sphere, facing -Z. */
-function shellGeo(){const ico=new THREE.IcosahedronGeometry(1,4).attributes.position,vs=new Map(),P=[],N=[],C=[],R=[],E=[],key=v=>v.toArray().map(x=>Math.round(x*500)).join();let seed=5;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function shellGeo(far=false){const ico=new THREE.IcosahedronGeometry(1,4).attributes.position,vs=new Map(),P=[],N=[],C=[],R=[],E=[],key=v=>v.toArray().map(x=>Math.round(x*500)).join();let seed=5;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
  for(let i=0;i<ico.count;i+=3){const t=[0,1,2].map(j=>V().fromBufferAttribute(ico,i+j)),c=V().add(t[0]).add(t[1]).add(t[2]).normalize();for(const v of t){const h=key(v);(vs.get(h)||vs.set(h,{v:v.clone().normalize(),f:[]}).get(h)).f.push(c)}}
  for(const {v,f} of vs.values()){if(-v.z<-.24)continue;const x=V().crossVectors(abs(v.y)>.9?V(1,0,0):UP,v).normalize(),y=V().crossVectors(v,x);f.sort((a,b)=>Math.atan2(a.dot(y),a.dot(x))-Math.atan2(b.dot(y),b.dot(x)));
-  const n=f.length,pts=[];f.forEach((c,i)=>{pts.push(c.clone().lerp(f[(i+n-1)%n],.11),c.clone().lerp(f[(i+1)%n],.11))});
-  const rings=[[.0,.045,0,0],[.7,.043,.1,.6],[.84,.036,.5,.8],[.955,.01,1.3,.95],[.93,-.035,2.5,1]],r=[rnd()-.5,rnd()-.5,rnd()-.5,rnd()],M=pts.length;     // [scale, height, normal tilt, edge]
+  const n=f.length,pts=[];f.forEach((c,i)=>{if(far)pts.push(c.clone());else pts.push(c.clone().lerp(f[(i+n-1)%n],.11),c.clone().lerp(f[(i+1)%n],.11))});
+  const rings=far?[[.0,.045,0,0],[.77,.04,.3,.7],[.945,.01,1.3,.95],[.92,-.035,2.5,1]]:[[.0,.045,0,0],[.7,.043,.1,.6],[.84,.036,.5,.8],[.955,.01,1.3,.95],[.93,-.035,2.5,1]],r=[rnd()-.5,rnd()-.5,rnd()-.5,rnd()],M=pts.length;     // [scale, height, normal tilt, edge]
   const at=(ri,i)=>{const g=rings[ri],p=pts[i%M],l=p.clone().sub(v),q=v.clone().addScaledVector(l,g[0]).addScaledVector(v,g[1]);P.push(...q);N.push(...v.clone().addScaledVector(l.clone().normalize(),g[2]).normalize());C.push(...v);R.push(...r);E.push(g[3])};
-  for(let i=0;i<M;i++){at(0,i);at(1,i);at(1,i+1);for(let j=1;j<4;j++){at(j,i);at(j+1,i);at(j+1,i+1);at(j,i);at(j+1,i+1);at(j,i+1)}}}
+  for(let i=0;i<M;i++){at(0,i);at(1,i);at(1,i+1);for(let j=1;j<rings.length-1;j++){at(j,i);at(j+1,i);at(j+1,i+1);at(j,i);at(j+1,i+1);at(j,i+1)}}}
  const g=new THREE.BufferGeometry(),A=(n,a,s)=>g.setAttribute(n,new THREE.Float32BufferAttribute(a,s));A('position',P,3);A('normal',N,3);A('aC',C,3);A('aR',R,4);A('aE',E,1);return g}
 /** Give a plain geometry the attributes the glass shader reads (e = edge brightness by height). */
 function glassGeo(g,edge=()=>0){const n=g.attributes.position.count,p=g.attributes.position,e=new Float32Array(n);for(let i=0;i<n;i++)e[i]=edge(p.getY(i));
@@ -203,7 +203,8 @@ function droneFire(a,d,b){d.fire=1;v1.set(-sin(d.yaw)*.2,-.11,-cos(d.yaw)*.2).ad
  playFn(v=>v.tone({type:'square',f:1500,f2:520,t:.07,g:.11,lp:3800}).tone({type:'triangle',f:760,f2:240,t:.09,g:.22}).noise({f:4200,t:.025,g:.12}),{pos:a.isMe?null:from,vol:a.isMe?.5:.7})}
 
 // ---- per-actor kit ----------------------------------------------------------------------------------------------------
-let shell,ballG,capT,capB,warm=false;const kits=new Map(),spare=[];
+let shell,shellFar=null,flip=false,ballG,capT,capB,warm=false;      // shellFar: somebody else's shield more than 9 m away, the same tiles with sharp corners: 4,600 triangles instead of 13,000. ?old=shell
+const kits=new Map(),spare=[];
 function kitOf(a){let f=kits.get(a);if(f)return f;const o=spare.pop();f={a,team:a.team,shield:o?.shield||gmesh(shell,glassMat(0,a.team)),sOn:false,sT:0,sBreak:-1,sVel:V(),sOff:V(),sIn:false,pOwn:V(),qOwn:new THREE.Quaternion(),pBody:V(),qBody:new THREE.Quaternion(),bS:1,cF:1,bubble:o?.bubble||gmesh(ballG,glassMat(1,a.team,1),7),bOn:false,bT:0,bBreak:-1,
   top:o?.top||gmesh(capT,glassMat(2,0xeaf7ff,.07),7),bot:o?.bot||gmesh(capB,glassMat(2,a.team,.62),6),cOn:false,cT:0,cOpen:-1,cPos:V(),drones:[],heal:0,healT:0,scale:a.scale,fl:0,ad:0,emp:0,flick:0,alive:false,pend:null,fresh:true,arrive:true,shots:0};f.bubble.material.uniforms.uCol.value.set(a.team);if(o)for(const m of[f.shield,f.bubble,f.top,f.bot])for(const h of m.material.uniforms.uH.value)h.w=-1;kits.set(a,f);return f}
 function drop(f){for(const m of[f.shield,f.bubble,f.top,f.bot])m.visible=false;for(const d of f.drones)S.remove(d.o);kits.delete(f.a);spare.push(f)}
@@ -212,7 +213,7 @@ function warmUp(){const a=G.me||G.actors[0];if(!a)return;const f=kitOf(a);warm=t
 function warmEnd(){warm=false;const f=kits.get(G.me||G.actors[0]);if(f)f.shield.visible=f.bubble.visible=f.bot.visible=false;waves[0].m.visible=false;waves[0].m.scale.setScalar(1)}
 const mineView=a=>a.isMe&&a.alive,alone=a=>mineView(a)&&G.seats.length<2;
 /** Glass for one pair of eyes. inn = these are the eyes behind it. */
-function sitShield(f,inn){const m=f.shield,s=f.a.scale;m.position.copy(inn?f.pOwn:f.pBody).add(f.sOff);m.quaternion.copy(inn?f.qOwn:f.qBody);inn?m.scale.setScalar(1.05):m.scale.set(.96*s,1.05*s,.96*s);m.material.uniforms.uIn.value=inn?1:0}
+function sitShield(f,inn){const m=f.shield,s=f.a.scale;if(shellFar)m.geometry=warm?(flip=!flip)?shell:shellFar:inn||eyeDist(f.a.pos)<9*s?shell:shellFar;m.position.copy(inn?f.pOwn:f.pBody).add(f.sOff);m.quaternion.copy(inn?f.qOwn:f.qBody);inn?m.scale.setScalar(1.05):m.scale.set(.96*s,1.05*s,.96*s);m.material.uniforms.uIn.value=inn?1:0}
 function sitBubble(f,inn){const m=f.bubble,a=f.a,u=m.material.uniforms,s=(inn?1:.97*a.scale)*f.bS,c=inn?seatOf(a)?.camera:null;if(c)m.position.copy(c.position);else m.position.set(a.pos.x,a.pos.y+a.height*.52+.03*sin(now*2.3+a.id),a.pos.z);m.scale.set(s,s*1.06,s);u.uIn.value=inn?1:0;u.uFade.value=inn?.6:1}
 function sitCapsule(f,inn){const T=f.top.material.uniforms;T.uIn.value=f.bot.material.uniforms.uIn.value=inn?1:0;T.uFade.value=f.cF*(inn?.9:1)}
 /** Split screen: before somebody's picture is drawn, every glass that belongs to a person here goes where that somebody should see it. */
@@ -284,7 +285,7 @@ const steps={shield(a,f,dt){const m=f.shield,u=m.material.uniforms;if(f.sBreak>=
  size(a,f){if(!a.alive)return;const d=a.scale-f.scale;if(abs(d)<.02)return;const up=d>0;f.scale=a.scale;if(f.fresh)return;wave('ring',a.pos,up?3.4:1.5,{life:.5,h:up?.8:.35,color:a.team,a});burst({pos:v1.set(a.pos.x,a.pos.y+(up?.2:a.height),a.pos.z),n:up?22:14,colors:[0xfff1d6,0xffffff,a.team],kind:'puff',size:.25,size2:up?.8:.35,speed:up?5:2.5,dir:UP,spread:up?1:.6,life:.6,drag:3});if(up)seatOf(a)?.rig?.shake?.(.4)}};
 
 export function init(scene){S=scene;beforeView(glassFor);import('../game/combat.js').then(m=>{damage=m.damage;tough=m.tough}).catch(()=>{});import('../game/stats.js').then(m=>CARD=m.cardById).catch(()=>{});
- shell=shellGeo();if(!OLD('bubble')&&!shell.index)shell=mergeVertices(shell,1e-5);   // equal corners are shared, the picture is the same
+ shell=shellGeo();if(!OLD('shell'))shellFar=mergeVertices(shellGeo(true),1e-5);if(!OLD('bubble')&&!shell.index)shell=mergeVertices(shell,1e-5);   // equal corners are shared, the picture is the same
  {let b=new THREE.IcosahedronGeometry(1,OLD('bubble')?24:16);if(!OLD('bubble')){b.deleteAttribute('uv');b=mergeVertices(b,1e-4)}ballG=glassGeo(b)}
  const dome=[];for(let i=0;i<=14;i++){const t=i/14*PI/2;dome.push([cos(t),sin(t)])}const L=(s,lip)=>glassGeo(k.lathe([...(s>0?[[1.045,lip-.01],[1.06,lip+.02],[1.05,lip+.055],[1.005,lip+.065]]:[[1.05,-.075],[1.075,-.05],[1.075,-.01],[1.03,.005]]),...dome.slice(1).map(([r,y])=>[max(r,.0001),s*(y*.98+.06)])].sort((a,b)=>a[1]-b[1]),48),y=>abs(y)<.085?1:0);capT=L(1,.005);capB=L(-1,0);
  buildToys();buildWaves();
@@ -310,4 +311,4 @@ export function update(dt){if(!S)return;if(warm)warmEnd();now+=dt;for(const n in
   for(const n in steps)steps[n](a,f,dt);if(a.alive)f.fresh=f.arrive=false;
   if(f.pendT>0&&a.alive&&(f.pendT-=dt)<=0){cardBurst(a,f.pend);f.pend=null}
   f.healT-=dt;if(a.stats?.regen>0&&a.alive&&a.hp<a.maxHp-1)f.heal+=a.stats.regen*dt;if(f.heal>=5&&f.healT<=0&&a.alive){healPlus(a,clamp(Math.round(f.heal/11),1,6));f.heal=0;f.healT=.45}}
- stepPops(dt);stepWaves(dt);for(const n in T){const m=T[n];m.visible=m.count>0;if(m.count){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;m.who.needsUpdate=true}}}
+ stepPops(dt);stepWaves(dt);for(const n in T){const m=T[n];m.visible=m.count>0;if(m.count){sendTop(m.instanceMatrix,m.count);sendTop(m.instanceColor,m.count);sendTop(m.who,m.count)}}}
