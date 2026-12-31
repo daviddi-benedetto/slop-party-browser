@@ -1,5 +1,5 @@
 // Spear: a toy boar spear. A fat steel leaf with a red enamel drop, brass wings, thick red cord and two cloth tails that really swing.
-// The pale ash shaft is alive: its front shoots out like elastic on every stab, then it bends and twangs until it calms down.
+// The pale ash shaft is alive: its front shoots out like elastic on every stab, then it quivers once or twice. Only the wood bends: from the socket on (z -.3) everything is one stiff piece of steel that goes where the end of the shaft points.
 const TAU=Math.PI*2,cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),sm=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
 const Z0=-.4,LEN=.36,WIDE=.078,FAT=1.28;                                            // where the blade leaves the socket, how long and (half) how wide it is, and how much thicker than life it all gets
 let woodTex=null,jabs=0;
@@ -21,8 +21,8 @@ export default {id:'Spear',name:'Spear',desc:'Outreaches every other blade\naim 
  proj:{kind:'melee',color:0xffe2ae},melee:{reach:5.2,arc:44,time:0.67,style:'stab'},
  hip:[.3,-.22,-.41],hipRot:[.66,.2,-.18],adsDist:.4,zoom:.86,kick:1.5,
  build(k){const {C,THREE,rbox,cylZ,ball,torus,extrude,lathe,tube,mesh,plastic,metal,mat,matte,bake}=k,g=new THREE.Group(),s=new THREE.Group(),H=Math.PI/2;
-  // every hard part shares one bend (the further from the grip, the more it whips) and one stretch (the shaft ahead of the grip shoots out)
-  const U={uFlex:{value:new THREE.Vector3()}},bend=m=>{m=m.clone();m.onBeforeCompile=S=>{S.uniforms.uFlex=U.uFlex;S.vertexShader='uniform vec3 uFlex;\n'+S.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.xy+=uFlex.xy*position.z*position.z*(position.z<0.?1.:-.7);transformed.z-=uFlex.z*(1.-smoothstep(-.23,-.06,position.z));')};m.customProgramCacheKey=()=>'spearbend';return m};
+  // every hard part shares one bend (the further from the grip, the more it whips; straight on from the socket, or the blade would flap like paper) and one stretch (the shaft ahead of the grip shoots out)
+  const U={uFlex:{value:new THREE.Vector3()}},bend=m=>{m=m.clone();m.onBeforeCompile=S=>{S.uniforms.uFlex=U.uFlex;S.vertexShader='uniform vec3 uFlex;\n'+S.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n float bz=position.z,bc=max(bz,-.3);objectNormal.z-=dot(uFlex.xy,objectNormal.xy)*(bz<0.?2.*bc:-1.4*bz);').replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.xy+=uFlex.xy*(bz<0.?bc*(2.*bz-bc):-.7*bz*bz);transformed.z-=uFlex.z*(1.-smoothstep(-.23,-.06,position.z));')};m.customProgramCacheKey=()=>'spearbend';return m};
   const wm=mat(0xffffff,{rough:.5,clear:.35}).clone();wm.map=ash(k);
   const wood=bend(wm),brass=bend(mat(0xf2b13c,{rough:.26,metal:.75})),dark=bend(mat(0xa8691f,{rough:.45,metal:.6})),red=bend(mat(0xc4231d,{rough:.6})),enamel=bend(mat(0xd4141f,{rough:.12,clear:1})),
    steel=bend(mat(0x6f86a3,{rough:.34,metal:.65})),edge=bend(mat(0xf3f7ff,{rough:.2,metal:.55})),hide=bend(mat(0x4a2c1e,{rough:.7})),cream=bend(mat(C.cream,{rough:.5}));
@@ -62,14 +62,14 @@ export default {id:'Spear',name:'Spear',desc:'Outreaches every other blade\naim 
    fragmentShader:'uniform float uA;uniform vec3 uC;varying vec2 vU;void main(){float s=abs(sin(vU.x*12.566+.6))*.7+.3*abs(sin(vU.x*31.4));float a=smoothstep(.5,.9,s)*vU.y*smoothstep(1.,.86,vU.y)*uA;gl_FragColor=vec4(uC,a);\n#include <colorspace_fragment>\n}'});
   const air=new THREE.Mesh(lathe([[.135,.3],[.13,.43],[.112,.56],[.082,.68],[.038,.755],[.004,.775]],40).rotateX(-H),am);air.visible=false;air.renderOrder=2;g.add(air);
   const V=THREE.Vector3;g.userData.muzzle=new V(0,0,Z0-LEN);g.userData.sight=new V(0,.09,0);
-  g.userData.fx={U,air,tails,kids:g.children.slice(),rest:g.children.map(c=>c.position.z),was:0,t:9,d:.5,last:-9,x:0,y:0,vx:0,vy:0,side:1,a:new V(),b:new V(),q:new THREE.Quaternion(),dn:new V(0,-1,0)};return g},
+  g.userData.fx={U,air,tails,kids:g.children.slice(),rest:g.children.map(c=>c.position.z),was:0,t:9,d:.5,last:-9,side:1,a:new V(),b:new V(),q:new THREE.Quaternion(),dn:new V(0,-1,0)};return g},
  anim(g,s,dt){const f=g.userData.fx;if(!f)return;dt=cl(dt||.016,.001,.05);
-  if(s.fire>f.was+.2){const gap=s.t-f.last;f.last=s.t;f.d=gap>.15&&gap<.5?gap:.5;f.t=0;f.hit=false;f.side=-f.side}f.was=s.fire;f.t+=dt;           // stabs get quicker with cards: follow the real rhythm
+  if(s.fire>f.was+.2){const gap=s.t-f.last;f.last=s.t;f.d=gap>.15&&gap<.5?gap:.5;f.t=0;f.side=-f.side}f.was=s.fire;f.t+=dt;           // stabs get quicker with cards: follow the real rhythm
   // drawn back, shot out, held for a blink, pulled home; the back end never swings into view
   const u=f.t/f.d,z=u<.16?.05*sm(0,.16,u):.05+.12*sm(.16,.3,u)-.17*sm(.44,.95,u),ext=u>=1||u<.16?0:u<.31?.22*((u-.16)/.15)**2:.22*(1-sm(.44,.9,u));
   for(let i=0;i<f.kids.length;i++)f.kids[i].position.z=f.rest[i]+z-(i?ext:0);
-  if(u<1&&u>=.3&&!f.hit){f.hit=true;f.vy+=6.5;f.vx+=f.side*3.2}                                                                                   // full stretch: the shaft whips
-  f.vx+=(-f.x*5200-f.vx*9)*dt;f.vy+=(-f.y*5200-f.vy*9)*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.U.uFlex.value.set(cl(f.x*2.2,-.3,.3),cl(f.y*2.2,-.3,.3),ext);
+  // full stretch: the shaft quivers. Seven times a second and soon still; worked out from the clock and not step by step, so it is the same calm move at 30, 60 and 120 pictures a second
+  const h=f.t-.3*f.d,q=u<1&&h>0?.16*Math.exp(-13*h)*Math.sin(44*h)*(1-sm(.7,1,u)):0;f.U.uFlex.value.set(f.side*q*.5,q,ext);
   const a=u<1?sm(.17,.28,u)*(1-sm(.36,.56,u)):0;f.air.visible=a>.01;f.air.material.uniforms.uA.value=a*.85;f.air.scale.z=1;f.air.rotation.z=f.side*u*2;
   // tails: pendulums in world space, so turning, jumping and stabbing all throw them about
   g.updateWorldMatrix(true,false);g.getWorldQuaternion(f.q).invert();

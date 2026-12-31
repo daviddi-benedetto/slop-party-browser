@@ -266,7 +266,7 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
    // hedge garden: clipped hedges with flowers on their feet, two box-tree bears at the bridge
    const bush=S('grass',0xb9dc84),leafy=(q,n=12)=>{const g=ball(q,n),u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*q*7,u.getY(i)*q*3.5);return g};
    const hedge=(x,z,w,d,h=1.45)=>{L.box(x,0,z,w,h,d,bush,{r:.13});deco(x,h-.2,z,w+.16,.26,d+.16,bush,{r:.1});for(const e of[-1,1]){const a=x+(w>d?e*(w/2-.42):0),b=z+(w>d?0:e*(d/2-.42));L.group.add(mesh(leafy(.36),bush,a,h+.27,b));L.block(a,h,b,.52,.54,.52)}for(let i=0,n=Math.round((w+d)*3);i<n;i++){const a=r()<w/(w+d),e=r()<.5?-1:1;L.group.add(mesh(new THREE.SphereGeometry(.08,8,5),i%2?cream:matte(pots[i%3]),x+(a?(r()-.5)*w*.92:e*(w/2+.02)),.2+r()*(h-.5),z+(a?e*(d/2+.02):(r()-.5)*d*.9)))}};
-   hedge(-14,28.9,4.4,1);hedge(-7.6,27.6,1,3.4);hedge(-6,31.8,1.9,1);hedge(-12,32.4,3.2,1);
+   hedge(-14,28.9,4.4,1);hedge(-7,26.8,1,3.4);hedge(-5.8,31.9,1.9,1);hedge(-12.8,33.3,3.2,1);
    const chest=(x,z,ry=0)=>{L.box(x,0,z,1.2,1.05,1.2,wood,{ry});for(const y of[.04,.82])deco(x,y,z,1.3,.17,1.3,dark,{ry});for(const e of[-1,1])deco(x+Math.cos(ry)*e*.4,.02,z-Math.sin(ry)*e*.4,.16,1.06,1.27,iron,{ry,r:.02})};
    for(const s of[-1,1]){const x=s*4,z=27;L.box(x,0,z,1.3,.7,1.3,trim,{r:.08});L.block(x,.7,z,1,2,1);for(const[a,b,c,q]of[[0,1.25,0,.66],[0,2.12,0,.47],[-.36,2.5,0,.18],[.36,2.5,0,.18],[0,2.02,-.42,.2],[-.55,1.45,-.25,.22],[.55,1.45,-.25,.22]])L.group.add(mesh(leafy(q,16),bush,x+a,b,z+c));for(const e of[-.17,.17])L.group.add(mesh(ball(.055,8),mat(0x2a2320,{rough:.3}),x+e,2.24,z-.43));L.group.add(mesh(ball(.07,8),mat(0x2a2320,{rough:.3}),x,2.08,z-.62),mesh(torus(.42,.09,18).rotateX(PI/2),red,x,1.76,z))}
 
@@ -320,13 +320,13 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
    {const dz=6,dy=W-3.3,a=Math.atan2(dy,dz);L.box(14,(W+3.3)/2-.13,23,2.4,.18,Math.hypot(dz,dy)+.4,wood,{rx:a,r:.03});for(const s of[-1,1])deco(14+s*1.15,(W+3.3)/2-.28,23,.16,.34,Math.hypot(dz,dy)+.3,dark,{rx:a})}
    // dressing: ivy, flags on the walls, lanterns, grass
    for(const[x,z]of[[-23.4,31],[-23.4,39],[23.4,36],[-8,45.4],[8,45.4]])put('lantern',x+(Math.abs(x)>20?-Math.sign(x)*-.0:0),W,z);
-   for(let i=0;i<70;i++){const x=(r()*2-1)*22,z=26+r()*18.6;if(z>32&&z<39.2||x>12&&z<34||x<-14&&z>36||Math.hypot(x,z-30.4)<4.6||Math.abs(x)<4.2&&z>38||Math.abs(x)<2.4||x>10&&z>38&&z<43)continue;put('tuft',x,0,z,r()*6,.7+r()*.7)}
+   for(let i=0;i<70;i++){const x=(r()*2-1)*22,z=26+r()*18.6;if(z>32&&z<39.2||x>12&&z<34||x<-14&&z>36||Math.hypot(x,z-30.4)<4.6||Math.abs(x)<4.2&&z>38||Math.abs(x)<2.4||x>10&&z>38&&z<43)continue;const a=r()*6,k=.7+r()*.7;if(Math.hypot(x+9.2,z-30.5)>2.1)put('tuft',x,0,z,a,k)}   // no grass through the weapon circle
    }
 
   /* ---- gameplay spots ---- */
   L.pad(8,0,32.6,10,[0,-9.5]);L.pad(-8.7,0,12,9.5,[.3,10.4]);
   L.pad(-4.2,0,5.4,11,[0,-5]);L.pad(-16,0,1.3,6,[-2.8,0]);L.pad(6.6,W,18,8,[-1.5,-12]);L.pad(-3.6,0,-14.4,11,[0,4.4]);
-  L.shrine(0,0,-5);L.shrine(9.4,0,6.6,PI/2);L.shrine(-18.6,0,40.4,-PI/2);L.shrine(-9.8,0,30.6,PI);L.shrine(16.6,0,30.1,PI/2);L.shrine(-24.4,W,36.4,-PI/2);
+  L.shrine(0,0,-5);L.shrine(8.4,0,6.6,PI/2);L.shrine(-19.1,0,40.6,-PI/2);L.shrine(-9.2,0,30.5,PI);L.shrine(18.4,0,36.6,PI/2);L.shrine(-13.1,0,5.6);L.shrine(-.6,W,-5.9);   // each one with 2.3 m of free floor around it: tools/tests/circles.mjs
   L.health(-1.5,R,-8);L.health(19,0,43.6);L.health(21,W,-15);L.health(1.7,W,46.2);L.health(4,-2.2,22.5);L.health(24.5,W,33);L.health(-24.5,W,43.5);
   look(-14.6,0,12.9,-14.3,0);look(-9.5,0,3.4,4,3.2);look(16.1,0,1.8,16.2,-12);look(-14.5,0,-11.6,-4,-14);look(-11,0,-5.4,-15,3);look(2.4,0,14,0,3);
   look(0,W,-18.2,0,8);look(-21,W,2.5,0,5);look(21,W,7.5,0,5);look(0,R,-1,0,12);look(16.4,0,9.4,4,8);look(15.4,W,17.5,2,4);

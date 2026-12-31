@@ -12,6 +12,7 @@ const V=()=>new Vector3(),UP=new Vector3(0,1,0);
 const eye=V(),aim=V(),dir=V(),muz=V(),t1=V(),t2=V(),t3=V(),ax=V(),ay=V(),org=V(),end=V(),chest=V(),push=V(),hp0=V(),hp1=V();   // scratch
 const KNOCK=3.5,LEAP=9,TOP=10.5,SHIELD_COS=Math.cos(75*DEG),GUARD_COS=Math.cos(60*DEG);
 const SOFT=new Set(['burn','poison','thorns']);               // no shove, not blockable, sets nothing else off
+const OWN=.45,FULL=110,MOST=.7;                               // your own weapon: this share of what a rival would take, no blow counts for more than FULL, and one pull of the trigger (with all its bomblets) takes at most this share of your health
 const PARRY=.35,BOTPARRY=.2,REST=.8;                          // a raised blade: this long (s) it sends everything back, then it takes 75%; only after this much time down does the parry come back
 /** Ghost Dash: nothing reaches you while you dash and as long after it as the card says (a.ghostT, stats.js). */
 const ghost=v=>!!v.stats?.dashInvuln&&(v.dash?.t>0||G.time<(v.ghostT||0));
@@ -72,6 +73,8 @@ export function shove(v,d,s,up=0,quick=false,by=null){if(!v?.alive||s<=0&&up<=0)
 function cap(v,y0){const f=Math.hypot(v.vel.x,v.vel.z);if(f>30){v.vel.x*=30/f;v.vel.z*=30/f}
  const most=Math.sqrt(31.4*Math.max(0,(v.footY??v.pos.y)+TOP-v.pos.y));if(v.vel.y>most)v.vel.y=Math.max(most,Math.min(y0,v.vel.y))}
 /** Zombies grow tougher every round: fixed numbers of cards grow with them. per = the health at which the number is worth its face value. */
+/** Harm from your own hand (o.shot = which pull of the trigger, o.own = a smaller share still). Everybody works this out for themselves, also online. */
+function own(v,n,o){const b=v.mine||={shot:0,sum:0};if(!o.shot||b.shot!==o.shot){b.shot=o.shot||0;b.sum=0}n=Math.min(OWN*(o.own??1)*Math.min(n,FULL),Math.max(0,MOST*v.maxHp-b.sum));b.sum+=n;return n}
 export const tough=(v,per=100)=>v?.horde?clamp(v.maxHp/per,1,8):1;
 const copies=(a,id)=>Math.max(1,(a?.cards||[]).filter(c=>c===id).length);
 function blockFx(v,by,pos,o){bus.emit('block',{a:v,by,pos:pos.clone(),...o})}
@@ -103,13 +106,14 @@ export function damage(v,amount,o={}){
  if(!soft){
   if(v.protect>0){if(G.time-(v.protT??-9)>.12){v.protT=G.time;blockFx(v,a,pos,{protect:true})}return 0}
   if(ghost(v)){bus.emit('ghosted',{a:v,by:a,pos:pos.clone(),dir:d.clone()});return 0}   // Ghost Dash
-  const g=self?0:guarded(v,d,kind==='explode');
+  const g=guarded(v,d,kind==='explode');if(self&&g){if(g===1){blockFx(v,v,pos);return 0}amount*=.25}      // behind your shield your own blast only throws you; it sets no card off
   const blow=kind==='melee'&&a?.alive?o:null;
-  if(g===1){caught(v,a,pos,false,blow);if(blow)clash(a,v,d,o.def,true);return 0}
-  if(g===2){caught(v,a,pos,true,blow);if(blow)clash(a,v,d,o.def,false);amount*=.25}
+  if(!self&&g===1){caught(v,a,pos,false,blow);if(blow)clash(a,v,d,o.def,true);return 0}
+  if(!self&&g===2){caught(v,a,pos,true,blow);if(blow)clash(a,v,d,o.def,false);amount*=.25}
   if(v.status.bubble>0){v.status.bubble=0;v.status.bubbleT=0;v.protect=Math.max(v.protect,.12);blockFx(v,a,pos,{bubble:true});return 0}
   if((kind==='chain'||kind==='bullet'&&o.def?.proj?.kind==='chain')&&v.status.frostT>0&&v.status.frost>0&&react(v,a,'shatter')){amount*=1.5;v.status.frost=v.status.frostT=0}   // lightning breaks the ice
   if(a&&as?.giantSlayer&&!self&&isLeader(v))amount*=1+as.giantSlayer}
+ if(self&&!soft&&!((amount=own(v,amount,o))>0))return 0;
  amount*=(s.taken??1)*scale(a,v);amount=spare(v,amount,o);      // fair.js: how hard rivals may hit people, and no knockout out of nowhere
  if(a&&!soft){const b=v.blow||={by:null,t:-9,k:0,dmg:0};if(b.by!==a||G.time-b.t>.1){b.by=a;b.t=G.time;b.k=b.dmg=0}b.dmg+=amount;if(kind==='bullet')b.k+=o.knock??1}      // everything one attacker lands within a tenth of a second is ONE blow
  let killed=amount>=v.hp;
@@ -122,7 +126,7 @@ export function damage(v,amount,o={}){
   if(!killed){v.flinch=1;                                                         // puppet: jerk
    if(v.bot&&G.time-(v.stagT??-9)>.55){v.stagT=G.time;v.stagger=big?.3:.1}          // a hit interrupts, but can never lock someone up
    if(big&&v.weapon&&v.bot){v.weapon.spin*=.5;v.weapon.burstLeft=0}}}
- bus.emit('hit',{a,v,dmg:amount,head:!!o.head,pos:pos.clone(),dir:d.clone(),def:o.def||null,killed,melee:!!o.melee,kind,back:!!o.back,bank:o.bank|0});
+ bus.emit('hit',{a,v,dmg:amount,head:!!o.head,pos:pos.clone(),dir:d.clone(),def:o.def||null,killed,melee:!!o.melee,kind,back:!!o.back,bank:o.bank|0,from:self?o.from||null:null});
  if(!soft&&a&&!self){
   if(as?.lifesteal&&a.alive)heal(a,amount*as.lifesteal);
   if(!killed){const st=v.status;
@@ -157,7 +161,7 @@ export function kill(v,o={}){if(!v?.alive||G.save?.(v,o))return;                
  const blow=v.blow?.by===a&&G.time-v.blow.t<=.1?v.blow:null,many=a&&def?.pellets>1&&(o.kind||'bullet')==='bullet',near=many?clamp((14-a.pos.distanceTo(v.pos))/9,0,1):0,
   kn=many?Math.min(def.knock||1,Math.max(blow?.k||0,.8*(def.knock||1)*near)):o.knock??1;                                  // pellets: all of them together throw the toy, not the last one
  const force=clamp((o.throwBy||0)*1.1+kn*4+(many&&def.cls==='shotgun'?5.5*near:0)+(def?.kick||1)*1.5+(o.head?2:0),5,22);
- fell(v,{a,v,def,pos,dir:d,head:!!o.head,melee:!!o.melee,kind:o.kind||'fall',force,bank:o.bank|0,dmg:blow?.dmg||0})}
+ fell(v,{a,v,self:!!o.a&&o.a===v,def,pos,dir:d,head:!!o.head,melee:!!o.melee,kind:o.kind||'fall',force,bank:o.bank|0,dmg:blow?.dmg||0})}
 /** Down it goes. e = the ko event. Online this happens in every browser, for a ghost when its owner says so. */
 export function fell(v,e){const a=e.a&&e.a!==v?e.a:null,s=a?.stats;
  if(v.shield.on){v.shield.on=false;bus.emit('shield',{a:v,on:false,broken:true})}
@@ -165,12 +169,12 @@ export function fell(v,e){const a=e.a&&e.a!==v?e.a:null,s=a?.stats;
  bus.emit('ko',e);
  if(a?.alive&&s&&!a.remote){if(s.killHeal)heal(a,s.killHeal);if(s.killReload)refill(a);if(e.melee&&s.meleeHeal){heal(a,s.meleeHeal);refill(a)}}
  const at=mid(v,V());                                                            // card blasts go off a beat later, so chains are readable
- if(s?.corpseBomb){const n=65*(.5+.5*copies(a,'ChainReaction'));after(.14,()=>explode(at,s.corpseBomb,n,{a,def:null,color:0xff8a2b,tough:240}))}
+ if(s?.corpseBomb){const n=65*(.5+.5*copies(a,'ChainReaction'));after(.14,()=>explode(at,s.corpseBomb,n,{a,def:null,color:0xff8a2b,tough:240,own:.4}))}
  if(v.stats?.martyr){const r=v.stats.martyr,n=75*(.5+.5*copies(v,'PartyPooper'));after(.22,()=>explode(at,r,n,{a:v,def:null,color:v.team,tough:240}))}}
 
 /**
- * A blast. o={a,def,color,skip (already hit: thrown but not hurt again),normal,mult (throw), wave (shield shockwave), quiet}.
- * Full damage in the middle, 35% at the rim, walls protect. Your own blast never hurts you, it launches you.
+ * A blast. o={a,def,color,skip (already hit: thrown but not hurt again),normal,mult (throw), wave (shield shockwave), quiet, shot + own (see own())}.
+ * Full damage in the middle, 35% at the rim, walls protect. Your own blast launches you and hurts you too, less than it hurts others (own()). Only waves (shield, stomp, drinks) and the hammer leave you alone.
  */
 export function explode(pos,r,dmg,o={}){const a=o.a||null,def=o.def||null,c=pos.clone();if(o.normal)c.addScaledVector(o.normal,.15);const th=o.mult??1;
  bus.emit('explode',{pos:c,r,a,def,color:o.color??hue(def),wave:!!o.wave});
@@ -179,7 +183,8 @@ export function explode(pos,r,dmg,o={}){const a=o.a||null,def=o.def||null,c=pos.
   if(!los(c,m)&&!los(c,t2.set(v.pos.x,v.pos.y+v.height*.92,v.pos.z)))continue;
   const k=1-gap/r,d=V().copy(m).sub(c);if(dist<.05)d.set(0,1,0);d.y+=.3;d.normalize();
   if(o.out&&v!==a){t1.set(d.x,0,d.z);if(t1.lengthSq()<.03){const y=rand(TAU);t1.set(Math.sin(y),0,Math.cos(y))}t1.normalize();d.set(t1.x*.85,.52,t1.z*.85)}      // the Vortex lets go: everybody it had in the middle flies out like a star
-  if(v===a){if(th>0&&!o.wave&&!v.remote){const y0=v.vel.y,j=LEAP*Math.min(1,th)*Math.min(1.25,r/3)*(.35+.65*k);v.vel.x+=d.x*j*.8;v.vel.z+=d.z*j*.8;v.vel.y=Math.max(v.vel.y,0)+Math.max(.35,d.y)*j;v.onGround=false;v.jumps=Math.min(v.jumps||0,1);cap(v,y0)}continue}   // rocket jump
+  if(v===a){if(th>0&&!o.wave&&!v.remote){const y0=v.vel.y,j=LEAP*Math.min(1,th)*Math.min(1.25,r/3)*(.35+.65*k);v.vel.x+=d.x*j*.8;v.vel.z+=d.z*j*.8;v.vel.y=Math.max(v.vel.y,0)+Math.max(.35,d.y)*j;v.onGround=false;v.jumps=Math.min(v.jumps||0,1);cap(v,y0)}   // rocket jump
+   if(!o.wave&&o.own!==0&&v!==o.skip)damage(v,dmg*(.35+.65*k),{a,def,pos:m.clone(),dir:d,kind:'explode',knock:0,bank:o.bank,shot:o.shot,own:o.own,from:c});continue}
   const throwBy=th*(o.wave?8:5.5+1.6*(def?.knock||1))*(.4+.6*k);
   if(v===o.skip){shove(v,d,throwBy,th*3.2,false,a);continue}
   damage(v,dmg*(.35+.65*k)*(o.tough?tough(v,o.tough):1),{a,def,pos:m.clone(),dir:d,kind:'explode',knock:0,bank:o.bank,throwBy,up:th*(2.6+2.6*k)})}}
@@ -196,7 +201,7 @@ function arc(a,first,dmg,n,from,def,range=7.5){const seen=[a,first],at=[from.clo
 
 // ---------------------------------------------------------------- projectiles
 /** Live and dead ones share this array (check .alive); a reused slot gets a new .id. Draw at pos+off by .kind. */
-export const projectiles=[];let nextId=0;const MAX=420;
+export const projectiles=[];let nextId=0,pull=0;const MAX=420;
 function slot(){let old=null;for(const p of projectiles){if(!p.alive)return p;if(!old||p.id<old.id)old=p}
  if(projectiles.length<MAX){const p={pos:V(),vel:V(),off:V(),prev:V(),hits:[],normal:V(),at:V()};projectiles.push(p);return p}return old}
 export function clearProjectiles(){for(const p of projectiles){p.alive=false;p.owner=p.hold=null;p.hits.length=0}chains.length=0;later.length=0}
@@ -206,20 +211,20 @@ function launch(a,def,s,o,d,dmg,from,x){const q=def.proj||{},p=slot();let k=q.ki
  p.id=++nextId;p.alive=true;p.def=def;p.kind=k;p.owner=a;p.pos.copy(o);p.prev.copy(o);p.vel.copy(d).multiplyScalar(s.speed);if(from)p.off.copy(from).sub(o);else p.off.set(0,0,0);
  p.damage=dmg;p.head=s.head;p.size=s.size;p.radius=(q.radius||.07)*s.size;p.gravity=s.drop;p.age=0;p.dist=0;p.life=q.life||Math.min(6,Math.max(1.2,s.range*1.5/s.speed));
  p.bounces=s.bounces;p.bounceDmg=s.bounceDmg;p.pierce=s.pierce;p.explode=s.explode;p.own=!!q.explode;p.sticky=s.sticky;p.cluster=s.cluster;p.pull=s.pull;p.homing=s.homing;p.frags=s.frags;p.frag=false;
- p.poison=s.poison;p.frost=s.frost;p.burn=s.burn;p.knock=s.knock/s.pellets;p.falloff=s.falloff;p.spin=q.spin||0;p.stuck=false;p.hold=null;p.fuse=0;p.hole=0;p.sub=false;p.prey=null;p.seek=0;p.hits.length=0;p.hits.push(a);p.bounced=0;p.reflected=false;p.rnd=Math.random;
+ p.poison=s.poison;p.frost=s.frost;p.burn=s.burn;p.knock=s.knock/s.pellets;p.falloff=s.falloff;p.spin=q.spin||0;p.stuck=false;p.hold=null;p.fuse=0;p.hole=0;p.sub=false;p.prey=null;p.seek=0;p.hits.length=0;p.hits.push(a);p.bounced=0;p.back=-1;p.shot=pull;p.reflected=false;p.rnd=Math.random;
  if(x)Object.assign(p,x);return p}
 /** Splinters and bomblets fly off the surface. */
 function scatter(p,n,normal,speed,dmg,bomb){const s=p.owner?.stats;if(!s)return;const was=dice;dice=p.rnd;
  for(let i=0;i<n;i++){const y=TAU*(i+roll(.7))/n,e=bomb?roll(.75,1.2):roll(.1,1.1);dir.set(Math.cos(y)*Math.cos(e),Math.sin(e),Math.sin(y)*Math.cos(e));
   if(!bomb&&dir.dot(normal)<.05)dir.reflect(normal);if(dir.dot(normal)<0)dir.addScaledVector(normal,-1.6*dir.dot(normal)).normalize();
   org.copy(p.pos).addScaledVector(normal,.18);
-  const c=launch(p.owner,p.def,s,org,dir,dmg,null,{sub:true,frag:true,cluster:0,pull:0,frags:0,sticky:0,homing:0,bounces:bomb?1:0,explode:bomb?2.4:0,own:bomb,pierce:0,gravity:bomb?15:6,size:p.size*.6,rnd:die(roll(2**31)|0),radius:p.radius*.6,life:bomb?roll(.75,1.15):.5,falloff:null,knock:.3,kind:bomb?'ball':'bolt'});
+  const c=launch(p.owner,p.def,s,org,dir,dmg,null,{sub:true,frag:true,shot:p.shot,cluster:0,pull:0,frags:0,sticky:0,homing:0,bounces:bomb?1:0,explode:bomb?2.4:0,own:bomb,pierce:0,gravity:bomb?15:6,size:p.size*.6,rnd:die(roll(2**31)|0),radius:p.radius*.6,life:bomb?roll(.75,1.15):.5,falloff:null,knock:.3,kind:bomb?'ball':'bolt'});
   c.vel.setLength(bomb?speed*roll(.75,1.15):speed)}
  dice=was}
 /** The end of a shot: blast, bomblets, splinters, or a black hole first. */
 function burst(p,normal,skip,world){const n=normal||UP;
  if(p.pull>0&&!p.hole&&!p.sub){p.hole=.9;p.vel.set(0,0,0);p.gravity=0;p.pos.addScaledVector(n,.7);p.off.set(0,0,0);p.stuck=true;return}
- if(p.explode>0)explode(p.pos,p.explode,p.own?p.damage*(p.pull?1:.9):Math.max(8,p.damage*(p.sticky>0?1.6:.9)),{a:p.owner,def:p.def,color:hue(p.def),skip:p.own?skip:null,normal:n,mult:p.pull?1.5:p.sub?.6:p.own?1:.55,out:!!p.pull,bank:p.bounced});
+ if(p.explode>0)explode(p.pos,p.explode,p.own?p.damage*(p.pull?1:.9):Math.max(8,p.damage*(p.sticky>0?1.6:.9)),{a:p.owner,def:p.def,color:hue(p.def),skip:p.own?skip:null,normal:n,mult:p.pull?1.5:p.sub?.6:p.own?1:.55,out:!!p.pull,bank:p.bounced,shot:p.shot});
  if(p.cluster>0)scatter(p,p.cluster,n,7.5,Math.max(20,p.damage*.6),true);
  if(p.frags>0&&world)scatter(p,p.frags,n,34,p.damage*.45,false);
  p.alive=false;p.hold=null}
@@ -227,7 +232,7 @@ function burst(p,normal,skip,world){const n=normal||UP;
 function reflect(p,v,k=1.15){const by=p.owner,sp=Math.max(p.vel.length()*k,22);lookDir(v,t2);
  if(by?.alive&&by!==v){mid(by,t3).sub(p.pos).normalize();if(t3.dot(t2)>.9)t2.lerp(t3,.6);else t2.copy(t3)}
  bend(t2.normalize(),(p.rnd()*3-1.5)*DEG,(p.rnd()*2.5-1)*DEG,p.vel).multiplyScalar(sp);
- p.owner=v;p.age=0;p.dist=0;p.hits.length=1;p.hits[0]=v;p.prey=null;p.reflected=true;p.off.set(0,0,0);p.stuck=false;p.hold=null}
+ p.owner=v;p.age=0;p.dist=0;p.hits.length=1;p.hits[0]=v;p.back=p.bounced;p.shot=++pull;p.prey=null;p.reflected=true;p.off.set(0,0,0);p.stuck=false;p.hold=null}
 /** Turn towards the best target ahead (needs a clear line, looked up ten times a second). */
 function seek(p,dt){p.seek-=dt;const sp=p.vel.length();if(sp<.1)return;
  if(p.seek<=0){p.seek=.1;p.prey=null;let bs=.35;t1.copy(p.vel).divideScalar(sp);
@@ -235,22 +240,23 @@ function seek(p,dt){p.seek-=dt;const sp=p.vel.length();if(sp<.1)return;
  const v=p.prey;if(!v?.alive)return;mid(v,t2).sub(p.pos).normalize();t1.copy(p.vel).divideScalar(sp);const an=Math.acos(clamp(t1.dot(t2),-1,1));if(an<1e-3)return;
  p.vel.copy(t1.lerp(t2,Math.min(1,p.homing*dt/an)).normalize()).multiplyScalar(sp)}
 /** The Vortex: hangs in the air and drags everyone in, harder the closer they are. */
-function suck(p,dt){for(const v of G.actors){if(!v.alive||v.remote||v===p.owner||mates(p.owner,v))continue;mid(v,t2);t1.copy(p.pos).sub(t2);const d=t1.length();if(d>p.pull||!los(p.pos,t2))continue;
-  if(v.shield.on)continue;const sp=8*(1.5-d/p.pull)*Math.min(1,d/1.6)*(v.isMe?.7:1);t1.multiplyScalar(sp/Math.max(d,.01));const k=1-Math.exp(-11*dt);
-  v.vel.x+=(t1.x-v.vel.x)*k;v.vel.z+=(t1.z-v.vel.z)*k;v.vel.y+=(Math.max(t1.y,.6)-v.vel.y)*k;if(v.vel.y>.4)v.onGround=false;if(!v.isMe||d<p.pull*.5||!(Math.hypot(v.intent?.x||0,v.intent?.z||0)>.3))v.knocked=Math.max(v.knocked||0,.12);      // near the rim running still gets you out
-  if(p.owner){v.lastHitBy=p.owner;v.lastHitT=G.time}}}
+function suck(p,dt){for(const v of G.actors){const own=v===p.owner;if(!v.alive||v.remote||mates(p.owner,v))continue;mid(v,t2);t1.copy(p.pos).sub(t2);const d=t1.length();if(d>p.pull||!los(p.pos,t2))continue;
+  if(v.shield.on)continue;const sp=8*(1.5-d/p.pull)*Math.min(1,d/1.6)*(own?.5:v.isMe?.7:1);t1.multiplyScalar(sp/Math.max(d,.01));const k=1-Math.exp(-11*dt);
+  v.vel.x+=(t1.x-v.vel.x)*k;v.vel.z+=(t1.z-v.vel.z)*k;v.vel.y+=(Math.max(t1.y,.6)-v.vel.y)*k;if(v.vel.y>.4)v.onGround=false;if(own?d<p.pull*.35:!v.isMe||d<p.pull*.5||!(Math.hypot(v.intent?.x||0,v.intent?.z||0)>.3))v.knocked=Math.max(v.knocked||0,.12);      // near the rim running still gets you out
+  if(p.owner&&!own){v.lastHitBy=p.owner;v.lastHitT=G.time}}}
 /** p meets body h.actor. Returns true when the shot is over (or was sent back). */
 function strike(p,h){const v=h.actor;p.pos.copy(h.point);dir.copy(p.vel).normalize();
- if(!(v.protect>0)&&!ghost(v)){if(guarded(v,dir)===1){caught(v,p.owner,p.pos);p.pos.addScaledVector(dir,-.35);reflect(p,v);return true}}
+ if(v===p.owner){p.back=p.bounced;if(!(v.protect>0)&&!ghost(v)&&guarded(v,dir)===1){blockFx(v,v,p.pos);reflect(p,v);return true}}
+ else  if(!(v.protect>0)&&!ghost(v)){if(guarded(v,dir)===1){caught(v,p.owner,p.pos);p.pos.addScaledVector(dir,-.35);reflect(p,v);return true}}
  if(p.sticky>0&&p.explode>0){                                                    // goo: cling to the body, then blow
   p.stuck=true;p.hold=v;p.fuse=p.sticky;p.at.copy(p.pos).sub(v.pos);p.at.x*=.8;p.at.z*=.8;p.vel.set(0,0,0);p.off.set(0,0,0);
   p.hits.push(v);
   if(p.own||G.time-(v.stuckT??-9)>.5){v.stuckT=G.time;bus.emit('stuck',{a:p.owner,v,def:p.def,fuse:p.sticky,pos:p.pos.clone()})}
-  damage(v,p.damage*.15,{a:p.owner,def:p.def,pos:p.pos,dir:dir.clone(),knock:.3,bank:p.bounced});return true}
+  damage(v,p.damage*.15,{a:p.owner,def:p.def,pos:p.pos,dir:dir.clone(),knock:.3,bank:p.bounced,shot:p.shot,from:p.prev});return true}
  const d=dir.clone(),knock=p.pull?0:p.knock;
- damage(v,p.damage*(p.pull>0?.25:1)*(h.head&&p.head>1?p.head:legs(p.def,v,p.pos))*fall(p.falloff,p.dist),{a:p.owner,def:p.def,pos:p.pos,dir:d,head:h.head&&p.head>1,knock,bank:p.bounced});      // a black hole only knocks on the door: the blast at its end does the work
+ damage(v,p.damage*(p.pull>0?.25:1)*(h.head&&p.head>1?p.head:legs(p.def,v,p.pos))*fall(p.falloff,p.dist),{a:p.owner,def:p.def,pos:p.pos,dir:d,head:h.head&&p.head>1,knock,bank:p.bounced,shot:p.shot,from:p.prev});      // a black hole only knocks on the door: the blast at its end does the work
  p.hits.push(v);
- if(p.pierce-->0&&!p.pull){if(p.explode>0&&!p.own)explode(p.pos,p.explode,Math.max(8,p.damage*.9),{a:p.owner,def:p.def,mult:.5,bank:p.bounced});return false}
+ if(p.pierce-->0&&!p.pull){if(p.explode>0&&!p.own)explode(p.pos,p.explode,Math.max(8,p.damage*.9),{a:p.owner,def:p.def,mult:.5,bank:p.bounced,shot:p.shot});return false}
  burst(p,t3.copy(d).negate(),v,false);return true}
 /** Move every projectile: swept, so nothing skips through a wall or a body at any speed. */
 export function stepProjectiles(dt){
@@ -271,7 +277,7 @@ function fly(p,dt){p.age+=dt;p.prev.copy(p.pos);
  for(let n=0;left>1e-4&&n<7;n++){dir.copy(p.vel).normalize();
   const inset=Math.min(p.radius,.3),w=G.world?.ray?.(p.pos,dir,left+inset),wall=w?Math.max(0,w.dist-inset):Infinity,go=Math.min(left,wall);
   if(w){hp0.copy(w.point);hp1.copy(w.normal);if(hp1.dot(dir)>0)hp1.negate()}      // the world may reuse its result object
-  const h=body(p.pos,dir,go+(wall<left?inset:0),p.radius+mag,p.hits);
+  const h=home(p,dir,go+(wall<left?inset:0),body(p.pos,dir,go+(wall<left?inset:0),p.radius+mag,p.hits));
   if(h){const step=Math.max(h.dist,0);p.dist+=step;left-=step;dir.copy(p.vel).normalize();if(strike(p,h))return;continue}
   const y0=p.pos.y;p.pos.addScaledVector(dir,go);p.dist+=go;left-=go;
   if(p.vel.y<0&&wet(p,y0))return;
@@ -281,6 +287,11 @@ function fly(p,dt){p.age+=dt;p.prev.copy(p.pos);
 function wet(p,y0){const L=G.level,y=p.pos.y;if(L?.waters)for(const w of L.waters)if(y0>w.y&&y<=w.y&&Math.abs(p.pos.x-w.x)<w.w/2&&Math.abs(p.pos.z-w.z)<w.d/2){bus.emit('splash',{pos:p.pos.clone().setY(w.y),speed:clamp(p.vel.length()*.2,3,14)});break}
  const g=y<1&&L?.lawn?L.lawn(p.pos.x,p.pos.z):null;if(g==null||y>g)return false;
  p.pos.y=g+.05;p.off.set(0,0,0);bus.emit('impact',{pos:p.pos.clone(),normal:UP.clone(),def:p.def,a:p.owner,dir:dir.clone(),size:p.size});p.sticky=0;burst(p,UP,null,false);return true}
+/** Your own shot on its way back to you: after a bounce, or when it has been out for a while (straight up, say). Never as it leaves the barrel, and once per bounce. h = the other body on this line, the nearer one counts. */
+function home(p,d,max,h){const a=p.owner;if(!a?.alive||a.remote||p.back===p.bounced||!p.bounced&&!(p.age>.25&&p.dist>1.5))return h;
+ const x=a.pos.x-p.pos.x,z=a.pos.z-p.pos.z,f=d.x*d.x+d.z*d.z,R=a.radius+p.radius,go=x*d.x+z*d.z,top=a.pos.y+a.height,far=Math.min(max,h?h.dist:max);if(go+(a.pos.y+a.height*.5-p.pos.y)*d.y<=0||x*x+z*z>(far+R)**2)return h;
+ const m=f>1e-6?clamp(go/f,0,far):d.y<0?Math.max(0,p.pos.y-top):Math.max(0,a.pos.y-p.pos.y),y=p.pos.y+d.y*m;if(m>far||(x-d.x*m)**2+(z-d.z*m)**2>R*R||y<a.pos.y-p.radius||y>top+p.radius)return h;
+ const n=Math.max(0,m-R*.9);hitOut.actor=a;hitOut.dist=n;hitOut.head=false;hitOut.point.copy(p.pos).addScaledVector(d,n);return hitOut}
 /** p touches the world. Returns true when it flies on. */
 function land(p,point,normal){
  if(p.bounces>0){p.bounces--;p.bounced++;p.vel.reflect(normal);const heavy=p.kind==='ball'&&p.gravity>4;if(heavy)p.vel.multiplyScalar(.78);p.pos.addScaledVector(normal,.02);
@@ -304,21 +315,21 @@ function ray(a,def,s,o,d,dmg,from,back){const o0=o.clone(),d0=d.clone(),range=s.
   if(g===1){bus.emit('tracer',{from:from.clone(),to:p,def,a});caught(v,a,p);                                             // off the shield and back
    if(!back&&a.alive){const q=p.clone().addScaledVector(d0,-.3);mid(a,t2).sub(q).normalize();bend(t2,roll(-1.6,1.6)*DEG,roll(-1.6,1.6)*DEG,t1);ray(v,def,{...s,pierce:0,frags:0,explode:0},q,t1.clone(),dmg*.8,q,v)}return}
   damage(v,dmg*(head?s.head:legs(def,v,p))*fall(s.falloff,h.dist),{a,def,pos:p,dir:d0.clone(),head,knock:s.knock/s.pellets});hits.push(v);
-  if(s.explode>0)explode(p,s.explode,Math.max(8,dmg*.9),{a,def,mult:.55,color:hue(def)});
+  if(s.explode>0)explode(p,s.explode,Math.max(8,dmg*.9),{a,def,mult:.55,color:hue(def),shot:pull});
   at=h.dist;if(left--<=0){bus.emit('tracer',{from:from.clone(),to:p,def,a});return}}
  bus.emit('tracer',{from:from.clone(),to:pt?pt.clone():o0.clone().addScaledVector(d0,range),def,a});
  if(!pt)return;bus.emit('impact',{pos:pt,normal:nr,def,a,dir:d0});
- if(s.explode>0)explode(pt,s.explode,Math.max(8,dmg*.9),{a,def,normal:nr,mult:.55,color:hue(def)});
+ if(s.explode>0)explode(pt,s.explode,Math.max(8,dmg*.9),{a,def,normal:nr,mult:.55,color:hue(def),shot:pull});
  if(s.frags>0){const p=launch(a,def,s,pt,nr,dmg,null,{rnd:die(roll(2**31)|0)});p.alive=false;p.pos.copy(pt);scatter(p,s.frags,nr,34,dmg*.45,false)}}
 /** Flame jet: everyone inside the cone burns, further out it is weaker. */
 function flame(a,def,s,dmg){const R=s.range;for(const v of G.actors){if(!v.alive||v===a||mates(a,v))continue;t2.set(v.pos.x,clamp(eye.y,v.pos.y+.2,v.pos.y+v.height),v.pos.z).sub(eye);const d=t2.length();if(d-v.radius>R)continue;
   const an=Math.acos(clamp(t2.dot(aim)/Math.max(d,.01),-1,1))-Math.atan2(v.radius,Math.max(d,.3));if(an>FLAME*DEG&&d>v.radius+.4)continue;const p=mid(v,V());if(!los(eye,p))continue;
-  damage(v,dmg*(d<R*.5?1:1.4-.8*d/R),{a,def,pos:p,dir:aim.clone(),knock:s.knock*.35});if(s.explode>0)explode(p,s.explode,dmg*.6,{a,def,skip:v,mult:.3})}
+  damage(v,dmg*(d<R*.5?1:1.4-.8*d/R),{a,def,pos:p,dir:aim.clone(),knock:s.knock*.35});if(s.explode>0)explode(p,s.explode,dmg*.6,{a,def,skip:v,mult:.3,shot:pull})}
  if(a.weapon.shots%3===0){const w=G.world?.ray?.(eye,aim,R);if(w)bus.emit('impact',{pos:w.point.clone(),normal:w.normal.clone(),def,a,dir:aim.clone()})}}
 /** Bad Weather: grabs the target nearest to the crosshair, then leaps on. */
 function lightning(a,def,s,dmg,from){let best=null,bs=(a.person?GRAB:4)*DEG;
  for(const v of G.actors){if(!v.alive||v===a||mates(a,v))continue;mid(v,t2).sub(eye);const d=t2.length();if(d>s.range)continue;const an=Math.acos(clamp(t2.dot(aim)/Math.max(d,.01),-1,1))-Math.atan2(v.radius,Math.max(d,.3));if(an<bs&&los(eye,mid(v,t3))){bs=an;best=v}}
- if(best){const p=mid(best,V());bus.emit('tracer',{from:from.clone(),to:p,def,a,chain:true});damage(best,dmg,{a,def,pos:p,dir:p.clone().sub(eye).normalize(),knock:s.knock});if(s.explode>0)explode(p,s.explode,dmg*.6,{a,def,skip:best,mult:.5});return}
+ if(best){const p=mid(best,V());bus.emit('tracer',{from:from.clone(),to:p,def,a,chain:true});damage(best,dmg,{a,def,pos:p,dir:p.clone().sub(eye).normalize(),knock:s.knock});if(s.explode>0)explode(p,s.explode,dmg*.6,{a,def,skip:best,mult:.5,shot:pull});return}
  const w=G.world?.ray?.(eye,aim,s.range),to=w?w.point.clone():V().copy(eye).addScaledVector(aim,s.range);bus.emit('tracer',{from:from.clone(),to,def,a,chain:true});if(w)bus.emit('impact',{pos:to,normal:w.normal.clone(),def,a,dir:aim.clone()})}
 
 // ---------------------------------------------------------------- the gun in your hands
@@ -377,7 +388,7 @@ function fireShot(a,def,s){const w=a.weapon,free=endless(a);
  G.net?.shot(a,def,q);volley(a,def,s,q);
  w.bloom=Math.min(1.6,w.bloom+clamp(s.interval*1.6,.1,.5)*(1-.5*a.ads))}
 /** What leaves the barrel. q = {o eye, aim, line (aim, or a little ahead of a runner), cone (rad), seed, dmg of one pellet, last, empower}. */
-function volley(a,def,s,q){const o=q.o,dmg=q.dmg,kind=def.proj?.kind||'hitscan',was=dice;eye.copy(o);aim.copy(q.aim);muzzle(a,muz);const from=muz.clone();dice=die(q.seed);
+function volley(a,def,s,q){const o=q.o,dmg=q.dmg,kind=def.proj?.kind||'hitscan',was=dice;pull++;eye.copy(o);aim.copy(q.aim);muzzle(a,muz);const from=muz.clone();dice=die(q.seed);
  bus.emit('shot',{a,def,pos:o,dir:q.aim,muzzle:from,last:q.last,empower:q.empower});eye.copy(o);aim.copy(q.aim);
  if(kind==='flame')flame(a,def,s,dmg);
  else if(kind==='chain')lightning(a,def,s,dmg,from);
@@ -463,7 +474,7 @@ function cut(a,def,s){eyePos(a,eye);lookDir(a,aim);const o=eye.clone(),d=aim.clo
   const got=damage(v,dmg*by*(behind?1+s.backstab:1),{a,def,pos:p,dir:flat,melee:true,kind:'melee',head:false,back:behind,knock:kn,throwBy:kn*KNOCK+1.5+F,up:F?3.4+F*.12:kn>=1.5?3:0});if(got&&spell&&v.alive)touch(a,v,spell,p,flat);if(dist<near){near=dist;any=v}}
  const w=G.world?.ray?.(o,d,reach+.2);
  if(style==='slam'){const p=V();if(any)p.copy(any.pos);else if(w)p.copy(w.point);else{p.copy(o).addScaledVector(d,reach*.8);const g=G.world?.ground?.(p.x,p.y+.5,p.z);if(g!=null&&p.y-g<2.6)p.y=g;else return}
-  explode(p,def?.proj?.explode||2,dmg*.5,{a,def,skip:any,normal:UP,mult:.8});if(!any&&w)bus.emit('impact',{pos:w.point.clone(),normal:w.normal.clone(),def,a,melee:true,dir:d});return}
+  explode(p,def?.proj?.explode||2,dmg*.5,{a,def,skip:any,normal:UP,mult:.8,own:0});if(!any&&w)bus.emit('impact',{pos:w.point.clone(),normal:w.normal.clone(),def,a,melee:true,dir:d});return}
  if(!any&&w)bus.emit('impact',{pos:w.point.clone(),normal:w.normal.clone(),def,a,melee:true,dir:d})}
 
 // ---------------------------------------------------------------- the shield

@@ -218,8 +218,10 @@ export function blast(e){if(!LOBE||!e?.pos)return;const P=lookOf(e),r=clamp(e.r|
  // light: brightest slot is reused last
  let L=lights[0];for(const l of lights)if(l.userData.t/l.userData.life>L.userData.t/L.userData.life)L=l;if(L){L.color.copy(P.light);L.position.copy(o).addScaledVector(hit?n:UP,r*.3);L.distance=r*4.5;const u=L.userData;u.t=-T;u.life=.34;u.peak=14*r*(party?.6:1)}}
 export function update(dt){if(!LOBE)return;clock+=dt;heat=Math.max(0,heat-dt*5);U.uT.value=clock;let live=false;for(const p of pools){p.flush();live||=clock<=p.end}if(warm>0)warm--;
- for(const l of lights){const d=l.userData;if(d.t>=d.life){l.intensity=0;continue}d.t+=dt;const k=clamp(1-d.t/d.life,0,1);l.intensity=d.t<0?0:d.peak*k*k}
+ for(const l of lights){const d=l.userData;if(d.lent)continue;if(d.t>=d.life){l.intensity=0;continue}d.t+=dt;const k=clamp(1-d.t/d.life,0,1);l.intensity=d.t<0?0:d.peak*k*k}
  if(!live&&clock>60)clock=0,pools.forEach(p=>p.end=-1)}
+/** After the match the two lamps light the winner (podium.js): lend(true) hands them over, lend(null) takes them back. A lamp more in the scene would make every dot of every picture dearer. */
+export function lend(on){for(const l of lights){if(l.userData.lent&&!on)l.intensity=0;l.userData.lent=!!on}return lights.length>1?lights:null}
 /** Take the sun and sky colours of the current map so the clay is lit like everything else. */
 function relight(){let s=null;scene0?.traverse?.(x=>{if(x.isDirectionalLight&&(!s||x.intensity>s.intensity))s=x});if(s){q.copy(s.position);if(s.target)q.sub(s.target.position);if(q.lengthSq()>.01)U.uSun.value.copy(q).normalize();U.uSunC.value.copy(s.color).multiplyScalar(1.2)}}
 bus.on('explode',blast);bus.on('levelready',()=>{clearAll();relight()});

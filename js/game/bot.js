@@ -1,5 +1,5 @@
 // Bots: they see, hesitate, aim with a late and shaky hand, and keep moving. They only fill actor.intent, yaw and pitch, exactly like a player.
-import {Vector3} from 'three';
+import {isRace} from './modes.js';import {Vector3} from 'three';
 import {G,eyePos,mates} from './state.js';
 import {bus,clamp,rand,wrapPi,DEG} from '../util.js';
 import {WEAPONS} from '../weapons/index.js';
@@ -39,14 +39,14 @@ const met=new WeakMap(),born=new WeakMap(),falls=new WeakMap();
 /** 0 to 1: how badly it goes for this person. Every time down counts one, every knockout of theirs takes two back. Rivals then shoot later, wider and one at a time (a little on Hard, never on Brutal); a person who gets somebody now and then never notices. */
 const woe=(o,T)=>o.person?Math.min(1,Math.max(0,(falls.get(o)||0)-1)/3)*(T.mercy||0):0;
 /** One knockout short of the win. */
-const last1=a=>G.mode==='rounds'&&G.phase==='play'&&!!G.match?.points?.includes?.(a);
+const last1=a=>isRace(G.mode)&&G.phase==='play'&&!!G.match?.points?.includes?.(a);
 /** 0 to 1: how far this toy has run away with the match. Three knockouts ahead of the next one and the others start to look for the crown, seven ahead and everybody is after it: a big lead is answered, and nobody wins in two minutes. */
 let aheadT=-9,ahead=0;
-const crown=(o,T)=>{if(!o||G.mode!=='rounds'||o!==G.match?.leader)return 0;const t=G.time;if(t-aheadT>.4||t<aheadT){aheadT=t;let n=0;for(const q of G.actors)if(q!==o&&q.kos>n)n=q.kos;ahead=clamp((o.kos-n-2)/5,0,1)}return ahead*T.greed};
+const crown=(o,T)=>{if(!o||!isRace(G.mode)||o!==G.match?.leader)return 0;const t=G.time;if(t-aheadT>.4||t<aheadT){aheadT=t;let n=0;for(const q of G.actors)if(q!==o&&q.kos>n)n=q.kos;ahead=clamp((o.kos-n-2)/5,0,1)}return ahead*T.greed};
 /** Too far from where they were going, stairs count double. */
 const moved=(p,q,r)=>flat(p,q)+Math.abs(p.y-q.y)*2>r;
 let callT=-9,called=null,caller=null;
-function call(){const t=G.time;if(t-callT<.4&&t>=callT)return;callT=t;called=caller=null;if(G.mode!=='rounds'||G.phase!=='play')return;let worst=0;
+function call(){const t=G.time;if(t-callT<.4&&t>=callT)return;callT=t;called=caller=null;if(!isRace(G.mode)||G.phase!=='play')return;let worst=0;
  for(const o of G.actors){if(!o.person||!o.alive||o.side)continue;const calm=t-(met.get(o)??t);if(!met.has(o)||calm<0)met.set(o,t);if(calm<QUIET*(HARSH.has(String(G.match?.difficulty).toLowerCase())?2.2:1)*(1-.5*crown(o,TUNE.normal))+(G.actors.length>4?Math.min(3,falls.get(o)||0)*1.2:0)||calm<worst||G.actors.some(b=>b.bot&&b.alive&&b.bot.target===o&&b.bot.mem.get(o.id)?.vis))continue;
   let b=null,bd=1e9;for(const q of G.actors){const B=q.bot;if(!B||!q.alive||q.isMe||q.hp<q.maxHp*.4||(B.target&&B.mem.get(B.target.id)?.vis))continue;const d=flat(q.pos,o.pos)+Math.abs(q.pos.y-o.pos.y)*2-(B.prey===o?8:0)-(q._m?.nemesis===o?10:0);if(d<bd){bd=d;b=q}}
   if(b){worst=calm;called=o;caller=b}}}
@@ -182,11 +182,13 @@ export class Bot{
  shoot(dt,m,off,d){const a=this.a,I=a.intent,W=a.weapon,def=W.def,T=this.t,t=G.time,p=def.proj||{},S=a.stats||{};this.pause-=dt;if(this.holds){this.burst=0;this.pause=Math.max(this.pause,.12);return}
   const cold=W.reload>=0||W.equip<.6||a.shield.on||(a.protect>.6&&!this.target.person);
   const hand=def.cls==='melee',slow=!hand&&(def.rpm||300)<150,range=hand?(S.meleeReach||2)+1.5:Math.min(S.range||def.range||60,(p.kind==='flame'?.9:1)*(def.range||60)),boom=hand?0:S.explode||p.explode||0;   // blades: a swing lunges over the last metre and a half; a hammer is not a bomb
-  const ok=m.vis&&!cold&&G.time-m.last<.25&&G.time-m.since>=m.react*(1+this.edgy)&&d<range&&(boom<1||d>boom*.9+.8);
+  const ok=m.vis&&!cold&&G.time-m.last<.25&&G.time-m.since>=m.react*(1+this.edgy)&&d<range&&(boom<1||d>boom+.9+(S.cluster>0?2:0)&&this.room(boom+.6));
   if(this.burst>0){this.burst-=dt;if(!ok||(this.turn===this.target&&this.turnT<t)||(slow&&W.shots!==this.shots0&&this.burst<9)){this.burst=0;this.rest()}else{I.fireHeld=true;return}}
   else if(ok&&this.pause<=0&&off-Math.abs(this.wide)*DEG<Math.atan(.75/d)+(2.5+(def.spread||0)*.5+T.err*.5)*DEG){if(this.crowded()){this.pause=rand(.15,.4);return}this.slowGun=slow;
    if(this.first||m.warn<=0){const o=this.target,v=(o.vel.x-a.vel.x)*Math.cos(a.yaw)-(o.vel.z-a.vel.z)*Math.sin(a.yaw);this.wd=Math.abs(v)>2?Math.sign(v):Math.random()<.5?-1:1}this.first=false;   // the early misses trail behind a runner
    this.high=Math.random()<T.head&&!(def.cls==='sniper'&&T.polite&&this.target.person);this.shots0=W.shots;this.burst=slow?.7+(def.spinup||0):between(T.burst)*(def.spinup?2.2:1)+(def.spinup||0);I.fire=I.fireHeld=true}}
+ /** Your own bomb hurts you as well: is the way out of the barrel free for this many metres? Looked up eight times a second. */
+ room(r){const t=G.time;if(t<(this.roomT||0))return this.roomy;this.roomT=t+.12;const a=this.a,c=Math.cos(a.pitch);eyePos(a,e1);const w=G.world.ray(e1,d1.set(-Math.sin(a.yaw)*c,Math.sin(a.pitch),-Math.cos(a.yaw)*c),r);return this.roomy=!w||w.dist>=r}
  rest(){const me=this.target?.person;this.pause=(between(this.t.pause)+(me&&this.slowGun?this.t.slow:0))*(1+1.5*this.edgy+(me?1.2*woe(this.target,this.t):0));if(this.turnT<=G.time)this.turn=null}
  /** Practice bots carry several guns: now and then take one that suits the distance. */
  swap(d){const a=this.a;this.next.swap=G.time+rand(3,6);if(a.slots.length<2||a.weapon.reload>=0)return;let b=-1,bs=1e9;a.slots.forEach((id,i)=>{const q=WEAPONS[id];if(!q)return;const s=Math.abs((RANGE[q.cls]||12)-d)-(q.tier||0)*2+rand(5);if(s<bs){bs=s;b=i}});if(b>=0&&a.slots[b]!==a.weapon.def.id)a.intent.slot=b}

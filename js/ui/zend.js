@@ -30,7 +30,7 @@ export const TIPS=[
  {id:'run',once:1,when:a=>standing(a)&&Z.round>3&&crowd(a,9)>5,say:()=>'Too many? Run in a big circle, then shoot'},
  // Rounds. The moves count wherever you learn them: who has dashed at zombies is not told how to dash here
  {in:'rounds',id:'keep',once:1,when:a=>G.time-of(a).card<9,say:()=>'Your card stays until the match is over'},
- {in:'rounds',id:'take',when:a=>a.weapon?.def?.id==='PewPistol'&&any(G.level?.shrines,a,10,p=>p.ready&&ahead(a,p)),say:()=>touch()?'Step in and tap the yellow button for another gun':'Step in and press {use} for another gun'},
+ {in:'rounds',id:'take',when:a=>a.weapon?.def?.id==='PewPistol'&&any(G.level?.shrines,a,10,p=>p.ready&&ahead(a,p)),say:()=>touch()?'Run through and tap the yellow button for another gun':'Run through and press {use} for another gun'},
  {in:'rounds',id:'shield',when:a=>G.time-of(a).front<2&&!a.shield.on&&!(a.shield.cd>0),say:()=>'{shield} throws bullets back'},
  {in:'rounds',id:'dash',when:a=>G.time-(a.hurtT??-9)<2&&!(a.dash.cd>0),say:()=>'{dash} gets you out of there'},
  {in:'rounds',id:'stab',when:a=>a.weapon?.def?.cls!=='melee'&&G.actors.some(b=>b!==a&&b.alive&&!(b.protect>0)&&b.pos.distanceTo(a.pos)<2.5),say:()=>'This close, use {melee}. Two stabs do it'},
@@ -58,10 +58,10 @@ export function update(dt){const R=G.mode==='rounds',on=(R||Z.on&&G.mode==='zomb
 const CSS=`
 .zt{--u:calc(var(--vh,1vh)*1);position:absolute;left:50%;bottom:calc(var(--vh,1vh)*5);translate:-50% 0;width:max-content;max-width:calc(var(--vw,1vw)*46);display:flex;align-items:center;gap:.55em;padding:.45em .95em .55em .6em;border-radius:.85em;pointer-events:none;font:600 max(13px,calc(var(--u)*3*var(--text,1)))/1.28 var(--font);color:var(--ink,#2e333d);background:linear-gradient(#fffaf0,#fff1d6 45%);box-shadow:inset 0 .1em 0 #fff,0 .2em 0 var(--cream-side,#d9bd8a),0 .7em 1.1em rgba(8,16,34,.35);text-wrap:balance;animation:zt-in .34s var(--pop,cubic-bezier(.3,1.5,.5,1)) backwards;transition:opacity .16s,transform .16s ease-in}
 /* small views, and somebody on the floor: the corners or the big clock fill the bottom, so the strip hangs under the top edge, or under the boss and the power-ups while they are there */
-.zt.up{bottom:auto;top:max(calc(var(--vh,1vh)*7),var(--tip,0px));max-width:calc(var(--vw,1vw)*62)}.zt.up.deep{top:calc(var(--vh,1vh)*22);max-width:calc(var(--vw,1vw)*86)}
+.zt.up{bottom:auto;top:max(calc(var(--vh,1vh)*14),var(--tip,0px));max-width:calc(var(--vw,1vw)*62)}.zt.up.deep{top:calc(var(--vh,1vh)*28);max-width:calc(var(--vw,1vw)*86)}
 .seat[data-n="2"] .zt{--u:calc(var(--vh,1vh)*.92);bottom:auto;top:max(calc(var(--vh,1vh)*22),var(--tip,0px));max-width:calc(var(--vw,1vw)*86)}
 .seat[data-n="3"] .zt,.seat[data-n="4"] .zt{--u:calc(var(--vh,1vh)*1.55)}.seat[data-n="5"] .zt,.seat[data-n="6"] .zt{--u:calc(var(--vh,1vh)*1.42)}
-.seat:not([data-n="1"],[data-n="2"]) .zt.up.deep{top:calc(var(--vh,1vh)*32)}
+.seat:not([data-n="1"],[data-n="2"]) .zt.up.deep{top:calc(var(--vh,1vh)*33)}.seat[data-n="2"] .zt.deep{top:calc(var(--vh,1vh)*30)}
 .zt>i{flex:none;display:grid;place-items:center;width:1.7em;height:1.7em;border-radius:50%;background:#3f74b8;color:#fff}.zt>i .sp-ico{width:1em;height:1em}.zt .sp-key{font-size:.82em;margin:0 .15em;vertical-align:middle;margin-top:-.3em}
 .zt-b{display:inline-grid;place-items:center;width:1.9em;height:1.9em;margin:-.4em .2em -.35em;vertical-align:middle;border-radius:50%;background:#fffaf0;box-shadow:0 .1em 0 #b8935a,0 0 0 .1em #2e333d}.zt-b svg{width:68%;height:68%;display:block}
 /* phones: the lower half belongs to the thumbs, so the strip hangs under the race; upright: away with it */

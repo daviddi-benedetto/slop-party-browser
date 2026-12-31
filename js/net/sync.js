@@ -96,7 +96,7 @@ export class Net{
  /** The door during a match: the newcomer builds the arena first, then takes the place of a bot. */
  letIn(p,who){if(!this.running||G.phase!=='play'||!who||this.waits.has(p))return;const busy=new Set([...this.waits.values()].flat().map(e=>e.n)),free=G.actors.filter(a=>a.bot&&!a.isMe&&!a.remote&&!busy.has(a.nid)),out=[];
   who.seats.forEach((s,i)=>{const L=free.filter(a=>!out.some(e=>e.n===a.nid)),old=L.find(a=>a.name===s.name)||L.reduce((q,a)=>!q||a.kos<q.kos?a:q,null);if(old)out.push({n:old.nid,p,s:i,name:s.name,char:s.char,look:s.look,team:old.team,bot:0})});
-  if(!out.length){this.room.to(p,['full']);return}this.waits.set(p,out);who.state='loading';const mt=G.match,o={mode:'rounds',map:mt.opts.map,target:mt.target,difficulty:mt.difficulty,bots:mt.opts.bots};
+  if(!out.length){this.room.to(p,['full']);return}this.waits.set(p,out);who.state='loading';const mt=G.match,o={mode:mt.mode.id,seed:mt.opts.seed|0,map:mt.opts.map,target:mt.target,difficulty:mt.difficulty,bots:mt.opts.bots};
   this.room.to(p,['start',o,G.actors.map(a=>out.find(e=>e.n===a.nid)||{n:a.nid,p:a.pid,s:a.seat||0,name:a.name,char:a.char,look:a.look,team:a.team,bot:a.bot||a.npc?1:0}),1]);this.room.who()}
  async settle(p){const L=this.waits.get(p),who=this.room.people.find(q=>q.p===p);if(!who)return;this.waits.delete(p);who.state='match';if(L)for(const e of L){const old=this.A[e.n];if(old&&!old.remote&&!old.isMe){for(const q of this.room.people)if(q.p&&q.p!==p&&q.state==='match')this.box(q.p).push(['swap',e.n,e]);await this.swap(old,e,true)}}
   if(this.dead)return;this.room.to(p,['go',{w:Shrine.shown(),now:this.state()}]);this.room.who()}

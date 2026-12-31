@@ -140,7 +140,7 @@ export class Nav{
  _near(x,y,z,r=3){const ci=Math.floor((x-this.x0)/F),cj=Math.floor((z-this.z0)/F),R=Math.ceil(r/F);let best=-1,bs=1e9;
   for(let q=0;q<=R;q++){if(q*F*q*F>bs)break;for(let j=-q;j<=q;j++)for(let i=-q;i<=q;i+=(j===-q||j===q)?1:2*q||1){const a=ci+i,b=cj+j;if(a<0||b<0||a>=this.nx||b>=this.nz)continue;const k=b*this.nx+a;
    for(let s=this.st[k];s<this.st[k+1];s++){if(this.sn[s]<0)continue;const dy=this.sy[s]-y,e=(i*i+j*j)*F*F+(dy>.6?dy*dy*4+2:dy*dy*.3);if(e<bs){bs=e;best=s}}}}return best}
- _snap(p){const s=this._near(p.x,p.y,p.z);if(s>=0)return s;let b=-1,bd=1e9;for(const n of this.live){const d=(this.nX[n]-p.x)**2+(this.nZ[n]-p.z)**2+(this.nY[n]-p.y)**2;if(d<bd){bd=d;b=n}}return b<0?-1:this.ns[b]}
+ _snap(p){const s=this._near(p.x,p.y,p.z);if(s>=0)return this._free1(p,s,true);let b=-1,bd=1e9;for(const n of this.live){const d=(this.nX[n]-p.x)**2+(this.nZ[n]-p.z)**2+(this.nY[n]-p.y)**2;if(d<bd){bd=d;b=n}}return b<0?-1:this.ns[b]}
  _point(s,link=WALK,l){const p=new Vector3(this._x(s),this.sy[s],this._z(s));p.link=NAME[link];p.double=link===DOUBLE;p.pad=l?.pad||null;p.takeoff=null;return p}
  /** Route as Vector3 points after the start. p.link says how to reach p from the point before it: 'walk' | 'jump' (p.double: needs the double jump) | 'drop' | 'pad'.
   *  p.takeoff names the leap that starts at p (a pad throws you from up to 1 m away, before you are quite there).
@@ -163,7 +163,12 @@ export class Nav{
    for(const s of[e.t,e.l])if(s>=0)pts.push([this._x(s),this.sy[s],this._z(s)]);pts.push([this.nX[m],this.nY[m],this.nZ[m]]);if(pts.some((p,i)=>i&&this._cuts(q,pts[i-1],p)))q.l.push(l)}
   this._cost2()}
  open(id){const g=this.gates;if(!g)return;const i=g.findIndex(q=>q.id===id);if(i>=0){g.splice(i,1);this._cost2()}}
- _cost2(){this.lc0||=this.lc.slice();this.lc.set(this.lc0);for(const q of this.gates)for(const l of q.l)this.lc[l]=Infinity;this.ver=(this.ver||0)+1}
+ _cost2(){this.lc0||=this.lc.slice();this.lc.set(this.lc0);for(const q of this.gates)for(const l of q.l)this.lc[l]=Infinity;this.ver=(this.ver||0)+1;
+  const N=this.at.length-1,D=this.dead||=new Uint8Array(N);for(let n=0;n<N;n++){let l=this.at[n];const e=this.at[n+1];while(l<e&&this.lc[l]===Infinity)l++;D[n]=l===e?1:0}}
+ /** Whoever stands beside a machine can be nearest to a spot inside its box, and from there no way leads anywhere. Then the nearest floor counts that has a way and is on the same side: s, or that floor. any: if there is none, one behind the machine will do (a person in a niche: they come up to it and leap). */
+ _free1(p,s,any){const D=this.dead;if(!D||!D[this.sn[s]])return s;const R=Math.ceil((any?3.4:1.8)/F),ci=Math.floor((p.x-this.x0)/F),cj=Math.floor((p.z-this.z0)/F),a=[p.x,p.y,p.z],c=[0,0,0],G=this.gates.filter(q=>Math.hypot(q.b.x-p.x,q.b.z-p.z)<4+Math.max(q.b.w,q.b.d)&&!this._cuts(q,a,a));let best=s,bs=1e9,other=s,os=1e9;
+  for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){const x=ci+i,z=cj+j;if(x<0||z<0||x>=this.nx||z>=this.nz)continue;const k=z*this.nx+x;for(let t=this.st[k];t<this.st[k+1];t++){if(this.sn[t]<0||D[this.sn[t]])continue;const dy=this.sy[t]-p.y,d=(i*i+j*j)*F*F+dy*dy*4;if(d>=bs||Math.abs(dy)>.6)continue;c[0]=this._x(t);c[1]=this.sy[t];c[2]=this._z(t);if(G.some(q=>this._cuts(q,a,c))){if(d<os){os=d;other=t}continue}bs=d;best=t}}
+  return any&&bs===1e9?other:best}
  _cuts(q,a,c){const b=q.b;if(Math.max(a[1],c[1])<b.y-1.5||Math.min(a[1],c[1])>b.y+b.h)return false;const ax=a[0]-b.x,az=a[2]-b.z,cx=c[0]-b.x,cz=c[2]-b.z,x0=ax*q.cs-az*q.sn,z0=ax*q.sn+az*q.cs,dx=cx*q.cs-cz*q.sn-x0,dz=cx*q.sn+cz*q.cs-z0;let t0=0,t1=1;
   for(const[o,d,r]of[[x0,dx,b.w/2+.15],[z0,dz,b.d/2+.15]]){if(Math.abs(d)<1e-6){if(Math.abs(o)>r)return false;continue}const u=(-r-o)/d,v=(r-o)/d;t0=Math.max(t0,Math.min(u,v));t1=Math.min(t1,Math.max(u,v))}return t0<=t1}
  /** Nearest place to stand (Vector3), or null on an empty map. */
@@ -178,7 +183,7 @@ export class Nav{
  /** Where a floor sample is. */
  spot(s,out){return out.set(this._x(s),this.sy[s],this._z(s))}
  /** Number of the graph spot under (or next to) a point, -1 when there is none within r. */
- node(p,r=1.6){const s=this._near(p.x,p.y,p.z,r);return s<0?-1:this.sn[s]}
+ node(p,r=1.6){const s=this._near(p.x,p.y,p.z,r);return s<0?-1:this.sn[this._free1(p,s)]}
  /** True when you can walk straight from a to b without a wall, a ledge or a jump pad in the way. */
  walk(a,b){const s=this._near(a.x,a.y,a.z,.8),e=this._near(b.x,b.y,b.z,.8);return s>=0&&e>=0&&Math.hypot(this._x(e)-b.x,this._z(e)-b.z)<.6&&this._line(s,e,1)}
  /** True next to a ledge or a jump pad, or off the walkable floor. */
@@ -204,7 +209,7 @@ export class Field{
  left(p){const n=this.nav.node(p);return n<0?Infinity:this.d[n]}
  /** What to do next on the way from p: writes the point to walk to into out (as far ahead as you can see in a straight line) and returns the metres left; Infinity = no way.
   *  out.leap = null, or the jump, drop or pad that starts at out: {type,l (floor number of the landing: nav.spot(l,v)),t}. */
- way(p,out,look=7){out.leap=null;const v=this.nav,s=v._near(p.x,p.y,p.z,1.6);if(s<0)return Infinity;const a=v.sn[s],D=this.d[a];if(D===Infinity)return D;let n=a,far=-1;
+ way(p,out,look=7){out.leap=null;const v=this.nav,s0=v._near(p.x,p.y,p.z,1.6);if(s0<0)return Infinity;const s=v._free1(p,s0),a=v.sn[s],D=this.d[a];if(D===Infinity)return D;if(s!==s0){v.spot(s,out);return D}let n=a,far=-1;
   for(let k=0;k<look;k++){const l=this.nx[n];if(l<0){if(!k||v._line(s,this.goal,0,true))far=this.goal;break}const L=v.L[l];
    if(L.type!==WALK){if(!k||L.t===s||v._line(s,L.t,0)){far=L.t;out.leap=L}break}
    const e=v.ns[L.to];if(v._line(s,e,0,k>0))far=e;else{if(!k)far=L.t>=0&&L.t!==s?L.t:e;break}n=L.to}

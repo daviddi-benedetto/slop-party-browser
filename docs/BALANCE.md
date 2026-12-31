@@ -35,7 +35,7 @@ Online the host rolls and tells everybody, so all see the same gun in the same c
 ### Before and after
 Before, a box never offered less than the gun held by the nearest toy within 4 m, and never a Basic gun at all. People keep their gun after a knockout, so after one lucky find only four Magical guns were left, going round and round. That was the "always Vortex and Court Order".
 
-Real matches in Node, Worse Luck to 20, five maps, 1 simulated person and 5 rivals (before 58 matches, after 317):
+Real matches in Node, Chaos to 20, five maps, 1 simulated person and 5 rivals (before 58 matches, after 317):
 
 | | Basic | Rare | Epic | Ultimate | Magical | Vortex |
 |---|---|---|---|---|---|---|
@@ -152,3 +152,15 @@ Knockout cards (Fresh Mag, On a Roll, Party Pooper, Victory Snack...) can't show
 | Overdrive | 42% | 49% | makes any gun automatic |
 
 **Open:** the four strongest cards did not get measurably weaker. Health tins (50 health, 15 s), shield (4 s) and dash (3 s) were left as they are and not tested on their own.
+
+## Your own weapon (after 1.7.1)
+
+Numbers in `js/game/combat.js`: `OWN` .45 (share of what a rival would take), `FULL` 110 (no blow counts for more), `MOST` .7 (one pull of the trigger, bomblets included, takes at most this share of your health). A rocket at your own feet: 48 of 100, still a jump of 2.9 m. Left alone: shield, stomp and drink waves, the hammer, the Slopinator; Chain Reaction counts 40% of that.
+
+| Self knockouts, 5 rivals, everybody a bot | before | after |
+|---|---|---|
+| Chaos, Normal (12 matches before, 24 after) | 0% | 1.2% of all |
+| Chaos, Brutal (6) | not measured | 1.8% |
+| Gun Game, Normal (4) | not measured | 1.2% |
+
+Weak hand on Normal, 60 matches each: first in 42% before, 45% after (same dice; within chance).

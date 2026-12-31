@@ -1,4 +1,4 @@
-// How often does the game say the same thing? Whole Worse Luck matches in Node with a bot in the person's hands: the words on the knockout stamp (js/ui/words.js), the silly awards and the line about your match (match.js), and what a match feels like in numbers.
+// How often does the game say the same thing? Whole Chaos matches in Node with a bot in the person's hands: the words on the knockout stamp (js/ui/words.js), the silly awards and the line about your match (match.js), and what a match feels like in numbers.
 //   node tools/tests/words.mjs [matches 6] [maps Castle,Suburb] [--who casual|person] [--target 20] [--bots 5] [--opening] [--seed 7] [--out file.json]        about 6 s a match; one map after the other
 // Fails when a line is too long for a phone, when one verb comes more than three times in a match, or when the same awards stand there every evening. --opening: with the opening card (modes.js), to compare.
 import fs from 'fs';import {boot} from './nodegame.mjs';import * as W from '../../js/ui/words.js';

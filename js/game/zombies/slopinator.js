@@ -85,7 +85,8 @@ function answer(q){const {a,v,def,pos}=q,f=def.sloppy,L=f.level,F=FX[f.fx],dmg=M
   while(n-->0){let b=null,bd=42;for(const z of Z.horde){if(!z.alive||seen.includes(z))continue;const d=mid(z,p2).distanceToSquared(from);if(d<bd&&(!G.world?.los||G.world.los(from,p2))){bd=d;b=z}}if(!b)break;seen.push(b);const to=mid(b,new V3());
    bus.emit('tracer',{from:from.clone(),to,def,a,chain:true});burst({pos:to,n:5,colors:[F.color,GOO],kind:'spark',size:.07,speed:6,spread:1,life:.25,glow:2.5});damage(b,dmg*.5,{a,def,pos:to,dir:to.clone().sub(from).normalize(),kind:'chain',knock:.6});from=to}
   play('slop_zap',{pos})}
- else{explode(pos,1.9+.35*L,dmg*.55,{a,def,color:F.color,mult:.35});burst({pos,n:8,colors:[GOO,F.color],kind:'drop',size:.1,speed:6,spread:1,life:.5,gravity:12})}}
+ else{explode(pos,1.9+.35*L,dmg*.55,{a,def,color:F.color,mult:.35,own:0});       // own: the slop bites guests, never the hand that feeds it
+  burst({pos,n:8,colors:[GOO,F.color],kind:'drop',size:.1,speed:6,spread:1,life:.5,gravity:12})}}
 const POOL=10,pud=Array.from({length:POOL},()=>({t:0,r:1,x:0,y:0,z:0,a:0}));let pudMesh=null,pudTick=0;
 function puddle(p,r){let o=pud[0];for(const q of pud){if(q.t>3.5&&(q.x-p.x)**2+(q.z-p.z)**2<r*r*.5){q.t=5;return}if(q.t<o.t)o=q}o.t=5;o.r=r;o.x=p.x;o.z=p.z;o.y=(G.world?.ground?.(p.x,p.y+.6,p.z)??p.y)+.012;o.a=rand(TAU)}
 function stepPuddles(dt){let any=false;pudTick-=dt;const bite=pudTick<=0;if(bite)pudTick=.2;for(let i=0;i<POOL;i++){const o=pud[i];if(o.t>0){any=true;o.t-=dt;if(bite)for(const z of Z.horde)if(z.alive&&Math.abs(z.pos.y-o.y)<1&&(z.pos.x-o.x)**2+(z.pos.z-o.z)**2<o.r*o.r)freeze(z,.55,.45)}

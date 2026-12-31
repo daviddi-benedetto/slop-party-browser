@@ -26,8 +26,10 @@ function fire(w,why){const i=pool.indexOf(w);if(i<0)return;pool.splice(i,1);clea
 const leave=w=>{const i=pool.indexOf(w);if(i>=0){pool.splice(i,1);clearTimeout(w.t);w.w.terminate()}},spare=()=>pool.length>(phone()?0:1);let tired=false,rested=false;
 /** The match begins: the workers go home as soon as they have nothing to do, each takes about 80 MB of clay with it (measured in Node). On computers one stays: with its pieces the next match is there a second sooner. */
 export function rest(on=true){tired=on;rested||=on;if(on)for(const w of[...pool])if(w.up&&!w.job&&spare())leave(w)}
+/** Somebody is dressing: one worker keeps their hands free for what they click on or rest their hand on (ranks under 1), pictures for the drawers get the others. Not on phones: they have only one. */
+let desk=false;export function counter(on){desk=on&&CREW()>1;if(desk)while(!broken&&pool.length<CREW()&&hire());if(jobs.length)next()}
 /** The next piece of work goes to whoever made the same race last: most of its pieces lie ready there. Never in the page itself: one toy would stop the game for a second. */
-function next(){if(broken){for(const j of jobs.splice(0))j.no(new Error('no workers'));return}while(jobs[0]?.late?.())jobs.shift().ok(null);if(!jobs.length)return;
+function next(){if(broken){for(const j of jobs.splice(0))j.no(new Error('no workers'));return}while(jobs[0]?.late?.())jobs.shift().ok(null);if(!jobs.length)return;if(desk&&jobs[0].rank>=1&&pool.filter(w=>!w.job).length+Math.max(0,CREW()-pool.length)<2)return;
  let w=pool.find(w=>!w.job&&w.race===jobs[0].look?.race)||pool.find(w=>!w.job);if(!w&&pool.length<CREW()&&!(rested&&pool.length&&jobs[0].rank>1))w=hire();/* after the first match work for later gets by with whoever is there: nobody waits for it, and every worker is 80 MB */if(!w)return broken?next():undefined;const j=jobs.shift();w.job=j;w.race=j.look?.race||w.race;if(w.up)send(w);if(jobs.length)next()}
 /** Not before it says it is there: what is sent while its files are still loading is lost. */
 const send=w=>{const j=w.job;w.t=setTimeout(fire,LONG,w,'is silent');w.w.postMessage({id:++no,look:j.look,team:j.team,sheet:j.sheet})};

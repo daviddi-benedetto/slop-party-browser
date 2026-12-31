@@ -147,7 +147,7 @@ export default {id:'Stadium',name:'Toybox Stadium',blurb:'Sprint the ring. Raid 
    B(k,0,T-.4,(GZ+BK)/2,GS*2+.3,.4,BK-GZ,deck,{r:.03});B(k,0,-.6,(OZ+BK)/2,GS*2+.3,T+.2,BK-OZ,cream,{r:.05});
    B(k,0,T,BK-.12,GS*2+.3,1,.24,nav,{r:.06});K(k,0,T,BK+.2,GS*2+2,25,.4);for(const q of[-1,1]){B(k,q*(GS+.05),T,(OZ+BK)/2-.09,.24,1,BK-OZ-.18,nav,{r:.06,collide:false});K(k,q*(GS+.05),T,(OZ+BK)/2,.24,1,BK-OZ);K(k,q*(GS+.3),T-1,(OZ+BK)/2,.4,25,BK-OZ+.6)}
    B(k,-4.4,T,BK-1.1,2.8,1.15,.9,paint(C.teal),{r:.12});B(k,-4.4,T+1.15,BK-1.1,3,.1,1.1,plastic(0xfff1d6),{r:.05,collide:false});for(const u of[-5,-3.8])D(k,group(mesh(cyl(.03,.03,.4,6),plastic(C.charcoal),0,.2,0,-.3),mesh(ball(.1,10),plastic(C.red),0,.42,-.06)),u,T+1.25,BK-1.1);   // the commentators' desk
-   B(k,4.6,T,GZ+1.6,1.5,1.3,1.2,paint(C.coral),{r:.14,turn:.3})});
+   B(k,6.1,T,BK-1.1,1.5,1.3,1.2,paint(C.coral),{r:.14,turn:.3})});
   // ---- the outer wall: arches with bars look out over the village, painted walls between them
   const post=(k,u)=>{B(k,u,-.6,OZV(k)+.3,.9,6,.95,paint(C.amber),{r:.1});B(k,u,-.6,OZV(k)+.3,1.1,1.1,1.15,dark,{r:.1,collide:false})};
   const bay=(k,a,b,gate,i)=>{const m=(a+b)/2,w=b-a,v=OZV(k)+.3,c=shade(k,i);
@@ -200,7 +200,7 @@ export default {id:'Stadium',name:'Toybox Stadium',blurb:'Sprint the ring. Raid 
   redraw=()=>{g.fillStyle='#1d2740';g.fillRect(0,0,1024,512);g.fillStyle='#2a3658';for(let y=16;y<512;y+=32)for(let x=16;x<1024;x+=32){g.beginPath();g.arc(x,y,5,0,7);g.fill()}g.textAlign='center';g.textBaseline='middle';
     if(goal){g.fillStyle='#ffb52e';g.font='230px "Lilita One",sans-serif';g.fillText('GOAL!',512,215);g.fillStyle='#fff8ea';g.font='84px "Lilita One",sans-serif';g.fillText(goal,512,400);tex.needsUpdate=true;return}
     if(ouch>0){const w=['OUCH!','HEY!','STOP IT!','THAT TICKLES','OUCH AGAIN!'][Math.min(4,sore-1)];g.fillStyle='#ffb52e';g.font=(w.length>9?140:w.length>6?190:240)+'px "Lilita One",sans-serif';g.fillText(w,512,215);g.fillStyle='#fff8ea';g.font='84px "Lilita One",sans-serif';g.fillText(who,512,400);tex.needsUpdate=true;return}
-    const A=(G.mode==='rounds'&&G.actors?.length?[...G.actors].sort((a,b)=>b.kos-a.kos).slice(0,4):[]);
+    const A=(/^(rounds|gungame)$/.test(G.mode)&&G.actors?.length?[...G.actors].sort((a,b)=>b.kos-a.kos).slice(0,4):[]);
     if(!A.length){g.fillStyle='#ffb52e';g.font='150px "Lilita One",sans-serif';g.fillText('TOYBOX',512,170);g.fillStyle='#fff1d6';g.font='110px "Lilita One",sans-serif';g.fillText('STADIUM',512,335)}
     else A.forEach((a,i)=>{const y=70+i*124;g.fillStyle='#'+(a.team>>>0).toString(16).padStart(6,'0');g.beginPath();g.roundRect(40,y-48,944,100,26);g.fill();g.fillStyle='#fff8ea';g.font='76px "Lilita One",sans-serif';g.textAlign='left';g.fillText(String(a.name||a.teamName||'').slice(0,14),80,y+4);g.textAlign='right';g.fillText(String(a.kos|0),944,y+4)});tex.needsUpdate=true};redraw();
   const sm=new THREE.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:0xffffff,emissiveIntensity:.75,roughness:.5}),sb=group(mesh(rbox(12.6,7,1,.35),plastic(C.navy)),mesh(new THREE.PlaneGeometry(11.4,5.7),sm,0,0,.52),mesh(rbox(12.9,.7,1.3,.3),plastic(C.amber),0,3.5,0),mesh(rbox(12.9,.6,1.3,.28),plastic(C.amber),0,-3.4,0),mesh(extrude(star(1.5,.72),.4,.12),plastic(C.gold),0,4.9,.1));
@@ -254,8 +254,8 @@ export default {id:'Stadium',name:'Toybox Stadium',blurb:'Sprint the ring. Raid 
    spawn(s*-17.2,0,s*13.8,s*-2,s*11.4);spawn(s*9.6,0,s*-13.4,s*-4,s*-10);spawn(s*13.8,0,s*-8,0,0);
    spawn(s*-(IX+1.8),R,s*-10.5,s*-(IX+1.8),s*4);spawn(s*-(IX+1.8),R,s*(IZ+1.5),s*-8,s*18);spawn(s*13,R,s*-(IZ+3.3),0,s*-(IZ+2));spawn(s*-11,R,s*-4,s*-4,0);spawn(0,T,s*-12,0,0);
    sp(k,-12.2,0,Z+3.4,0,Z+3);sp(k,17.6,0,Z+3.4,0,Z+3);sp(j,12.6,0,X+3,0,X+2);sp(j,-11,0,X+3,0,X+2);for(const q of[-1,1])spawn(s*(IX+2.6),0,q*6,s*(IX+2.6),q*-8);   // two hidden starts in each players' tunnel
-   sp(k,-1.6,T,OZ+1.4,0,0);
-   {const[x,z]=at(k,2.2,OZ+1.5);L.shrine(x,T,z,s>0?0:PI)}L.shrine(s*(X+3.3),0,s*-(Z+3.95),s*PI/2);L.health(s*(X+.9),0,s*(OZ-.95));L.shrine(s*(IX+3),0,0,s*PI/2);L.health(0,0,s*(Z+3.2));                                 // the corner yards: a box beside the stair, a tin between cup and pad
+   sp(k,-5.9,T,OZ+.4,0,0);
+   {const[x,z]=at(k,.4,OZ+.4);L.shrine(x,T,z,s>0?0:PI)}L.shrine(s*27.2,0,s*18.6,s*PI/2);L.shrine(0,0,s*6.7);L.health(s*(X+.9),0,s*(OZ-.95));L.shrine(s*(IX+3),0,0,s*PI/2);L.health(0,0,s*(Z+3.2));                                 // the corner yards: a box beside the stair, a tin between cup and pad
    L.health(s*-(X-2.4),T,0)});
-  L.shrine(0,0,0);                                               // three boxes along the long axis: the middle and one behind each goal, so the fight wanders
+  // a circle under each arch, behind each goal, in two corners of the street and on both terraces, so the fight wanders
  }};

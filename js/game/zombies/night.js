@@ -76,7 +76,7 @@ function makeHalo(){const g=new THREE.InstancedBufferGeometry();g.setAttribute('
 function glows(){if(!halo)return;const P=halo.geometry.attributes.iP,C=halo.geometry.attributes.iC,p=P.array,c=C.array;let n=0;
  for(const l of lamps){if(l.k<.03||n>=LAMPS)continue;const o=n*4;p[o]=l.p.x;p[o+1]=l.p.y;p[o+2]=l.p.z;p[o+3]=l.halo;c[o]=l.now.r*l.k*.8;c[o+1]=l.now.g*l.k*.8;c[o+2]=l.now.b*l.k*.8;c[o+3]=0;n++}
  let m=0;for(const z of Z.horde){if(!z.alive||m>=EYES||z.mode==='rise'&&z.modeT<.9)continue;m++;const h=z.headPos,s=z.scale||1,sy=Math.sin(z.yaw),cy=Math.cos(z.yaw),x=h?h.x:z.pos.x-sy*.22*s,y=h?h.y:z.pos.y+(z.eye||1.4*s),w=h?h.z:z.pos.z-cy*.22*s;
-  for(let i=-1;i<2;i+=2){const o=n*4;p[o]=x+cy*.1*s*i;p[o+1]=y;p[o+2]=w-sy*.1*s*i;p[o+3]=-.09*s;c[o]=2.2;c[o+1]=1.15;c[o+2]=.22;c[o+3]=z.yaw;n++}}
+  for(let i=-1;i<2;i+=2){const o=n*4;p[o]=x+cy*.1*s*i;p[o+1]=y;p[o+2]=w-sy*.1*s*i;p[o+3]=-.09*s;const gold=z.kind==='boss';c[o]=gold?2.2:.95;c[o+1]=gold?1.15:2.2;c[o+2]=.2;c[o+3]=z.yaw;n++}}
  halo.geometry.instanceCount=n;halo.visible=n>0;if(n)for(const a of[P,C]){a.clearUpdateRanges();a.addUpdateRange(0,n*4);a.needsUpdate=true}
  const E=G.engine;halo.material.uniforms.uPx.value=1/Math.max(200,(E?.composer?.inputBuffer?.height||720))}
 

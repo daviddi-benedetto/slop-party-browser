@@ -1,7 +1,7 @@
 // The menu's world: a small stone island floating in a blue sky with soft white clouds. One to six toys stand on it, each on a round pedestal in their colour.
 // Everything is built, compiled and drawn once before the first picture is shown (prepare / ready). Own scene and post pass, drawn through G.renderer.
 import {THREE,C,mesh,rbox,cyl,ball,torus,lathe,extrude,star,bake,canvasTex} from '../kit.js';
-import * as kit from '../kit.js';import {bus,clamp,damp,rand,pick,rng,TAU,Spring,smooth} from '../util.js';import {G} from '../game/state.js';import {playFn} from '../audio.js';import {softToy} from '../game/puppet.js';import {defaultOf} from '../characters/look.js';
+import * as kit from '../kit.js';import {bus,clamp,damp,rand,pick,rng,TAU,Spring,smooth} from '../util.js';import {G} from '../game/state.js';import {playFn} from '../audio.js';import {softToy,knit} from '../game/puppet.js';import {defaultOf} from '../characters/look.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),{sin,cos,PI,abs,max,min,hypot,sqrt,exp}=Math,DECK=-.25,R0=1.4,GRAV=15.7;
 const lin=h=>new THREE.Color(h),M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),P=V(),D=V(),col=new THREE.Color();
 
@@ -137,9 +137,15 @@ const who=s=>{const i=typeof s==='number'?s:s&&typeof s==='object'?s.i??0:0;retu
 function make(w){let b=null;try{b=softToy({char:w.char,team:w.team,look:w.look||undefined})}catch(e){console.warn('soft toy',e)}if(!b){const c=G.chars?.[w.char]||Object.values(G.chars||{})[0];if(!c)return null;b=c.build({team:w.team,look:w.look||undefined,kit})}
  b.root.updateMatrixWorld(true);b.root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}});b.root.rotation.y=0;const t={root:b.root,get rig(){return b.rig},parts:b.parts,wob:b.wob,free:b.dispose,kind:kind(w),rest:{}};
  t.top=new THREE.Box3().setFromObject(b.root).max.y;t.neck=b.parts.head.getWorldPosition(V()).y;for(const k of['armL','armR','head','body','hips','tail','earL','earR','legL','legR'])if(b.parts[k])t.rest[k]={r:b.parts[k].rotation.clone(),p:b.parts[k].position.clone()};return t}
+/** Nobody puts on a toy that is not finished: what stands there stays until the new one is modelled, and a newcomer drops in then. (Without the new cast knit() comes back at once and the old toys play.) */
+function sewn(f){const w=f.want,k=keyOf(w);if(f.sewn===k)return true;if(f.sews!==k){f.sews=k;const done=()=>{if(f.sews===k)f.sewn=k};knit(w,false,()=>f.sews!==k||!folk.includes(f)).then(done,done)}return false}
+/** At the start of the game the shaders are made with whoever is there; nobody sees that one, only the finished toy drops in. */
+function veil(f){f.hold.visible=false;const done=()=>{if(f.hold.visible)return;f.hold.visible=true;if(on&&made?.done)fromSky(f,2.4)};knit(f.want,false,()=>false).then(done,done)}
+/** A small bounce at once: the click has arrived. The answer itself comes with the new toy. */
+export function tap(s){const f=who(s);if(f?.toy){f.squash.kick(-3.4);f.blink=1.2}}
 /** Dress this person as wanted. The same creature answers the change, another one drops in. */
 function dress(f){const w=f.want,was=f.toy,t=make(w);f.dirty=0;f.key=keyOf(w);if(!t)return;const same=was&&was.kind===kind(w);if(was){was.root.removeFromParent();was.free?.()}f.toy=t;f.hold.add(t.root);if(f.slot===0)S.flagM.color.set(w.team);
- if(!was)return;if(same)react(f.how||'colour',f);else{act(f,'');puff(0,12,at(f,.8),{speed:1.6,up:.3,size:.17,life:.6});fromSky(f,1.5)}f.how=''}
+ if(!was){if(on&&made?.done&&f.y<=0&&f.bye<0)fromSky(f,3.1);return}if(same)react(f.how||'colour',f);else{act(f,'');puff(0,12,at(f,.8),{speed:1.6,up:.3,size:.17,life:.6});fromSky(f,1.5)}f.how=''}
 const at=(f,y)=>P.set(f.x,f.root.position.y+y,f.z+.15);
 function fromSky(f,y){f.y=y;f.vy=0;f.fall=true;f.hopUp=false;f.shut=.25;f.yaw=f.spin=0}
 const act=(f,n,d=1)=>{f.act.name=n;f.act.t=0;f.act.d=d};
@@ -234,7 +240,7 @@ function keepPace(dt){if(self.__hold||pace.lock)return;if(pace.skip>0){pace.skip
 
 /* ---------- life and death of the scene ---------- */
 /** Build everything, compile it on the driver's own threads, draw it once out of sight. Call it behind the boot picture (enterStage does it too). Needs G.renderer and G.chars. */
-export function prepare(){return made||=(async()=>{const r=G.renderer;const t0=performance.now(),lap=n=>{info[n]=Math.round(performance.now()-t0)};if(!S)build();lap('built');for(const f of folk){if(!f.root.parent)enter(f);f.rise.set(1)}if(!folk.length)setPeople([{i:0,char:G.chars?.Person?'Person':'Bear',team:0xef4b3f}]);for(const f of folk){f.rise.set(1);if(f.dirty)dress(f)}arrange(true);lap('dressed');
+export function prepare(){return made||=(async()=>{const r=G.renderer;const t0=performance.now(),lap=n=>{info[n]=Math.round(performance.now()-t0)};if(!S)build();lap('built');for(const f of folk){if(!f.root.parent)enter(f);f.rise.set(1)}if(!folk.length)setPeople([{i:0,char:G.chars?.Person?'Person':'Bear',team:0xef4b3f}]);for(const f of folk){f.rise.set(1);if(f.dirty){dress(f);veil(f)}}arrange(true);lap('dressed');
   // one of each kind of cloth and fur stays in the scene, unseen: whoever drops in later finds the shaders ready
   S.spare=[];for(const race of['human','bear','frog'])if(G.chars?.Person&&!folk.some(f=>kind(f.want)===race)){const t=make({char:'Person',team:0x2f8bff,look:defaultOf(race)});if(t){t.root.visible=false;S.sc.add(t.root);S.spare.push(t)}}
   glide(0);lens();stands();const tm=r.toneMapping,tiny=new THREE.WebGLRenderTarget(8,8,{type:THREE.HalfFloatType,samples:G.phone?2:4}),sh=r.shadowMap.enabled;r.toneMapping=THREE.NoToneMapping;r.shadowMap.enabled=true;r.setRenderTarget(tiny);let w=null;try{w=r.compileAsync(S.sc,S.cam)}catch(e){console.warn('stage compile',e.message)}r.setRenderTarget(null);try{r.compile(S.qs,S.qc)}catch{}r.toneMapping=tm;r.shadowMap.enabled=sh;
@@ -252,7 +258,7 @@ export function leaveStage(){if(!on)return;on=false;drag.who=null;foc.clear();co
 /** For phones: the scenes of the menu, so that a match can take them off the graphics card. */
 export const scenes=()=>S?[S.sc,S.qs].filter(Boolean):[];
 /** Moves everything one step without drawing. */
-export function stepStage(dt){if(!on||!S||!made?.done)return;T+=dt;const next=folk.find(f=>f.dirty&&f.bye<0);if(next)dress(next);                                    // at most one new set of clothes per picture
+export function stepStage(dt){if(!on||!S||!made?.done)return;T+=dt;let next=null;for(const f of folk)if(f.dirty&&f.bye<0&&sewn(f))next||=f;if(next)dress(next);                                    // at most one new set of clothes per picture
  isle.k.update(dt);isle.dip.update(dt);isle.tilt.update(dt);for(const f of folk.slice())stepPerson(f,dt);S.isle.scale.set(isle.k.x,isle.k.x**.7,isle.k.x);S.isle.position.y=DECK*(1-isle.k.x**.7);S.float.position.y=isle.dip.x+sin(T*.7)*.018;S.float.rotation.z=isle.tilt.x+sin(T*.43)*.004;
  S.back.material.uniforms.T.value=S.front.material.uniforms.T.value=T;S.front.material.uniforms.k.value=isle.k.x;stands();flagWave();glide(dt);stepFx(dt)}
 export function renderStage(dt){if(!on||!G.renderer||!S||!made?.done)return;const r=G.renderer;stepStage(dt);keepPace(dt);size();lens();

@@ -1,5 +1,5 @@
 // Things on the floor you use: summoning circles (Rounds), jump pads and first-aid tins. Models, idle motion, rules.
-// Live state for bots and HUD: level.shrines[i] / level.healths[i] get {ready,left,def}; seat.near={def,ready,left} while that person stands in a circle (G.near = the first person's).
+// Live state for bots and HUD: level.shrines[i] / level.healths[i] get {ready,left,def}; seat.near={def,ready,left,weaker,eta,close,slip} while that person can have the gun of a circle by pressing now (G.near = the first person's).
 import * as K from '../kit.js';
 import {surface} from '../surfaces.js';
 import {WEAPONS,TIERS} from '../weapons/index.js';
@@ -8,8 +8,9 @@ import {G} from './state.js';import {worldGun} from './viewmodel.js';
 import {bus,clamp,damp,lerp,smooth,easeOutBack,rand,TAU,Spring} from '../util.js';
 const {THREE,C,mesh,group,rbox,cyl,ball,torus,lathe,extrude,tube,mat,plastic,matte,metal}=K;
 export const REFILL=12,HEAL_TIME=15,HEAL=50;
-const SWAP=1.8,SLOWER=1.3,SLOWEST=5,CALM=3,STAND=1,GRACE=.18,REACH=1.45,RUNES=12,PIPS=15,WAKE=9;                 // WAKE: a person this near (m) wakes an empty circle: its clock runs 3 times as fast, 6 times while they stand in it. Not for the one who just emptied it, not while a rival stands in it
-// SWAP: seconds a gun hangs there. Every gun you let pass hangs SLOWER times longer than the last (SLOWEST at most), so waiting for the best one costs more and more; back to normal once nobody has stood there for CALM seconds. STAND: a gun weaker than yours is only for somebody who stands there this long without shooting, never for a slip of the finger in a fight. GRACE: pressed just as it changed, you get the one you were looking at
+const SWAP=1.8,SLOWER=1.3,SLOWEST=5,CALM=3,STAND=1,GRACE=.18,REACH=1.45,GRAB=2.3,HIGH=2,LOW=1,EARLY=.35,LATE=.35,AHEAD=4.2,RUNES=12,PIPS=15,WAKE=9;                 // WAKE: a person this near (m) wakes an empty circle: its clock runs 3 times as fast, 6 times while they stand in it. Not for the one who just emptied it, not while a rival stands in it
+// SWAP: seconds a gun hangs there. Every gun you let pass hangs SLOWER times longer than the last (SLOWEST at most), so waiting for the best one costs more and more; back to normal once nobody has stood there for CALM seconds. REACH: standing in it (m): the clock slows down, a bot helps itself. STAND: s in there without shooting. GRACE: pressed just as it changed, you get the one you were looking at
+// Taking a gun in passing: one tap is enough within GRAB m of the middle (from LOW m below to HIGH m above), from EARLY s before you get there until LATE s after you left, whatever your legs and hands are doing. Whoever runs towards it sees the button from AHEAD m on, and where the button shows, a tap counts
 let give=null;import('./combat.js').then(m=>give=m.giveWeapon).catch(e=>console.warn('shrine: no combat',e.message));
 const M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),Q2=new THREE.Quaternion(),E=new THREE.Euler(),P=new THREE.Vector3(),S=new THREE.Vector3(),D=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),X=new THREE.Vector3(1,0,0),col=new THREE.Color(),TINT=new THREE.Color(),B=new THREE.Vector3();
 const DARK=new THREE.Color(0x2a2622),AMBER=new THREE.Color(0xffa21f),MINT=new THREE.Color(0x35e07c),EMBER=new THREE.Color(0xc8431c),TIERC=TIERS.map(t=>new THREE.Color(t.c));
@@ -217,14 +218,14 @@ export function buildSpots(L,bare){for(const k in I)I[k]?.dispose();for(const s 
 export function prepare(){buildProtos();for(const id of Object.keys(WEAPONS))show(id)}
 /** Every gun that can appear in a circle, for the warm-up behind the loading picture. */
 export function showcase(){const g=new THREE.Group();if(shrines.length)for(const id in shows){const o=shows[id];if(o&&!o.parent)g.add(o)}return g}
-function reset(){bag={};for(const s of shrines){s.id=null;s.wait=SWAP;s.idle=9;s.no=0;s.left=0;s.by=null;s.rate=1;s.last.length=0;s.fly=null;swap(s,nextId(s,null),true)}for(const s of tins){s.left=0;s.show=1;s.open=0}}
+function reset(){bag={};for(const q of G.seats){q.was=null;if(q.grab)q.grab.s=null}for(const s of shrines){s.id=null;s.wait=SWAP;s.idle=9;s.no=0;s.left=0;s.by=null;s.rate=1;s.last.length=0;s.fly=null;swap(s,nextId(s,null),true)}for(const s of tins){s.left=0;s.show=1;s.open=0}}
 // One model per gun: a circle that gets it takes it away from any other (a guest of an online match, whose own first guns give way to the host's), so that one's next change cannot hide it.
 function swap(s,id,quiet){if(!id)return;if(s.obj){s.obj.visible=false;s.obj.removeFromParent()}s.prev=s.id;s.id=id;s.last.push(id);if(s.last.length>3)s.last.shift();s.obj=naked?null:show(id);s.pop=0;s.t=0;if(s.obj){for(const q of shrines)if(q!==s&&q.obj===s.obj)q.obj=null;s.hold.add(s.obj);s.obj.visible=true}if(!quiet)bus.emit('shrine',{pos:s.pos,def:WEAPONS[id],taken:false})}
 // Online (js/net/sync.js) the host turns the circles; whoever takes a gun or a tin has it at once, and the others hear of it.
 const host=()=>!G.net||G.net.host,tellAll=m=>{if(G.net?.running)G.net.send(m)};
 function turn(s,id){s.wait=s.idle<CALM?Math.min(SLOWEST,s.wait*SLOWER):SWAP;swap(s,id);if(G.net?.host)tellAll(['w',s.i,[id]])}
 /** The runes are full again: a new gun jumps up. */
-function rise(s){s.out=0;s.left=0;s.by=null;s.rate=1;s.wait=SWAP;s.flash=1;s.hv=5;s.fly=null;P.copy(s.pos).y+=1.1;puff({pos:P.clone(),n:16,colors:[s.col.getHex(),0xfff1d6],kind:'star',size:.13,size2:.02,speed:4,spread:1,life:.6,gravity:5,drag:2,glow:1.5})}
+function rise(s){s.out=0;s.left=0;s.by=null;s.rate=1;s.wait=SWAP;s.prev=null;s.flash=1;s.hv=5;s.fly=null;P.copy(s.pos).y+=1.1;puff({pos:P.clone(),n:16,colors:[s.col.getHex(),0xfff1d6],kind:'star',size:.13,size2:.02,speed:4,spread:1,life:.6,gravity:5,drag:2,glow:1.5})}
 /** For pictures and tests: the circles with everything they think of. */
 export const __shrines=()=>shrines;
 /** What every circle offers, and how long it still rests: [[id, seconds]]. */
@@ -236,8 +237,7 @@ export function taken(i,a,id){const s=shrines[i];if(!s||!a||!WEAPONS[id])return;
 /** Somebody in another browser took tin i. */
 export function tinTaken(i,a){const s=tins[i];if(s&&a)eaten(s)}
 function eaten(s){s.left=HEAL_TIME;s.got=.3;s.shown=-1;P.copy(s.pos).y+=.6;puff({pos:P.clone(),n:14,colors:[0xffffff,0xfff1d6,0x35c874],kind:'puff',size:.16,size2:.03,speed:3.5,dir:UP,spread:.8,life:.55,gravity:4,drag:2})}
-function take(s,a){
- let id=s.id;const d=WEAPONS[s.prev];if(s.t<GRACE&&d&&s.prev!==own(a)&&(d.tier>=held(a)||(a._stood||0)>STAND)){id=s.prev;if(!shrines.some(o=>o!==s&&o.id===id))swap(s,id,true)}
+function take(s,a,id=s.id){if(id!==s.id&&!shrines.some(o=>o!==s&&o.id===id))swap(s,id,true);a._got=G.time;
  const def=WEAPONS[id];if(!def)return;if(give)give(a,id);else a.weapon.def=def;tellAll(['t',s.i,a.nid,id]);gone(s,a,def)}
 function gone(s,a,def){s.out=0;s.trod=true;s.left=REFILL;s.by=a;s.fly={a,t:0};s.flash=1;s.hv=2.2;bus.emit('shrine',{pos:s.pos,def,taken:true,a});
  const c=TIERC[def.tier].getHex(),q=P.copy(s.pos);q.y+=1.2;puff({pos:q.clone(),n:26,colors:[c,0xffe6b0,0xffffff],kind:'spark',size:.09,size2:.01,speed:6,spread:1,life:.5,gravity:6,drag:2,stretch:.6,glow:2});q.y=s.pos.y+.15;puff({pos:q.clone(),n:14,colors:[0xe8d8bc,0xcdbb9c],kind:'puff',size:.3,size2:.7,speed:3,dir:UP,spread:1,life:.7,gravity:-.3,drag:3,jitter:.7})}
@@ -246,26 +246,42 @@ function gone(s,a,def){s.out=0;s.trod=true;s.left=REFILL;s.by=a;s.fly={a,t:0};s.
 export const ticks={n:0};                                             // how often the spots moved on (the Node tests look at it, so they never step them twice)
 export function stepSpots(dt){ticks.n++;if(!level||!root)return;time+=dt;const t=time,rounds=G.mode==='rounds';
  if(G.match!==lastMatch){lastMatch=G.match;reset()}
- ring.visible=rounds;for(const q of G.seats){q.near=null;const a=q.actor;if(a&&rounds)a._stood=a.alive&&!(a.weapon.fireT>0)&&G.time-(a._m?.hitT??-9)>2&&shrines.some(s=>far(a,s)<REACH*REACH&&Math.abs(a.pos.y-s.pos.y)<1.6)?(a._stood||0)+dt:0}G.near=null;if(rounds)for(const s of shrines)stepShrine(s,dt,t);
+ ring.visible=rounds;for(const q of G.seats){q.near=null;const a=q.actor;if(a&&rounds){a._stood=a.alive&&!(a.weapon.fireT>0)&&G.time-(a._m?.hitT??-9)>2&&shrines.some(s=>far(a,s)<REACH*REACH&&Math.abs(a.pos.y-s.pos.y)<1.6)?(a._stood||0)+dt:0;if(a.intent.use)press(q);else if(G.time-(a._tap??-9)<=EARLY)press(q,G.time-a._tap)}}G.near=null;if(rounds){for(const s of shrines)stepShrine(s,dt,t);for(const q of G.seats)look(q)}
  for(const s of pads)stepPad(s,dt,t);for(const s of tins)stepTin(s,dt,t);G.near=G.seats[0].near}
-/** May this person take what hangs there? Anything but their own gun; a weaker one only when they stand there calmly. */
-const fits=(a,s)=>{const d=WEAPONS[s.id];return !!d&&s.id!==own(a)&&(d.tier>=held(a)||(a._stood||0)>STAND)};
-const inside=[],far=(a,s)=>(a.pos.x-s.pos.x)**2+(a.pos.z-s.pos.z)**2;
+const inside=[],EYE=new THREE.Vector3(),GUN=new THREE.Vector3(),far=(a,s)=>(a.pos.x-s.pos.x)**2+(a.pos.z-s.pos.z)**2;
+/** X on a gamepad (and the bullets on the glass) also reloads: with room in the magazine it never swaps for a weaker gun in passing, only after standing there calmly. */
+const slip=(a,d)=>d.tier<held(a)&&!((a._stood||0)>STAND)&&a.weapon.ammo<(a.stats?.mag||0);
+/** May this person have gun id? Anything but their own. Hands that are a bot's take a weaker one only after standing there. */
+const may=(q,id)=>{const a=q.actor,d=WEAPONS[id];return !!d&&id!==own(a)&&!(a.bot&&d.tier<held(a)&&!((a._stood||0)>STAND))&&!(q.hands?.device==='pad'&&slip(a,d))};
+const open=(a,s)=>!G.world?.los||G.world.los(EYE.set(a.pos.x,a.pos.y+Math.min(1,(a.height||1.7)*.6),a.pos.z),GUN.set(s.pos.x,s.pos.y+1.2,s.pos.z));      // no hands through walls
+/** Close enough to take it, at any speed, on the ground or in the air. */
+function here(a,s){const d=far(a,s),dy=a.pos.y-s.pos.y;return d<GRAB*GRAB&&dy>-LOW&&dy<HIGH&&(d<REACH*REACH||open(a,s))}
+/** Seconds until this person gets to circle s: 0 = there, or just gone; -1 = not on their way. */
+function due(q,s){const a=q.actor,d=far(a,s),dy=a.pos.y-s.pos.y;if(here(a,s)||q.was===s&&G.time-q.wasT<=LATE)return 0;if(d>120||dy<-1.5||dy>4)return -1;if(d<GRAB*GRAB)return dy>=HIGH&&a.vel.y<0?.1:-1;
+ const vx=a.vel.x,vz=a.vel.z,v=vx*vx+vz*vz,b=(a.pos.x-s.pos.x)*vx+(a.pos.z-s.pos.z)*vz,D=b*b-v*(d-GRAB*GRAB);if(v<4||b>=0||D<0)return -1;const t=(-b-Math.sqrt(D))/v;if(!(t<=EARLY||t<1&&d<AHEAD*AHEAD))return -1;if(open(a,s)){q.clear=s;q.clearT=G.time}else if(q.clear!==s||G.time-q.clearT>.25)return -1;return Math.max(t,.001)}      // a post that slips past in between does not make the button blink
+/** The circle whose gun this person would get now: the one they are at, else the one they run to. */
+function offer(q){const a=q.actor;let got=null,k=1e9;q.eta=0;if(!a?.alive)return null;for(const s of shrines){if(s.off||s.left>0)continue;const t=due(q,s);if(t<0)continue;if(s.id===own(a)){s.mine=a;continue}if(!may(q,s.id))continue;const v=t*10+Math.sqrt(far(a,s))*.1;if(v<k){k=v;got=s;q.eta=t}}return got}
+/** One tap, ago seconds back: remember which gun it was for. stepShrine() hands it over as soon as they are there. */
+function press(q,ago=0){const s=offer(q);if(!s||ago&&(q.eta>0||WEAPONS[s.id].tier<held(q.actor)))return;const n=q.sees,old=ago?s.t<ago&&s.prev:n?.at===s&&G.time-n.oldT<GRACE&&n.old,p=WEAPONS[old],g=q.grab||={s:null,id:null,till:0};q.actor._tap=-9;g.s=s;g.id=p&&p.tier>=WEAPONS[s.id].tier&&may(q,old)?old:s.id;g.till=G.time+Math.max(EARLY,q.eta+.3)}
+/** What the button says, after everything has moved. */
+function look(q){const a=q.actor;if(!a?.alive){q.was=null;if(q.grab)q.grab.s=null;if(a)a._tap=-9;return}let d=1e9;for(const s of shrines){const e=far(a,s);if(e<d&&e<GRAB*GRAB&&here(a,s)){d=e;q.was=s;q.wasT=G.time}}
+ const s=offer(q);if(!s)return;const n=q.sees||={ready:true,left:0,at:null,id:null,old:null,oldT:-9,seenT:-9};if(n.at!==s||n.id!==s.id){n.old=n.at===s&&G.time-n.seenT<.1?n.id:null;n.oldT=G.time;n.at=s;n.id=s.id}n.seenT=G.time;n.def=WEAPONS[s.id];n.weaker=n.def.tier<held(a);n.slip=slip(a,n.def);n.eta=q.eta;n.close=far(a,s)<REACH*REACH&&Math.abs(a.pos.y-s.pos.y)<1.6;q.near=n}
 /** The eyes nearest to a spot: arrows turn to them. */
 function eyesAt(p){let c=null,b=1e18;for(const q of G.seats){const e=q.camera.position,d=(e.x-p.x)**2+(e.z-p.z)**2;if(d<b){b=d;c=e}}return c}
 function stepShrine(s,dt,t){if(s.off)return;let who=null,best=1e9,meIn=false,guest=false,botIn=null,wake=1,held1=false,mine=99;inside.length=0;
  for(const a of G.actors){if(!a.alive)continue;const dx=a.pos.x-s.pos.x,dz=a.pos.z-s.pos.z,d=dx*dx+dz*dz,dy=a.pos.y-s.pos.y;if(a.isMe&&dy>-2&&dy<4&&d<mine)mine=d;if(a.person&&a!==s.by&&d<WAKE*WAKE&&dy>-2&&dy<4)wake=Math.max(wake,d<REACH*REACH?6:3);if(d>16||dy<-1||dy>2.2)continue;if(!a.person&&d<REACH*REACH)held1=true;const r=a.person?d-3:d;if(r<best){best=r;who=a}if(d<REACH*REACH&&dy<1.6){if(a.isMe){meIn=true;inside.push(a)}else if(a.person)guest=true;else if(!a.remote)botIn||=a}
   // the posts are solid enough to slide around
   if(dy<1&&d>1)for(const q of s.posts){const px=a.pos.x-q[0],pz=a.pos.z-q[2],l=Math.hypot(px,pz),m=.13+(a.radius||.4);if(l<m&&l>.001){a.pos.x+=px/l*(m-l);a.pos.z+=pz/l*(m-l)}}}
+ if(s.left<=0&&G.phase==='play'){let got=null;for(const q of G.seats){const g=q.grab,a=q.actor;if(g?.s!==s)continue;if(!a?.alive||G.time>g.till||g.id===own(a))g.s=null;else if((here(a,s)||q.was===s&&G.time-q.wasT<=LATE)&&(!got||far(a,s)<far(got.actor,s)))got=q}      // two people press at once: the nearer hand wins
+  if(got){const id=got.grab.id;for(const q of G.seats)if(q.grab?.s===s)q.grab.s=null;take(s,got.actor,id)}}
  s.t+=dt;if(s.left<=0||held1)wake=1;if(wake>s.rate){s.flash=Math.max(s.flash,.5);if(!s.fly)s.hv+=1.2}s.rate=wake;
  if(s.left>0){s.left-=dt*wake;if(s.left<=0){if(host()){turn(s,nextId(s,who));rise(s)}else s.left=.01}}      // a guest waits for the host's word
 
- else{if(host()&&(s.t>=s.wait||who?.person&&s.id===own(who)))turn(s,nextId(s,who));      // your own gun is no offer: the next one comes at once
-  if(G.phase==='play'){let got=null;for(const a of inside)if(a.intent.use&&fits(a,s)&&(!got||far(a,s)<far(got,s)))got=a;if(got)take(s,got);else if(s.t>(meIn||guest?.7:.25)&&tempts(botIn,WEAPONS[s.id]))take(s,botIn)}}   // two people press at once: the nearer hand wins. A bot is polite for a moment while you choose
+ else{if(host()&&(s.t>=s.wait||s.mine||who?.person&&s.id===own(who)))turn(s,nextId(s,s.mine||who||G.seats.find(q=>q.clear===s&&G.time-q.clearT<.2)?.actor));s.mine=null;      // your own gun is no offer: the next one comes at once
+  if(G.phase==='play'&&s.t>(meIn||guest?.7:.25)&&tempts(botIn,WEAPONS[s.id]))take(s,botIn)}   // a bot is polite for a moment while you choose
  s.idle=meIn||guest?0:s.idle+dt;
  const ready=s.left<=0,def=ready?WEAPONS[s.id]:null;s.d.ready=ready;s.d.left=s.left;s.d.def=def;
- // near = there is something here you can take now (the button, the hint and the shield key listen to it). An empty circle offers nothing: its light says so, and the shield stays a shield
- if(ready)for(const q of G.seats)if(q.actor&&inside.includes(q.actor)&&fits(q.actor,s)){const n=s.near||={ready:true,left:0};n.def=def;n.weaker=def.tier<held(q.actor);q.near=n}
+ // seat.near (look): the button, the hint and the keys listen to it. An empty circle offers nothing: its light says so, and the shield stays a shield
  if(ready||!meIn)s.trod=false;else for(const a of inside)if(!s.trod||a!==s.by&&(a.intent.use||a.intent.shield)){s.trod=true;s.no=1;s.hv+=1.1}
  // look: light follows the rarity on show
  const k=ready?1:1-s.left/REFILL,tier=WEAPONS[s.id]?.tier||0;s.col.lerp(ready?TIERC[tier]:AMBER,1-Math.exp(-9*dt));s.flash=Math.max(0,s.flash-dt*3);

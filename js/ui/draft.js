@@ -232,7 +232,7 @@ export async function init(r){root=r;const st=document.createElement('style');st
  const all=f=>()=>{for(const d of deals.values())f(d)},off=all(d=>d.hide()),lay=all(d=>{if(d.open)d.layout();if(d.held)d.hold(true)});
  bus.on('draft',e=>{const s=seatOf(e.a)||(e.a===G.me&&seats[0]);if(s)dealOf(s).show(e.hand,e.time,{title:e.title})});
  bus.on('drafted',e=>{for(const d of deals.values()){if(!d.open||d.picked||(e.a&&e.a!==(d.seat.actor||G.me)))continue;const c=d.cards.find(c=>c.id===e.id);c?d.take(c,true):d.hide()}});
- bus.on('ko',e=>{const s=e.v&&seatOf(e.v);if(!s)return;const w=e.def?.id;dealOf(s).by=e.a?{self:e.a===e.v,name:e.a.name,team:e.a.team,gun:WEAPONS[w]&&!e.fall&&(!e.melee||e.def.cls==='melee')?w:null}:null});
+ bus.on('ko',e=>{const s=e.v&&seatOf(e.v);if(!s)return;const w=e.def?.id;const by=e.a||(e.self?e.v:null);dealOf(s).by=by?{self:by===e.v,name:by.name,team:by.team,gun:WEAPONS[w]&&!e.fall&&(!e.melee||e.def.cls==='melee')?w:null}:null});
  bus.on('spawn',e=>{const d=deals.get(seatOf(e.a));if(!d)return;d.by=null;if(d.open&&!d.picked)d.hide()});for(const n of['menu','matchend','finalko','play'])bus.on(n,off);bus.on('leave',e=>deals.get(e.seat)?.hide());bus.on('seats',lay);
  const on=(n,f)=>addEventListener(n,f,{capture:true});let tapAt=-1e9;const hand=e=>e.pointerType==='touch'&&!e.seat;   // after a tap the browser plays a mouse as well: that one does not count
  on('mousemove',e=>{if(performance.now()-tapAt>900)whose(e)?.move(e)});on('pointermove',e=>{if(e.seat)deals.get(e.seat)?.move(e);else if(hand(e))for(const d of deals.values())d.finger(e)});

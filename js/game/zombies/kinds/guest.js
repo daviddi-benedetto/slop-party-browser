@@ -3,7 +3,7 @@
 import {THREE} from '../../../kit.js';import {sheet,curve,step,bell,mix,tone,blend,sin,cos,abs,min,max,sqrt,PI,TAU,pow,hypot,sign} from '../../../characters/people/sculpt.js';
 // ---- paint: the material carries the colour, the corners carry a shade around 1, so it still looks right if somebody reads only the material
 const mats=new Map();
-export const FLUFF=0xf6ecd6,AMBER=0xff8f14,INK=0x2a1c22,BONE=0xf3e6c2,GUM=0x4a1626;
+export const FLUFF=0xf6ecd6,AMBER=0x7fff12,INK=0x2a1c22,BONE=0xf3e6c2,GUM=0x4a1626,THROAT=0x1f4208;
 export function M(c,rough=.78,glow=0){const k=c+'/'+rough+'/'+glow;let m=mats.get(k);if(!m){m=new THREE.MeshStandardMaterial({color:c,roughness:rough,vertexColors:true});if(glow){m.emissive=new THREE.Color(c);m.emissiveIntensity=glow}mats.set(k,m)}return m}
 /** Add a piece: colour, place, turn, size; o.tint(x,y,z,nx,ny,nz)->shade, o.rough, o.glow. */
 export function add(G,g,c,x=0,y=0,z=0,rx=0,ry=0,rz=0,s=1,o={}){const p=g.attributes.position,n=g.attributes.normal,d=new Float32Array(p.count*3);for(let i=0;i<p.count;i++){const t=o.tint?o.tint(p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i)):1;Array.isArray(t)?d.set(t,i*3):d.fill(t,i*3,i*3+3)}
@@ -37,19 +37,19 @@ export function seam(G,at,L,n=5,c=INK,len=.02){const P=L.map(([a,y])=>at(a,y,.00
 export function skull({W=.16,D=.152,cy=.285,top=.47,neck=.8,lop=.02}={}){const T=top-cy,R=y=>y>=cy?pow(max(0,1-pow(min(1,(y-cy)/T),2.25)),1/2.25):mix(1,neck,step(-.02,-.25,y-cy)),X=y=>lop*step(.1,top,y)*1.4;
  const at=(a,y,o=0)=>{const r=R(y),t=y>cy?min(1,(y-cy)/T):0,q=o*sqrt(1-t*t);return[X(y)+(W*r+q)*sin(a),y+o*t*t,-(D*r+q)*cos(a)]};return{W,D,cy,top,T,R,X,at,on:(x,y,o=0)=>at(Math.asin(max(-1,min(1,(x-X(y))/(W*R(y)||1)))),y,o)}}
 /** Head with everything dead on it. h: {skin, skull, big:-1|1 (which eye is the bigger one), lids:[l,r], brow, ear:-1|0|1 (which ear is gone), teeth, tongue, nose}. Returns {head,jaw,S}. */
-export function headOf(h){const H=new THREE.Group(),J=new THREE.Group(),S=skull(h.skull),{W,D,cy,top,at,on}=S,sk=h.skin,dark=tone(sk,.58,.9,.01),deep=tone(sk,.74,1,.015),B=h.big||1,ey=cy+.012,ex=.068,my=.128,rows=[-.09,-.01,.05,.085,.112,.138,.165,.2,.235,...[...Array(8)].map((_,i)=>cy+S.T*sin(i/7*PI/2))],E=s=>s===B?[.056,.004]:[.039,-.006];
+export function headOf(h){const H=new THREE.Group(),J=new THREE.Group(),S=skull(h.skull),{W,D,cy,top,at,on}=S,sk=h.skin,dark=tone(sk,.24,.9,.01),deep=tone(sk,.44,.9,.015),B=h.big||1,ey=cy+.012,ex=.068,my=.128,rows=[-.09,-.01,.05,.085,.112,.138,.165,.2,.235,...[...Array(8)].map((_,i)=>cy+S.T*sin(i/7*PI/2))],E=s=>s===B?[.056,.004]:[.039,-.006];
  const eyeD=(x,y)=>min(hypot(x-ex,y-ey),hypot(x+ex,y-ey));
  add(H,sheet(22,rows.length-1,(u,v)=>{const y=rows[Math.round(v*(rows.length-1))],q=u*2-1,a=PI*q*(.62+.38*q*q),p=at(a,y),f=p[2]<0?1:0;p[2]+=f*(.022*bell(eyeD(p[0],y),.05)+.03*bell(hypot(p[0]*.8,y-my),.045)-.012*bell(hypot(abs(p[0])-.095,y-ey+.085),.045));
-   p[1]-=.016*bell(hypot(p[0]-B*.06,p[2]-.02),.05)*step(cy+.1,top,y);return p}),sk,0,0,0,0,0,0,1,{tint:(x,y,z)=>(z<0?1-.42*bell(eyeD(x,y),.062)-.3*bell(hypot(x*.7,y-my),.055):1)*(1-.28*step(.1,-.02,y))*(1+.07*step(cy,top,y))*(1-.13*bell(hypot(x+B*.09,y-top+.07,z+.03),.045)-.12*bell(hypot(x-B*.1,y-.1,z-.06),.05))});
+   p[1]-=.016*bell(hypot(p[0]-B*.06,p[2]-.02),.05)*step(cy+.1,top,y);return p}),sk,0,0,0,0,0,0,1,{tint:(x,y,z)=>(z<0?1-.72*bell(eyeD(x,y+.006),.078)-.4*bell(hypot(x*.7,y-my),.055):1)*(1-.28*step(.1,-.02,y))*(1+.07*step(cy,top,y))*(1-.13*bell(hypot(x+B*.09,y-top+.07,z+.03),.045)-.12*bell(hypot(x-B*.1,y-.1,z-.06),.05))});
  // eyes: one too big, one too small, each looking somewhere else, with tired lids and dark bags
- for(const s of[-1,1]){const[r,o]=E(s),p=on(s*ex,ey,-.004),ry=-s*.36,g=new THREE.Group();g.position.set(p[0],p[1]+o,p[2]);g.rotation.y=ry;H.add(g);ell(g,dark,0,-.004,.008,r*1.34,r*1.36,r*.6,0,0,0,9);ell(g,h.eye||AMBER,0,0,-.008,r,r*1.04,r*.72,0,0,0,10,{rough:.3,glow:1.7});ell(g,INK,(h.look||[.2,-.25])[s<0?0:1]*r*1.1,-.12*r,-.008-r*.62,r*.27,r*.33,r*.16,0,0,0,6,{rough:.2});
+ for(const s of[-1,1]){const[r,o]=E(s),p=on(s*ex,ey,-.004),ry=-s*.36,g=new THREE.Group();g.position.set(p[0],p[1]+o,p[2]);g.rotation.y=ry;H.add(g);ell(g,dark,0,-.004,.008,r*1.34,r*1.36,r*.6,0,0,0,9);ell(g,h.eye||AMBER,0,0,-.008,r,r*1.04,r*.72,0,0,0,10,{rough:.3,glow:.62});ell(g,INK,(h.look||[.2,-.25])[s<0?0:1]*r*1.1,-.12*r,-.008-r*.62,r*.27,r*.33,r*.16,0,0,0,6,{rough:.2});
   const l=h.lids?.[s<0?0:1]??.3;if(l)add(g,new THREE.SphereGeometry(1,11,4,0,TAU,0,PI*(.3+l*.3)),deep,0,0,-.007,-.62,0,s*(h.sad??.22),[r*1.14,r*1.16,r*.98])}
  for(const s of[-1,1])if(h.brow){const q=E(s)[0],b=h.brow;add(H,rope([-1,-.4,.3,1].map(t=>on(s*ex+t*.052,ey+q*1.02+.012+(b.tilt??.2)*t*s*-.05+.008*(1-t*t),.024)),t=>b.r*(1-.5*pow(abs(t*2-1),3)),5,5),b.c)}
  // a ball nose, two ears or one and some stuffing
  const nz=on(.004,ey-.072);if(h.nose!==0)ell(H,h.nose||blend(sk,0x9a5a78,.38),nz[0],nz[1],nz[2]-.008,.032*(h.noseR||1),.03*(h.noseR||1),.032*(h.noseR||1),0,0,0,10,{rough:h.nose?.3:.7});
  for(const s of[-1,1]){const p=at(s*PI/2,cy-.03);if(h.ear===s)fluff(H,p[0]-s*.004,p[1],p[2],.03,3,s);else ell(H,sk,p[0]+s*.012,p[1],p[2]+.01,.02,.048,.035,0,s*-.35,s*-.22,9,{tint:(x,y,z)=>1-.42*bell(hypot(y,z),.55)*(x*s>0?1:0)})}
  // the mouth: a dark hole with odd teeth; the jaw is a loose part that hangs crooked
- const mp=on(0,my);ell(H,GUM,0,my,mp[2]+.026,.076,.05,.034,0,0,0,10);for(const[x,w,l,q]of h.teeth||[[-.034,.026,.036,.1],[.022,.03,.028,-.12]]){const p=on(x,my+.032,.0);add(H,tooth(w,l),BONE,x,my+.046,p[2]+.001,0,0,q,1,{rough:.35})}
+ const mp=on(0,my);ell(H,THROAT,0,my,mp[2]+.026,.076,.05,.034,0,0,0,10,{glow:.5});for(const[x,w,l,q]of h.teeth||[[-.034,.026,.036,.1],[.022,.03,.028,-.12]]){const p=on(x,my+.032,.0);add(H,tooth(w,l),BONE,x,my+.046,p[2]+.001,0,0,q,1,{rough:.35})}
  J.position.set(0,my+.03,-.01);J.userData.on='head';const jy=-.086,Rj=q=>[sin(q)*(W*.8+.012),jy+.05*pow(abs(q)/1.25,2),-cos(q)*(D*.84+.022)];J.rotation.set(-.1,0,h.crook??.17);
  add(J,rope([-1.35,-.9,-.45,0,.45,.9,1.35].map(Rj),t=>.021+.021*sin(t*PI),10,7,1.15),sk,.006*B,0,0,0,0,0,1,{tint:(x,y)=>.82+.2*step(jy-.03,jy+.03,y)});for(const[q,w,l,z]of h.under||[[-.12,.026,.03,.15],[.28,.022,.024,-.2]]){const p=Rj(q);add(J,tooth(w,-l),BONE,p[0],p[1]+.028,p[2]+.012,0,-q,z,1,{rough:.35})}
  if(h.tongue)add(J,rope([[0,.03,-D*.6],[h.tongue*.02,.03,-D*.98],[h.tongue*.032,-.0,-D-.05],[h.tongue*.036,-.05,-D-.052]],t=>.021*(1-.25*t),6,5,1.5),0xb8547e,0,jy+.012,0,0,0,0,1,{rough:.35});

@@ -4,7 +4,7 @@ import {bus,clamp,load,save} from './util.js';import {G} from './game/state.js';
 import {FrameClock,probe,gpuName} from './bench.js';import {phone,at,news,lost,guard,report} from './alive.js';import {loadWeapons,WEAPONS} from './weapons/index.js';import {loadSurfaces,paintAhead,stow} from './surfaces.js';import {withSeat,home,layout,join} from './game/seats.js';import {Level} from './level.js';
 export const MAPS=['Castle','NeonYard','FrostLine','Suburb','Stadium','SlopPalace'],CHARS=['Bear','Cat','Bunny','Fox','Panda','Frog','Duck','Croc','Dog'];
 const params=new URLSearchParams(location.search),opt=(p)=>import(p).catch(e=>{if(!(MAYBE.test(p)&&/fetch|Cannot find module/.test(e.message)))console.error('module '+p,e.message);return null});   // a broken part must not stop the game
-const FX=['particles','muzzle','shots','impacts','blast','hits','trails','auras','goo'],UI=['banners','hud','zhud','draft','results','zend','playground','settings','online','menu'],SFX=['sfx/move','sfx/combat','sfx/ui','sfx/ambience','sfx/zombies','music/player'],
+const FX=['particles','muzzle','shots','impacts','blast','hits','trails','auras','goo','podium'],UI=['banners','hud','zhud','draft','results','zend','playground','settings','online','menu'],SFX=['sfx/move','sfx/combat','sfx/ui','sfx/ambience','sfx/zombies','music/player'],
  MAYBE=/\/(goo|zhud|zend|zombies)\.js$/;   // parts of Zombies that may not be there yet: a missing file is no error, a broken one is
 G.maps={};G.chars={};
 const M={};
@@ -94,7 +94,7 @@ async function getReady(){const P=G.bootParts={},lap=stopwatch(P);G.phase='menu'
  inviteAhead(true);say(.83,'Drawing the circles');await tick();safe('spots',()=>M.shr?.prepare?.());lap('spots');
  say(.88,'Hanging up the clouds');for(let i=0;i<3;i++){safe('stage',draw);await picture()}lap('upload');G.booting=true;t=performance.now();let more=true;const since=()=>performance.now()-t;   // the graphics card bakes the clouds in small helpings, so the processor paints walls meanwhile
  const paint=phone?PAINT.slice(0,5):PAINT;   // every wall is 8 MB of canvas and iPhones give a page only a few hundred: there each arena paints its own when it is built
- let rock=false;   // Cold Feet has a rock of its own (0.4 s): painted while we wait for the clouds anyway, or when that arena is on the sign
+ let rock=false;   // Winter Wonderland has a rock of its own (0.4 s): painted while we wait for the clouds anyway, or when that arena is on the sign
  while(more&&since()<(G.phone?2000:6500)||!skies.menu&&since()<4000){if(more){more=paintAhead(paint);say(.88+.08*Math.min(1,since()/4000),'Painting the walls')}else if(!G.phone&&!rock){rock=true;safe('rock',()=>G.maps.FrostLine?.ahead?.())}await tick()}if(!G.phone&&!rock&&M.ui?.menu?.plan?.()?.map==='FrostLine')safe('rock',()=>G.maps.FrostLine?.ahead?.());lap('paint');
  safe('stage',draw);await shadersReady(null,3000);await cardDone(6000);G.booting=false;lap('clouds');say(.98,'Opening the door');if(more&&!phone)setTimeout(paintQuietly,3000)}
 /** World textures, the ones most arenas share first: 100 ms each, nearly all of an arena's building time. What the boot picture has no time for (6.5 s, clouds included) is painted while the window is hidden, or when an arena needs it. Never in the menu you can see: every wall was a hiccup of 80 to 180 ms. */

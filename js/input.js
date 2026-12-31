@@ -75,9 +75,9 @@ export class Hands{
 
  press(a){this.down[a]=performance.now();if(!this.active)return;const L=this.latch,dev=this.device,soft=dev!=='keyboard',s=this.seat;
   if(a==='next'||a==='prev')return this.cycle(a==='next'?1:-1);
-  if(a==='use'&&G.mode!=='zombies'&&!this.near)a='shield';                                                 // F: the shield, as ever; in Zombies it buys, opens and helps, and E is the shield
-  if(a==='shield'&&this.near&&!this.near.weaker&&dev!=='touch')a='use';                                                                     // standing at a mystery box: the shield key takes the toy
-  if(a==='reload'&&soft&&this.near)a='use';
+  if(a==='use'&&G.mode!=='zombies'&&!this.near){if(G.time-(this.me?._got??-9)<.45)return;if(this.me)this.me._tap=G.time;a='shield'}      // (a second nervous tap when you already have the gun is no shield; _tap: a circle round the next corner still counts, shrine.js) F: the shield, as ever; in Zombies it buys, opens and helps, and E is the shield
+  if(a==='shield'&&this.near?.close&&!this.near.weaker&&dev!=='touch')a='use';                                                                     // standing at a mystery box: the shield key takes the toy
+  if(a==='reload'&&soft&&this.near&&!this.near.slip){if(this.near.eta>0)this.queue.reload=1;a='use'}      // still on the way there: reload meanwhile, a new gun comes loaded
   if(a==='reload'&&dev==='pad'&&G.mode==='zombies'){this.x=this.offer?1:2;this.xT=0;this.used=false;if(this.x===1)return}      // x: 1 = reload or use? wish() and release() decide; 2 = it was a reload
   if(a==='crouch'&&(soft||opt('toggleCrouch',s)))L.crouch=!L.crouch;
   if(a==='sprint'&&(soft||opt('toggleSprint',s))){L.sprint=!L.sprint;L.crouch=false}

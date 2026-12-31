@@ -1,7 +1,7 @@
 # Slop Party, browser edition: the contract
 
 A first-person party shooter that runs from a link and as its own Windows app, for **1 to 6 people on one screen**, or up to 8 online (`js/net`; every toy has one owner browser, `a.remote` = somebody else's; whoever owns the victim has the last word on harm). Three modes: **Playground** (id `practice`; free play, any weapon and card),
-**Worse Luck** (id `rounds`; free-for-all; every knockout lets the victim draft a power-up card that stacks) and **Zombies** (everybody together against endless nights of zombies; `js/game/zombies/`). Plain ES modules, three.js r180,
+**Chaos** (id `rounds`; free-for-all; every knockout lets the victim draft a power-up card that stacks) and **Zombies** (everybody together against endless nights of zombies; `js/game/zombies/`). Plain ES modules, three.js r180,
 no build step, no bundling, nothing minified, no network except our own files.
 
 **The bar (the owner's words):** premium and cute toys; chunky weapons that feel powerful, responsive and satisfying in first person;
@@ -152,7 +152,7 @@ World frame yaw 0 looks toward -Z; forward = (-sin yaw, 0, -cos yaw), right = (c
 | `ui/*.js` | each exports `init(root)` (a DOM element) and shows itself on bus events; optional `update(dt)` |
 
 ### Events (`bus.emit(name, e)`)
-`shot{a,def,pos,dir,muzzle}` · `tracer{from,to,def,a}` · `impact{pos,normal,def,a}` (hit the world) · `bounce{pos,normal,def}` · `hit{a,v,dmg,head,pos,dir,def,killed,melee,kind}` · `ko{a,v,def,pos,dir,head,melee}` ·
+`shot{a,def,pos,dir,muzzle}` · `tracer{from,to,def,a}` · `impact{pos,normal,def,a}` (hit the world) · `bounce{pos,normal,def}` · `hit{a,v,dmg,head,pos,dir,def,killed,melee,kind,from}` (`a===v`: your own weapon got you, `from` = where the blast or shot came from) · `ko{a,v,self,def,pos,dir,head,melee}` (`self`: own weapon, `a` is null then) ·
 `explode{pos,r,a,def,color}` · `reload{a,time}` `reloaded{a}` `dry{a}` `equip{a,def}` · `jump{a,n}` (n=1,2,3) `land{a,speed}` `step{a}` `slide{a,on}` `dash{a}` `wallrun{a,on,side}` `walljump{a}` `pad{a,pad}` `slam{a,pos}` ·
 `shield{a,on}` `block{a,by,pos}` `swing{a,def}` · `card{a,id}` `draft{a,hand}` (the human must choose) `drafted{a,id}` · `spawn{a}` `heal{a,amount}` · `countdown{n}` (3,2,1,0=FIGHT) `matchpoint{a}` `lead{a}` `matchend{winner,table}` ·
 `notice{text,sub,color}` · `streak{a,n}` · `shrine{pos,def,taken}` · `pause{on}` · `ui{name}` (hover, click, back, confirm, tick) · `fullout{}` (Escape or the browser ended full screen in the middle of a match: the game pauses) · `sized{}` (the canvas has another size than a moment ago, also when no resize event came) · `settings{}` · `menu{}` · `levelready{level}`
@@ -169,8 +169,8 @@ Zombies has events of its own, all listed in `js/game/zombies/state.js`; the new
 Run 10 m/s, sprint 13.5, crouch 5; ground accel 93 m/s², air accel 32 (never slows you below take-off speed); gravity 15.7 m/s² (a bit more when falling), jump 6.35 m/s (1.3 m), double jump 8.0;
 slide 1.3 s, starts at 1.35x speed, loses 8 m/s per s, slope adds up to 24 m/s²; wall run 17.5 m/s for up to 1.6 s, each wall +2 m/s up to 22; wall jump keeps direction and adds push; coyote .14 s, jump buffer .15 s;
 vault ledges up to chest height; dash 26 m/s for .16 s, cooldown 3 s, exits at 10+; shield 1.5 s, cooldown 4 s, front 75 degrees each side, reflects shots; knife 55 damage, 1.9 m reach, .5 s swing.
-Health 100, respawn 3 s in Worse Luck (.8 in Practice), spawn protection 1.5 s. Hitstop .05 s on knockouts by you. In the Playground you never die (health stops at 1 and refills) and ammo is endless.
-Kills to win: endless, 5, 10 (default in Worse Luck), 15, 20, 30, 50; `target` 0 = endless (default in the Playground). Your gun stays yours when you are knocked out. Bots 1 to 7, difficulties Easy, Normal, Hard, Brutal.
+Health 100, respawn 3 s in Chaos (.8 in Practice), spawn protection 1.5 s. Hitstop .05 s on knockouts by you. In the Playground you never die (health stops at 1 and refills) and ammo is endless.
+Kills to win: endless, 5, 10 (default in Chaos), 15, 20, 30, 50; `target` 0 = endless (default in the Playground). Your gun stays yours when you are knocked out. Bots 1 to 7, difficulties Easy, Normal, Hard, Brutal.
 Controls: WASD, Space, Shift sprint, Ctrl or C crouch/slide, Q or mouse 4 dash, E or F shield, V knife, R reload, 1-9/wheel weapons, Tab weapons and cards, Esc pause. Pad: LS, RS, A jump, B crouch, X reload, Y next weapon, RB dash, LB shield, RT fire, LT aim, R3 knife, View playground, Start pause.
 
 ### UI style

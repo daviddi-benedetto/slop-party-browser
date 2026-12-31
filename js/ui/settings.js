@@ -1,5 +1,5 @@
 // Pause menu, settings (tabs), "click to play" plate and the frame counter. Exports the live `settings` object (saved in the browser) and PRESETS.
-import {isFull,setFull,byHand,fullWord,howTo,asApp,escOurs,thrown,stayOut,follow} from './full.js';import {bus,clamp,load,save} from '../util.js';import {G} from '../game/state.js';import {withSeat,join,leave as getUp} from '../game/seats.js';import {volumes,setVolume,playFn} from '../audio.js';
+import {isRace} from '../game/modes.js';import {isFull,setFull,byHand,fullWord,howTo,asApp,escOurs,thrown,stayOut,follow} from './full.js';import {bus,clamp,load,save} from '../util.js';import {G} from '../game/state.js';import {withSeat,join,leave as getUp} from '../game/seats.js';import {volumes,setVolume,playFn} from '../audio.js';
 import {h,icon,button,stepper,slider,toggle,tabs,panel,keycap,focusable,focusScope,show,hide,replay,toast,hex,setDevice} from './kit.js';
 
 /** A phone or a tablet (iPads call themselves Macs, but no Mac has a touch screen); the same test as G.phone in engine.js. */
@@ -132,7 +132,7 @@ const keyName=(c=settings.pauseKey)=>(G.input?.layout?.get(c)||c.slice(3)).toUpp
 function sure(o,ask){let t=0;const b=button({...o,onClick(){if(G.mode==='practice'||t){clearTimeout(t);t=0;o.onClick();return}
  b.set({label:ask});replay(b,'sp-no');t=setTimeout(()=>{t=0;b.set({label:o.label})},2600)}});return b}
 const TH=['','1st','2nd','3rd'];
-function place(){if(G.mode!=='rounds'||!G.me||G.seats?.length>1)return null;const t=G.match?.table?.()||[],r=t.find(x=>x.isMe)?.rank||1,n=G.match?.target;if(!t.some(x=>x.kos>0))return null;      // nobody has a point yet: no places either
+function place(){if(!isRace(G.mode)||!G.me||G.seats?.length>1)return null;const t=G.match?.table?.()||[],r=t.find(x=>x.isMe)?.rank||1,n=G.match?.target;if(!t.some(x=>x.kos>0))return null;      // nobody has a point yet: no places either
  return h('div.st-place',icon('trophy'),h('b',TH[r]||r+'th'),h('span',(G.me.kos||0)+(n>0?` of ${n}`:''),h('span.st-w',' knockouts')))}
 /** With several people: whose button was it? */
 const paused=s=>s&&G.seats?.length>1?h('div.st-by-who',h('i',{style:{'--c':hex(s.team)}}),h('span',(s.name||'Player '+(s.i+1))+' stopped the game')):null;
@@ -323,7 +323,7 @@ function credits(){const row=e=>dead()?focusable(e,{sfx:'none'}):e,by=(n,w,l,u,c
  head('Privacy'),h('div.st-priv',privacy().map(([i,t,p])=>{const e=h('div.st-by',icon(i),h('div',h('b',t),h('p',p)));return p.nodeType?e:focusable(e,{sfx:'none'})})),
  head('Music'),row(h('div.st-song',h('i'),h('div',h('p',SONGS.map(([t,n],i)=>[i?i>2?' and ':', ':'','"',link(t,SONG+n),'"']),' by Kevin MacLeod (',link('incompetech.com','https://incompetech.com'),'), licensed under Creative Commons: By Attribution 4.0, ',link('http://creativecommons.org/licenses/by/4.0/','https://creativecommons.org/licenses/by/4.0/')),
   h('small','Changes: silence at the ends cut off, volume evened out, re-encoded. During a match the game also plays them softer, duller or faster.'),dead()&&h('small','Song pages: '+SONG.slice(8)+' plus '+SONGS.map(s=>s[1]).join(', '))))),
- head('Sounds and fonts'),h('div.st-grid',by('Recorded sounds','Kenney','CC0 1.0','https://kenney.nl','wide'),by('Fredoka','The Fredoka Project Authors','Open Font License 1.1','https://openfontlicense.org'),by('Lilita One','Juan Montoreano','Open Font License 1.1','https://openfontlicense.org')),
+ head('Sounds and fonts'),h('div.st-grid',by('Recorded sounds','Kenney','CC0 1.0','https://kenney.nl','wide'),by('Zombie voices','People on OpenGameArt and Freesound','CC0 1.0','https://www.npmjs.com/package/game-sound-effects','wide'),by('Fredoka','The Fredoka Project Authors','Open Font License 1.1','https://openfontlicense.org'),by('Lilita One','Juan Montoreano','Open Font License 1.1','https://openfontlicense.org')),
  head('Code by other people'),h('div.st-grid',by('three.js','three.js authors','MIT','https://threejs.org'),by('three-mesh-bvh','Garrett Johnson','MIT','https://github.com/gkjohnson/three-mesh-bvh'),
   by('postprocessing','Raoul van R\u00fcschen','Zlib','https://github.com/pmndrs/postprocessing'),by('n8ao','N8python','CC0 1.0','https://github.com/N8python/n8ao'),
   by('noble-secp256k1','Paul Miller','MIT','https://github.com/paulmillr/noble-secp256k1'),

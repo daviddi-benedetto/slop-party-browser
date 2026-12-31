@@ -4,8 +4,8 @@ A first-person party shooter for 1 to 6 people on one screen, or for up to 8 onl
 
 **[Play it in your browser](https://daviddi-benedetto.github.io/slop-party-browser/)**, no account and no download. Best in Chrome or Edge on a computer with a graphics card. A first start takes a moment.
 
-**Modes:** Worse Luck (every knockout deals the loser a power-up card), Zombies (everybody together against endless nights) and Playground (any gun, any card, no score).
-**Maps:** Castle, Suburb, Neon Yard, Cold Feet, Stadium, and Slop Palace for Zombies.
+**Modes:** Chaos (every knockout deals the loser a power-up card), Zombies (everybody together against endless nights) and Playground (any gun, any card, no score).
+**Maps:** Castle, Suburb, Neon Yard, Winter Wonderland, Stadium, and Slop Palace for Zombies.
 
 **Online:** Play online in the menu opens a room; friends come in with its link or its five letters. The browsers talk directly to each other (WebRTC). Public message services (MQTT and Nostr) only pass on the scrambled introduction; the link carries ten extra letters, so what friends send that way cannot be unscrambled by trying codes. There is no relay server for the game itself, so a few strict networks will not connect. The code is in `js/net`.
 

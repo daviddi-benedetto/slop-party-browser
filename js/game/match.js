@@ -27,6 +27,7 @@ const TASTE={Bear:['Giant','Beefy','CouchPotato','BrassKnuckles','Haymaker','Tho
  Panda:['SoapBubble','LongGuard','HealingGuard','DoubleTake','VacuumGuard','ThickSkin'],Frog:['Bouncy','Pinball','ToxicRounds','GroundSlam','Jetpack','DoubleJump'],Duck:['BuddyDrone','Firecrackers','Deadeye','Sunflower','Marksman','ChainLightning'],Croc:['OnARoll','Vampire','TeacupCannon','Overdrive','ChunkyBullets','HeavyHitter'],Dog:['VictorySnack','BullRush','SnoozeButton','Adrenaline','FastFeet','FreshMag']};
 const v1=new Vector3(),v2=new Vector3(),v3=new Vector3();
 const gap=(a,b)=>Math.abs((a>>16)-(b>>16))+Math.abs((a>>8&255)-(b>>8&255))+Math.abs((a&255)-(b&255));
+const apart=()=>!!rules&&!G.match?.mode.race;                            // a mode that is no race between toys (Zombies): it has its own news, its own ending and no returning faces
 const rounds=()=>G.mode==='rounds',solo=()=>G.seats.length<2,race=()=>rounds()||G.match?.target>0;      // race: there is something to win, so lead changes are news
 const near=c=>TEAMS.reduce((p,q)=>gap(q.c,c)<gap(p.c,c)?q:p);
 let cast=null;                                                         // who played last time: {mode,n,at,played,rivals:[{name,char,look,team,wins}] best first,people:{seat:wins},last:name of the last winner,lastSeat}
@@ -66,7 +67,7 @@ function rivals(id,n,here,teams,fresh){const at=cast?.at||0,key=[id,n,at,...here
  guests={key,at,odd,colours,list};return list}
 /** Long before anybody waits (main.js): decide who comes and have their toys made next door. From the menu with later = true: whatever somebody looks at goes first. Right after Play without it: your own toy first, then the rivals. Online the host's list says who plays. */
 export async function invite(o,later){if(!o||o.roster)return;if(!M.puppet)try{M.puppet=await import(FILES.puppet)}catch{return}
- const def=modeOf(o.mode),{own,rest}=shirts(o),here=G.seats.map((s,i)=>{const c=s.char||(i?'':o.char||'Bear'),look=s.char?s.look:i?null:o.look;return{name:s.name||!i&&o.name||'',char:c,look:wear(c,look),team:own[i].c}}),L=rivals(def.id,crowd(def,o),here,rest,!!def.file);
+ const def=modeOf(o.mode),{own,rest}=shirts(o),here=G.seats.map((s,i)=>{const c=s.char||(i?'':o.char||'Bear'),look=s.char?s.look:i?null:o.look;return{name:s.name||!i&&o.name||'',char:c,look:wear(c,look),team:own[i].c}}),L=rivals(def.id,crowd(def,o),here,rest,!!def.file&&!def.race);
  later?M.puppet.order?.(L,2,q=>!q.on):M.puppet.order?.([...here.filter(p=>p.char),...L],0)}
 // ---------------------------------------------------------------- start and stop
 export async function startMatch(o={}){
@@ -88,7 +89,7 @@ export async function startMatch(o={}){
   s.team=col;                                               // the menu's shades differ a little: no rival may get your green
   const a=makeActor({isMe:true,name:once(s.name||first&&o.name||(alone?'You':'Player '+(s.i+1)),list),char:G.chars?.Person?'Person':c,look:wear(c,look),team:col,teamName});s.actor=a;list.push(a)}
  // then the rivals: those invited while the arena was built, or whoever is found now
- const L=rivals(def.id,n,list.slice(),teams,!!mod),back=L.some(q=>q.old);guests=null;if(!mod&&!back&&!again(def.id,n))cast=null;mt.back=back?cast.last:null;
+ const own1=!!mod&&!def.race,L=rivals(def.id,n,list.slice(),teams,own1),back=L.some(q=>q.old);guests=null;if(!own1&&!back&&!again(def.id,n))cast=null;mt.back=back?cast.last:null;
  for(const q of L)list.push(makeActor({name:once(q.name,list),char:q.char,look:q.look,team:q.team,teamName:q.teamName}))}
  M.puppet?.order?.(list,0);for(const a of list)await M.puppet?.knit?.(a);                       // sewn one by one with a breath in between, so the loading picture keeps moving
  for(const a of list)enlist(a);
@@ -105,7 +106,7 @@ export async function startMatch(o={}){
 const again=(mode,n)=>!!cast&&cast.mode===mode&&cast.n===n&&Date.now()-cast.at<=6e5;
 function oldFaces(mode,n){if(!again(mode,n))return[];const L=cast.rivals.slice(0,n);if(n>2&&L.length===n)for(let i=L.length-1;i>0;i--)if(!L[i].wins){L.splice(i,1);break}return L}
 /** After a match: who was here, who won, and how it stands between you. */
-function remember(mt){if(rules||!mt.winner||mt.online)return;const L=table(),w=mt.winner,ws=seatOf(w),was=cast||{rivals:[],people:{},played:0},P={...was.people};if(ws&&w.kos)P[ws.i]=(P[ws.i]||0)+1;
+function remember(mt){if(apart()||!mt.winner||mt.online)return;const L=table(),w=mt.winner,ws=seatOf(w),was=cast||{rivals:[],people:{},played:0},P={...was.people};if(ws&&w.kos)P[ws.i]=(P[ws.i]||0)+1;
  const old=a=>was.rivals.find(q=>q.name===a.name)?.wins||0;
  cast={mode:mt.mode.id,n:mt.rivals,at:Date.now(),played:was.played+1,people:P,last:w.name,lastSeat:ws?ws.i:-1,rivals:L.filter(r=>!r.isMe).map(r=>({name:r.name,char:r.char,look:r.a.look,team:r.team,wins:old(r.a)+(r.a===w&&w.kos?1:0)}))}}
 /** What the match remembers about a toy. */
@@ -139,6 +140,8 @@ const contextOf=mt=>({match:mt,mods:M,seatOf,
  bot:brain,
  /** The end: {winner, wait:s before the podium}. Standings, photo and results follow as in every mode. */
  finish(o={}){if(o.wait!=null)mt._wait=o.wait;finish(o.winner||standings()[0]?.a||G.me,o.v||null)},
+ /** For a mode with `race`, after it has set a.kos: doubles, payback, the lead, half time, the last point (its own words: export point(a,n,you)) and the win. */
+ score:(a,v)=>news(mt,a,v),
  /** Words for one person (a) or, without a, for the room. */
  notice:(text,sub='',color,a)=>bus.emit('notice',{text,sub,color,...(a&&{a})})});
 /** Takes a rival out of the match for good. */
@@ -170,7 +173,7 @@ export function stepMatch(dt){
   if(a.remote){if(a.alive)track(a,dt);else a._m.dead+=dt;continue}      // its own browser says when it falls, picks and comes back
   if(a.alive){M.fair?.step?.(a,dt);track(a,dt);if(a.pos.y<killY||!Number.isFinite(a.pos.y))fall(a);continue}
   if(!rules)down(a,dt);else a._m.dead+=dt;if(G.phase!=='play')return}
- if(rules)own('step',dt);else tidings(mt)}
+ if(rules)own('step',dt);if(!apart())tidings(mt)}
 
 /** The opening card (`opening` in modes.js, off until the owner says so; never online): everybody takes one before 3-2-1. Rivals know at once, people have T.AUTO seconds. True as long as somebody is choosing. */
 function choosing(mt,c,dt){c.open+=dt;if(c.open<.4)return true;                       // the loading picture lifts first
@@ -292,8 +295,9 @@ function onKo(e){const mt=G.match,v=e?.v,m=v?._m;if(!mt||!v)return;const a=e.a&&
  if(G.phase!=='play')return;
  v.deaths++;v.streak=0;const fell=e.fall||m.fell;m.fell=false;if(rules){if(a?._m){a.kos++;a.streak++;tally(a,v,e,fell)}else if(!a&&!fell)v.fun.own++;own('ko',e);return}
  if(!a){if(!fell)v.fun.own++;return}
- a.kos++;a.streak++;tally(a,v,e,fell);
- const am=a._m;am.chain=mt.time-am.koT<T.CHAIN?am.chain+1:1;am.koT=mt.time;m.nemesis=a;
+ a.kos++;a.streak++;tally(a,v,e,fell);news(mt,a,v)}
+/** What a counted knockout sets off: doubles, revenge, and the news of the race. */
+function news(mt,a,v){const am=a._m;am.chain=mt.time-am.koT<T.CHAIN?am.chain+1:1;am.koT=mt.time;v._m.nemesis=a;
  if(am.chain>=2)bus.emit('streak',{a,n:am.chain});
  score(mt,a,v,am)}
 
@@ -317,7 +321,7 @@ function score(mt,a,v,am){const goal=mt.target,left=goal>0?goal-a.kos:Infinity,o
  if(left<=0){if(!mt.online||!G.net||G.net.host)finish(a,v);return}      // online the host has the last word (net/sync.js, fin)
  const lead=a!==old&&(!old||a.kos>old.kos);if(lead){if(old)mt._led.set(old.id,mt.time);mt.leader=a}
  if(left===1&&!mt._called.has(a.id)){mt._called.add(a.id);mt.points.push(a);mt.point=a;const n=mt.points.length;mt._news.length=0;mt._said=mt.time+.7;
-  bus.emit('matchpoint',{a,n,text:n>1?`MATCH POINT x${n}`:'MATCH POINT',sub:n>1?'Next one wins':you?'One more and you win':`Stop ${a.name}!`});am.nemesis=am.nemesis===v?null:am.nemesis;return}
+  bus.emit('matchpoint',{a,n,text:n>1?`MATCH POINT x${n}`:'MATCH POINT',sub:n>1?'Next one wins':you?'One more and you win':`Stop ${a.name}!`,...own('point',a,n,you)});am.nemesis=am.nemesis===v?null:am.nemesis;return}
  if(goal>=10&&!mt._half&&a.kos*2>=goal){mt._half=new Map(table().map(r=>[r.id,r.rank]));say('notice',{text:'Halfway',sub:`${name} lead${you?'':'s'} with ${a.kos}`,color:a.team});return}
  if(left<=3&&left>1&&!mt._three&&!mt._called.size&&goal>5){mt._three=true;say('notice',{text:you?`You need ${left} more`:`${a.name} needs ${left} more`,sub:'',color:a.team},()=>!mt._called.size&&goal-a.kos===left);return}
  if(lead&&old&&a.kos>1&&race()){const up=!mt._up&&mt._half?.get(a.id)===G.actors.length&&G.actors.length>2;if(up)mt._up=true;say('lead',{a,...(up&&{text:'From last to first',sub:you?'What a comeback':`${a.name} was last at half time`,big:you})},()=>mt.leader===a);return}
@@ -333,8 +337,8 @@ function score(mt,a,v,am){const goal=mt.target,left=goal>0?goal-a.kos:Infinity,o
 export function finish(a,v){const mt=G.match;if(!mt||G.phase==='over')return;
  mt.winner=mt.leader=a;mt.point=null;G.phase='over';mt._over=0;
  mt._news.length=0;closeDrafts();for(const b of G.actors)if(b._m){b._m.hand=null;b.respawn=0}
- if(!rules&&a?.bot&&a.alive){a.protect=6;a.bot=new Cheer(a,0,a.yaw,.7)}                          // the winner stands still for a breath, then jumps: the camera may be looking
- if(mt._wait==null&&!rules&&v&&solo()&&!seatOf(a))mt._wait=T.END_LOOK;
+ if(!apart()&&a?.bot&&a.alive){a.protect=6;a.bot=new Cheer(a,0,a.yaw,.7)}                          // the winner stands still for a breath, then jumps: the camera may be looking
+ if(mt._wait==null&&!apart()&&v&&solo()&&!seatOf(a))mt._wait=T.END_LOOK;
  bus.emit('finalko',{a,v})}
 /** Ends the match now (the pause menu, the only end of an endless one); whoever leads wins, with podium and results as always. */
 export function endMatch(){const mt=G.match;if(!mt||mt._done||G.phase==='over'||G.net&&!G.net.host)return;if(mt._cd)for(const a of G.actors)if(a._m&&!a.remote)a.bot=a._m.brain;mt._cd=null;G.paused=false;finish(standings()[0]?.a||G.me,null)}
@@ -346,7 +350,7 @@ function ending(mt,dt){if(mt._done)return;mt._over+=Math.min(.1,dt/Math.max(.02,
  const tab=standings(),aw=mt.awards=mt._aw||awards(tab),more=own('over')||{};
  try{podium(tab)}catch(e){console.error('podium',e)}
  for(const r of tab)r.awards=aw.filter(w=>w.a===r.a);shown=[aw.map(w=>w.id),...shown].slice(0,2);
- let extra={};if(!rules)try{remember(mt);for(const r of tab)if(r.isMe)r.story=story(mt,tab,r);const me=G.seats[0]?.actor,foe=mt.winner===me?tab.filter(r=>!r.isMe).sort((p,q)=>winsOf(q.a)-winsOf(p.a)||p.rank-q.rank)[0]?.a:mt.winner;extra={cast,duel:solo()&&me&&foe&&!mt.online?duel(foe):null,story:solo()&&me?tab.find(r=>r.a===me)?.story||null:null}}catch(e){console.error('story',e)}
+ let extra={};if(!apart())try{remember(mt);for(const r of tab)if(r.isMe)r.story=own('story',mt,tab,r)||story(mt,tab,r);const me=G.seats[0]?.actor,foe=mt.winner===me?tab.filter(r=>!r.isMe).sort((p,q)=>winsOf(q.a)-winsOf(p.a)||p.rank-q.rank)[0]?.a:mt.winner;extra={cast,duel:solo()&&me&&foe&&!mt.online?duel(foe):null,story:solo()&&me?tab.find(r=>r.a===me)?.story||null:null}}catch(e){console.error('story',e)}
  bus.emit('matchend',{winner:mt.winner,table:tab,awards:aw,time:mt.time,podium:mt.podium,...extra,...more})}
 const winsOf=a=>cast?.rivals.find(q=>q.name===a.name)?.wins||0;
 /** Matches won since you play against these faces: {name,team,them,you,text:'Zuri 2 : 1 You'}, or null as long as nobody has won. */
@@ -373,7 +377,9 @@ function podium(tab){const w=tab[0].a,spots=[];if(w.alive&&w.onGround)spots.push
  for(const s of G.level?.spawns||[])spots.push(s);if(!spots.length)spots.push({x:0,y:0,z:0,yaw:0});
  let best=null;for(const s of spots){v1.set(s.x,s.y+1.2,s.z);let sum=s.home||0,front=0,yaw=s.yaw||0;for(let i=0;i<16;i++){const y=i*TAU/16,d=free(v1,y,9);sum+=Math.min(d,5);const f=Math.min(d,free(v1,y+.3,9),free(v1,y-.3,9));if(f>front){front=f;yaw=y}}
   let flat=1;for(const k of[-1.5,1.5]){const g=floorAt(s.x+Math.cos(yaw)*k,s.y,s.z-Math.sin(yaw)*k);if(g==null)flat=0}
-  const q=sum+front*3+flat*25;if(!best||q>best.q)best={q,yaw,x:s.x,y:s.y,z:s.z}}
+  // the camera swings a little from side to side in front of the three: nothing may stand between it and them (a door post, a crate)
+  let seen=0;const e=Math.min(5.5,free(v1,yaw,6))-.2;for(const t of[-.2,.2]){v2.set(s.x-Math.sin(yaw+t)*e,s.y+1.5,s.z-Math.cos(yaw+t)*e);for(const k of[-1.45,0,1.45])if(sees(G.world,v2,v3.set(s.x+Math.cos(yaw)*k,s.y+1.1,s.z-Math.sin(yaw)*k)))seen++}
+  const q=sum+front*3+flat*25+seen*12;if(!best||q>best.q)best={q,yaw,x:s.x,y:s.y,z:s.z}}
  const {x,y,z,yaw}=best,R=[Math.cos(yaw),-Math.sin(yaw)],F=[-Math.sin(yaw),-Math.cos(yaw)],top=tab.slice(0,3).map(r=>r.a);
  for(const b of G.actors){if(!b._m)continue;const i=top.indexOf(b);
   if(i>=0){const side=[0,1.45,-1.45][i],back=i?-.35:.25,px=x+R[0]*side+F[0]*back,pz=z+R[1]*side+F[1]*back;if(!b.alive){revive(b,true);bus.emit('spawn',{a:b,podium:true})}
@@ -409,7 +415,7 @@ const AWARDS=[
  ['melee','Too close',6,f=>f.melee,n=>`${n} knockouts at hugging distance`,1],
  ['streak','Untouchable',8,f=>f.best,n=>`${n} in a row without going down`],
  ['boom','Kaboom',12,f=>f.blast,n=>`${n} explosive knockouts. Neighbours complained`,1],
- ['guns','Gun hoarder',5,f=>Object.keys(f.guns).length,n=>`Knockouts with ${n} different guns`],
+ ['guns','Gun hoarder',5,f=>G.match?.ladder?0:Object.keys(f.guns).length,n=>`Knockouts with ${n} different guns`],
  ['heads','Headhunter',2.8,f=>f.heads,n=>`${n} knockouts right between the ears`],
  ['wall','Wallflower',11,f=>f.wallrun,n=>`Ran ${m0(n)} m along one wall. Floors are for losers`],
  ['air','Frequent flyer',5,f=>f.air,n=>`${n.toFixed(1)} s in the air in one go`],

@@ -1,6 +1,6 @@
 // An online room: one person hosts, friends come in with its code. This file knows who is here, what the host has chosen and when it starts; the match itself is sync.js.
 // Everybody is connected to the host only; what friends need to know of each other goes through there. bus 'room' {what}: people | opts | state | gone (with words to show).
-import {bus,load,save} from '../util.js';import {G} from '../game/state.js';import {seats} from '../game/seats.js';import {build} from '../alive.js';import {TEAMS,castOnline} from '../game/match.js';import {RACE_IDS,sanitize} from '../characters/look.js';
+import {bus,load,save} from '../util.js';import {G} from '../game/state.js';import {seats} from '../game/seats.js';import {build} from '../alive.js';import {TEAMS,castOnline} from '../game/match.js';import {modeOf} from '../game/modes.js';import {RACE_IDS,sanitize} from '../characters/look.js';
 import {Wires,newCode,readCode,spoken} from './wires.js';import {Link,canLink} from './link.js';import {Net} from './sync.js';
 export {readCode,spoken};
 export const MOST=8;
@@ -8,7 +8,9 @@ const num=(v,d=0)=>Number.isFinite(+v)?+v:d,line=(s,n)=>String(s??'').replace(/[
 /** What somebody else's browser says about a toy, made harmless: short plain words and numbers only. */
 function cleanLook(l){if(!l||typeof l!=='object')return null;const o={};let n=0;for(const[k,v]of Object.entries(l)){if(!/^\w{1,24}$/.test(k)||k==='__proto__'||++n>40)continue;if(typeof v==='number'&&Number.isFinite(v)||typeof v==='boolean')o[k]=v;else if(typeof v==='string')o[k]=line(v,24)}return o}
 const cleanSeat=s=>({name:line(s?.name,16)||'Friend',char:/^\w{1,16}$/.test(s?.char)?s.char:null,look:s?.look?sanitize(cleanLook(s.look)):null,like:Math.max(0,Math.min(0xffffff,num(s?.team,TEAMS[0].c)|0))});
-const cleanStart=(o,L)=>[{mode:'rounds',map:line(o?.map,20),target:Math.max(0,Math.min(100,num(o?.target)|0)),difficulty:['easy','normal','hard','brutal'].includes(o?.difficulty)?o.difficulty:'normal',bots:num(o?.bots)|0},
+/** The mode of a room: only what can be played online, else Chaos. */
+const netMode=id=>{const m=modeOf(id);return m.net?m.id:'rounds'};
+const cleanStart=(o,L)=>[{mode:netMode(o?.mode),seed:num(o?.seed)|0,map:line(o?.map,20),target:Math.max(0,Math.min(100,num(o?.target)|0)),difficulty:['easy','normal','hard','brutal'].includes(o?.difficulty)?o.difficulty:'normal',bots:num(o?.bots)|0},
  (Array.isArray(L)?L:[]).slice(0,MOST).map((e,i)=>({...cleanSeat(e),n:i,p:num(e?.p)|0,s:num(e?.s)|0,team:num(e?.team)|0,bot:e?.bot?1:0}))];
 /** The people at this screen, as the others get to see them. */
 export const mySeats=()=>seats.map((s,i)=>({name:s.name||s.look?.name||(i?'Friend '+(i+1):load('netname','')||'Friend'),char:s.char||'Bear',look:s.look||null,team:s.team}));
@@ -41,7 +43,7 @@ export class Room{
  snapAll(make){for(const g of this.guests.values())if(g.p>0){const b=make(g.p);if(b)g.link.snap(b)}}
  choose(o){this.opts={...this.opts,...o};this.all(['opts',this.opts]);this.tell('opts')}
  /** Everybody who is here now plays; bots take the free places. */
- start(){if(!this.host||this.gone)return;const n=Math.max(0,Math.min(MOST-this.seatsTaken,Math.round(this.opts.bots??0))),roster=castOnline(this.toys,this.seatsTaken<2?Math.max(1,n):n),o={mode:'rounds',map:this.opts.map,target:this.opts.target,difficulty:this.opts.difficulty,bots:n};
+ start(){if(!this.host||this.gone)return;const n=Math.max(0,Math.min(MOST-this.seatsTaken,Math.round(this.opts.bots??0))),roster=castOnline(this.toys,this.seatsTaken<2?Math.max(1,n):n),o={mode:netMode(this.opts.mode),seed:Math.random()*2**31|0,map:this.opts.map,target:this.opts.target,difficulty:this.opts.difficulty,bots:n};
   this.running=true;for(const p of this.people)p.state='loading';this.all(['start',o,roster]);this.who();this.begin(o,roster)}
  begin(o,roster,late){G.net?.close();new Net(this,late);this.go('match');bus.emit('play',{...o,roster,late:!!late})}
  /** The match is over or everybody left it: the door to the next one is open. */

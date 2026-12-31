@@ -137,6 +137,11 @@ defSound('heal.full',v=>{room(v,.1);mar(v,P(5),0,.3);mar(v,P(7),.075,.3);mar(v,P
 /** Snooze Button: you should be knocked out now. An alarm clock with two bells rings, and a paw shuts it up. */
 defSound('heal.snooze',v=>{room(v,.14);for(let i=0;i<9;i++){glock(v,i%2?2637:2093,i*.042,.24,.45);v.noise({f:5200,q:3,t:.007,g:.2,delay:i*.042})}slap(v,.42,1.25);v.sample('wood',{g:.4,rate:.8,delay:.42}).tone({type:'triangle',f:900,f2:620,t:.2,g:.12,delay:.43,fm:{f:31,d:60}})},{vol:.45,min:.4});
 
+/** Gun Game: one gun on. Three steps of the scale, higher with every gun; the last one rings. e.k 0..1 = how far up. */
+defSound('rung.up',(v,e)=>{const i=Math.round((e?.k||0)*6);room(v,.12);v.noise({f:2600,q:1.2,t:.014,g:.3});mar(v,P(i),0,.28);mar(v,P(i+1),.055,.3);mar(v,P(i+3),.11,.36);glock(v,P(i+3,84),.11,.06);if(e?.k>=1)glock(v,P(i+5,84),.2,.1)},{vol:.62,min:.08});
+/** One gun back: the same steps downstairs, and a wooden bump at the bottom. */
+defSound('rung.down',v=>{wood(v,P(3,60),0,.36);wood(v,P(2,60),.07,.36);wood(v,P(0,60),.14,.42);v.thump(.5,120,.12,.2)},{vol:.8,min:.1});
+
 // ---------- wiring ----------
 const UI={press:'ui.press',point:'ui.point',hover:'ui.hover',click:'ui.click',back:'ui.back',confirm:'ui.confirm',tick:'ui.tick',slider:'ui.tick',toggle:'ui.toggle',open:'ui.open',close:'ui.close',error:'ui.error',deal:'card.deal',flip:'card.flip',cardhover:'card.hover',pick:'card.pick'};
 let dealt=0,busy=0,timers=[];const now=()=>performance.now()/1000,mine=a=>!!a&&(a.isMe||a===G.me),many=()=>G.seats.length>1;
@@ -154,6 +159,7 @@ bus.on('draft',e=>{const s=seatOf(e?.a);if(e?.a&&!mine(e.a))return;const t=now()
 bus.on('drafted',e=>{if(e?.id&&mine(e.a))play('card.pick',{arg:e,seat:many()?seatOf(e.a):null,vol:many()?.75:1})});                    // the draft screen's own 'pick' comes first; the 0.5 s gap swallows this one
 bus.on('card',e=>{if(e?.id&&mine(e.a))play('card.on',{arg:e,seat:many()?seatOf(e.a):null})});
 bus.on('countdown',e=>{if(e.n>0){play('say.count',{arg:e});duck(.5,.5)}else{hush();busy=now()+.7;play('say.fight');duck(.35,.8)}});
+bus.on('rung',e=>{if(mine(e?.a)&&G.phase==='play')later(()=>play(e.up?'rung.up':'rung.down',{arg:{k:e.n/Math.max(1,e.of-1)},seat:many()?seatOf(e.a):null}),.1)});
 bus.on('matchpoint',e=>say('say.point',1.1,{arg:{me:mine(e?.a)},delay:.4,must:1,dk:.4}));
 bus.on('finalko',()=>{hush();busy=now()+1.2;play('say.final');duck(.2,1.6)});
 let led=null;bus.on('lead',e=>{const was=led,solo=!many();led=e?.a||null;if(mine(led)){if(was!==led&&(!solo||!mine(was)))say('say.lead',.6,{delay:.35,seat:seatOf(led)})}else if(solo&&(mine(was)||(G.me?.kos>0&&G.me.kos===led?.kos-1)))say('say.lost',.6,{delay:.35})});   // together, one trumpet for the new leader is enough

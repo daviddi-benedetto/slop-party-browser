@@ -92,7 +92,7 @@ const shed=(p,n=8,r=.5)=>burst?.({pos:p,n,colors:[0xffffff,0xeef3fc],kind:'puff'
 /** Strike a bell: a hum, a bright partial and the clank of the clapper. */
 const bell=(f,q)=>v=>{v.tone({f,t:1.9,g:.34*q});v.tone({f:f*2.41,t:1.1,g:.16*q});v.tone({f:f*4.2,t:.4,g:.09*q})};
 
-export default {id:'FrostLine',/** Its rock is painted by the map itself, 0.4 s: main.js may ask for it earlier. */ahead,name:'Cold Feet',blurb:'Ski down, ride the walls, stay warm',bot:5,
+export default {id:'FrostLine',/** Its rock is painted by the map itself, 0.4 s: main.js may ask for it earlier. */ahead,name:'Winter Wonderland',blurb:'Ski down, ride the walls, stay warm',bot:5,
  sky:{top:0x4f8fd6,horizon:0xffdcc0,ground:0xb9c6de,sun:{az:-32,el:38,color:0xffd2a0,intensity:3.2},fog:{color:0xe9dfe6,near:55,far:330},ambient:.95,clouds:.45,exposure:.92},
  build(L){seed=7;TOYS=[];FX.clear();CUP?.();
  /* ---- materials ---- */
@@ -316,7 +316,7 @@ export default {id:'FrostLine',/** Its rock is painted by the map itself, 0.4 s:
   hull(0,.62,1,TEAL);hull(.62,1,1,CREAM);hull(0,1,.93,HONEY,1);for(const q of[-1,1]){const l=[];for(let i=0;i<=12;i++){const u=i/6-1,au=Math.abs(u);l.push([u*1.88,.68+Math.pow(au,3)*.32,q*.76*Math.pow(1-Math.pow(au,2.5)*.985,.62)])}b.add(mesh(tube(l,.05,26),RED))}for(const x of[-1,0,1])b.add(mesh(rb(.09,.07,.62-Math.abs(x)*.16,.02),DARK,x,.17,0));
   for(const x of[-.8,.5])b.add(mesh(rb(.3,.07,1.3,.02),HONEY,x,.62,0));b.add(mesh(rb(1.5,.26,.74,.12),PUFF,-.2,.4,0),mesh(cylZ(.035,.035,2.6,8),HONEY,.6,.86,.1,0,.9,0));L.add(b,11.8,0,26.2,{ry:.5});L.block(11.8,0,26.2,3.6,.9,1.5,.5);
   const cube=(x,z,ry,n)=>{const c=Math.cos(ry),q=-Math.sin(ry);[[0,0,0],[1.02,0,.06],[-1.02,0,-.1],[.45,.98,.2],[-.5,.98,-.1]].slice(0,n).forEach(([o,y,r],i)=>{add(rb(.98,.96,.98,.12),ICE,x+c*o,.5+y,z+q*o,0,ry+r,0);if(y||n<4)add(rb(.98,.16,.98,.07),PUFF,x+c*o,1.02+y,z+q*o,0,ry+r,0)});L.block(x,0,z,n>2?3:2,.98,1,ry);if(n>3)L.block(x,.98,z,1.9,1,1,ry)};
-  cube(22.8,27.6,.3,5);cube(34.2,21.4,1.2,5);cube(27.2,13.4,.9,3);cube(29.4,26.6,-.5,3);cube(17.4,28.6,1.1,2);cube(35.4,9.6,.2,2);
+  cube(23.4,28,.3,5);cube(34.2,21.4,1.2,5);cube(27.2,13.4,.9,3);cube(29.4,26.6,-.5,3);cube(16.2,30,1.1,2);cube(35.4,9.6,.2,2);
   const go=group();for(const t of[-1,1])go.add(mesh(cyl(.06,.06,1.3,10),RED,t*.95,.65,0),mesh(tube([[t*.95,1.3,0],[t*.9,1.15,.35],[t*.85,.05,.8]],.045,8),RED));go.add(mesh(cyl(.06,.06,1.96,10),RED,0,1.3,0,0,0,PI/2),mesh(cyl(.045,.045,1.7,8),RED,0,.05,.8,0,0,PI/2));for(let i=0;i<9;i++)go.add(mesh(slab(.02,1.38,.02),CREAM,-.8+i*.2,.66,.42,-.56));for(let i=0;i<6;i++)go.add(mesh(slab(1.7,.02,.02),CREAM,0,.12+i*.21,.8-i*.14));
   L.scatter(go,[[25.6,0,18.8,-2.1],[33.6,0,24.6,.94]]);for(const [x,z,r] of[[25.6,18.8,-2.1],[33.6,24.6,.94]])L.block(x+Math.sin(r)*.45,0,z+Math.cos(r)*.45,1.9,1.25,.7,r);
   L.box(32.4,0,6.6,3.6,.28,5,DECK,{r:.04});for(const x of[30.7,34.1])for(const z of[5,7,9])add(cyl(.13,.15,1.1,10),DARK,x,.35,z);for(const z of[5,7,9])for(const x of[30.7,34.1])add(ball(.17,10),PUFF,x,.92,z,0,0,0,[1,.6,1])}
@@ -407,6 +407,6 @@ export default {id:'FrostLine',/** Its rock is painted by the map itself, 0.4 s:
  L.pad(-18.4,0,-12.6,6,[0,6]);L.pad(14.4,0,-15.4,9,[0,6.5]);L.pad(-7.2,0,7.2,9,[-5.4,2.4]);L.pad(20.6,0,16.6,6.5,[-8,-4.5]);L.pad(-19,0,23.6,9.5);L.pad(28.4,0,9.4,6,[1.2,-6]);L.pad(-2.4,0,23.9,8.2,[-2.7,4]);   // the last one throws you to the top of the ski jump
  face(-12.6,7,30,0,29);face(-5,0,26,8,25);face(1.6,0,25.6,8,24);face(12,0,29.6,22,24);face(26.6,0,29.4,22,24);face(34.6,0,27.6,24,24);face(34.6,0,14.2,27,18);face(25.4,0,5.6,28,16);face(25.8,0,-10.6,27,2);face(33.6,3.5,-17.8,28,-6);
  L.tick.push(skate);
- L.shrine(-.6,3.5,-11.8,PI);L.shrine(20,.03,26.6,.6);L.shrine(-19,0,15.6,PI);L.shrine(33,0,-14.4,PI/2);L.shrine(-10.4,7,29.7,-PI/2);L.shrine(17,3.5,-1,PI/2);
+ L.shrine(-5,3.5,-11.4,PI);L.shrine(19.5,.03,27,.6);L.shrine(-3.2,0,8.6);L.shrine(21.6,0,-16.4,PI/2);L.shrine(-12.9,7,23.1,-PI/2);L.shrine(17.1,3.5,.6,PI/2);L.shrine(-14.9,3.5,-1.9);L.shrine(16.1,0,13.1);
  L.health(17.6,.03,-2);L.health(5,2.03,29.7);L.health(-20.6,0,-16);L.health(33.6,.03,17.2);L.health(30,0,2.6);L.health(-19.2,0,.4)
 }};

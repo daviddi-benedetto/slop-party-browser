@@ -415,9 +415,11 @@ on('matchend',ev=>{for(const a of G.actors){const p=pu(a);if(p)p.won=a===ev.winn
 on('explode',ev=>{for(const a of G.actors){const p=pu(a);if(p?.doll.on&&p.doll.t>.05&&ev.pos)p.doll.shove(ev.pos,(ev.r||2)*1.6,11)}});
 /** Sew one toy ahead of time, then let the page breathe: the puppet itself is ready in an instant afterwards. gentle = in the middle of a fight: one slice per picture. */
 const within=(p,ms)=>Promise.race([p,new Promise(f=>setTimeout(f,ms,null))]);let slow=false;
-export async function knit({char,team,look}={},gentle){if(NEW){await within(clay,gentle?20000:slow?2500:12000);const l=TOY&&dressed(char,look);if(l){const A=await within(TOY.get(l,team),gentle?20000:slow?2500:12000);slow=!A;if(A)return}else slow=true}      // the new cast is modelled next door; if that takes too long or fails, the old toy stands in
+/** late = nobody wants it any more; whoever says so goes to the front of the queue (somebody has just clicked on it). true = the new toy is there. */
+export async function knit({char,team,look}={},gentle,late){if(NEW){const ms=gentle||late?20000:slow?2500:12000;await within(clay,ms);const l=TOY&&dressed(char,look);if(l){const A=await within(TOY.get(l,team,late,late?0:1),ms);if(!A&&late?.())return;slow=!A;if(A)return true}else slow=true}      // the new cast is modelled next door; if that takes too long or fails, the old toy stands in
  const n=animals.made,nap=t=>new Promise(f=>setTimeout(f,t));try{const g=sewing(char,team,look);let r;for(;;){r=g.next();if(r.done)break;if(gentle)await nap(24)}const A=r.value;if(!A)return;A.parts[0].far;if(gentle)await nap(24);A.whole;if(animals.made===n)return}catch(e){console.error('knit '+char,e)}await nap(0)}
 /** Everybody of a match at once, before they are sewn one by one: two workers get further than one. rank: 0 a match waits, 1 somebody looks, 2 for later. late(a) = that one is not wanted any more: then it is not made. A rival who is not coming after all (on = false) is let go again. */
+export function counter(on){if(NEW)clay.then(()=>TOY?.counter(on))}
 export function order(list,rank=1,late){if(NEW)clay.then(()=>{if(TOY)for(const a of list||[]){const l=dressed(a.char,a.look);if(l)TOY.get(l,a.team,late&&(()=>late(a)),rank).then(A=>{if(A&&a.on===false)TOY.drop(l,a.team)})}})}
 /** An invited rival who does not come. */
 export function dismiss(a){const l=NEW&&TOY&&dressed(a.char,a.look);if(l)TOY.drop(l,a.team)}
