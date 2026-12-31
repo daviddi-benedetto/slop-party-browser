@@ -43,7 +43,7 @@ const fur=(x,y,z)=>[x+z,y];
 
 // ---- panda ---------------------------------------------------------------------------------------------------------------
 const NOSES={button:[1,1,1],potato:[1.5,1.42,1.3],wide:[1.62,.86,1],pointy:[.68,.7,.85],long:[1.2,1.25,1]};
-function panda(c){const L=c.look,ex=.106,ey=.226,ez=-.156,M={short:{w:.098,h:.062,z:-.2,d:.062,y:.124},big:{w:.124,h:.08,z:-.2,d:.092,y:.12},flat:{w:.116,h:.06,z:-.196,d:.036,y:.124}}[L.muzzle]||0,m=M||{w:.098,h:.062,z:-.2,d:.062,y:.124},E={round:[1,.226,.35,.8],small:[.72,.214,.372,.72],big:[1.42,.236,.34,.86]}[L.ears]||[1,.226,.35,.8],mk=L.marks,tip=m.z-m.d,my=m.y-.036,ny=m.y+.03;
+function panda(c){const L=c.look,ex=.106,ey=.226,ez=-.156,M={short:{w:.098,h:.062,z:-.2,d:.062,y:.124},big:{w:.124,h:.08,z:-.2,d:.092,y:.12},flat:{w:.116,h:.06,z:-.196,d:.036,y:.124}}[L.muzzle]||0,m=M||{w:.098,h:.062,z:-.2,d:.062,y:.124},E={round:[1,.226,.35,.8],small:[.72,.214,.372,.72],big:[1.42,.236,.34,.86]}[L.ears]||[1,.226,.35,.8],up=c.earUp?(E[0]*=1+.35*c.earUp,E[2]+=.07*c.earUp,E[1]+=c.earUp>1.2?.045:0):0,mk=L.marks,tip=m.z-m.d,my=m.y-.036,ny=m.y+.03;
  // ears low at the corners, thick rims; his left one is folded over from sleeping on it
  const ear=(x,y,z)=>{const s=x>0,X=abs(x),k=1/E[0],a=E[3]+(s?.16:0),u=(X-E[1])*k,v=(y-E[2])*k,U=u*cos(a)-v*sin(a),V=u*sin(a)+v*cos(a),Z=(z-.03)*k+(s?.62:-.12)*st(.02,.1,V)*(V-.02);return[U,V,Z]};
  const eo=(x,y,z)=>{const[U,V,Z]=ear(x,y,z);let e=el(U,V,Z,0,.034,0,.09,.073,.04);e=smax(e,-el(U,V,Z,0,.036,-.043,.06,.048,.035),.016);return e*E[0]};
@@ -56,7 +56,7 @@ function panda(c){const L=c.look,ex=.106,ey=.226,ez=-.156,M={short:{w:.098,h:.06
   if(z<-.12)d+=.007*bell(X,.0045)*st(my+.004,my+.014,y)*st(ny+.004,ny-.012,y);
   return d};
  const f=(x,y0,z)=>{let d=smin(bare(x,y0,z),eo(x,y0-HY,z),.03);if(patchy&&z<-.03)d-=.0045*st(-.004,.004,pm(x,y0,z));return d};
- const t=tones(c.coat),snow=lum(c.coat)>.6,ec=mk==='none'?c.coat:c.coat2,mc=mk==='belly'?c.coat2:snow?c.coat:mixHex(c.coat,0xfffaf0,.55),dark=lum(c.coat2)<.2,P=[],muz=(x,y0,z)=>{const y=y0-HY;return z>-.1?-1:(1-hypot(x/(m.w*1.12),(y-m.y+.012)/(m.h*1.22)))*.06};
+ const t=tones(c.coat),snow=lum(c.coat)>.6,ec=mk==='none'?c.coat:c.coat2,mc=mk==='belly'?lum(c.coat2)<lum(c.coat)*.6?mixHex(c.coat,c.coat2,.28):c.coat2:snow?c.coat:mixHex(c.coat,0xfffaf0,.55),dark=lum(c.coat2)<.2,P=[],muz=(x,y0,z)=>{const y=y0-HY;return z>-.1?-1:(1-hypot(x/(m.w*1.12),(y-m.y+.012)/(m.h*1.22)))*.06};
  if(mc!==c.coat)P.push({m:muz,c:mc,fine:.013});const pt=pattern(L,.2,.24,.75);if(pt)P.push({m:(x,y,z)=>min(pt(x,y,z),-muz(x,y,z)),c:c.coat2,fine:.012});
  const PE=P.length+1;P.push({m:(x,y0,z)=>bare(x,y0,z)-eo(x,y0-HY,z)-.002,c:ec,fine:.013});P.push({m:(x,y0,z)=>{const[U,V,Z]=ear(x,y0-HY,z);return min(.056-hypot(U,(V-.036)*1.22),-Z-.002)*E[0]},c:mk==='none'?mixHex(c.coat,0xffb8a0,.45):lum(ec)<.12?mixHex(ec,0xe0a0a0,.32):mixHex(ec,0x3a1810,.25),fine:.013});if(patchy)P.push({m:pm,c:c.coat2,fine:.009});
  const head={name:'pandahead',f,b:[-.4,HY-.09,-.35,.4,HY+.56,.27],h:.0116,c:c.coat,s:HIDE.panda,e:.0034,keep:1.2,care:(x,y,z)=>z<-.11&&y<HY+.32&&y>HY?4:1,uv:fur,paint:P,
@@ -68,7 +68,7 @@ function panda(c){const L=c.look,ex=.106,ey=.226,ez=-.156,M={short:{w:.098,h:.06
  const root=s=>{const a=E[3]+(s>0?.16:0);return[s*(E[1]-.03*E[0]*sin(a)),HY+E[2]-.03*E[0]*cos(a),.03]},joints={earR:root(1),earL:root(-1)};
  const pieces=[head,nose];
  const lid=on=>on?mixHex(c.coat2,0xffffff,dark?.13:0):mixHex(c.coat,0x7a4a3a,.2),R=patchy,Lp=mk==='mask',front=(x,y)=>ray(f,x,y);
- const ink=lum(mc)<.1?mixHex(mc,0xfff0dc,.7):undefined;return{pieces,joints,bare,extras:bareBack(L)?sewnOn('bamboo',f,{x:.005,y:HY+(covered(L)?.19:.222),k:covered(L)?1.2:1.4,thread:lum(c.coat)>.3?0x2f5a34:0xfff0d6}):[],f,face:{ex,ey:HY+ey,ez,r:.053,sc:[1,1.1,1],tilt:-.13,lid:.2,dir:[.24,.02],lidc:lid(Lp),lidcs:[lid(Lp),lid(R)],ring:R&&dark?mixHex(c.coat2,0xfff2dc,.75):undefined,ink,mx:.004,my:HY+my,mw:m.w*.62,jaw:HY+my-.05,browY:HY+.322,nose:[0,HY+ny,nz-.018],cheek:[.2,HY+.115],front},
+ const ink=undefined;/* never a pale line round a mouth */return{pieces,joints,bare,extras:bareBack(L)?sewnOn('bamboo',f,{x:.005,y:HY+(covered(L)?.19:.222),k:covered(L)?1.2:1.4,thread:lum(c.coat)>.3?0x2f5a34:0xfff0d6}):[],f,face:{ex,ey:HY+ey,ez,r:.053,sc:[1,1.1,1],tilt:-.13,lid:.2,dir:[.24,.02],lidc:lid(Lp),lidcs:[lid(Lp),lid(R)],ring:R&&dark?mixHex(c.coat2,0xfff2dc,.75):undefined,ink,mx:.004,my:HY+my,mw:m.w*.62,jaw:HY+my-.05,browY:HY+.322,nose:[0,HY+ny,nz-.018],cheek:[.2,HY+.115],front},
   skull:{c:[0,HY+.24,.01],r:[.262,.2,.21]},line:{y:HY+.335,rx:.232,rz:.206,z:.018,tilt:.1},ears:'top',earAt:[E[1],HY+E[2],.03],muzzle:nz-.02}}
 
 // ---- frog ----------------------------------------------------------------------------------------------------------------

@@ -11,7 +11,7 @@ export const SHAFT={sneakers:.15,hightops:.205,boots:.205,wellies:.222,slippers:
 export const TALL={hightops:1,boots:1,wellies:1};
 /** The colour of a bare leg and of a bare foot. */
 export const legC=c=>{const r=c.look?.race||'human';return r==='human'?c.skin:r==='panda'?c.coat2:r==='duck'?c.coat2:c.coat};
-export const footC=c=>{const r=c.look?.race||'human';return r==='human'?c.skin:r==='fox'?mixHex(c.coat,0x20100c,.8):r==='panda'||r==='duck'||c.look?.marks==='socks'?c.coat2:c.coat};
+export const footC=c=>{const r=c.look?.race||'human';return r==='human'?c.skin:r==='fox'?mixHex(c.coat,0x20100c,(c.coat>>16)*.3+(c.coat>>8&255)*.59+(c.coat&255)*.11<110?.4:.8):r==='panda'||r==='duck'||c.look?.marks==='socks'?c.coat2:c.coat};
 export const hide=c=>{const r=c.look?.race||'human';return r==='human'?FAB.skin:r==='frog'||r==='croc'?FAB.vinyl:r==='duck'?FAB.vinyl:FAB.flock};
 
 // ---------- small tools for sewing (also used by bottoms.js)
