@@ -5,11 +5,13 @@
 // A Zombies night has no winner: the big word is the round you reached, with your best for this map and this many people, what everybody did, and one silly title each.
 // Also here: the live standings in the empty quarter when three (or five) people play (#seats .spare).
 // The room answers: click the open middle for a confetti cannon, click a toy in the table to cheer for it in its own colour.
-import {bus,rand,clamp,save,load} from '../util.js';import {G} from '../game/state.js';import {seats,seatOf,grid,join,layout as layViews} from '../game/seats.js';import {WEAPONS} from '../weapons/index.js';import {keep,favourite} from '../game/records.js';import {stand} from '../game/camera.js';
+import {bus,rand,clamp,save,load} from '../util.js';import {G} from '../game/state.js';import {seats,seatOf,grid,join,layout as layViews} from '../game/seats.js';import {WEAPONS} from '../weapons/index.js';import {keep,favourite} from '../game/records.js';import {stand} from '../game/camera.js';import {rematch} from '../game/match.js';
 import {h,hex,icon,button,panel,cardFrame,focusable,focusScope,replay,keycap} from './kit.js';
 /** Is a finger playing? (body.touch only stands during the fight.) */
 const touchy=()=>!many()&&(G.input?G.input.device==='touch':!!self.__touch);
 const soft=p=>import(p).catch(e=>(console.warn('results: '+p,e.message),{}));
+/** In somebody else's online room the host decides about the next match. `waits` paints the button again when that changes. */
+const guest=()=>!!G.room&&!G.room.host;let waits=null;bus.on('room',e=>{if(e.what==='gone')waits?.()});
 const SHOW=2.5,DAWN=1.5,QUIET=300,CLICK=450;                          // s the podium has the screen alone after a match and after a night · ms without a press before one counts · ms before the new buttons can be pressed
 let hud={},stats={},pics={},root,el=null,scope=null,timers=[],counts=[],age=0,open=false,left=false,next=null,inAt=0,fair=false;       // next = {at,f}: the second step, while it still waits
 const mix=(c,t,k)=>{const n=typeof c==='number'?c:parseInt(c.slice(1),16);return'#'+[16,8,0].map(s=>Math.round(((n>>s)&255)*(1-k)+t*k).toString(16).padStart(2,'0')).join('')};
@@ -66,7 +68,7 @@ const CSS=`
 .rs-ros .rs-face{position:absolute;left:50%;top:44%;translate:-50% -50%;font-size:2.8rem;width:1em;background:radial-gradient(circle at 34% 22%,#fff,transparent 46%),#f6dfb2;box-shadow:0 0 0 .05em #fff8,inset 0 .06em .08em rgba(90,50,0,.35)}
 .rs-aw b{display:block;font:400 min(var(--t3),calc(var(--cw)/18.5))/1.12 var(--num)}.rs-aw p{margin:.1rem 0 0;font-size:max(var(--t1),min(var(--t2),calc(var(--cw)/22)));font-weight:600;line-height:1.14;color:#5d5344;text-wrap:balance}
 .rs-who{display:inline-block;margin-left:.5rem;padding:.12rem .55rem .18rem;border-radius:.6rem;vertical-align:.14em;font:600 var(--t1)/1.1 var(--font);color:#fff;background:linear-gradient(var(--t),var(--tm));box-shadow:inset 0 .06rem 0 #fff6,0 .1rem 0 var(--td);text-shadow:0 .06em .05em rgba(0,0,0,.55)}
-.rs-btns{display:flex;gap:.8rem;animation:rs-inr .5s .16s cubic-bezier(.2,1.1,.4,1) backwards}.rs-btns.lock{pointer-events:none}.rs-btns .sp-btn:first-child{flex:none}.rs-btns .sp-btn:last-child{flex:1}.rs-btns .sp-cap{font-size:min(var(--t4),calc(var(--cw)/15.5))!important;min-height:4rem!important;padding:.3rem .8rem!important}
+.rs-btns{display:flex;gap:.8rem;animation:rs-inr .5s .16s cubic-bezier(.2,1.1,.4,1) backwards}.rs-btns.lock{pointer-events:none}.rs-btns .sp-btn:first-child{flex:none}.rs-btns .sp-btn:last-child{flex:1}.rs-btns .rs-wait .sp-cap{font-size:var(--t2)!important}.rs-btns .rs-wait[aria-disabled=true]{opacity:1;filter:none}.rs-btns .sp-cap{font-size:min(var(--t4),calc(var(--cw)/15.5))!important;min-height:4rem!important;padding:.3rem .8rem!important}
 /* how it went, and the score against somebody you meet again */
 .rs-tale{display:flex;flex-direction:column;align-items:center;gap:.65rem;margin-top:1.5rem;width:calc(33.3vw - 1rem);font-size:var(--t2)}.rs-tale>*{animation:sp-in .35s .12s var(--pop) backwards;max-width:100%;text-align:center;line-height:1.18;text-wrap:balance}.rs-tale>:nth-child(2){animation-delay:.24s}
 .rs-duel{padding-left:.5rem;gap:.5em}.rs-duel .rs-face{font-size:1.9em;width:1em;margin:-.12em 0}.rs-duel b{font:400 1.25em/1 var(--num);color:var(--amber);white-space:nowrap}
@@ -167,18 +169,18 @@ function hand(me,tell){const n=new Map();for(const id of me.cards||[])n.set(id,(
 export function show(e){hide();let tab=e?.table||[];if(!tab.length)return;night=e.zombies?dawn(e,tab):null;if(night)tab=night.rows;
  const win=e.winner||tab[0].a,wr=tab.find(r=>r.a===win)||tab[0],me=tab.find(r=>r.isMe),team=many(),mine=team?!!seatOf(win):wr===me,text=mine&&!team?'YOU WIN!':nameOf(wr).toUpperCase()+' WINS!';
  open=true;left=false;age=0;counts=[];look=0;fair=false;hush();for(const q of seats)q._res=null;
- const go=again=>{if(left||!open)return;left=true;const o=G.playOpts||G.match?.opts||{mode:G.mode};hide();again?bus.emit('play',o):bus.emit('menu')};
- votes=team?{go,at:0}:null;
+ const go=again=>{if(left||!open)return;if(again&&guest())return;left=true;hide();again?rematch():bus.emit('menu')};
+ votes=team&&!guest()?{go,at:0}:null;
  const rib=night?nightRibbon():tint(h('div.rs-rib',h('i.rs-tail.l'),h('i.rs-tail.r'),h('div.rs-win.mood-happy',badge(wr),h('span.rs-crown',icon('crown',{color:'#ffc53a',outline:true}))),h('div.rs-title'+(text.length>10?'.long':''),[...text].map((c,i)=>h('span',{style:{animationDelay:.22+i*.03+'s'}},c)))),wr.team),party=night?NIGHTS:colors(wr.team),top=h('div.rs-top',rib);
  let rec=null;if(!team&&!night&&me)try{rec=e.book||(G.mode==='rounds'&&!seats[0].auto?keep({fun:me.fun||me.a.fun,won:mine,name:id=>WEAPONS[id]?.name||id}):null)}catch(x){console.error('records',x)}
  el=h('div.rs'+(team?'.many':'')+(night?'.night':'')+(touchy()?'.finger':''),{onpointerdown:v=>{if(v.target===el)pop(v.clientX,v.clientY,party,46)}},conf.c,top);el.addEventListener('pointerdown',v=>{if(v.pointerType==='touch')el.classList.add('finger');press(v.seat||0)},true);root.append(el);resize();
  next={at:night?DAWN:SHOW,f:()=>tables({e,tab,wr,me,team,go,top,rec})};
- scope=focusScope(el,{back:()=>ready()&&go(false),key:v=>{const c=v.code;if(/^(Enter|NumpadEnter|Space|Escape|KeyR)$/.test(c)&&!press(v.seat||0,v.repeat))return true;if(next||performance.now()-inAt<CLICK)return true;if(team)return teamKey(v);if(c==='KeyR'){ui('confirm');go(true);return true}}});
+ scope=focusScope(el,{back:()=>ready()&&go(false),key:v=>{const c=v.code;if(/^(Enter|NumpadEnter|Space|Escape|KeyR)$/.test(c)&&!press(v.seat||0,v.repeat))return true;if(next||performance.now()-inAt<CLICK)return true;if(votes)return teamKey(v);if(c==='KeyR'){ui('confirm');go(true);return true}}});
  const glad=!night||night.fresh||night.first;later(260,()=>{pop(W*.31,H*1.02,party,60,-1.25);pop(W*.69,H*1.02,party,60,-1.89)});later(1500,()=>{if(glad)pop(W*.5,H*.2,party,40)});rain={c:party,t:glad&&(night||mine)?14:night?3:7,n:0}}
 /** The second step: everything that is not the winner. */
 function tables({e,tab,wr,me,team,go,top,rec}){
- const use=(e,again)=>{if(!ready())return;if(!team)return go(again);const q=e?.seat||e?.detail?.seat||deskSeat();vote(q,again?'in':'ask')};
- const re=button({label:night?'Play again':'Rematch',icon:'restart',kind:'primary',size:'lg',key:{kb:'R',pad:'A'},onClick:e=>use(e,true)}),menu=button({label:'Menu',kind:'dark',size:'lg',sfx:'back',key:{kb:'Esc',pad:'B'},onClick:e=>use(e,false)}),btns=h('div.rs-btns.lock',menu,re);if(votes)votes.b=re;
+ const use=(e,again)=>{if(!ready())return;if(!votes)return go(again);const q=e?.seat||e?.detail?.seat||deskSeat();vote(q,again?'in':'ask')};
+ const re=button({label:night?'Play again':'Rematch',icon:'restart',kind:'primary',size:'lg',key:{kb:'R',pad:'A'},onClick:e=>use(e,true)}),menu=button({label:'Menu',kind:'dark',size:'lg',sfx:'back',key:{kb:'Esc',pad:'B'},onClick:e=>use(e,false)}),btns=h('div.rs-btns.lock',menu,re);if(G.room){menu.set({label:'Lobby'});waits=()=>{const g=guest();re.set(g?{label:'Waiting for '+(G.room.people.find(p=>p.p===0)?.seats[0]?.name||'the host'),icon:null,key:null,disabled:true}:{label:'Rematch',icon:'restart',key:{kb:'R',pad:'A'},disabled:false});re.classList.toggle('rs-wait',g)};waits()}if(votes)votes.b=re;
  const aw=night?titles(tab):scorers(e.awards||[],tab),label=h('span',''),many1=(me?.cards||[]).length>1,say=(n,d)=>label.replaceChildren(...n?[h('b',n),d||'']:[night?'Your cards tonight':many1?`${me.cards.length} cards made you this`:'What you built']),cards=me&&!team?hand(me,say):[];
  const tale=night?[h('div.sp-chip.rs-sub',(night.fresh||night.first)&&h('b',night.fresh?'New best!':'First night here'),nightLine())]:team?[]:[(e.story?.text||me?.story?.text)&&h('div.sp-chip',e.story?.text||me.story.text),e.duel&&tint(h('div.sp-chip.rs-duel',badge(e.duel),h('span',e.duel.name),h('b',`${e.duel.them} : ${e.duel.you}`),h('span','You')),e.duel.team)].filter(Boolean);
  if(tale.length)top.append(h('div.rs-tale',tale));
@@ -188,7 +190,7 @@ function tables({e,tab,wr,me,team,go,top,rec}){
   team&&h('div.rs-ps.n'+seats.length,seats.map((q,i)=>plate(q,tab,i))),
   cards.length&&h('div.rs-cards',h('div.sp-chip.rs-tell',label),h('div.rs-hand',{onpointerleave:()=>say()},cards))].filter(Boolean));
  say();void el.offsetWidth;el.classList.add('in');ui('tick');
- later(CLICK,()=>{btns.classList.remove('lock');if(!team)scope?.focus(re)})}
+ later(CLICK,()=>{btns.classList.remove('lock');if(!votes)scope?.focus(guest()?menu:re)})}
 /** Four numbers that stay, and the one line about today. */
 function bookPlate({book:b,news,fresh}){const f=favourite(b),cell=(k,v,w)=>h('div.rs-bk'+(fresh.has(k)?'.new':''),h('b',v),h('span',w)),pic=f&&WEAPONS[f.id]&&pics.weaponImage?.(f.id,128);
  return h('div.rs-book',h('div.rs-bh',icon(news?'star':'trophy'),news||'Your record book'),h('div.rs-bs',cell('run',String(b.run),'Best run'),cell('shot',b.shot+' m','Best shot'),cell('gun',pic||(f?String(f.n):'0'),'Best gun'),cell('days',String(b.days),b.days===1?'Day':'Day streak')))}
@@ -277,7 +279,7 @@ function standings(dt){if((beat-=dt)>0)return;beat=.2;const zom=G.mode==='zombie
  L.forEach((a,i)=>{let e=rows.get(a);if(!e){e=tint(h('div.spr-r'+(seatOf(a)?'.p':''),h('i'),badge(a),h('b',nameOf(a)),h('em',icon('cards')),h('u')),a.team);rows.set(a,e);list.append(e)}
   const y=i*2.85+'em';if(e._y!==y){e._y=y;e.style.transform=`translateY(${y})`}put(e.firstChild,String(i+1));if(put(e.lastChild,zom?comma(a.tickets):String(a.kos))&&a.kos&&!zom)replay(e.lastChild,'rs-pop');
   const out=!a.alive||!!a.down||!!a.out;if(e._o!==out){e._o=out;e.classList.toggle('out',out);mood(e,out?'mood-hurt':'')}const pk=!!(seatOf(a)?.draft||a._m?.hand);if(e._p!==pk){e._p=pk;e.classList.toggle('pick',pk)}})}
-export function hide(){timers.forEach(clearTimeout);timers=[];votes=next=null;if(!el)return;open=false;look=0;scope?.release();scope=null;el.remove();el=null;rain=null;for(const p of P)p.life=0}
+export function hide(){waits=null;timers.forEach(clearTimeout);timers=[];votes=next=null;if(!el)return;open=false;look=0;scope?.release();scope=null;el.remove();el=null;rain=null;for(const p of P)p.life=0}
 function cheerFor(e,r,v){if(!open)return;const b=e.getBoundingClientRect();replay(e.querySelector('.rs-face'),'rs-pop');mood(e,'mood-happy');pop(v?.clientX||b.right,v?.clientY||b.top,colors(r.team),22);later(1100,()=>e.classList.contains('win')||mood(e))}
 
 // ---------------------------------------------------------------- confetti: one canvas, a fixed pool of paper

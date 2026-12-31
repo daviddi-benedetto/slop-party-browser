@@ -254,8 +254,10 @@ export function loading(p=0,map,mode){p=clamp(p,0,1);let first=null;
   first=painted();clearInterval(L.watch);L.watch=setInterval(()=>{if(G.phase==='menu')loaded();else if(L.on&&late()&&L.step.textContent!==late())L.step.textContent=late()},300)}                  // a match that failed to start goes back to the menu: never leave the picture up
  else if(p<1){const d=p-at();L.run?.updatePlaybackRate(d>.1?1.7:d<-.3?.55:1)}
  let s='';for(const[t,x]of L.zom?NIGHT:STEP)if(p>=t)s=x;if(p<1)s=late()||s;if(L.step.textContent!==s)L.step.textContent=s;return first}
+/** Our arena stands; friends in other browsers are still building theirs (net/sync.js). */
+export function waits(names){if(!L.on)return;clearInterval(L.watch);L.waited=true;const n=(names||[]).filter(Boolean),s=n.length?'Waiting for '+(n.length>2?n.slice(0,2).join(', ')+' and '+(n.length-2)+' more':n.join(' and ')):'Everybody is here';if(L.step.textContent!==s)L.step.textContent=s}
 /** The bar runs full, the logo jumps away, the sky opens. */
-export function loaded(){clearInterval(L.watch);if(!L.on)return;L.on=false;const ok=G.phase!=='menu',ms=performance.now()-L.t0;if(ok&&!hold){const k=load('loadMs',{});k[L.key]=Math.round(k[L.key]?k[L.key]*.4+ms*.6:ms);save('loadMs',k)}
+export function loaded(){clearInterval(L.watch);if(!L.on)return;L.on=false;const ok=G.phase!=='menu',ms=performance.now()-L.t0;if(ok&&!hold&&!L.waited){const k=load('loadMs',{});k[L.key]=Math.round(k[L.key]?k[L.key]*.4+ms*.6:ms);save('loadMs',k)}L.waited=false;
  const from=at();L.run?.cancel();L.run=L.fill.animate([{transform:shift(from)},{transform:shift(1)}],{duration:170,fill:'both',easing:'ease-out'});L.el.style.pointerEvents='none';
  const bye=(el,k,o)=>{const a=el.animate(k,{fill:'both',...o});a.id='bye';return a},down=[{transform:'none',opacity:1},{transform:'translate3d(0,3em,0)',opacity:0}];
  bye(L.card,down,{duration:260,delay:120,easing:'cubic-bezier(.5,0,.9,.5)'});bye(L.load,down,{duration:260,delay:190,easing:'cubic-bezier(.5,0,.9,.5)'});bye(L.mode,[{transform:'none',opacity:1},{transform:'translate3d(0,-3em,0)',opacity:0}],{duration:240,delay:120,easing:'ease-in'});

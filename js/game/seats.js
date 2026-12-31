@@ -37,7 +37,7 @@ export function join(device={kind:'pad',pad:-1},o={}){if(seats.length>=MAX)retur
 /** Somebody gets up. Seat 0 always stays. Emits 'leave'{seat, first: what person 1 played with until now}. */
 export function leave(s){const k=seats.indexOf(s);if(k<1)return false;seats.splice(k,1);const first={...seats[0].device};if(s.actor)s.actor.lastPad=s.device.pad;s.on=false;s.actor=null;s.camera.removeFromParent();if(s.el)s.el.hidden=true;if(seats.length===1)seats[0].device={kind:'any',pad:-1};layout();bus.emit('leave',{seat:s,first});return true}
 /** Toys a newcomer may take over in a running match: bots that are not somebody's. Not in Zombies: there everybody is on the same side and nobody is spare. */
-export const free=()=>G.mode==='zombies'?[]:G.actors.filter(a=>a.bot&&!a.isMe&&!a.horde&&!seatOf(a));
+export const free=()=>G.mode==='zombies'?[]:G.actors.filter(a=>a.bot&&!a.isMe&&!a.remote&&!a.horde&&!seatOf(a));
 /** Sit down in the middle of a match. You get the toy you left, else the bot with the fewest knockouts, with everything it has. main.js puts eyes and a gun into the new seat on 'join'. */
 export function sitIn(device){const L=free();if(!L.length||seats.length>=MAX)return null;const a=L.find(b=>b.lastPad===device.pad)||L.reduce((p,q)=>q.kos<p.kos?q:p);
  a.isMe=true;if(a._m)a._m.brain=null;if(G.phase!=='countdown')a.bot=null;a.stagger=0;return join(device,{actor:a,team:a.team})}

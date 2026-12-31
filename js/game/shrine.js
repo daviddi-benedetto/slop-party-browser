@@ -180,10 +180,25 @@ export function prepare(){buildProtos();for(const id of Object.keys(WEAPONS))sho
 export function showcase(){const g=new THREE.Group();if(shrines.length)for(const id in shows){const o=shows[id];if(o&&!o.parent)g.add(o)}return g}
 function reset(){for(const s of shrines){s.left=0;s.by=null;s.rate=1;s.last.length=0;s.fly=null;swap(s,nextId(s,null),true)}for(const s of tins){s.left=0;s.show=1;s.open=0}}
 function swap(s,id,quiet){if(!id)return;if(s.obj){s.obj.visible=false;s.obj.removeFromParent()}s.prev=s.id;s.id=id;s.last.push(id);if(s.last.length>5)s.last.shift();s.obj=naked?null:show(id);s.pop=0;s.t=0;if(s.obj){s.hold.add(s.obj);s.obj.visible=true}if(!quiet)bus.emit('shrine',{pos:s.pos,def:WEAPONS[id],taken:false})}
+// Online (js/net/sync.js) the host turns the circles; whoever takes a gun or a tin has it at once, and the others hear of it.
+const host=()=>!G.net||G.net.host,tellAll=m=>{if(G.net?.running)G.net.send(m)};
+function turn(s,id){swap(s,id);if(G.net?.host)tellAll(['w',s.i,[id]])}
+/** The runes are full again: a new gun jumps up. */
+function rise(s){s.left=0;s.by=null;s.rate=1;s.flash=1;s.hv=5;s.fly=null;P.copy(s.pos).y+=1.1;puff({pos:P.clone(),n:16,colors:[s.col.getHex(),0xfff1d6],kind:'star',size:.13,size2:.02,speed:4,spread:1,life:.6,gravity:5,drag:2,glow:1.5})}
+/** What every circle offers, and how long it still rests: [[id, seconds]]. */
+export const shown=()=>shrines.map(s=>[s.id,Math.round(s.left*10)/10]);
+/** The host says what circle i offers now. */
+export function offers(i,x){const s=shrines[i],[id,left]=Array.isArray(x)?x:[x];if(!s||!WEAPONS[id])return;if(left>0){if(s.id!==id)swap(s,id,true);s.left=+left;return}const back=s.left>0;if(back||s.id!==id)swap(s,id);if(back)rise(s)}
+/** Somebody in another browser took the gun of circle i. */
+export function taken(i,a,id){const s=shrines[i];if(!s||!a||!WEAPONS[id])return;if(s.id!==id)swap(s,id,true);gone(s,a,WEAPONS[id])}
+/** Somebody in another browser took tin i. */
+export function tinTaken(i,a){const s=tins[i];if(s&&a)eaten(s)}
+function eaten(s){s.left=HEAL_TIME;s.got=.3;s.shown=-1;P.copy(s.pos).y+=.6;puff({pos:P.clone(),n:14,colors:[0xffffff,0xfff1d6,0x35c874],kind:'puff',size:.16,size2:.03,speed:3.5,dir:UP,spread:.8,life:.55,gravity:4,drag:2})}
 function take(s,a){
  // pressed just as it changed: you get the one you were looking at
  if(s.t<.14&&s.prev&&WEAPONS[s.prev]?.tier>=held(a)&&s.prev!==a.weapon?.def?.id&&!shrines.some(o=>o!==s&&o.id===s.prev))swap(s,s.prev,true);
- const def=WEAPONS[s.id];if(!def)return;if(give)give(a,s.id);else a.weapon.def=def;s.left=REFILL;s.by=a;s.fly={a,t:0};s.flash=1;s.hv=2.2;bus.emit('shrine',{pos:s.pos,def,taken:true,a});
+ const def=WEAPONS[s.id];if(!def)return;if(give)give(a,s.id);else a.weapon.def=def;tellAll(['t',s.i,a.nid,s.id]);gone(s,a,def)}
+function gone(s,a,def){s.left=REFILL;s.by=a;s.fly={a,t:0};s.flash=1;s.hv=2.2;bus.emit('shrine',{pos:s.pos,def,taken:true,a});
  const c=TIERC[def.tier].getHex(),q=P.copy(s.pos);q.y+=1.2;puff({pos:q.clone(),n:26,colors:[c,0xffe6b0,0xffffff],kind:'spark',size:.09,size2:.01,speed:6,spread:1,life:.5,gravity:6,drag:2,stretch:.6,glow:2});q.y=s.pos.y+.15;puff({pos:q.clone(),n:14,colors:[0xe8d8bc,0xcdbb9c],kind:'puff',size:.3,size2:.7,speed:3,dir:UP,spread:1,life:.7,gravity:-.3,drag:3,jitter:.7})}
 
 // ---------- every frame ----------
@@ -195,15 +210,16 @@ export function stepSpots(dt){ticks.n++;if(!level||!root)return;time+=dt;const t
 const inside=[],far=(a,s)=>(a.pos.x-s.pos.x)**2+(a.pos.z-s.pos.z)**2;
 /** The eyes nearest to a spot: arrows turn to them. */
 function eyesAt(p){let c=null,b=1e18;for(const q of G.seats){const e=q.camera.position,d=(e.x-p.x)**2+(e.z-p.z)**2;if(d<b){b=d;c=e}}return c}
-function stepShrine(s,dt,t){if(s.off)return;let who=null,best=1e9,meIn=false,botIn=null,wake=1,held1=false;inside.length=0;
- for(const a of G.actors){if(!a.alive)continue;const dx=a.pos.x-s.pos.x,dz=a.pos.z-s.pos.z,d=dx*dx+dz*dz,dy=a.pos.y-s.pos.y;if(a.isMe&&a!==s.by&&d<WAKE*WAKE&&dy>-2&&dy<4)wake=Math.max(wake,d<REACH*REACH?6:3);if(d>16||dy<-1||dy>2.2)continue;if(!a.isMe&&d<REACH*REACH)held1=true;const r=a.isMe?d-3:d;if(r<best){best=r;who=a}if(d<REACH*REACH&&dy<1.6){if(a.isMe){meIn=true;inside.push(a)}else botIn||=a}
+function stepShrine(s,dt,t){if(s.off)return;let who=null,best=1e9,meIn=false,guest=false,botIn=null,wake=1,held1=false;inside.length=0;
+ for(const a of G.actors){if(!a.alive)continue;const dx=a.pos.x-s.pos.x,dz=a.pos.z-s.pos.z,d=dx*dx+dz*dz,dy=a.pos.y-s.pos.y;if(a.person&&a!==s.by&&d<WAKE*WAKE&&dy>-2&&dy<4)wake=Math.max(wake,d<REACH*REACH?6:3);if(d>16||dy<-1||dy>2.2)continue;if(!a.person&&d<REACH*REACH)held1=true;const r=a.person?d-3:d;if(r<best){best=r;who=a}if(d<REACH*REACH&&dy<1.6){if(a.isMe){meIn=true;inside.push(a)}else if(a.person)guest=true;else if(!a.remote)botIn||=a}
   // the posts are solid enough to slide around
   if(dy<1&&d>1)for(const q of s.posts){const px=a.pos.x-q[0],pz=a.pos.z-q[2],l=Math.hypot(px,pz),m=.13+(a.radius||.4);if(l<m&&l>.001){a.pos.x+=px/l*(m-l);a.pos.z+=pz/l*(m-l)}}}
  s.t+=dt;if(s.left<=0||held1)wake=1;if(wake>s.rate){s.flash=Math.max(s.flash,.5);if(!s.fly)s.hv+=1.2}s.rate=wake;
- if(s.left>0){s.left-=dt*wake;if(s.left<=0){s.left=0;s.by=null;s.rate=1;s.flash=1;s.hv=5;s.fly=null;swap(s,nextId(s,who));P.copy(s.pos).y+=1.1;puff({pos:P.clone(),n:16,colors:[s.col.getHex(),0xfff1d6],kind:'star',size:.13,size2:.02,speed:4,spread:1,life:.6,gravity:5,drag:2,glow:1.5})}}
- else{const cur=WEAPONS[s.id];if(who&&cur&&(cur.tier<held(who)||s.id===who.weapon?.def?.id))swap(s,nextId(s,who));else if(s.t>=SWAP)swap(s,nextId(s,who));
+ if(s.left>0){s.left-=dt*wake;if(s.left<=0){if(host()){turn(s,nextId(s,who));rise(s)}else s.left=.01}}      // a guest waits for the host's word
+
+ else{const cur=WEAPONS[s.id];if(!host());else if(who&&cur&&(cur.tier<held(who)||s.id===who.weapon?.def?.id))turn(s,nextId(s,who));else if(s.t>=SWAP)turn(s,nextId(s,who));
   const now=WEAPONS[s.id],fits=a=>a&&now&&now.tier>=held(a)&&s.id!==a.weapon?.def?.id;
-  if(G.phase==='play'){let got=null;for(const a of inside)if(a.intent.use&&fits(a)&&(!got||far(a,s)<far(got,s)))got=a;if(got)take(s,got);else if(s.t>(meIn?.7:.25)&&fits(botIn))take(s,botIn)}}   // two people press at once: the nearer hand wins. // a bot is polite for a moment while you choose
+  if(G.phase==='play'){let got=null;for(const a of inside)if(a.intent.use&&fits(a)&&(!got||far(a,s)<far(got,s)))got=a;if(got)take(s,got);else if(s.t>(meIn||guest?.7:.25)&&fits(botIn))take(s,botIn)}}   // two people press at once: the nearer hand wins. // a bot is polite for a moment while you choose
  const ready=s.left<=0,def=ready?WEAPONS[s.id]:null;s.d.ready=ready;s.d.left=s.left;s.d.def=def;
  if(meIn){const n=s.near||={};n.def=def;n.ready=ready;n.left=s.left/s.rate;for(const q of G.seats)if(q.actor&&inside.includes(q.actor))q.near=n}
  // look: light follows the rarity on show
@@ -237,8 +253,8 @@ function stepPad(s,dt,t){const cam=eyesAt(s.pos),dc=cam?Math.hypot(cam.x-s.pos.x
 const new4=new THREE.Quaternion(),m2=new THREE.Matrix4(),DIM=new THREE.Color(0x6b4310);
 function stepTin(s,dt,t){s.t+=dt;s.noCd-=dt;
  if(s.left>0){s.left-=dt;if(s.left<=0){s.left=0;s.show=0;P.copy(s.pos).y+=.5;puff({pos:P.clone(),n:10,colors:[0x35c874,0xffffff],kind:'star',size:.11,size2:.02,speed:3,spread:1,life:.5,gravity:5,drag:2})}}
- else for(const a of G.actors){if(!a.alive)continue;const dx=a.pos.x-s.pos.x,dz=a.pos.z-s.pos.z,dy=a.pos.y-s.pos.y;if(dx*dx+dz*dz>1.1||dy>1.4||dy<-1)continue;
-  if(a.hp<a.maxHp){const n=Math.min(HEAL,a.maxHp-a.hp);a.hp+=n;s.left=HEAL_TIME;s.got=.3;s.shown=-1;bus.emit('heal',{a,amount:n,tin:true,pos:s.pos});P.copy(s.pos).y+=.6;puff({pos:P.clone(),n:14,colors:[0xffffff,0xfff1d6,0x35c874],kind:'puff',size:.16,size2:.03,speed:3.5,dir:UP,spread:.8,life:.55,gravity:4,drag:2});break}
+ else for(const a of G.actors){if(!a.alive||a.remote)continue;const dx=a.pos.x-s.pos.x,dz=a.pos.z-s.pos.z,dy=a.pos.y-s.pos.y;if(dx*dx+dz*dz>1.1||dy>1.4||dy<-1)continue;
+  if(a.hp<a.maxHp){const n=Math.min(HEAL,a.maxHp-a.hp);a.hp+=n;tellAll(['n',s.i,a.nid]);bus.emit('heal',{a,amount:n,tin:true,pos:s.pos});eaten(s);break}
   if(s.noCd<0){s.no=1;s.noCd=1.2}}                     // full health: it shakes its head and waits
  s.d.ready=s.left<=0;s.d.left=s.left;s.no=Math.max(0,s.no-dt*2);
  const n=s.left>0?Math.floor((1-s.left/HEAL_TIME)*PIPS+.001):PIPS;if(n!==s.shown||s.left>0){s.shown=n;for(let j=0;j<PIPS;j++){const age=(1-s.left/HEAL_TIME)*PIPS-j,l=j<n?(s.left>0?.75+.25*Math.exp(-3*Math.max(0,age-1)):.8):j===n&&s.left>0?.12+.12*Math.sin(t*7):0;I.pip.color(s.i*PIPS+j,col.lerpColors(DARK,MINT,clamp(l,0,1)))}}

@@ -11,14 +11,14 @@ export const FAIR={
  brutal:{dmg:1,  cap:55,flow:55,over:.4, wait:4.8,rate:14}};
 const BOT={wait:5,rate:13},CROWD=[1,1,.92,.88,.86,.82,.8],NEAR=.85,FLASH=.14,LEFT=.12,SIP=12;   // CROWD: smaller views, so a bit softer · NEAR: "nearly full" · FLASH: pellets and a rocket's blast are one hit · LEFT: what a spared person keeps
 export const level=()=>FAIR[String(G.match?.difficulty||'normal').toLowerCase()]||FAIR.normal;
-const rival=a=>!!a&&!a.isMe&&!!a.bot;
+const rival=a=>!!a&&!a.isMe&&!!a.ai,lawOf=a=>FAIR[a.bot?.level]||level();
 /** What a bot's hit on a person is worth. Everything else counts in full. */
-export function scale(a,v){return v?.isMe&&rival(a)?(FAIR[a.bot.level]||level()).dmg*(CROWD[G.seats?.length||1]||1):1}
+export function scale(a,v){return v?.person&&rival(a)?lawOf(a).dmg*(CROWD[G.seats?.length||1]||1):1}
 /** The last word on a hit against a person: the budget above, and one hit from nearly full health never knocks out (a sniper's head shot does). */
-export function spare(v,n,o={}){const a=o.a;if(!v?.isMe||!(n>0)||a===v)return n;const f=v.fair||={room:0,t:-99,at:-99,hp:0},t=G.time;
+export function spare(v,n,o={}){const a=o.a;if(!v?.person||!(n>0)||a===v)return n;const f=v.fair||={room:0,t:-99,at:-99,hp:0},t=G.time;
  if(t<f.t){f.t=f.at=-99}if(t-f.at>FLASH){f.at=t;f.hp=v.hp}                                    // the clock starts again with every match
  if(o.head&&o.def?.cls==='sniper')return n;
- if(rival(a)){const L=FAIR[a.bot.level]||level();f.room=Math.min(L.cap,f.room+(t-f.t)*L.flow);f.t=t;const full=Math.min(n,f.room);f.room-=full;n=full+(n-full)*L.over}
+ if(rival(a)){const L=lawOf(a);f.room=Math.min(L.cap,f.room+(t-f.t)*L.flow);f.t=t;const full=Math.min(n,f.room);f.room-=full;n=full+(n-full)*L.over}
  if(n>=v.hp&&f.hp>=v.maxHp*NEAR&&a)n=Math.max(.01,v.hp-v.maxHp*LEFT);
  return n}
 /** Health comes back after a few quiet seconds, slowly at first. Emits heal{a,amount,rest:'start'|'more'|'full'} in sips, so it can be heard and seen. */

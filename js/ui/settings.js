@@ -135,14 +135,14 @@ function mine(seat,rest){if(!(seat&&G.seats?.length>1&&seat.device?.kind==='pad'
 function openPause(seat=null){if(open(pauseEl))return;closeAll();
  const first=button({label:'Resume',icon:'play',kind:'primary',size:'lg',wide:true,onClick:resume});
  const cards=G.seats?.length>1?null:cardList();if(cards)focusable(cards.querySelector('.st-list'),{sfx:'none',adjust:null});
- const wide=fullWord(),many=G.seats?.length>1;
+ const wide=fullWord(),many=G.seats?.length>1,far=!!G.net,host=far&&G.net.host,others=far&&G.room?.people.length>1;           // far: an online match; it does not wait for us
  const guest=seat&&G.seats?.indexOf(seat)>0,rest=[first,button({label:'Weapons and cards',icon:'cards',wide:true,onClick:()=>bus.emit('playground',{seat:seat||G.seats?.[0],book:G.mode!=='practice',paused:true})}),
    button({label:'Settings',icon:'gear',wide:true,onClick:()=>openSettings()}),
    guest&&sure({label:'I have to go',icon:'bot',wide:true,onClick(){getUp(seat);resume()}},'A bot takes your toy. Go?'),
    wide&&button({label:wide.label,icon:'grow',wide:true,onClick(){byHand(wide.on);if(!wide.on||!iphone)resume()}}),
-   sure({label:'End match',icon:'trophy',wide:true,onClick:end},many?'End it for everybody?':'End it now?'),
-   sure({label:'Main menu',icon:'home',kind:'danger',wide:true,sfx:'back',onClick:leave},many?'Leave the match?':'Really leave?')].filter(Boolean),pad=mine(seat,rest);if((rest.length-1+(pad.length?1:0))%2)rest.at(-1).classList.add('st-odd');      // two columns on a low phone: nobody stands there alone
- pauseEl=h('div.sp-screen.st.st-pause',panel({title:'Paused',icon:'pause',class:'st-menu',screws:false},paused(seat),place(),first,...pad,...rest.slice(1)),cards);
+   (!far||host)&&sure({label:'End match',icon:'trophy',wide:true,onClick:end},many||others?'End it for everybody?':'End it now?'),
+   sure({label:far?'Back to the lobby':'Main menu',icon:'home',kind:'danger',wide:true,sfx:'back',onClick:leave},host&&others?'End it for everybody?':far&&!host?'A bot plays on. Go?':many?'Leave the match?':'Really leave?')].filter(Boolean),pad=mine(seat,rest);if((rest.length-1+(pad.length?1:0))%2)rest.at(-1).classList.add('st-odd');      // two columns on a low phone: nobody stands there alone
+ pauseEl=h('div.sp-screen.st.st-pause',panel({title:far?'Online match':'Paused',icon:far?'clock':'pause',class:'st-menu',screws:false},others?h('div.st-by-who',h('span','The others play on')):paused(seat),place(),first,...pad,...rest.slice(1)),cards);
  const list=pauseEl.querySelector('.st-list');root.append(pauseEl);show(pauseEl);
  pScope=focusScope(pauseEl,{first,back(){if(!pad[0]?.shut())resume()},key(e){const d=e.code==='ArrowDown'||e.code==='KeyS'?1:e.code==='ArrowUp'||e.code==='KeyW'?-1:0;if(!d||!list||document.activeElement!==list)return false;const o=list.scrollTop;list.scrollTop+=d*70;return list.scrollTop!==o||list.scrollHeight>list.clientHeight}})}
 /** To the final score. `menu` and endMatch change the phase first, so the un-pause that follows cannot start the old match again for a moment. */

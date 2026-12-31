@@ -33,6 +33,22 @@ let cast=null;                                                         // who pl
 let rules=null,ctx=null;                                               // the running mode's own module, if it has one, and what we lent it
 const newFun=()=>({longest:0,silly:0,melee:0,blast:0,heads:0,guns:{},best:0,wallrun:0,air:0,bounces:0,jumps:0,shots:0,hits:0,dealt:0,taken:0,blocks:0,falls:0,own:0,dmgBy:{},koBy:{},by:{},pads:0,dashes:0});
 
+// ---------------------------------------------------------------- with friends in other browsers (js/net)
+/** Who plays in an online match: the people in the room, then n rivals for the free places. Plain data [{n number, p whose browser, s seat there, name, char, look, team, bot}]: every browser makes the same toys out of it. */
+export function castOnline(people,n){const L=[],teams=TEAMS.map(t=>t.c),take=c=>{const i=Math.max(0,teams.indexOf(c));return teams.splice(i,1)[0]??TEAMS[0].c};
+ for(const p of people)L.push({n:L.length,p:p.p,s:p.s,name:once(p.name,L),char:p.char,look:p.look,team:take(p.team),bot:0});
+ const odd=Math.random()<.5?1:0,shirts=[...L.map(a=>a.team),...teams.slice(0,n)];for(let i=0;i<n;i++){const team=take(),f=stranger(L,team,i%2!==odd,shirts);L.push({n:L.length,p:0,s:0,name:f.name,char:f.char,look:f.look,team,bot:1})}return L}
+/** One toy of that list. Ours belongs to a seat or gets a brain; the others are ghosts that their own browser moves. */
+function member(e,far){const c=CHARS.includes(e.char)?e.char:e.char==='Person'?'Person':'Bear',s=!far&&!e.bot?G.seats[e.s]:null,a=makeActor({name:e.name,char:G.chars?.Person?'Person':c,look:sanitize(M.puppet?.dressed?.(c,e.look)||e.look),team:e.team,teamName:near(e.team).name,isMe:!!s});
+ a.nid=e.n;a.pid=e.p;a.seat=e.s|0;a.remote=far;a.npc=far&&!!e.bot;if(s){s.actor=a;s.team=e.team;s.draft=null}return a}
+/** Somebody comes into a running match, in place of a rival: with everything it had, from its next start on. */
+export async function replace(old,e){const mt=G.match,a=member(e,!!e.remote);try{await M.puppet?.knit?.(a)}catch(x){console.error('knit',x)}
+ const i=G.actors.indexOf(old);if(i<0||G.match!==mt)return null;Object.assign(a,{gun:old.gun,cards:old.cards.slice(),kos:old.kos,deaths:old.deaths,fun:old.fun});enlist(a);revive(a,true);a.pos.copy(old.pos);a.yaw=old.yaw;a.alive=false;a._m.dead=0;
+ G.actors[i]=a;if(mt.leader===old)mt.leader=a;if(mt.point===old)mt.point=a;mt.points=mt.points.map(p=>p===old?a:p);for(const b of G.actors){if(b.lastHitBy===old)b.lastHitBy=a;if(b._m?.nemesis===old)b._m.nemesis=a;if(b._m?.hitBy===old)b._m.hitBy=a}
+ try{old.puppet?.dispose?.()}catch(x){console.error('puppet dispose',x)}old.puppet=old.bot=null;old.alive=false;sew(a);return a}
+/** From now on this toy thinks for itself, here. */
+export function think(a){if(!a._m)return;a._m.pickAt=(a._m.dead||0)+.5;a.bot=brain(a);if(G.phase==='countdown')hold(a)}
+
 // ---------------------------------------------------------------- start and stop
 export async function startMatch(o={}){
  clearMatch();
@@ -42,10 +58,11 @@ export async function startMatch(o={}){
  const seats=G.seats,alone=solo(),least=alone?def.bots[0]:0,n=clamp(Math.round(o.bots??def.botsDefault),least,Math.min(def.bots[1],8-seats.length));
  G.mode=def.id;G.slow=1;G.paused=false;G.draft=null;
  const goal=def.target?Math.max(0,Math.round(+(o.target??(def.follow?targetFor(n+seats.length-1):def.targetDefault)))||0):0;                                    // 0 = endless, in both modes
- const mt=G.match={mode:def,target:goal,time:0,leader:null,point:null,winner:null,difficulty:o.difficulty||'normal',table,draft:null,podium:null,awards:null,opts:o,rivals:n,points:[],_called:new Set(),_three:false,_news:[],_said:-9,_led:new Map(),_half:null,_cd:null,_over:-1,_done:false};
+ const mt=G.match={mode:def,target:goal,time:0,leader:null,point:null,winner:null,difficulty:o.difficulty||'normal',table,draft:null,podium:null,awards:null,opts:o,rivals:n,points:[],online:!!o.roster,_called:new Set(),_three:false,_news:[],_said:-9,_led:new Map(),_half:null,_cd:null,_over:-1,_done:false};
  // the people first: their own character, name and colour, or a surprise. No two share a colour
  const list=[],teams=TEAMS.slice(),chars=shuffle(CHARS.slice()),drop=(l,x)=>{const i=l.indexOf(x);if(i>=0)l.splice(i,1)};
  const known=c=>c==='Person'?!!G.chars?.Person:CHARS.includes(c);
+ if(mt.online){for(const s of seats)s.draft=null;for(const e of o.roster)list.push(member(e,e.p!==G.net?.me))}else{
  for(const s of seats)drop(chars,s.char||s===seats[0]&&o.char);
  for(const s of seats){const first=s===seats[0];s.draft=null;
   let c=s.char||(first?o.char:null),look=s.char?s.look:first?o.look:null;if(!known(c))c=first?'Bear':chars.pop()||pick(CHARS);
@@ -56,14 +73,15 @@ export async function startMatch(o={}){
  const odd=Math.random()<.5?1:0,old=mod?[]:oldFaces(def.id,n),shirts=[...list.map(a=>a.team),...teams.slice(0,n).map(t=>t.c)];mt.back=old.length?cast.last:null;
  for(const q of old){const t=teams.find(t=>t.c===q.team)||teams.find(t=>!old.some(b=>b.team===t.c))||teams[0];drop(teams,t);list.push(makeActor({name:once(q.name,list),char:q.char,look:q.look,team:t.c,teamName:t.name}))}
  const gone=old.length?cast.rivals.map(q=>q.name):[];for(let i=old.length;i<n;i++){const t=teams[(i-old.length)%teams.length];let f,k=0;do f=stranger(list,t.c,i%2!==odd,shirts);while(gone.includes(f.name)&&++k<6);      // a new face is new: not the one who just left
-  list.push(makeActor({...f,team:t.c,teamName:t.name}))}
+  list.push(makeActor({...f,team:t.c,teamName:t.name}))}}
  for(const a of list)await M.puppet?.knit?.(a);                       // sewn one by one with a breath in between, so the loading picture keeps moving
  for(const a of list)enlist(a);
  G.actors.length=0;G.actors.push(...list);home();
  for(const a of list){place(a,true);revive(a,true)}
- for(const a of list){sew(a);if(!a.isMe||seatOf(a)?.auto)a.bot=brain(a)}
+ for(const a of list){sew(a);if(!a.remote&&(!a.isMe||seatOf(a)?.auto))a.bot=brain(a)}
+ if(mt.online)G.net?.cast(list);
  rules=mod;ctx=mod?contextOf(mt):null;
- if(def.countdown!==false){G.phase='countdown';mt._cd={t:-T.LEAD,n:4};for(const a of list)hold(a)}
+ if(def.countdown!==false&&!o.late){G.phase='countdown';mt._cd={t:-T.LEAD,n:4};for(const a of list)if(!a.remote)hold(a)}      // late: into a match that runs already (net/sync.js)
  // without a countdown we stay in 'loading' until main.js has drawn the first picture, then play at once
  if(mod)await mod.start?.(o,ctx);
  for(const a of G.actors)if(a._m)bus.emit('spawn',{a,first:true})}
@@ -71,7 +89,7 @@ export async function startMatch(o={}){
 function oldFaces(mode,n){if(!cast||cast.mode!==mode||cast.n!==n||Date.now()-cast.at>6e5){cast=null;return[]}
  const L=cast.rivals.slice(0,n);if(n>2&&L.length===n)for(let i=L.length-1;i>0;i--)if(!L[i].wins){L.splice(i,1);break}return L}
 /** After a match: who was here, who won, and how it stands between you. */
-function remember(mt){if(rules||!mt.winner)return;const L=table(),w=mt.winner,ws=seatOf(w),was=cast||{rivals:[],people:{},played:0},P={...was.people};if(ws&&w.kos)P[ws.i]=(P[ws.i]||0)+1;
+function remember(mt){if(rules||!mt.winner||mt.online)return;const L=table(),w=mt.winner,ws=seatOf(w),was=cast||{rivals:[],people:{},played:0},P={...was.people};if(ws&&w.kos)P[ws.i]=(P[ws.i]||0)+1;
  const old=a=>was.rivals.find(q=>q.name===a.name)?.wins||0;
  cast={mode:mt.mode.id,n:mt.rivals,at:Date.now(),played:was.played+1,people:P,last:w.name,lastSeat:ws?ws.i:-1,rivals:L.filter(r=>!r.isMe).map(r=>({name:r.name,char:r.char,look:r.a.look,team:r.team,wins:old(r.a)+(r.a===w&&w.kos?1:0)}))}}
 /** What the match remembers about a toy. */
@@ -121,7 +139,7 @@ export function clearMatch(){
 function closeDrafts(){for(const s of G.seats){const a=s.actor;if(!s.draft&&!a?._m?.hand)continue;s.draft=null;if(a){a._m.hand=null;bus.emit('drafted',{a,id:null})}}if(G.match)G.match.draft=null}
 
 /** Play the same match again. */
-export const rematch=()=>bus.emit('play',G.playOpts||G.match?.opts||{mode:G.mode});
+export const rematch=()=>{if(G.room)return G.room.host&&G.room.start();const{roster,late,...o}=G.playOpts||G.match?.opts||{mode:G.mode};bus.emit('play',roster?{...o,bots:Math.max(1,Math.min(7,roster.length-G.seats.length))}:o)};   // the room is gone: the same match with bots alone
 
 // ---------------------------------------------------------------- every step
 export function stepMatch(dt){
@@ -133,6 +151,7 @@ export function stepMatch(dt){
  const killY=G.level?.killY??-12;
  for(const a of G.actors){
   if(!a._m)continue;                                                   // something a mode put here and looks after itself
+  if(a.remote){if(a.alive)track(a,dt);else a._m.dead+=dt;continue}      // its own browser says when it falls, picks and comes back
   if(a.alive){M.fair?.step?.(a,dt);track(a,dt);if(a.pos.y<killY||!Number.isFinite(a.pos.y))fall(a);continue}
   if(!rules)down(a,dt);else a._m.dead+=dt;if(G.phase!=='play')return}
  if(rules)own('step',dt);else tidings(mt)}
@@ -141,7 +160,7 @@ function countdown(mt,dt){const c=mt._cd;c.t+=dt;const n=3-Math.floor(c.t/T.BEAT
  for(const a of G.actors)if(a._m)a.vel.x=a.vel.z=0;                    // hop as much as you like, but nobody gets a head start
  if(c.t<0||n>=c.n)return;c.n=n;
  if(n>0){bus.emit('countdown',{n});return}
- for(const a of G.actors)if(a._m){a.bot=a._m.brain;a._m.brain=null;a.protect=T.PROTECT}
+ for(const a of G.actors)if(a._m){if(!a.remote){a.bot=a._m.brain;a._m.brain=null}a.protect=T.PROTECT}
  G.phase='play';mt._cd=null;bus.emit('countdown',{n:0})}
 
 /** One knocked-out toy: cards, then back in, while everybody else plays on. A person has T.AUTO seconds to choose, a bot (also one that sits in for a person) takes a moment. */
@@ -204,7 +223,7 @@ function arm(a){let id=a.gun,slots;
  if(slots&&a.slots.length<slots.length)a.slots=slots.slice();
  if(a.weapon.def!==def&&def)Object.assign(a.weapon,{def,ammo:def.mag||1,reload:-1,cool:0,spin:0,fireT:0,equip:0,bloom:0,shots:0})}
 
-function revive(a,first){const m=a._m;
+export function revive(a,first){const m=a._m;
  Object.assign(m,{dead:-1,wait:0,hand:null,picked:false,hitBy:null,hitT:-99,wall:0});
  a.vel.set(0,0,0);a.onGround=true;a.groundNormal?.set(0,1,0);a.hitWall=null;a.crouch=a.sprint=false;a.slide.on=false;a.slide.t=0;a.wall.on=false;a.wall.t=0;a.dash.t=a.dash.cd=0;a.jumps=0;a.airTime=0;
  a.shield.on=false;a.shield.t=a.shield.cd=0;a.melee.t=-1;a.melee.cd=0;for(const k in a.status)a.status[k]=k==='burnBy'?null:0;
@@ -270,7 +289,7 @@ const tell=(a,text,sub,c)=>say('notice',{a,text,sub,color:c.team});
 const PLACE=['','first','second','third','fourth','fifth','sixth','seventh','last'],placeOf=a=>table().findIndex(r=>r.a===a)+1;
 /** Lead, half time, comeback, match point, the win, and one short line for each person this knockout meant something to. Endless (target 0): a leader, but never a last point. */
 function score(mt,a,v,am){const goal=mt.target,left=goal>0?goal-a.kos:Infinity,old=mt.leader,you=a.isMe&&solo(),name=you?'You':a.name;
- if(left<=0)return finish(a,v);
+ if(left<=0){if(!mt.online||!G.net||G.net.host)finish(a,v);return}      // online the host has the last word (net/sync.js, fin)
  const lead=a!==old&&(!old||a.kos>old.kos);if(lead){if(old)mt._led.set(old.id,mt.time);mt.leader=a}
  if(left===1&&!mt._called.has(a.id)){mt._called.add(a.id);mt.points.push(a);mt.point=a;const n=mt.points.length;mt._news.length=0;mt._said=mt.time+.7;
   bus.emit('matchpoint',{a,n,text:n>1?`MATCH POINT x${n}`:'MATCH POINT',sub:n>1?'Next one wins':you?'One more and you win':`Stop ${a.name}!`});am.nemesis=am.nemesis===v?null:am.nemesis;return}
@@ -286,23 +305,23 @@ function score(mt,a,v,am){const goal=mt.target,left=goal>0?goal-a.kos:Infinity,o
  if(!said&&race()&&(a.streak===5||a.streak===10))say('notice',{text:you?`${a.streak} in a row!`:`${a.name} is on a roll`,sub:you?'Nobody can stop you':`${a.streak} in a row. Somebody stop that`,color:a.team},()=>a.streak>=5)}
 
 // ---------------------------------------------------------------- the end
-function finish(a,v){const mt=G.match;if(!mt||G.phase==='over')return;
+export function finish(a,v){const mt=G.match;if(!mt||G.phase==='over')return;
  mt.winner=mt.leader=a;mt.point=null;G.phase='over';mt._over=0;
  mt._news.length=0;closeDrafts();for(const b of G.actors)if(b._m){b._m.hand=null;b.respawn=0}
  if(!rules&&a?.bot&&a.alive){a.protect=6;a.bot=new Cheer(a,0,a.yaw,.7)}                          // the winner stands still for a breath, then jumps: the camera may be looking
  if(mt._wait==null&&!rules&&v&&solo()&&!seatOf(a))mt._wait=T.END_LOOK;
  bus.emit('finalko',{a,v})}
 /** Ends the match now (the pause menu, the only end of an endless one); whoever leads wins, with podium and results as always. */
-export function endMatch(){const mt=G.match;if(!mt||mt._done||G.phase==='over')return;if(mt._cd)for(const a of G.actors)if(a._m)a.bot=a._m.brain;mt._cd=null;G.paused=false;finish(standings()[0]?.a||G.me,null)}
+export function endMatch(){const mt=G.match;if(!mt||mt._done||G.phase==='over'||G.net&&!G.net.host)return;if(mt._cd)for(const a of G.actors)if(a._m&&!a.remote)a.bot=a._m.brain;mt._cd=null;G.paused=false;finish(standings()[0]?.a||G.me,null)}
 const standings=()=>own('table')||table();
 
 function ending(mt,dt){if(mt._done)return;mt._over+=Math.min(.1,dt/Math.max(.02,G.slow||1));      // real seconds: the slow motion must not stretch the wait
  if(mt._over<(mt._wait??T.END_WAIT))return;mt._done=true;
  try{M.combat?.clearProjectiles?.()}catch{}
- const tab=standings(),aw=mt.awards=awards(tab),more=own('over')||{};
+ const tab=standings(),aw=mt.awards=mt._aw||awards(tab),more=own('over')||{};
  try{podium(tab)}catch(e){console.error('podium',e)}
  for(const r of tab)r.awards=aw.filter(w=>w.a===r.a);
- let extra={};if(!rules)try{remember(mt);for(const r of tab)if(r.isMe)r.story=story(mt,tab,r);const me=G.seats[0]?.actor,foe=mt.winner===me?tab.filter(r=>!r.isMe).sort((p,q)=>winsOf(q.a)-winsOf(p.a)||p.rank-q.rank)[0]?.a:mt.winner;extra={cast,duel:solo()&&me&&foe?duel(foe):null,story:solo()&&me?tab.find(r=>r.a===me)?.story||null:null}}catch(e){console.error('story',e)}
+ let extra={};if(!rules)try{remember(mt);for(const r of tab)if(r.isMe)r.story=story(mt,tab,r);const me=G.seats[0]?.actor,foe=mt.winner===me?tab.filter(r=>!r.isMe).sort((p,q)=>winsOf(q.a)-winsOf(p.a)||p.rank-q.rank)[0]?.a:mt.winner;extra={cast,duel:solo()&&me&&foe&&!mt.online?duel(foe):null,story:solo()&&me?tab.find(r=>r.a===me)?.story||null:null}}catch(e){console.error('story',e)}
  bus.emit('matchend',{winner:mt.winner,table:tab,awards:aw,time:mt.time,podium:mt.podium,...extra,...more})}
 const winsOf=a=>cast?.rivals.find(q=>q.name===a.name)?.wins||0;
 /** Matches won since you play against these faces: {name,team,them,you,text:'Zuri 2 : 1 You'}, or null as long as nobody has won. */

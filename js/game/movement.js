@@ -180,10 +180,10 @@ function bodies(a,m,x0,z0,fall,dashing){const v=a.vel,p=a.pos,s=Math.hypot(v.x,v
    const l=Math.hypot(dx,dz)||1;HIT.x+=dx/l*.35;HIT.z+=dz/l*.35;HIT.normalize()}
   const top=how==='stomp',shut=b.shield?.on&&(top||HIT.x*Math.sin(b.yaw)+HIT.z*Math.cos(b.yaw)>.26);AT.set((p.x+b.pos.x)/2,top?b.pos.y+b.height:p.y+.8*(a.scale||1),(p.z+b.pos.z)/2);
   m.met.set(b.id,G.time+(top?T.stompGap:T.bumpGap));                                                                            // one head does not carry you for ever
-  if(how==='run'&&!shut){const q=1/Math.sqrt(b.scale||1),k=b.isMe?.5:1;b.vel.x+=HIT.x*6.5*q*k;b.vel.z+=HIT.z*6.5*q*k;b.vel.y=Math.max(b.vel.y,2.6*k);b.onGround=false;b.knocked=Math.max(b.knocked||0,.3)}
+  if(how==='run'&&!shut){const q=1/Math.sqrt(b.scale||1),k=b.person?.5:1;if(b.remote)G.net?.nudge(b,HIT.x*6.5*q*k,HIT.z*6.5*q*k,2.6*k,.3);else{b.vel.x+=HIT.x*6.5*q*k;b.vel.z+=HIT.z*6.5*q*k;b.vel.y=Math.max(b.vel.y,2.6*k);b.onGround=false;b.knocked=Math.max(b.knocked||0,.3)}}
   if(b.horde){b.push=Math.max(b.push||0,9);b.boom=true}                                                                           // zombies brace against bullets (brain.js), not against a whole body
   bus.emit('bump',{a,v:b,kind:how,pos:AT.clone(),speed:sp});
-  if(top){if(!shut){const k=b.isMe?1.5:3;b.vel.x+=HIT.x*k;b.vel.z+=HIT.z*k;b.knocked=Math.max(b.knocked||0,.5)}v.y=T.stompUp;a.jumps=1;m.vault=0;endWall(a);return}
+  if(top){if(!shut){const k=b.person?1.5:3;if(b.remote)G.net?.nudge(b,HIT.x*k,HIT.z*k,0,.5);else{b.vel.x+=HIT.x*k;b.vel.z+=HIT.z*k;b.knocked=Math.max(b.knocked||0,.5)}}v.y=T.stompUp;a.jumps=1;m.vault=0;endWall(a);return}
   if(shut){v.x=-HIT.x*5;v.z=-HIT.z*5;v.y=3;a.onGround=false;m.groundT=9;a.jumps=1;a.dash.t=0;m.fast=0;endSlide(a);return}
   if(how==='slide')setFlat(v,s*.9)}}
 

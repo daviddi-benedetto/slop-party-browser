@@ -133,6 +133,8 @@ export function turnInto(seat,race,from=seat.look){const l=asRace(from,race),m=s
 /** A toy from the dice for this person: a name nobody else on the sofa has, and a name that was typed stays. */
 function deal(seat,race,keep=seat.look?.name){const taken=n=>G.seats.some(s=>s!==seat&&s.look?.name===n);let l;for(let i=0;i<9;i++){l=randomLook(undefined,race);if(!taken(l.name))break}return keep&&!DEALT.has(keep)?{...l,name:keep}:l}
 /** A new random toy, any race, for somebody without opening the panel. Returns the seat. */
+/** Somebody types their name outside of the wardrobe (js/ui/online.js). */
+export function call(seat,name){if(!seat.look)recall(seat);seat.look={...seat.look,name:(String(name).trim()||DEFAULT_LOOK.name).slice(0,16)};named(seat);store(seat)}
 export function shuffle(seat){if(!seat.look)recall(seat);seat.look=deal(seat,'any');named(seat);store(seat);ring('random');return seat}
 
 // ---- one person's panel -----------------------------------------------------------------------------------------------------------

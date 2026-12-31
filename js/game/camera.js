@@ -88,8 +88,8 @@ export class CameraRig{
 
  // -------------------------------------------------------------- public tools
  shake(n){this.trauma=clamp(this.trauma+n,0,1)}
- hitstop(sec,scale=.04){if(G.seats.length>1)return;if(this.stop.cool>0&&this.stop.t<=0)return;if(sec>this.stop.t){this.stop.t=sec;this.stop.scale=scale}this.stop.cool=sec+.09}
- slowmo(scale,sec,ease=.4){if(G.seats.length>1)return;Object.assign(this.slo,{t:sec+ease,scale,ease:Math.max(.01,ease),len:sec})}
+ hitstop(sec,scale=.04){if(G.seats.length>1||G.net&&G.phase!=='over')return;if(this.stop.cool>0&&this.stop.t<=0)return;if(sec>this.stop.t){this.stop.t=sec;this.stop.scale=scale}this.stop.cool=sec+.09}
+ slowmo(scale,sec,ease=.4){if(G.seats.length>1||G.net&&G.phase!=='over')return;Object.assign(this.slo,{t:sec+ease,scale,ease:Math.max(.01,ease),len:sec})}
  /** Forget every kick and start clean in the player's eyes (spawn, new match, teleport). */
  reset(){for(const s of this.springs)s.set(0);Object.assign(this.rc,{up:0,back:0,pend:0,side:0,after:null});this.kickX=this.kickY=0;this.trauma=this.speedFov=this.roll=this.step=this.climb=0;this.goo=0;this.fresh=true;this.mode='eye';this.t=0;this.third=this.thud=false;this.lieP=0}
 

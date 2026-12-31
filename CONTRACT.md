@@ -1,6 +1,6 @@
 # Slop Party, browser edition: the contract
 
-A first-person party shooter that runs from a link and as its own Windows app, for **1 to 6 people on one screen**. Three modes: **Playground** (id `practice`; free play, any weapon and card),
+A first-person party shooter that runs from a link and as its own Windows app, for **1 to 6 people on one screen**, or up to 8 online (`js/net`; every toy has one owner browser, `a.remote` = somebody else's; whoever owns the victim has the last word on harm). Three modes: **Playground** (id `practice`; free play, any weapon and card),
 **Rounds** (free-for-all; every knockout lets the victim draft a power-up card that stacks) and **Zombies** (everybody together against endless nights of zombies; `js/game/zombies/`). Plain ES modules, three.js r180,
 no build step, no bundling, nothing minified, no network except our own files.
 

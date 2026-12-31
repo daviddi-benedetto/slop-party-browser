@@ -1,0 +1,49 @@
+// Play online: the card on which you open a room or type a friend's code. What happens in the room is js/net/room.js; while you are in one, the main menu itself is the lobby (menu.js): everybody stands on the island.
+// A link with ?room=CODE opens this card with the code filled in; whoever has typed a name before goes straight in. While you are a guest the code stays in the address, so a reload brings you back.
+import {h,button,panel,focusScope,toast,replay,TOUCH} from './kit.js';import {bus,save,load} from '../util.js';import {seats} from '../game/seats.js';import * as net from '../net/room.js';import {call} from './customize.js';
+import {playFull} from './full.js';
+const CSS=`.onl{position:fixed;inset:0;z-index:70;pointer-events:auto;display:grid;place-items:center;background:#12325a9c;padding:max(.7rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(.9rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left));animation:onl-in .16s ease-out}@keyframes onl-in{from{opacity:0}}
+.onl .sp-panel{width:min(calc(26rem + 8rem*var(--text)),100%);max-height:100%;overflow:auto;padding:1.2rem 1.5rem 1.6rem}.onl h2{margin:.1rem 0 .7rem;font:400 var(--t5)/1 var(--num);text-align:center}.onl .sp-panel-body{gap:.7rem}
+.onl label{display:block;font-size:var(--t2);font-weight:600;color:#4d4536}.onl-in{display:block;width:100%;margin-top:.25rem;padding:.35rem .9rem .4rem;border:0;border-radius:.85rem;background:#fff;box-shadow:inset 0 .14rem .16rem rgba(130,84,20,.28),0 0 0 .1rem #cfa86c;color:var(--ink);font:400 var(--t4)/1.25 var(--num);user-select:text;-webkit-user-select:text}.onl-in:focus{outline:none;box-shadow:inset 0 .1rem .12rem rgba(130,84,20,.2),0 0 0 .22rem var(--amber)}
+.onl-code{font-size:calc(var(--t5)*1.05);letter-spacing:.24em;text-indent:.24em;text-align:center;text-transform:uppercase}.onl-code::placeholder{color:#d9c9a6;opacity:1}
+.onl-or{display:flex;align-items:center;gap:.8rem;margin:.15rem 0 -.1rem;font-size:var(--t2);font-weight:600;color:#7a6442}.onl-or::before,.onl-or::after{content:"";flex:1;height:.14rem;border-radius:1rem;background:#e2cda2}
+.onl-row{display:grid;grid-template-columns:1fr auto;gap:.7rem;align-items:stretch}.onl-row .onl-in{margin:0}.onl .sp-btn{display:block;width:100%}.onl .sp-cap{min-height:3.7rem}.onl .sp-btn--dark .sp-cap{min-height:3rem}
+.onl-say{min-height:2.5em;margin:0;display:grid;place-content:center;text-align:center;text-wrap:balance;font-size:var(--t2);font-weight:600;line-height:1.22;color:#6a5636}.onl-say.bad{color:#b3261e;font-size:var(--t3)}.onl-say.wait::after{content:"";width:9rem;height:.4rem;margin:.55rem auto 0;border-radius:1rem;background:linear-gradient(90deg,#e2cda2 0 35%,var(--amber) 50%,#e2cda2 65%) 0 0/300% 100%;animation:onl-go 1.1s linear infinite}@keyframes onl-go{from{background-position:100% 0}to{background-position:-50% 0}}
+@media (hover:none) and (pointer:coarse){.onl .sp-cap,.onl .sp-btn--dark .sp-cap{min-height:46px}.onl-in{min-height:46px;font-size:max(17px,var(--t4))}}
+@media (max-height:460px){.onl .sp-panel{width:min(44rem,100%);padding:.6rem 1.2rem 1rem}.onl h2{display:none}.onl .sp-panel-body{display:grid;grid-template-columns:1fr 1fr;gap:.6rem 1.1rem;align-items:end}.onl-or,.onl-say,.onl-row{grid-column:1/3}.onl .onl-back{grid-column:1/3}}`;
+const HOME=document.querySelector('meta[property="og:url"]')?.content,web=/^https?:$/.test(location.protocol)&&!self.desktop;
+/** The address that brings a friend into this room. The Windows app has no address of its own: it gives the public one. */
+export const link=code=>(web||!HOME?location.origin+location.pathname:HOME).replace(/index\.html$/,'')+'?room='+code;
+/** Was this page opened with a friend's link? */
+export const asked=()=>net.readCode(new URLSearchParams(location.search).get('room')||'');
+/** Keep the code in the address while we are somebody's guest, take it out afterwards. */
+export function note(code=''){if(!web)return;try{const u=new URL(location.href);if((u.searchParams.get('room')||'')===code)return;if(code)u.searchParams.set('room',code);else u.searchParams.delete('room');history.replaceState(null,'',u)}catch{}}
+/** Give the link away: the share sheet of a phone, else the clipboard. True = it is on its way. */
+export async function share(code){const url=link(code);if(TOUCH&&navigator.share)try{await navigator.share({title:'Slop Party',text:`Play Slop Party with me. Room ${code}`,url});return true}catch(e){if(e.name==='AbortError')return false}
+ try{await navigator.clipboard.writeText(url);return true}catch{}
+ const t=h('textarea',{value:url,style:{position:'fixed',opacity:0}});document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove();if(!ok)toast({text:url.replace(/^https?:\/\//,''),sub:'Send this address to your friends',time:12});return ok}
+
+let el=null,scope=null,ui={},wait='';
+export const isOpen=()=>!!el;
+export function close(){if(!el)return;const e=el;el=null;wait='';scope?.release();scope=null;e.remove();scrollTo(0,0)}
+function say(t='',how=''){ui.say.textContent=t||'You connect straight to each other. Share the code only with people you know.';ui.say.className='onl-say '+how}
+/** Everything rests while we are on our way. */
+function busy(w){wait=w;for(const b of[ui.make,ui.join])b.set({disabled:!!w});ui.name.disabled=ui.code.disabled=!!w;ui.back.set({label:w?'Cancel':'Back'});ui.join.set({disabled:!!w||!net.readCode(ui.code.value)})}
+function named(){const n=ui.name.value.trim();if(n&&n!==seats[0].name)call(seats[0],n);save('netname',seats[0].name)}
+function make(first){if(wait)return;named();if(!net.possible())return say('This browser cannot play online.','bad');busy('make');say('Opening your room','wait');net.host(first||{})}
+function join(){const c=net.readCode(ui.code.value);if(wait)return;if(!c){replay(ui.code,'sp-no');ui.code.focus();return}named();if(!net.possible())return say('This browser cannot play online.','bad');ui.code.value=c;playFull();busy('join');say(`Looking for room ${c}`,'wait');net.enter(c)}
+/** o: {code: filled in, go: do not wait for a press, first(): what the room starts with} */
+export function openOnline(o={}){if(el)return;if(!document.getElementById('onl-css'))document.head.append(h('style',{id:'onl-css'},CSS));
+ const field=(c,a)=>{const i=h('input.onl-in'+c,{type:'text',autocomplete:'off',spellcheck:false,...a});i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();i===ui.code?join():i.blur()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();(i===ui.code?e.key==='ArrowUp'?ui.make:ui.join:e.key==='ArrowUp'?ui.back:ui.make).focus()}});i.addEventListener('blur',()=>scrollTo(0,0));return i};
+ ui.name=field('',{value:seats[0].name||'',maxLength:16,autocapitalize:'words',enterkeyhint:'done'});ui.code=field('.onl-code',{value:o.code||'',maxLength:120,placeholder:'ABCDE',autocapitalize:'characters',enterkeyhint:'go','aria-label':'Room code'});
+ ui.code.addEventListener('input',()=>{const v=ui.code.value;ui.code.value=net.readCode(v)||v.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);ui.join.set({disabled:!net.readCode(ui.code.value)});if(ui.say.classList.contains('bad'))say()});
+ ui.make=button({label:'New room',icon:'home',kind:'primary',size:'lg',onClick:()=>make(o.first?.())});ui.join=button({label:'Join',kind:'good',size:'lg',disabled:!o.code,onClick:join});ui.back=button({label:'Back',kind:'dark',sfx:'back',class:'onl-back',onClick:back});ui.say=h('p.onl-say',{role:'status'});
+ el=h('div.onl',{onpointerdown:e=>{if(e.target===el&&!wait)close()}},panel({screws:false},h('h2','Play online'),h('label','Your name',ui.name),ui.make,h('div.onl-or',"or join a friend's room"),h('div.onl-row',ui.code,ui.join),ui.say,ui.back));
+ (document.getElementById('ui')||document.body).append(el);say();scope=focusScope(el,{first:o.code?ui.join:ui.make,back});if(o.go)join();return el}
+function back(){if(wait){net.room?.end();return}close()}
+bus.on('room',e=>{if(!el||!wait)return;const r=e.room;if(e.what==='gone'){busy('');say(e.text,e.text?'bad':'');note('');if(e.why==='version')ui.back.set({label:'Load the page again'}),ui.back.onclick=()=>location.reload();return}
+ if(e.found)say('Found it. Connecting','wait');if(r.state==='lobby'){if(!r.host)note(r.code);close()}});
+bus.on('play',close);
+/** view.html?kind=ui&file=online */
+export async function init(){}
+export async function preview(){document.body.style.background='linear-gradient(#4f9fe0,#bfe3fb)';openOnline({})}

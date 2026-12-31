@@ -1,11 +1,13 @@
 # Slop Party, browser edition
 
-A first-person party shooter for 1 to 6 people on one screen. It runs from a web page or as its own Windows app. Plain JavaScript modules and three.js, no build step.
+A first-person party shooter for 1 to 6 people on one screen, or for up to 8 online with a room code. It runs from a web page or as its own Windows app. Plain JavaScript modules and three.js, no build step.
 
 **[Play it in your browser](https://daviddi-benedetto.github.io/slop-party-browser/)**, no account and no download. Best in Chrome or Edge on a computer with a graphics card. A first start takes a moment.
 
 **Modes:** Rounds (every knockout deals the loser a power-up card), Zombies (everybody together against endless nights) and Playground (any gun, any card, no score).
 **Maps:** Castle, Suburb, Neon Yard, Frost Line, Stadium, and Slop Palace for Zombies.
+
+**Online:** Play online in the menu opens a room; friends come in with its link or its five letters. The browsers talk directly to each other (WebRTC). Public message services (MQTT and Nostr) only pass on the encrypted introduction. There is no relay server for the game itself, so a few strict networks will not connect. The code is in `js/net`.
 
 ## Play it from this folder
 
@@ -28,6 +30,7 @@ Then go to `http://localhost:8000` in Chrome or Edge. A graphics card is needed.
 | `js/game` | rules: match, movement, hits, rivals, cards; `zombies/` is that whole mode |
 | `js/weapons`, `js/cards` | one file per gun, one file per group of card toys |
 | `js/maps`, `js/surfaces` | the six maps and the materials they are made of |
+| `js/net` | online rooms: finding each other, the line, the room, keeping the match the same everywhere |
 | `js/characters` | the animals and the customizable people |
 | `js/fx`, `js/sfx`, `js/music` | effects, camera blur, sound, music |
 | `desktop` | the Windows app and the speed tests for a real PC |

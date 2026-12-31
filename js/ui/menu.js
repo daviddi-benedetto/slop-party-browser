@@ -1,18 +1,22 @@
 // Main menu: one narrow quiet column (logo, Play, Customize, the match, Settings), everything else is sky and characters (stage.js).
 // While the Mode row is selected, one line about it lies over the map picture. A small P1..P6 tag hangs at each person (back row: over the head): A on your own tag opens the wardrobe (customize.js) for you alone, X deals a random look.
 // The map is picked on its own picture. Text sizes are the --t of style.css; a window that is low for its letters gets the class `low` (two columns).
+// In an online room (net/room.js) this same menu is the lobby: the code stands where the logo was, everybody's toys stand on the island, the rows are the host's choice and Play starts for all.
 // The match rows and Play listen to player 1 only. Emits `play` {mode,map,bots,difficulty,target,char,team,look}. Built once, nothing is measured per frame.
-import {fullButton,playFull} from './full.js';import {h,button,stepper,focusable,panel,icon,focusScope,onTop,setDevice,device,hex,replay,TOUCH} from './kit.js';
+import {fullButton,playFull} from './full.js';import {h,button,stepper,focusable,panel,icon,focusScope,onTop,setDevice,device,hex,replay,toast,TOUCH} from './kit.js';
 import {bus,save,load} from '../util.js';import {G} from '../game/state.js';import {seats,COLORS,MAX} from '../game/seats.js';import {MODES,modeOf,targetWord,targetFor} from '../game/modes.js';
-import * as stage from './stage.js';import * as wardrobe from './customize.js';
+import * as stage from './stage.js';import * as wardrobe from './customize.js';import * as net from '../net/room.js';import * as online from './online.js';
 // [id, name, rivals that fill it in Rounds until you pick a number yourself]
-const MAPS=[['Castle','Castle'],['NeonYard','Neon Yard'],['FrostLine','Frost Line'],['Suburb','Suburb',7],['Stadium','Toybox Stadium'],['SlopPalace','Slop Palace']],own=new Set(MODES.flatMap(m=>m.maps||[])),mapList=m=>[...(m.maps||[]),...MAPS.map(x=>x[0]).filter(id=>!own.has(id))].map(id=>({value:id,label:MAPS.find(x=>x[0]===id)[1]})),LEVELS=[['easy','Easy'],['normal','Normal'],['hard','Hard'],['brutal','Brutal']],CHARS=wardrobe.WHO;
+const MAPS=[['Castle','Castle'],['NeonYard','Neon Yard'],['FrostLine','Frost Line'],['Suburb','Suburb',7],['Stadium','Toybox Stadium'],['SlopPalace','Slop Palace']],own=new Set(MODES.flatMap(m=>m.maps||[])),mapList=m=>[...(m.maps||[]),...MAPS.map(x=>x[0]).filter(id=>!own.has(id))].map(id=>({value:id,label:MAPS.find(x=>x[0]===id)[1]})),LEVELS=[['easy','Easy'],['normal','Normal'],['hard','Hard'],['brutal','Brutal']],CHARS=wardrobe.WHO,
+ ONLINE={...modeOf('rounds'),id:'online',bots:[0,7]};                  // a room plays Rounds; its numbers are remembered on their own
+/** The room we are in, once it stands. */
+const R=()=>{const r=net.room;return r&&(r.state==='lobby'||r.state==='match')?r:null},guest=()=>{const r=R();return!!r&&!r.host},mode=()=>R()?ONLINE:modeOf(o.mode),crowd=()=>R()?.seatsTaken||seats.length;
 
 // ---- what was chosen last time. Bots and kills to win are remembered per mode: ten kills in Rounds must not follow you into the Playground.
 // In Rounds both follow by themselves (rivals the size of the map, kills the number of rivals) until you pick a number: `my` says which ones you picked. What version 1.4 saved without being asked (5 rivals, 10 kills) does not count as picked
 const old=load('menu',{})||{},o={mode:'rounds',map:'Castle',difficulty:'normal',per:{}},among=(l,v,d)=>l.includes(v)?v:d;
 o.mode=among(MODES.map(m=>m.id),old.mode,o.mode);o.map=among(MAPS.map(m=>m[0]),old.map,o.map);o.difficulty=among(LEVELS.map(l=>l[0]),old.difficulty,o.difficulty);
-for(const m of MODES){const p=old.per?.[m.id]||(old.per?{}:m.id==='rounds'?old:{});o.per[m.id]={bots:p.bots>=m.bots[0]&&p.bots<=m.bots[1]?p.bots|0:m.botsDefault,target:m.target?among(m.target,p.target,m.targetDefault):0,map:p.map||m.mapDefault||'',my:p.my||{bots:p.bots!=null&&p.bots!==m.botsDefault,target:p.target!=null&&p.target!==10}}}
+for(const m of[...MODES,ONLINE]){const p=old.per?.[m.id]||(old.per?{}:m.id==='rounds'?old:{});o.per[m.id]={bots:p.bots>=m.bots[0]&&p.bots<=m.bots[1]?p.bots|0:m.botsDefault,target:m.target?among(m.target,p.target,m.targetDefault):0,map:p.map||m.mapDefault||'',my:p.my||{bots:p.bots!=null&&p.bots!==m.botsDefault,target:p.target!=null&&p.target!==10}}}
 const keep=()=>save('menu',o);
 let el,cz=null,scope=null,busy=false,ui={},tags=[],calm=new Map(),back=null,sheet=null,W=1280,H=720,rem=12;                     // calm: seconds a person's buttons rest after joining or closing a panel, so one press never does two things
 
@@ -22,7 +26,11 @@ const nameOf=s=>s.name||s.look?.name||G.chars?.[s.char]?.name||s.char||'';
 function seatUp(s){if(s===seats[0]&&!s.char&&old.char&&!load('who',null)){s.char=old.char;if(old.team)s.team=old.team}wardrobe.recall(s);
  if(seats.some(t=>t!==s&&t.team===s.team))s.team=COLORS.find(c=>!seats.some(t=>t!==s&&t.team===c))??s.team}
 /** Tell the island who stands there; it rebuilds only what changed. */
-function people(how='',whom=null){if(!el)return;stage.setPeople(seats,how,whom);label()}
+function people(how='',whom=null){if(!el)return;stage.setPeople(folks(),how,whom);label();if(how&&R()){clearTimeout(told);told=setTimeout(()=>bus.emit('dressed'),250)}}
+let told=0;
+/** Who stands on the island: the people at this screen, and in a room everybody else (they carry `far`). The host deals the colours there. */
+const folks=()=>{const r=R();if(!r)return seats;const L=[],mine=new Map;for(const t of r.toys)if(t.mine)mine.set(t.s,t.team);else L.push({i:10+t.p*8+t.s,char:t.char||'Person',look:t.look,team:t.team,name:t.name,far:t});
+ return[...seats.map((s,k)=>({i:s.i,char:s.char,look:s.look,team:mine.get(k)??s.team,name:s.name,seat:s})),...L].slice(0,8)};
 /** Somebody presses X: a new face, their colour stays. */
 function surprise(s){if(s.busy||cz.isOpen(s))return;wardrobe.shuffle(s);people('random',s);stage.react('random',s);const t=tags[s.i];if(t)replay(t,'pop')}
 /** Open the wardrobe for one person. */
@@ -31,31 +39,54 @@ const dressing=()=>seats.length===1&&!!cz?.isOpen(seats[0]);
 
 // ---- the tags below the characters -------------------------------------------------------------------------------------------
 const light=c=>(c>>16&255)*.3+(c>>8&255)*.59+(c&255)*.11>165;
-function tagFor(s){return tags[s.i]||=(()=>{const n=h('b'),t=focusable(h('button.mn-tag',{type:'button'},h('i','P'+(s.i+1)),n),{click:e=>customize(s,t)});t._seat=s;t.n=n;t.x=t.y=-1;ui.tags.append(t);return t})()}
-function label(){ui.tags.classList.toggle('many',seats.length>3);for(const t of tags)if(t)t.hidden=!seats.includes(t._seat)||!!cz?.isOpen(t._seat);for(const s of seats){const t=tagFor(s),n=nameOf(s);if(t.n.textContent!==n)t.n.textContent=n;t.style.setProperty('--c',hex(s.team));t.style.setProperty('--t',light(s.team)?'#2e333d':'#fff');t.setAttribute('aria-label',`Player ${s.i+1}, ${n}: customize`)}}
+function tagFor(f){return tags[f.i]||=(()=>{const n=h('b'),s=f.seat||f,t=f.far?h('div.mn-tag.far',h('i'),n,h('small')):focusable(h('button.mn-tag',{type:'button'},h('i','P'+(s.i+1)),n),{click:e=>customize(s,t)});t._seat=s;t.n=n;t.x=t.y=-1;ui.tags.append(t);return t})()}
+function label(){const F=folks();ui.tags.classList.toggle('many',F.length>3);ui.tags.classList.toggle('crowd',F.length>5);for(const i in tags)tags[i].hidden=!F.some(f=>f.i===+i)||!!cz?.isOpen(tags[i]._seat);for(const s of F){const t=tagFor(s),n=nameOf(s);if(t.n.textContent!==n)t.n.textContent=n;
+ if(s.far){const q=s.far;if(t.hostly!==q.host){t.hostly=q.host;t.firstChild.replaceChildren(...q.host?[icon('crown')]:[])}t.classList.toggle('plain',!q.host);t.lastChild.textContent=q.state!=='lobby'&&!R()?.host?'playing':q.ping>1?Math.round(q.ping)+' ms':'';t.style.setProperty('--c',hex(s.team));t.style.setProperty('--t',light(s.team)?'#2e333d':'#fff');continue}
+ t.firstChild.textContent=R()&&seats.length<2?'You':'P'+(s.i+1);t.style.setProperty('--c',hex(s.team));t.style.setProperty('--t',light(s.team)?'#2e333d':'#fff');t.setAttribute('aria-label',`Player ${s.i+1}, ${n}: customize`)}}
 /** Follow the camera: the island says where each pedestal is on the screen; only a tag that moved is touched. */
-function hang(){const n=seats.length;for(let k=0;k<n;k++){const s=seats[k],t=tags[s.i];if(!t)continue;const up=n>5&&k>3,p=stage.spot(s,up?'head':''),x=p.on?Math.round(p.x*W):-999,y=Math.round(up?Math.max(p.y*H-rem*1.5,rem*1.8):Math.min(p.y*H+rem*.3,H*.95));if(up!==t.up){t.up=up;t.classList.toggle('up',up)}if(x!==t.x||y!==t.y){t.x=x;t.y=y;t.style.transform=`translate(${x}px,${y}px) translate(-50%,-50%)`}}}
+function hang(){const F=R()?folksNow():seats,n=F.length;for(let k=0;k<n;k++){const s=F[k],t=tags[s.i];if(!t)continue;const up=n>5&&k>3,p=stage.spot(s,up?'head':''),x=p.on?Math.round(p.x*W):-999,y=Math.round(up?Math.max(p.y*H-rem*1.5,rem*1.8):Math.min(p.y*H+rem*.3,H*.95));if(up!==t.up){t.up=up;t.classList.toggle('up',up)}if(x!==t.x||y!==t.y){t.x=x;t.y=y;t.style.transform=`translate(${x}px,${y}px) translate(-50%,-50%)`}}}
+
+let nowF=null,nowAt=0;const folksNow=()=>{if(!nowF||T0()-nowAt>300){nowF=folks();nowAt=T0()}return nowF},T0=()=>performance.now();                                    // the list only changes with a letter from the host
 
 // ---- 'Press A to join' ---------------------------------------------------------------------------------------------------------
 const cap=(t,c)=>h('kbd.sp-key.sp-key--pad'+(c?'.sp-key--round':''),{style:c?{'--kc':c}:{}},h('span',t));
 /** Says exactly what works: a pad in use starts the match with A, so only another one can join with it; next to a keyboard a single pad joins with Menu. */
-function joinHint(){const n=seats.length,k=G.input?.kind,A=()=>cap(k==='sony'?'✕':k==='nintendo'?'B':'A',k==='sony'?'#5b86d6':'#5fb548'),pads=[...navigator.getGamepads?.()||[]].filter(p=>p?.connected&&p.buttons.length>9).length,taken=seats.filter(s=>s.device.kind==='pad').length;
+function joinHint(){if(R()&&(TOUCH||innerWidth<innerHeight||crowd()>=net.MOST)){ui.join.hidden=true;return}const n=seats.length,k=G.input?.kind,A=()=>cap(k==='sony'?'✕':k==='nintendo'?'B':'A',k==='sony'?'#5b86d6':'#5fb548'),pads=[...navigator.getGamepads?.()||[]].filter(p=>p?.connected&&p.buttons.length>9).length,taken=seats.filter(s=>s.device.kind==='pad').length;
  ui.join.hidden=n>=MAX||dressing()||G.input?.device==='touch';const free=n>1?pads>taken:pads>1;
  ui.join.replaceChildren(...free||n>1?['Press',A(),'to join']:pads===1&&device()==='kb'?['Press',cap(k==='sony'?'OPTIONS':'MENU'),'to join']:pads===1?['Second gamepad: press',A(),'to join']:['Gamepad: press any button'])}
 
 // ---- the match rows ------------------------------------------------------------------------------------------------------------
-const botList=m=>{const lo=seats.length>1?0:m.bots[0],hi=Math.min(m.bots[1],8-seats.length);return Array.from({length:Math.max(1,hi-lo+1)},(_,i)=>i+lo)};
+const botList=m=>{const n=crowd(),lo=n>1?0:m.bots[0],hi=Math.min(m.bots[1],8-n);return Array.from({length:Math.max(1,hi-lo+1)},(_,i)=>i+lo)};
 const killList=m=>(m.target||[]).map(v=>v?{value:v,label:targetWord(v)}:{value:0,label:'',icon:'infinity'});
 /** Numbers and limits that follow from the mode and from how many people are here. */
-const auto=()=>targetFor(ui.bots.value+seats.length-1);
-function rows(tell){const m=modeOf(o.mode),p=o.per[m.id],maps=mapList(m),was=o.map;o.map=[p.map,o.map,maps[0].value].find(id=>maps.some(x=>x.value===id));ui.map.setOptions(maps,o.map);if(was!==o.map)picture();const b=botList(m),want=m.follow&&!p.my.bots?MAPS.find(x=>x[0]===o.map)[2]||m.botsDefault:p.bots,k=ui.kills.value;ui.bots.setOptions(b,Math.max(b[0],Math.min(b[b.length-1],want)));ui.kills.hidden=!m.target;if(m.target){ui.kills.setOptions(killList(m),m.follow&&!p.my.target?auto():p.target);if(tell&&k!==ui.kills.value)replay(ui.kills.querySelector('.sp-step-val'),'sp-nudge-r')}const none=!ui.bots.value&&m.id!=='zombies';ui.diff.setAttribute('aria-disabled',none);ui.line.textContent=m.line}
-function picture(){for(const id in ui.pics)ui.pics[id].classList.toggle('on',id===o.map)}
+const auto=()=>targetFor(ui.bots.value+crowd()-1);
+function rows(tell){if(guest())return theirs();ui.set.inert=false;const m=mode(),p=o.per[m.id],maps=mapList(m),was=o.map;o.map=[p.map,o.map,maps[0].value].find(id=>maps.some(x=>x.value===id));ui.map.setOptions(maps,o.map);if(was!==o.map)picture();const b=botList(m),want=m.follow&&!p.my.bots?(MAPS.find(x=>x[0]===o.map)[2]||m.botsDefault)+(m===ONLINE?1-crowd():0):p.bots,k=ui.kills.value;ui.bots.setOptions(b,Math.max(b[0],Math.min(b[b.length-1],want)));ui.kills.hidden=!m.target;if(m.target){ui.kills.setOptions(killList(m),m.follow&&!p.my.target?auto():p.target);if(tell&&k!==ui.kills.value)replay(ui.kills.querySelector('.sp-step-val'),'sp-nudge-r')}const none=!ui.bots.value&&m.id!=='zombies';ui.diff.setAttribute('aria-disabled',none);ui.line.textContent=m.line;if(m!==ONLINE)ui.diff.set(o.difficulty);choose()}
+/** The host's rows go to everybody. */
+function choose(){const r=R();if(!r?.host)return;const q={map:o.map,target:ui.kills.value,bots:ui.bots.value,difficulty:o.difficulty},k=JSON.stringify(q);if(k!==r.said){r.said=k;r.choose(q)}}
+/** A guest sees what the host has chosen. */
+function theirs(){const q=R().opts||{};ui.set.inert=true;ui.map.setOptions(mapList(ONLINE),q.map);ui.bots.setOptions(Array.from({length:8},(_,i)=>i),q.bots);ui.kills.hidden=false;ui.kills.setOptions(killList(ONLINE),q.target);ui.diff.set(q.difficulty);ui.diff.setAttribute('aria-disabled',!q.bots);picture(q.map)}
+function picture(on=o.map){for(const id in ui.pics)ui.pics[id].classList.toggle('on',id===on)}
 /** Everything that depends on who is here and which screen is open. */
-function sync(){if(!el)return;const d=dressing();el.classList.toggle('dress',d);rows();label();joinHint();layout()}
+function sync(){if(!el)return;const d=dressing();el.classList.toggle('dress',d);rows();plate();label();joinHint();layout()}
+/** The buttons and the plate with the code: alone, as host, as guest. */
+function plate(){const r=R(),g=guest();el.classList.toggle('room',!!r);el.classList.toggle('guest',g);nowF=null;ui.leave.hidden=!r;if(ui.quit)ui.quit.hidden=!!r;const put=(b,x)=>{const k=JSON.stringify(x);if(b._k!==k){b._k=k;b.set(x)}};
+ if(!r){put(ui.play,{label:'PLAY',icon:'play',disabled:false});put(ui.net,{label:'Play online',icon:null});return}
+ const host=r.people.find(p=>p.p===0)?.seats[0]?.name||'the host',n=crowd(),free=net.MOST-n;
+ put(ui.play,r.host?{label:'START',icon:'play',disabled:false}:r.running?{label:asking?'Going in':'JOIN IN',icon:asking?null:'play',disabled:!!asking}:{label:'Waiting for '+host,icon:null,disabled:true});ui.play.classList.toggle('calm',g&&!r.running);
+ put(ui.net,{label:copied?'Link copied':TOUCH&&navigator.share?'Invite friends':'Copy link',icon:copied?'check':null});
+ if(ui.code.textContent!==r.code)ui.code.replaceChildren(...[...r.code].map(c=>h('span',c)));
+ ui.how.textContent=g&&r.running?'They are playing. You can jump in.':n<2?'Send the link to your friends, or tell them the code.':free?`${n} here, room for ${free} more`:`${n} here, the room is full`}
+let copied=0,asking=0;
+async function invite(){const r=R();if(!r)return online.openOnline({first});if(await online.share(r.code)){clearTimeout(copied);copied=setTimeout(()=>{copied=0;plate()},2200);if(R())plate()}}
+/** What a new room starts with: the numbers of the last one. */
+const first=()=>({map:o.per.online.map||o.map,target:o.per.online.target,bots:o.per.online.bots,difficulty:o.difficulty});
+/** Somebody came, left, changed; the host chose; the room closed. */
+bus.on('room',e=>{if(!el)return;if(e.what==='gone'){online.note('');if(e.text&&!online.isOpen()&&(!el.hidden||G.phase==='over'))toast({text:e.text,icon:'home',time:7})}else if(e.what==='people'&&!el.hidden){const x=e.came||e.left;if(x&&R()?.host&&x.seats[0])bus.emit('ui',{name:e.came?'confirm':'back'})}
+ if(el.hidden)return;const was=el.classList.contains('room');sync();stage.setPeople(folks());label();if(was!==!!R()){cz.close(seats[0]);replay(el,'come');if(onTop(scope))(guest()?ui.cz:ui.play).focus({preventScroll:true})}});
 /** The column takes the left quarter; the characters stand in the middle of what is left. */
-function layout(){W=innerWidth;H=innerHeight;rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||12;const on=dressing(),low=W>=H&&H/rem<51;el.classList.toggle('low',low);
- if(W/H<1){if(on)stage.frameStage(.5,.2,5.2);else{const b=ui.play?.offsetTop?ui.col.offsetTop+ui.play.offsetTop:H*.42,t=parseFloat(getComputedStyle(ui.col).top)||0,room=Math.max(120,b-t);stage.frameStage(.66,(t+room*.46)/H,1.95*H/(room*.7))}}   // upright: the logo has the left, the toy the right of what is free above Play
- else if(low){const r=ui.col?.offsetWidth?ui.col.offsetLeft+ui.col.offsetWidth:41*rem;stage.frameStage(on?.775:Math.min(.85,(r/W+1)/2-(TOUCH?.012:0)),on?.45:.42,on?3:3.75)}else{const c=ui.col?.offsetWidth?(ui.col.offsetLeft+ui.col.offsetWidth)/W:0;stage.frameStage(on?.635:Math.min(.75,Math.max(.645,(c+1)/2)),.43,on?3:3.5)}
+function layout(){W=innerWidth;H=innerHeight;rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||12;const on=dressing(),low=W>=H&&H/rem<51,full=R()&&folks().length>5;el.classList.toggle('low',low);el.classList.toggle('tall',W<H);
+ if(W/H<1){if(on)stage.frameStage(.5,.2,5.2);else{const b=ui.play?.offsetTop?ui.col.offsetTop+ui.play.offsetTop:H*.42,q=R(),t=(parseFloat(getComputedStyle(ui.col).top)||0)+(q?ui.room.offsetHeight:0),room=Math.max(120,b-t);stage.frameStage(q?.5:.66,(t+room*(full?.6:.46))/H,1.95*H/(room*(full?.62:.7)))}}   // upright: the logo has the left, the toy the right of what is free above Play
+ else if(low){const r=ui.col?.offsetWidth?ui.col.offsetLeft+ui.col.offsetWidth:41*rem;stage.frameStage(on?.775:Math.min(.85,(r/W+1)/2-(TOUCH?.012:0)),on?.45:full?.5:.42,on?3:full?4.1:3.75)}else{const c=ui.col?.offsetWidth?(ui.col.offsetLeft+ui.col.offsetWidth)/W:0;stage.frameStage(on?.635:Math.min(.75,Math.max(.645,(c+1)/2)),.43,on?3:3.5)}
  if(sheet&&!on&&W>=H){const r=(sheet.offsetLeft+sheet.offsetWidth)/W;if(r<.76)stage.frameStage((r+1)/2+.005,.43,3.6)}}   // 4:3: nobody stands behind the column
 
 const CSS=`.mn{position:absolute;inset:0;pointer-events:none;overflow:hidden}.mn>*{pointer-events:auto}
@@ -86,46 +117,58 @@ const CSS=`.mn{position:absolute;inset:0;pointer-events:none;overflow:hidden}.mn
 .mn-join{position:absolute;right:var(--mx);bottom:var(--my);display:flex;align-items:center;gap:.55rem;min-height:2.9rem;padding:.2rem 1.1rem;border-radius:.85rem;background:var(--cream);box-shadow:inset 0 .08rem 0 #fff,0 .24rem 0 var(--cream-side),0 .5rem .8rem rgba(22,48,84,.22);font-weight:600;font-size:var(--t2);white-space:nowrap;pointer-events:none!important}.mn-join .sp-key{margin:0 0 .1em;font-size:.92em}
 .mn-col{transition:opacity .16s}.mn.aside .mn-col{opacity:0}
 .mn.dress .mn-col,.mn.dress .mn-tags,.mn.dress .mn-join{display:none!important}
+/* the room */
+.mn-room{display:none;flex:0 1 auto;flex-direction:column;align-items:center;gap:.1rem;padding:.7rem 1rem .9rem;margin:0 0 .3rem;border-radius:1.2rem;background:var(--cream);box-shadow:inset 0 .1rem 0 #fff,0 .28rem 0 var(--cream-side),0 .9rem 1.6rem rgba(22,48,84,.24);text-align:center}.mn-room small{font-size:var(--t2);font-weight:600;line-height:1.2;color:#6a5636;text-wrap:balance}
+.mn-code{display:flex;gap:.12em;font:400 calc(var(--t6)*.98)/1.02 var(--num);color:var(--ink);user-select:text;-webkit-user-select:text}.mn.room .mn-room{display:flex}.mn.room .mn-logo,.mn.room .mn-mode{display:none!important}
+.mn.guest .mn-set .sp-step-btn,.mn.guest .mn-set .sp-pips{visibility:hidden}.mn-play.calm .sp-cap{font-size:var(--t3)!important;letter-spacing:0!important}.mn .mn-play.calm[aria-disabled=true]{opacity:1;filter:none}
+.mn-mid{display:flex;gap:.6rem}.mn-mid>*{flex:1}.mn .mn-tag.far{padding-right:.8rem!important;pointer-events:none}.mn .mn-tag.far.plain i{min-width:1.45em;width:1.45em;padding:0;border-radius:50%}.mn-tag small{font-size:var(--t1);font-weight:600;color:#8a7650}.mn-tag small:empty{display:none}.mn-tags.crowd b{max-width:6.5rem}.mn-tags.crowd small{display:none}
+/* six and more on a small window: the plates are only the name on the person's colour */
+.mn.low .mn-tags.crowd .mn-tag,.mn.tall .mn-tags.crowd .mn-tag{min-height:0;gap:.2rem;padding:.12rem .4rem!important;background:var(--c)!important;color:var(--t);box-shadow:0 .14rem 0 rgba(14,34,64,.35);font-size:14px!important}.mn.low .mn-tags.crowd .far.plain i,.mn.tall .mn-tags.crowd .far.plain i,.mn.low .mn-tags.crowd .mn-tag:not(.far) b,.mn.tall .mn-tags.crowd .mn-tag:not(.far) b{display:none}.mn.low .mn-tags.crowd .mn-tag i,.mn.tall .mn-tags.crowd .mn-tag i{min-width:0;padding:0;height:auto;font-size:14px}.mn.low .mn-tags.crowd b,.mn.tall .mn-tags.crowd b{max-width:58px;text-overflow:clip}
 .mn.go .mn-col{animation:mn-gl .3s ease-in forwards}.mn.go .mn-tags,.mn.go .mn-join{opacity:0}@keyframes mn-gl{25%{transform:translateX(.5rem)}to{transform:translateX(-36rem)}}
 .mn.come .mn-col{animation:mn-in .36s var(--out)}@keyframes mn-in{from{transform:translateX(-3rem);opacity:0}}
 .mn.low .mn-col{width:40rem;gap:.55rem;display:grid;grid-template-columns:1fr 1fr;align-content:center}.mn.low .mn-logo{height:8rem;min-height:0;margin:0;grid-row:1/3;align-self:center;justify-self:center}.mn.low .mn-play .sp-cap{min-height:3.7rem!important;font-size:var(--t4)!important}.mn.low .mn-soft .sp-cap{min-height:2.8rem}
-.mn.low .mn-set,.mn.low .mn-two{grid-column:1/3}.mn.low .mn-set .sp-panel-body{height:auto;display:grid;grid-template-columns:1fr 1fr}.mn.low .mn-set .sp-row{min-height:3rem}.mn.low .mn-set .sp-step-btn{width:2.4rem}.mn.low .mn-set .sp-row-label{font-size:var(--t2)}.mn.low .mn-set .sp-stepper .sp-row-ctl{width:10.4rem}.mn.low .mn-set .sp-row:first-child .sp-row-ctl{width:13rem}.mn.low .mn-set .sp-row:first-child:has(+[hidden]){grid-column:1/3}
+.mn.low .mn-set,.mn.low .mn-two{grid-column:1/3}.mn.low .mn-room{grid-row:1/3;align-self:stretch;justify-content:center;margin:0;padding:.3rem .8rem}.mn.low .mn-code{font-size:var(--t6)}.mn.low .mn-room small{font-size:var(--t1)}.mn.low.room .mn-set .sp-row:nth-child(2){grid-column:2}.mn.low.room .mn-set .sp-row.mn-map{grid-row:1/4}.mn.low .mn-set .sp-panel-body{height:auto;display:grid;grid-template-columns:1fr 1fr}.mn.low .mn-set .sp-row{min-height:3rem}.mn.low .mn-set .sp-step-btn{width:2.4rem}.mn.low .mn-set .sp-row-label{font-size:var(--t2)}.mn.low .mn-set .sp-stepper .sp-row-ctl{width:10.4rem}.mn.low .mn-set .sp-row:first-child .sp-row-ctl{width:13rem}.mn.low .mn-set .sp-row:first-child:has(+[hidden]){grid-column:1/3}
 .mn.low .mn-set .sp-row.mn-map{grid-column:1;grid-row:2/4}.mn.low .mn-set .mn-map.sp-stepper .sp-row-ctl{width:auto}.mn.low .mn-set .mn-map .sp-step-btn{width:3rem;height:auto}.mn.low .mn-set .mn-map .sp-step-val{font-size:var(--t3)}
 @media (max-aspect-ratio:1/1){.mn-col{left:50%;translate:-50% 0;top:max(var(--my),env(safe-area-inset-top));bottom:max(var(--my),env(safe-area-inset-bottom));width:min(calc(22rem + 6rem*var(--text)),94vw);justify-content:flex-end}.mn-col>.mn-logo{flex:0 1 auto;width:43%;min-height:0;align-self:flex-start;margin:.2rem 0 auto}.mn-join{bottom:auto;top:.6rem}}
 /* fingers: nothing under 14 px, nothing to hit under 44 px, 8 px between, clear of the notch and the home bar. The arrows reach the edges of their row */
 @media (hover:none) and (pointer:coarse){.mn{--mx:max(1rem,env(safe-area-inset-left),2.4vw);--t1:max(14px,calc(1.12rem*var(--text)*var(--k)));--t2:max(15px,calc(1.34rem*var(--text)*var(--k)))}
  .mn-set .sp-row{min-height:46px}.mn-set .sp-row:hover{background:#fbe9c6}.mn-set .sp-row.is-press{background:#ffe3a6}.mn-set .sp-step-btn,.mn.low .mn-set .sp-step-btn{width:44px;min-height:44px}.mn-set .sp-step-btn::before{inset:0 -3px}.mn-set .sp-step-btn.is-press .sp-ico{scale:1.3}.mn .mn-soft .sp-cap,.mn.low .mn-soft .sp-cap{min-height:44px}.mn .mn-tag{min-height:44px}.mn-line{font-size:var(--t1)!important}}
-@media (hover:none) and (pointer:coarse) and (min-aspect-ratio:1/1){.mn.low .mn-col{top:max(var(--my),env(safe-area-inset-top));bottom:max(var(--my),calc(env(safe-area-inset-bottom) - .3rem));width:min(41rem,72vw);grid-template-columns:repeat(4,1fr);gap:8px}
- .mn.low .mn-logo{grid-area:1/1/3/3;height:7.6rem}.mn.low .mn-play{grid-area:1/3/2/5}.mn.low .mn-cz{grid-area:2/3/3/4}.mn.low .mn-two{grid-area:2/4/3/5}.mn.low .mn-soft .sp-cap{padding:.2rem .3rem;font-size:var(--t2)!important}.mn.low .mn-set{grid-area:3/1/4/5}
+@media (hover:none) and (pointer:coarse) and (min-aspect-ratio:1/1){.mn.low .mn-col{top:max(var(--my),env(safe-area-inset-top));bottom:max(var(--my),calc(env(safe-area-inset-bottom) - .3rem));width:min(41rem,72vw);grid-template-columns:repeat(6,1fr);gap:8px}
+ .mn.low .mn-logo,.mn.low .mn-room{grid-area:1/1/3/4;height:7.6rem}.mn.low .mn-room{height:auto}.mn.low .mn-play{grid-area:1/4/2/7}.mn.low .mn-mid{grid-area:2/4/3/6;gap:8px}.mn.low .mn-two{grid-area:2/6/3/7}.mn.low.room .mn-gear{display:none}.mn.low .mn-soft .sp-cap{padding:.2rem .3rem;font-size:var(--t2)!important}.mn.low .mn-set{grid-area:3/1/4/7}
  .mn.low .mn-set .sp-panel-body{gap:6px;grid-template-columns:1fr 1.06fr}.mn.low .mn-set .sp-row:not(.mn-map){padding-left:.75rem;gap:.2rem;min-height:clamp(46px,13.4vh,54px)}.mn.low .mn-play .sp-cap{min-height:clamp(48px,15vh,60px)!important}.mn.low .mn-set .sp-stepper:not(.mn-map) .sp-row-ctl,.mn.low .mn-set .sp-row:first-child .sp-row-ctl{width:calc(88px + 5rem*var(--text))}}
-@media (hover:none) and (pointer:coarse) and (max-aspect-ratio:1/1){.mn-col{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;grid-template-rows:1fr auto auto auto}.mn-col>.mn-logo{grid-area:1/1/2/3;width:41%;align-self:start}.mn-play{grid-area:2/1/3/3}.mn-cz{grid-area:3/1/4/2}.mn-two{grid-area:3/2/4/3}.mn .mn-set{grid-area:4/1/5/3}.mn .mn-set{padding:8px 8px 13px}.mn-set .sp-panel-body{height:auto!important;gap:6px!important}.mn-set .sp-row.mn-map{flex:none;height:clamp(92px,13vh,130px)}.mn-set .sp-stepper .sp-row-ctl{width:calc(88px + 7rem*var(--text))}}
+@media (hover:none) and (pointer:coarse) and (max-aspect-ratio:1/1){.mn-col{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;grid-template-rows:1fr auto auto auto}.mn-col>.mn-logo{grid-area:1/1/2/3;width:41%;align-self:start}.mn-col>.mn-room{grid-area:1/1/2/3;align-self:start;margin:0 52px}.mn-play{grid-area:2/1/3/3}.mn-mid{grid-area:3/1/4/3;gap:8px}.mn .mn-set{grid-area:4/1/5/3}.mn-two{grid-area:5/1/6/3}.mn .mn-set{padding:8px 8px 13px}.mn-set .sp-panel-body{height:auto!important;gap:6px!important}.mn-set .sp-row.mn-map{flex:none;height:clamp(92px,13vh,130px)}.mn-set .sp-stepper .sp-row-ctl{width:calc(88px + 7rem*var(--text))}}
 @media (prefers-reduced-motion:reduce){.mn *{animation:none!important}}`;
 
 const openSettings=t=>import('./settings.js').then(m=>m.openSettings(t)).catch(e=>console.warn('settings',e.message));
-function go(){if(busy)return;busy=true;G.input?.early?.();playFull();keep();const s=seats[0],m=modeOf(o.mode);for(const t of seats)cz.close(t);el.classList.remove('come');el.classList.add('go');stage.cheer();
- setTimeout(()=>{busy=false;bus.emit('play',{mode:o.mode,map:o.map,difficulty:o.difficulty,bots:ui.bots.value,target:m.target?ui.kills.value:0,char:s.char,team:s.team,name:nameOf(s),look:s.char==='Person'?s.look:undefined})},300)}
+function go(){if(busy)return;const q=R();if(q&&!q.host){if(!q.running||asking)return;G.input?.early?.();playFull();q.send(['in']);asking=setTimeout(()=>{asking=0;if(!el.hidden)plate()},9000);plate();return}
+ busy=true;G.input?.early?.();playFull();keep();const s=seats[0],m=modeOf(o.mode);for(const t of seats)cz.close(t);el.classList.remove('come');el.classList.add('go');stage.cheer();
+ setTimeout(()=>{busy=false;if(q)return q===net.room?q.start():show();bus.emit('play',{mode:o.mode,map:o.map,difficulty:o.difficulty,bots:ui.bots.value,target:m.target?ui.kills.value:0,char:s.char,team:s.team,name:nameOf(s),look:s.char==='Person'?s.look:undefined})},300)}
 /** The mark is @wordmark's; if it cannot load, the name in plain letters stands in. */
 async function mark(){const box=h('div.mn-logo',{'aria-label':'Slop Party',role:'img'});try{const m=await import('./logo.js');box.append(m.logo({w:'100%'}))}catch(e){box.append(h('h1.mn-plain','SLOP',h('b','PARTY')))}return box}
 
 export async function init(root){const [logo]=await Promise.all([mark(),document.fonts?.load('20px "Lilita One"','PLAY').catch(()=>{})]);document.head.append(h('style',CSS));
- const catcher=h('div.mn-stage'),set=(k,f)=>v=>{o[k]=v;keep();f?.()},per=k=>v=>{const p=o.per[o.mode];p[k]=v;p.my[k]=k==='bots'||v!==auto();keep();if(k==='bots')rows(true)};stage.bindStage(catcher,r=>wardrobe.voice?(wardrobe.voice(r),true):false);   // back on the number that fits = it follows the rivals again
+ const catcher=h('div.mn-stage'),set=(k,f)=>v=>{o[k]=v;keep();f?.()},per=k=>v=>{const p=o.per[mode().id];p[k]=v;p.my[k]=k==='bots'||v!==auto();keep();if(k==='bots')rows(true)};stage.bindStage(catcher,r=>wardrobe.voice?(wardrobe.voice(r),true):false);   // back on the number that fits = it follows the rivals again
  ui.mode=stepper({label:'Mode',options:MODES.map(m=>({value:m.id,label:m.name})),value:o.mode,onChange:set('mode',()=>rows())});ui.kills=stepper({label:'Kills to win',options:[0],onChange:per('target')});
- ui.map=stepper({label:'Map',options:MAPS.map(([value,label])=>({value,label})),value:o.map,onChange:v=>{for(const id in o.per)if(!modeOf(id).mapDefault||id===o.mode)o.per[id].map=v;o.map=v;keep();picture();rows(true)}});ui.bots=stepper({label:'Bots',options:[0],onChange:per('bots')});ui.diff=stepper({label:'Difficulty',options:LEVELS.map(([value,label])=>({value,label})),value:o.difficulty,onChange:set('difficulty')});
+ ui.map=stepper({label:'Map',options:MAPS.map(([value,label])=>({value,label})),value:o.map,onChange:v=>{for(const id in o.per)if(!modeOf(id).mapDefault||id===mode().id)o.per[id].map=v;o.map=v;keep();picture();rows(true)}});ui.bots=stepper({label:'Bots',options:[0],onChange:per('bots')});ui.diff=stepper({label:'Difficulty',options:LEVELS.map(([value,label])=>({value,label})),value:o.difficulty,onChange:set('difficulty',()=>choose())});
  ui.pics=Object.fromEntries(MAPS.map(([id])=>[id,h('img',{src:new URL(`./mapshots/${id}.jpg`,import.meta.url).href,alt:'',decoding:'async',fetchpriority:'low',draggable:false})]));const strip=h('div.mn-strip',{'aria-hidden':'true'},Object.values(ui.pics),ui.line=h('p.mn-line'));ui.mode.classList.add('mn-mode');ui.map.classList.add('mn-map');ui.map.prepend(strip);ui.map.setAttribute('aria-label','Map');
- ui.play=button({label:'PLAY',icon:'play',kind:'primary',size:'lg',class:'mn-play',onClick:go});ui.cz=button({label:'Customize',class:'mn-soft mn-cz',onClick:()=>customize()});
- const gear=button({label:'Settings',class:'mn-soft',onClick:()=>openSettings()}),quit=self.desktop?.quit&&button({label:'Quit',class:'mn-soft',sfx:'back',onClick(){if(sure){self.desktop.quit();return}quit.set({label:'Really quit?'});replay(quit,'sp-no');sure=setTimeout(()=>{sure=0;quit.set({label:'Quit'})},2600)}});let sure=0;
+ ui.play=button({label:'PLAY',icon:'play',kind:'primary',size:'lg',class:'mn-play',onClick:go});ui.net=button({label:'Play online',class:'mn-soft mn-net',onClick:invite});ui.cz=button({label:'Customize',class:'mn-soft mn-cz',onClick:()=>customize()});
+ ui.room=h('div.mn-room',h('small','Room code'),ui.code=h('b.mn-code'),ui.how=h('small'));
+ const bye=button({label:'Leave room',class:'mn-soft',sfx:'back',onClick(){const r=R();if(!r)return;if(off||crowd()<=seats.length){clearTimeout(off);off=0;bye.set({label:'Leave room'});r.end();return}bye.set({label:TOUCH?'Sure?':r.host?'Close it for all?':'Really leave?'});replay(bye,'sp-no');off=setTimeout(()=>{off=0;bye.set({label:'Leave room'})},2600)}});let off=0;ui.leave=bye;
+ const gear=button({label:'Settings',class:'mn-soft mn-gear',onClick:()=>openSettings()}),quit=self.desktop?.quit&&button({label:'Quit',class:'mn-soft',sfx:'back',onClick(){if(sure){self.desktop.quit();return}quit.set({label:'Really quit?'});replay(quit,'sp-no');sure=setTimeout(()=>{sure=0;quit.set({label:'Quit'})},2600)}});let sure=0;ui.quit=quit;
  ui.tags=h('div.mn-tags');ui.join=h('div.mn-join',{hidden:true});
  cz=wardrobe.create({stage,change:(s,how)=>people(how,s),
   close(s){calm.set(s,.25);sync();people();if(s===seats[0]&&scope)(back?.isConnected&&!back.hidden?back:ui.cz).focus({preventScroll:true})}});
- el=h('div.mn',{hidden:true},catcher,ui.tags,ui.col=h('div.mn-col',logo,ui.play,ui.cz,panel({class:'mn-set',screws:false},ui.mode,ui.kills,ui.map,ui.bots,ui.diff),h('div.mn-two',gear,quit)),ui.join,fullButton(),cz.el);root.append(el);
+ el=h('div.mn',{hidden:true},catcher,ui.tags,ui.col=h('div.mn-col',logo,ui.room,ui.play,h('div.mn-mid',ui.net,ui.cz),ui.set=panel({class:'mn-set',screws:false},ui.mode,ui.kills,ui.map,ui.bots,ui.diff),h('div.mn-two',gear,bye,quit)),ui.join,fullButton(),cz.el);root.append(el);
  for(const s of seats)seatUp(s);picture();sync();people();
  bus.on('join',({seat})=>{seatUp(seat);calm.set(seat,.4);if(el.hidden)return;sync();people('join')});bus.on('leave',({seat})=>{if(el.hidden)return;sync();people('leave')});
  bus.on('device',e=>{save('lastDevice',e.device==='pad'?'pad':'');if(!el.hidden)joinHint()});for(const n of['gamepadconnected','gamepaddisconnected'])addEventListener(n,()=>el.hidden||joinHint());addEventListener('resize',()=>el.hidden||layout());bus.on('play',hide);bus.on('sheet',e=>{sheet=e.el;el.classList.toggle('aside',!!sheet);if(!el.hidden)layout()});   // settings are open: the column makes room, the toys step out from behind the panel
  if(load('lastDevice','')==='pad')setDevice('pad','keys')}                                       // on the sofa the ring around Play is there from the first picture
 
-export function show(){if(!el)return;busy=false;el.hidden=false;el.classList.remove('go');for(const s of seats)seatUp(s);sync();people();hang();replay(el,'come');
- scope?.release();scope=focusScope(el,{first:ui.play,only:()=>seats[0],back(){ui.play.focus({preventScroll:true})},key(e){if(dressing())return false;const c=e.code,d=c==='KeyQ'?-1:c==='KeyE'?1:0;if(/^(KeyX|Minus|KeyR)$/.test(c)){if(!e.repeat)surprise(seats[0]);return true}
-  if(cz.isOpen(seats[0]))return false;if(d){ui.map._adjust(d,e.repeat);return true}                                    // the shoulders leaf through the maps from anywhere
+let came=false;
+export function show(){if(!el)return;busy=false;clearTimeout(asking);asking=0;el.hidden=false;el.classList.remove('go');for(const s of seats)seatUp(s);sync();people();hang();replay(el,'come');
+ scope?.release();if(!came){came=true;const code=online.asked();if(code)setTimeout(()=>online.openOnline({code,first,go:!!load('netname','')}),300)}
+ scope=focusScope(el,{first:guest()?ui.cz:ui.play,only:()=>seats[0],back(){(guest()?ui.cz:ui.play).focus({preventScroll:true})},key(e){if(dressing())return false;const c=e.code,d=c==='KeyQ'?-1:c==='KeyE'?1:0;if(/^(KeyX|Minus|KeyR)$/.test(c)){if(!e.repeat)surprise(seats[0]);return true}
+  if(cz.isOpen(seats[0]))return false;if(d){if(!guest())ui.map._adjust(d,e.repeat);return true}                                    // the shoulders leaf through the maps from anywhere
   if(c==='Slash'&&e.pad){hello([seats[0]]);return true}return false}})}
 export function hide(){if(!el)return;G.home=false;for(const s of seats)cz.close(s);scope?.release();scope=null;el.hidden=true}
 export function update(dt){if(!el||el.hidden)return;cz.update(dt);hang();G.home=onTop(scope)&&!dressing();                       // input.js: only the bare menu lets guests leave with B and a single pad split off with Menu

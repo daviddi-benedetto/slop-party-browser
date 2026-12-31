@@ -4,7 +4,7 @@ import {bus,clamp,load,save} from './util.js';import {G} from './game/state.js';
 import {FrameClock,probe,gpuName} from './bench.js';import {phone,at,news,lost,guard,report} from './alive.js';import {loadWeapons,WEAPONS} from './weapons/index.js';import {loadSurfaces,paintAhead} from './surfaces.js';import {withSeat,home,layout,join} from './game/seats.js';import {Level} from './level.js';
 export const MAPS=['Castle','NeonYard','FrostLine','Suburb','Stadium','SlopPalace'],CHARS=['Bear','Cat','Bunny','Fox','Panda','Frog','Duck','Croc','Dog'];
 const params=new URLSearchParams(location.search),opt=(p)=>import(p).catch(e=>{if(!(MAYBE.test(p)&&/fetch|Cannot find module/.test(e.message)))console.error('module '+p,e.message);return null});   // a broken part must not stop the game
-const FX=['particles','muzzle','shots','impacts','blast','hits','trails','auras','goo'],UI=['banners','hud','zhud','draft','results','zend','playground','settings','menu'],SFX=['sfx/move','sfx/combat','sfx/ui','sfx/ambience','sfx/zombies','music/player'],
+const FX=['particles','muzzle','shots','impacts','blast','hits','trails','auras','goo'],UI=['banners','hud','zhud','draft','results','zend','playground','settings','online','menu'],SFX=['sfx/move','sfx/combat','sfx/ui','sfx/ambience','sfx/zombies','music/player'],
  MAYBE=/\/(goo|zhud|zend|zombies)\.js$/;   // parts of Zombies that may not be there yet: a missing file is no error, a broken one is
 G.maps={};G.chars={};
 const M={};
@@ -106,7 +106,8 @@ const stopwatch=P=>{let t=performance.now();const t0=t;return k=>{const n=perfor
 /** Eyes and a gun for one person. */
 const eyes=s=>{s.rig||=new M.cam.CameraRig(s);s.vm||=new M.vm.ViewModel(s);if(!s.camera.parent)G.scene.add(s.camera)};
 let busy=false;   // a match is being set up: nothing moves and nothing is drawn by itself until the loading picture lifts. Drawing in between would make the driver finish one shader after the other while everybody waits
-export async function play(o){if(busy)return;busy=true;G.phase='loading';at('match');const ban=M.ui.banners,md=G.maps[o.map]||Object.values(G.maps)[0],night=!!modeOf(o.mode).night;M.stage?.leaveStage?.();const lap=stopwatch(G.loadParts={});await ban?.loading?.(.05,md.name,modeOf(o.mode).name);await picture();if(night)await self.__boot?.later?.();const small=lean();
+let next=null;const onward=()=>{const o=next;next=null;if(o&&G.net)play(o)};   // the host started while we were still on our way back to the lobby
+export async function play(o){if(busy){if(o.roster)next=o;return}busy=true;G.phase='loading';at('match');const ban=M.ui.banners,md=G.maps[o.map]||Object.values(G.maps)[0],night=!!modeOf(o.mode).night;M.stage?.leaveStage?.();const lap=stopwatch(G.loadParts={});await ban?.loading?.(.05,md.name,modeOf(o.mode).name);await picture();if(night)await self.__boot?.later?.();const small=lean();
  try{M.mat.clearMatch?.();if(small){at('match','sweep');G.swept=G.engine.forget(...M.stage?.scenes?.()||[],G.scene);await cardDone(3000)}at('match','build');
   if(G.level?.map!==md||!!G.level.night!==night||night){if(G.level){G.scene.remove(G.level.root);G.level.root.traverse(m=>{if(m.isMesh)m.geometry.dispose();if(m.isInstancedMesh)m.dispose()})}
    const L=new Level();L.night=night;L.sky=(night&&(await opt('./game/zombies/night.js'))?.sky?.(md))||md.sky||{};L.map=md;md.build(L);lap('build');await tick();ban?.loading?.(.35);at('match','melt');L.finish();lap('melt');G.level=L;G.map=md;ban?.loading?.(.5);await tick();
@@ -117,6 +118,7 @@ export async function play(o){if(busy)return;busy=true;G.phase='loading';at('mat
   if(real&&!small){G.asleep=awake(()=>E.upload?.(more));await shadersReady(bar);await cardDone();lap('upload');const kind=(o.mode==='zombies')+' '+G.seats.length;if(!cold&&!aired.has(kind)){await air().catch(e=>console.warn('air',e.message));aired.add(kind);lap('screen text')}}undress();
   for(let t=performance.now();E.skyBusy&&real&&performance.now()-t<9000;)await tick();lap('clouds');at('match','first pictures');   // the clouds are painted behind the loading picture, not during the fight
   draw();await tick();draw();self.gc?.();if(real&&!small&&!cold&&(!fought&&!self.__slow||params.has('bench'))){await canary(md.name,phone?700:2000,{seen:p=>ban?.loading?.(.92+.07*p)});lap('canary')}fought=true;if(real)await settle(draw);lap('first pictures');   // building an arena leaves up to 170 MB of scraps: swept now where the app allows it (--expose-gc), not in the middle of a fight
+  if(o.roster&&G.net){const all=await G.net.ready(L=>ban?.waits?.(L));if(!all){busy=false;toMenu();if(!busy)onward();return}heart()}      // online: nobody starts before everybody has built the arena
   busy=false;ban?.loading?.(1);ban?.loaded?.();
   if(G.phase==='loading')G.phase='play';if(small)later();M.snd['music/player']?.start?.('match');if(!params.has('auto')&&!o.auto)G.input.lock?.()}
  catch(e){busy=false;console.error('play',e.stack||e);toMenu()}}
@@ -132,13 +134,13 @@ let slowly=0;function later(){clearInterval(slowly);const E=G.engine,P=G.rendere
 /** Draw real pictures behind the loading picture until they come evenly (three quick ones in a row, 3 s at most): the graphics card wakes up from its low clock and finishes what the driver put off. */
 async function settle(draw){let good=0,last=performance.now();const t0=last;while(good<3&&last-t0<3000){draw();await picture();const n=performance.now();good=n-last<Math.max(45,G.clock.tick*1500)?good+1:0;last=n}}
 /** Phones: the arena leaves the card before the menu comes back, and the menu's own shaders are made behind a loading picture. */
-async function home2(){busy=true;const ban=M.ui.banners;at('back');G.paused=false;G.slow=1;G.phase='loading';safe('hud',J.update,M.ui.hud,.016);await ban?.loading?.(.2,'Menu');try{M.mat?.clearMatch?.();G.engine.forget(G.scene);await cardDone(3000);M.stage?.enterStage?.();ban?.loading?.(.6);await rehearse(()=>M.stage?.renderStage?.(1/60))}catch(e){console.error('back',e.stack||e)}busy=false;G.phase='menu';at('menu');openMenu();ban?.loaded?.()}
-export function toMenu(){if(G.scarred){location.reload();return}if(lean()&&!busy&&G.phase!=='menu'){home2();return}G.phase='menu';at('menu');G.paused=false;G.slow=1;M.mat?.clearMatch?.();M.stage?.enterStage?.();openMenu()}
+async function home2(){busy=true;const ban=M.ui.banners;at('back');G.paused=false;G.slow=1;G.phase='loading';safe('hud',J.update,M.ui.hud,.016);await ban?.loading?.(.2,'Menu');try{M.mat?.clearMatch?.();G.engine.forget(G.scene);await cardDone(3000);M.stage?.enterStage?.();ban?.loading?.(.6);await rehearse(()=>M.stage?.renderStage?.(1/60))}catch(e){console.error('back',e.stack||e)}busy=false;G.phase='menu';at('menu');openMenu();ban?.loaded?.();onward()}
+export function toMenu(){G.net?.quit();if(G.scarred){location.reload();return}if(lean()&&!busy&&G.phase!=='menu'){home2();return}G.phase='menu';at('menu');G.paused=false;G.slow=1;M.mat?.clearMatch?.();M.stage?.enterStage?.();openMenu()}
 function openMenu(){G.phase='menu';M.snd['music/player']?.start?.('menu');G.input.unlock?.();M.ui.menu?.show?.()}
 const fail={};
 const safe=(n,f,a,b)=>{try{f(a,b)}catch(e){if(!fail[n]){fail[n]=1;console.error('step '+n,e.stack||e)}}};
 // one named function per job, made once: nothing in the loop leaves rubbish behind for the browser to sweep up in the middle of a fight
-const J={think:(a,dt)=>a.bot.think(dt),move:(a,dt)=>M.mov.stepMovement(a,dt),shoot:(a,dt)=>M.com.stepWeapon(a,dt),proj:dt=>M.com.stepProjectiles(dt),match:dt=>M.mat.stepMatch(dt),spots:dt=>M.shr?.stepSpots(dt),tick:(f,dt)=>f(G.time,dt),
+const J={think:(a,dt)=>a.bot.think(dt),move:(a,dt)=>a.remote?G.net?.drive(a,dt):M.mov.stepMovement(a,dt),shoot:(a,dt)=>a.remote?M.com.stepGhost(a,dt):M.com.stepWeapon(a,dt),net:dt=>G.net?.frame(dt),proj:dt=>M.com.stepProjectiles(dt),match:dt=>M.mat.stepMatch(dt),spots:dt=>M.shr?.stepSpots(dt),tick:(f,dt)=>f(G.time,dt),
  input:dt=>G.input.update(dt),stage:dt=>M.stage?.renderStage?.(dt),puppet:(a,dt)=>a.puppet?.update(dt),camera:dt=>G.rig?.update(dt),vm:dt=>G.vm?.update(dt),eyes:(s,real,dt)=>withSeat(s,J.look,real,dt),look:(real,dt)=>{safe('camera',J.camera,real);safe('vm',J.vm,dt)},update:(m,dt)=>m?.update?.(dt),draw:dt=>G.engine.render(dt),ears:()=>setListeners(G.seats),cursor:dt=>M.cursor?.update?.(dt)};
 function step(dt){G.dt=dt;G.time+=dt;const A=G.actors;
  for(const a of A)if(a.bot&&a.alive&&!a.horde)safe('bot',J.think,a,dt);
@@ -147,6 +149,11 @@ function step(dt){G.dt=dt;G.time+=dt;const A=G.actors;
  for(const a of A)if(a.alive&&!a.horde)safe('weapon',J.shoot,a,dt);
  safe('proj',J.proj,dt);safe('match',J.match,dt);safe('spots',J.spots,dt);
  const T=G.level?.tick;if(T)for(const f of T)safe('tick',J.tick,f,dt)}
+/** An online match goes on while this window is hidden: browsers stop drawing then, and slow down every clock except a worker's. */
+let pulse=null;function heart(){const need=!!G.net&&document.hidden;if(!need){pulse?.terminate();pulse=null;return}if(pulse)return;
+ try{pulse=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),30)'],{type:'text/javascript'})))}catch(e){console.warn('heart',e.message);return}
+ let last=performance.now();pulse.onmessage=()=>{const n=performance.now(),dt=Math.min(.3,(n-last)/1000);last=n;if(!document.hidden||!G.net)return heart();if(busy||G.phase==='menu'||G.phase==='loading')return;for(let l=dt;l>.001;l-=1/50)step(Math.min(l,1/50));safe('net',J.net,dt)}}
+document.addEventListener('visibilitychange',heart);
 let _t=0;const mark=k=>{const n=performance.now();probe[k]=n-_t;_t=n};
 /** The clock leaves out screen refreshes that would break the beat and hands over an even step, so motion does not shiver. The newest mouse movement is read at the start of every picture. */
 function frame(t){requestAnimationFrame(frame);if(self.__hold)return;const dt=G.clock.next(t,G.settings?.frameRate);if(!dt)return;const a=performance.now();tickFrame(dt);const ms=performance.now()-a;G.clock.worked(ms);probe.on?.(t,ms)}
@@ -154,8 +161,8 @@ function frame(t){requestAnimationFrame(frame);if(self.__hold)return;const dt=G.
 function tickFrame(real){_t=performance.now();safe('input',J.input,real);safe('cursor',J.cursor,real);mark('input');
  if(busy){safe('banners',J.update,M.ui.banners,real);return}
  if(G.phase==='menu'){safe('stage',J.stage,real);safe('uimenu',J.update,M.ui.menu,real);return}
- const dt=G.paused?0:real*G.slow;if(dt>0&&G.phase!=='loading'){const n=dt>.02?2:1;for(let i=0;i<n;i++)step(dt/n)}mark('sim');
- if(!G.paused){for(const a of G.actors)safe('puppet',J.puppet,a,dt);for(const s of G.seats)J.eyes(s,real,dt);for(const f of M.fx)safe('fx',J.update,f,dt)}
+ const live=!G.paused||!!G.net,dt=live?real*G.slow:0;if(dt>0&&G.phase!=='loading'){const n=dt>.02?2:1;for(let i=0;i<n;i++)step(dt/n)}if(G.net)safe('net',J.net,real);mark('sim');      // friends in other browsers do not wait while you look at the menu
+ if(live){for(const a of G.actors)safe('puppet',J.puppet,a,dt);for(const s of G.seats)J.eyes(s,real,dt);for(const f of M.fx)safe('fx',J.update,f,dt)}
  safe('ears',J.ears);mark('toys');
  for(const k in M.ui)safe(k,J.update,M.ui[k],real);mark('ui');safe('render',J.draw,real);mark('draw')}
 self.__frame=tickFrame;self.__warm={air,awake,cardDone,canary};self.__jobs=J;self.M_play=play;self.G=G;self.M=M;self.bus=bus;

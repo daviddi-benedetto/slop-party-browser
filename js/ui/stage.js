@@ -6,9 +6,9 @@ const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),{sin,cos,PI,abs,max,min,hypot,sq
 const lin=h=>new THREE.Color(h),M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),P=V(),D=V(),col=new THREE.Color();
 
 /* ---------- where people stand ---------- */
-// [x, z, extra height of the pedestal] for 1..6 people, player 1 first: up to five stand in one bow and nobody hides anybody, six are a band photo with two on high pedestals
-const SPOTS=[[[0,0,0]],[[-.6,.1,0],[.6,-.05,0]],[[0,.42,0],[-.98,-.2,.2],[.98,-.2,.2]],[[-.52,.5,0],[.52,.5,0],[-1.5,.08,.08],[1.5,.08,.08]],[[0,.62,0],[-1.01,.4,.04],[1.01,.4,.04],[-1.96,-.1,.1],[1.96,-.1,.1]],[[-.53,.66,0],[.53,.66,0],[-1.54,.2,.06],[1.54,.2,.06],[-1.04,-.78,.7],[1.04,-.78,.7]]];
-const GROW=[.84,1.03,1.16,1.5,1.72,1.62],WIDE=[2.4,2.9,3.35,4.1,5.05,4.7],BACK=[1,1.04,1.13,1.22,1.3,1.44];   // size of the island, metres of width that must fit, how far the camera glides back
+// [x, z, extra height of the pedestal] for 1..8 people, player 1 first: up to five stand in one bow and nobody hides anybody, from six on it is a band photo with the back row (number five and later) on high pedestals. Seven and eight only come together online
+const SPOTS=[[[0,0,0]],[[-.6,.1,0],[.6,-.05,0]],[[0,.42,0],[-.98,-.2,.2],[.98,-.2,.2]],[[-.52,.5,0],[.52,.5,0],[-1.5,.08,.08],[1.5,.08,.08]],[[0,.62,0],[-1.01,.4,.04],[1.01,.4,.04],[-1.96,-.1,.1],[1.96,-.1,.1]],[[-.53,.66,0],[.53,.66,0],[-1.54,.2,.06],[1.54,.2,.06],[-1.04,-.78,.7],[1.04,-.78,.7]],[[-.53,.66,0],[.53,.66,0],[-1.54,.2,.06],[1.54,.2,.06],[0,-.86,.74],[-1.06,-.78,.7],[1.06,-.78,.7]],[[-.77,.6,0],[.26,.66,0],[-1.8,.14,.06],[1.28,.4,.03],[.77,-.8,.7],[-.26,-.88,.74],[-1.28,-.76,.7],[1.8,-.6,.68]]];
+const GROW=[.84,1.03,1.16,1.5,1.72,1.62,1.66,1.78],WIDE=[2.4,2.9,3.35,4.1,5.05,4.7,4.8,5.3],BACK=[1,1.04,1.13,1.22,1.3,1.44,1.46,1.5];   // size of the island, metres of width that must fit, how far the camera glides back
 
 let S=null,on=false,rt=null,scale=1,T=0,old=null,made=null,focusX=.62,focusY=.5,view=3,whole=0;
 const folk=[],mouse={x:0,y:0,at:0},drag={who:null,x:0,moved:0},foc=new Map(),cam={x:0,y:.62,z:0,v:3,fx:.62,f:.5,up:.4,ready:false},isle={k:new Spring(90,11,.9),dip:new Spring(60,5),tilt:new Spring(50,4.5),n:1};
@@ -89,7 +89,7 @@ const soft=()=>canvasTex(128,128,g=>{const r=g.createRadialGradient(64,64,4,64,6
 /** Lamps between the clouds, far behind the island: only the lens sees them and opens each into a coin of light (fx/blur.js). [x,y,z,r,g,b,strength,twinkle]: loose garlands that hang from cloud to cloud, and glitter in the air. */
 function farLights(){const r=rng(41),L=[],W=[[1,.6,.22],[1,.74,.36],[1,.9,.7]];for(const[x0,y0,x1,y1,z,n,sag]of[[-15,3.4,-4.6,6.2,-26,9,1.6],[4.2,6.4,15,3.2,-26,10,1.7],[-13,-3.2,-3.4,-1.2,-24,8,1.1],[4.4,-1.6,13.5,-3.6,-24,8,1.2],[8.5,.6,17,2.6,-30,7,1.2],[-18,.4,-9,1.2,-30,7,1.2]])for(let i=0;i<n;i++){const t=(i+.3*r())/(n-1);L.push([x0+(x1-x0)*t,y0+(y1-y0)*t-sag*(1-(2*t-1)**2)+(r()-.5)*.35,z+(r()-.5)*2,...W[i%3],.85+.7*r(),.3])}
  for(let i=0;i<22;i++)L.push([(r()-.5)*34,(r()-.5)*15+.5,-22-r()*14,1,.93,.76,.7+.6*r(),1]);return L}
-function build(){const r=G.renderer,sc=new THREE.Scene(),c=new THREE.PerspectiveCamera(26,1.6,.5,120);S={sc,cam:c};c.userData.sharp={x:0,z:0,r:1.3};c.userData.lights=farLights();
+function build(){const r=G.renderer,sc=new THREE.Scene(),c=new THREE.PerspectiveCamera(26,1.6,.5,220);S={sc,cam:c};c.userData.sharp={x:0,z:0,r:1.3};c.userData.lights=farLights();
  // light from the sky: blue all round, one white window front right, a cool one on the left
  {const e=new THREE.Scene(),pm=new THREE.PMREMGenerator(r),tm=r.toneMapping,b=skyBall(.12);e.add(b);const p=(w,h,k,q,x,y,z)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:lin(k).multiplyScalar(q),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);e.add(m)};p(15,11,0xfff8ee,8,15,16,15);p(6,16,0xeaf5ff,4,-20,8,7);p(26,5,0xffffff,2.4,0,13,-20);p(60,60,0xdfeefa,.8,0,-14,0);
   r.toneMapping=THREE.NoToneMapping;sc.environment=pm.fromScene(e,.03).texture;r.toneMapping=tm;sc.environmentIntensity=.5;pm.dispose();e.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}
@@ -105,8 +105,8 @@ function build(){const r=G.renderer,sc=new THREE.Scene(),c=new THREE.Perspective
  const plate=paint(lathe([[0,0],[.455,0],[.49,.006],[.507,.022],[.51,.036],[.505,.05],[.488,.064],[.46,.07],[.42,.0705],[0,.0705]],72),0xeee6d8,(k,x,y)=>k.multiplyScalar(.9+.1*smooth(y/.05)));{const u=plate.attributes.uv,p=plate.attributes.position;for(let i=0;i<u.count;i++)u.setXY(i,p.getX(i)*.8,p.getZ(i)*.8)}
  const rib=[];{const s=new THREE.Shape(),n=44;for(let i=0;i<=n*6;i++){const a=i/(n*6)*TAU,k=.462+.012*abs(sin(a*n/2));s[i?'lineTo':'moveTo'](cos(a)*k,sin(a)*k)}rib.push(new THREE.ExtrudeGeometry(s,{depth:1,bevelEnabled:false,curveSegments:1}).rotateX(-PI/2))}
  const im=(g,m,n)=>{const o=new THREE.InstancedMesh(g,m,n);o.castShadow=o.receiveShadow=true;o.frustumCulled=false;for(let i=0;i<n;i++)o.setMatrixAt(i,M4.makeScale(0,0,0));S.float.add(o);return o};
- S.plates=im(plate,stone,14);S.bands=im(rib[0],new THREE.MeshPhysicalMaterial({roughness:.4,clearcoat:.5,clearcoatRoughness:.3}),7);for(let i=0;i<7;i++)S.bands.setColorAt(i,col.set(0xffffff));
- S.dots=im(new THREE.PlaneGeometry(1,1).rotateX(-PI/2),new THREE.MeshBasicMaterial({map:soft(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),14);S.dots.castShadow=S.dots.receiveShadow=false;S.dots.renderOrder=2;
+ S.plates=im(plate,stone,18);S.bands=im(rib[0],new THREE.MeshPhysicalMaterial({roughness:.4,clearcoat:.5,clearcoatRoughness:.3}),9);for(let i=0;i<9;i++)S.bands.setColorAt(i,col.set(0xffffff));
+ S.dots=im(new THREE.PlaneGeometry(1,1).rotateX(-PI/2),new THREE.MeshBasicMaterial({map:soft(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),18);S.dots.castShadow=S.dots.receiveShadow=false;S.dots.renderOrder=2;
  // clouds: a far bank, big ones in the middle, a few in front of and below the island
  const tex=S.cloudTex=bakeClouds(r),L=[];
  for(const a of[[-26,-7.5,-46,22,3,.95,.42],[-6,-8.2,-45,26,1,.95,.4],[17,-7.6,-44,24,0,.95,.38,-1],[33,-8,-43,22,3,.95,.4],[-34,2,-42,13,3,.8,.35],[24,7.4,-41,12,3,.75,.35,-1],[-15,-8.5,-34,17,2,1,.24],[10,-9,-33,19,0,1,.22],[27,-8.4,-32,17,1,1,.22,-1],[-29,-8.6,-31,18,0,1,.22],
@@ -147,9 +147,9 @@ const thud=(f,k,vol=.8)=>playFn(q=>{q.thump(.5*k,120,.12);q.noise?.({type:'lowpa
 /** Everybody looks at f for a moment. */
 const notice=(f,s=1.8)=>{for(const o of folk)if(o!==f){o.look=f;o.lookT=s+rand(.5)}};
 /** Places for everybody who stays; pedestals glide there. */
-function arrange(snap){const L=here().sort((a,b)=>a.i-b.i),n=clamp(L.length,1,6);isle.n=n;L.forEach((f,k)=>{const[x,z,h]=SPOTS[n-1][min(k,5)];f.slot=k;f.tx=x;f.tz=z;f.th=h;if(snap||f.fresh){f.x=x;f.z=z;f.h=h;f.fresh=false}});isle.k.target=GROW[n-1];if(snap)isle.k.set(GROW[n-1]);if(L[0]&&S)S.flagM.color.set(L[0].want.team)}
+function arrange(snap){const L=here().sort((a,b)=>a.i-b.i),n=clamp(L.length,1,8);isle.n=n;L.forEach((f,k)=>{const[x,z,h]=SPOTS[n-1][min(k,7)];f.slot=k;f.tx=x;f.tz=z;f.th=h;if(snap||f.fresh){f.x=x;f.z=z;f.h=h;f.fresh=false}});isle.k.target=GROW[n-1];if(snap)isle.k.set(GROW[n-1]);if(L[0]&&S)S.flagM.color.set(L[0].want.team)}
 /** The people at this screen, player 1 first: anything with {i, char, look, team, name}. Only what changed is built; new people drop from the sky, people who left hop off the edge. how = what the wardrobe just changed ('hat','hair','top',…), for whom = seat. */
-export function setPeople(seats,how='',whom=null){const L=(seats||[]).slice(0,6);if(!L.length)return;let moved=false;
+export function setPeople(seats,how='',whom=null){const L=(seats||[]).slice(0,8);if(!L.length)return;let moved=false;
  for(const s of L){const i=s.i??0;let f=who(i);const w={char:s.char||'Person',team:s.team??0xef4b3f,look:s.look||null};if(!f){f=person(i);f.want=w;f.dirty=1;f.fresh=true;folk.push(f);moved=true;if(S)enter(f);if(on&&made?.done)welcome(f)}else if(keyOf(w)!==f.key||f.dirty){const team=w.team!==f.want.team;f.want=w;f.dirty=1;f.how=(whom==null||(whom.i??whom)===i)&&how||(team?'colour':f.how||'all')}}
  for(const f of here())if(!L.some(s=>(s.i??0)===f.i)){moved=true;foc.delete(f.i);if(on&&f.toy&&made?.done){f.bye=0;act(f,'wave',.95);notice(f,1.6)}else gone(f)}
  if(moved)arrange()}
@@ -212,14 +212,14 @@ function stepPerson(f,dt){f.x=damp(f.x,f.tx,5,dt);f.z=damp(f.z,f.tz,5,dt);f.h=da
  f.hold.rotation.y=PI+f.yaw-.13*f.x-(here().length<2?.14:0);const s=clamp(f.squash.x,.6,1.4),w=1/sqrt(s);f.hold.position.y=f.y;f.hold.scale.set(w,s,w);f.root.position.set(f.x,DECK+(.25+f.h)*clamp(f.rise.x,0,1.3)-(f.rise.x<.5&&f.bye<0?.0:0),f.z);
  if((f.waveIn-=dt)<0&&!f.act.name&&f.bye<0){f.waveIn=rand(9,17)+here().length*4;act(f,'wave',1.6)}if(f.toy)pose(f,dt)}
 /** Pedestals, their colours and the soft shadows under feet. */
-function stands(){let i=0;const put=(m,k,x,y,z,sx,sy)=>m.setMatrixAt(k,M4.makeScale(sx,sy,sx).setPosition(x,y,z));for(const f of folk){if(i>6)break;const r=clamp(f.rise.x,0,1.3),h=(.25+f.h)*r,q=min(1,r*1.6),b=max(.001,h-.125);put(S.plates,i*2,f.x,DECK-.005,f.z,q,min(1,r*2));put(S.plates,i*2+1,f.x,DECK+h-.0705,f.z,q,1);put(S.bands,i,f.x,DECK+.058,f.z,q,b);if(f.tint!==f.want.team||f.at!==i){f.tint=f.want.team;f.at=i;S.bands.setColorAt(i,col.set(f.tint));S.bands.instanceColor.needsUpdate=true}
+function stands(){let i=0;const put=(m,k,x,y,z,sx,sy)=>m.setMatrixAt(k,M4.makeScale(sx,sy,sx).setPosition(x,y,z));for(const f of folk){if(i>8)break;const r=clamp(f.rise.x,0,1.3),h=(.25+f.h)*r,q=min(1,r*1.6),b=max(.001,h-.125);put(S.plates,i*2,f.x,DECK-.005,f.z,q,min(1,r*2));put(S.plates,i*2+1,f.x,DECK+h-.0705,f.z,q,1);put(S.bands,i,f.x,DECK+.058,f.z,q,b);if(f.tint!==f.want.team||f.at!==i){f.tint=f.want.team;f.at=i;S.bands.setColorAt(i,col.set(f.tint));S.bands.instanceColor.needsUpdate=true}
   const s=(.95+f.y*.5)*(f.jumped?0:1);put(S.dots,i*2,f.x,DECK+h+.003,f.z,s*clamp(1-f.y*.5,.2,1),1);put(S.dots,i*2+1,f.x,DECK+.003,f.z,1.34*q,1);i++}
- for(;i<7;i++){for(const m of[S.plates,S.dots]){put(m,i*2,0,-9,0,0,0);put(m,i*2+1,0,-9,0,0,0)}put(S.bands,i,0,-9,0,0,0)}for(const m of[S.plates,S.bands,S.dots])m.instanceMatrix.needsUpdate=true}
+ for(;i<9;i++){for(const m of[S.plates,S.dots]){put(m,i*2,0,-9,0,0,0);put(m,i*2+1,0,-9,0,0,0)}put(S.bands,i,0,-9,0,0,0)}for(const m of[S.plates,S.bands,S.dots])m.instanceMatrix.needsUpdate=true}
 function flagWave(){const p=S.flag.geometry.attributes.position,n=S.flag.geometry.attributes.normal,A=S.flagAt;for(let i=0;i<A.length;i++){const[x,y]=A[i],w=x*8-T*5.2,k=x*.055;p.setXYZ(i,x*.4,y*.24+.02-x*x*.05+sin(w*.6)*x*.012,sin(w)*k);n.setXYZ(i,-cos(w)*k*8/.4*.8,.1,1)}p.needsUpdate=n.needsUpdate=true}
 
 /* ---------- the camera ---------- */
 /** Glide to the group, or to the part of one person that is being changed. Close-ups keep the whole hat, or both shoes, in the picture. */
-function glide(dt){const L=here(),n=clamp(L.length,1,6),A=innerWidth/innerHeight,tall=A<1,one=foc.size===1?who([...foc.keys()][0]):null,part=one?[...foc.values()][0]:'all';let x=0,z=0,y=.62,v=max(view*BACK[n-1],WIDE[n-1]/(A*min(tall?.94:.7,2*(1-focusX)))),f=focusY,up=.4+.13*(n-1);
+function glide(dt){const L=here(),n=clamp(L.length,1,8),A=innerWidth/innerHeight,tall=A<1,one=foc.size===1?who([...foc.keys()][0]):null,part=one?[...foc.values()][0]:'all';let x=0,z=0,y=.62,v=max(view*BACK[n-1],WIDE[n-1]/(A*min(tall?.94:.7,2*(1-focusX)))),f=focusY,up=.4+.13*(n-1);
  for(const o of L)if(o.toy)v=max(v,(o.th+o.toy.top+.14-.62)/max(.2,focusY));if(n>1)y=.62+.05*n;
  if(one?.toy){const t=one.toy,Y=t.top,nk=t.neck,k=tall?1.35:1;x=one.tx;z=one.tz;up=.4;if(part==='face'){const h=max(.75,Y-nk+.12);y=nk-.06+h/2;v=h*1.75*k;f=tall?focusY:.45}else if(part==='chest'){y=nk*.72;v=1.75*k;f=tall?focusY:.47}else if(part==='legs'){y=.42;v=1.6*k;f=tall?focusY:.5}else if(part==='feet'){y=.16;v=1.1*k;f=tall?focusY:.46}else{y=Y*.5;v=(Y+.5)*1.18*k;f=tall?focusY:.49}y+=one.th}
  const q=cam.ready&&dt?1-exp(-(one?6.5:3.6)*dt):1;for(const[a,b]of[['x',x],['y',y],['z',z],['v',v],['fx',focusX],['f',f],['up',up]])cam[a]+=(b-cam[a])*q;cam.ready=true;
