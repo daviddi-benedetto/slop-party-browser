@@ -190,7 +190,7 @@ const K={
  sprint:{label:'Sprint',ic:'speed',o:ops(['hold','Hold'],['tap','Tap'],['auto','Always']),def:'hold',why:'Always: you run as soon as you push forward.',
   get:()=>settings.autoSprint?'auto':settings.toggleSprint?'tap':'hold',set:v=>{settings.toggleSprint=v==='tap';put('autoSprint',v==='auto')}},
  // controls
- sens:{label:'Mouse speed',ic:'mouse',f:x,st:.05,why:'How far the view turns when you move the mouse.'},
+ sens:{label:'Mouse speed',ic:'mouse',f:v=>v>0?'+'+v:v<0?'\u2212'+-v:'0',st:.5,lim:[-10,10],def:0,get:()=>Math.round(10*Math.log2(settings.sens))/2,set:v=>put('sens',2**(v/5)),why:'0 is your mouse just as it is. Left turns slower, right turns faster.'},   // settings.sens stays the factor it always was: five steps are twice as fast
  padSens:{label:'Stick speed',ic:'pad',f:x,st:.05,why:'How fast the view turns with the right stick.'},
  touchSens:{label:'Swipe speed',ic:'target',f:x,st:.05,why:'How far the view turns when you swipe.'},
  touchSize:{label:'Button size',ic:'grow',f:pct,st:.05,why:'Bigger for big thumbs, smaller to see more of the game.'},
