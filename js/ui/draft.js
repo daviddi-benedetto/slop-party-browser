@@ -2,10 +2,10 @@
 // Every person at this screen has a dealer of their own (class Deal) inside seat.el: up to six people choose at once while the others play on.
 // A card has one shape, 5 to 7 like a real one, and is designed once, in its own unit --u (1% of its height). On every screen it is the same card, only nearer or further away: see CARD, spread() and layout().
 // Also exports cardEl(id): the same card lying flat, sized with --u. tools/tests/draftfit.mjs lays out every card there is and reports words that do not fit.
-import {bus,clamp,rand,pick,Spring,DEG} from '../util.js';
+import {bus,clamp,rand,pick,Spring,DEG,OLD} from '../util.js';
 import {G} from '../game/state.js';import {seatOf,seats,join,layout as layViews} from '../game/seats.js';
 import {WEAPONS,TIERS} from '../weapons/index.js';
-import {cardImage,weaponImage,pictureBox,warmPictures,setIcon} from './cardpics.js';
+import {cardImage,weaponImage,pictureBox,warmPictures,setIcon} from './cardpics.js';import {soft,stops} from './soft.js';
 const RAR={common:{name:'Common',c:'#3fae6a',w:'#2f8f5b'},rare:{name:'Rare',c:'#3b86e2',w:'#2f6fc4'},epic:{name:'Epic',c:'#9450dc',w:'#6b3aa8'}};
 let stats=null,match=null;
 const hex=(h,t,k)=>{const n=parseInt(h.slice(1),16);return'#'+[16,8,0].map(s=>Math.round(((n>>s)&255)*(1-k)+t*k).toString(16).padStart(2,'0')).join('')};   // mix towards black (0) or white (255)
@@ -25,6 +25,7 @@ export function cardEl(id,o={}){const i=o.info||cardInfo(id),e=el('sc sc-'+i.rar
 /** The one card, in units of 1% of its height (--u): 5 to 7. edge = the frame, window = height of the picture, head/rule/foot = air above the name, the fine line under it, air at the bottom, column = room for a line of words, name/text/number/tag = letters. */
 export const CARD={w:500/7,edge:3.4,window:51.2,column:59.8,name:7.5,text:4.95,number:10.4,tag:3.9,head:3.7,rule:2.8,foot:1.6};
 const u=n=>`calc(var(--u,3px)*${+n.toFixed(3)})`,LINE=u(CARD.edge+CARD.window+.8);     // LINE = where picture and words meet: the tag, the count and the key sit on it
+const old=OLD('layers');      // ?old=layers: every part of a card keeps its layer all the time, as it was
 const CSS=`
 .sc{position:relative;width:${u(CARD.w)};height:${u(100)};border-radius:${u(6.4)};flex:none;color:#2e333d;font-family:Fredoka,sans-serif;user-select:none;-webkit-user-select:none;
  /* the frame: a thick moulded lip that catches the light. Rare has a silver edge, epic and guns a golden one and gold light behind the toy */
@@ -89,7 +90,18 @@ const CSS=`
  background:linear-gradient(#ffd778,#ffb52e 55%);box-shadow:inset 0 .12em 0 #fff9,0 .22em 0 #a96b0e,0 .5em .7em #0007;transform:translate(-50%,-68%) translateZ(${u(13.6)});animation:drtake .24s cubic-bezier(.3,1.9,.5,1)}
 .dc-take svg{width:1.05em;height:1.05em;flex:none}.dr.finger .dc.press .dc-take{transform:translate(-50%,-62%) translateZ(${u(13.6)}) scale(1.02,.93);box-shadow:inset 0 .1em 0 #fff7,0 .06em 0 #a96b0e,0 .2em .3em #0007}
 .dr.finger.some .dc:not(.sel)>.sc,.dr.finger.some .dc:not(.sel)>.sc-pic{filter:brightness(.72) saturate(.92)}
-@keyframes drtake{from{transform:translate(-50%,-50%) translateZ(${u(13.6)}) scale(.4);opacity:0}}`;
+@keyframes drtake{from{transform:translate(-50%,-50%) translateZ(${u(13.6)}) scale(.4);opacity:0}}`+(old?'':`
+/* every part that moves by itself is a picture of its own in the graphics card, as large as the card: so each is only there while it is seen. The shadow lies on the lowest edge, the back leaves once the card shows its face, and light, flash, ring and shreds come and go */
+.dc-back{box-shadow:inset 0 ${u(.5)} ${u(.3)} #fff8,inset 0 ${u(-.9)} ${u(.6)} #0004}.dc-e.z{box-shadow:0 ${u(2.94)} ${u(7)} ${u(.6)} #0a1f3d8c}.dc.star .dc-e.z{box-shadow:none}.dc.flat .dc-back,.dc.flat .dc-e.m{display:none}
+.dc-glow{visibility:hidden;transition:opacity .14s,visibility 0s .14s}.dc.sel .dc-glow,.dc.star .dc-glow{visibility:visible;transition:opacity .14s}.dc-glow.on{visibility:visible;transition:opacity .14s}.dc-flash,.dr-bit,.dr-ring{display:none}.dc-flash.on,.dr-bit.on,.dr-ring.on{display:block}img.dc-shine{background:none!important;max-width:none}
+.dc .sc-win:before{transform:rotate(var(--turn,0deg))}.dc:not(.sel) .sc:not(.sc-epic) .sc-win:before{will-change:auto;animation:none}@keyframes drspin{from{transform:rotate(var(--turn,0deg))}to{transform:rotate(calc(var(--turn,0deg) + 360deg))}}
+/* the dark behind the cards is one soft gradient: a tiny picture of it, stretched */
+.dr-dusk{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .22s;will-change:opacity}.dr.open .dr-dusk{opacity:1}.dr.multi .dr-dusk,.dr.finger .dr-dusk,.dr:not(.multi):not(.finger) .dr-dim{display:none}`);
+const softs={},light=(gold,rim)=>{const k=(gold?'g':'w')+(rim?'r':'s'),g=()=>stops(rim?gold?[[0,'ffffff00'],[.3,'ffe39aff'],[.46,'fffdf2ff'],[.54,'fffdf2ff'],[.7,'ffe39aff'],[1,'ffffff00']]:[[0,'ffffff00'],[.44,'ffffffd9'],[.56,'ffffffd9'],[1,'ffffff00']]:gold?[[0,'ffffff00'],[.22,'ffd98a2e'],[.46,'ffffff70'],[.6,'ffe9b84a'],[1,'ffffff00']]:[[0,'ffffff00'],[.25,'ffffff12'],[.48,'ffffff5e'],[.56,'ffffff24'],[1,'ffffff00']]);return(softs[k]||=soft('dc-shine'+(rim?' rim':''),128,1,g(),rim?624:410))()};
+/** The same gradient as .dr-dim has: an ellipse at 50% 52% out to the corners. */
+const dusk=()=>{const g=stops([[0,'1c4a7c59'],[1,'0f2c508f']]);return(softs.dusk||=soft('dr-dusk',160,96,(x,y)=>g(Math.hypot((x-.5)/.5,(y-.52)/.52)/Math.SQRT2)))()};
+/** Plays an effect on a part that is not there otherwise. */
+const flare=(e,frames,o)=>{const a=e.animate(frames,o),n=e._n=(e._n||0)+1;e.classList.add('on');a.onfinish=a.oncancel=()=>{if(e._n===n)e.classList.remove('on')};return a};
 // ---------------------------------------------------------------- one dealer per person
 let root,fake=false;
 const STAR='polygon(50% 0,64% 32%,98% 36%,72% 59%,80% 94%,50% 76%,20% 94%,28% 59%,2% 36%,36% 32%)',SHAPES=[STAR,STAR,'inset(0 round 35%)','inset(22% 0 round 30%)','circle(50%)'];
@@ -129,7 +141,7 @@ class Deal{
   const dr=this.dr=el('dr');this.row=el('dr-row');this.head=el('dr-head');this.time=el('dr-time');this.ring=el('dr-ring');this.cur=el('dr-cur');this.cur.innerHTML='<svg viewBox="0 0 40 40" width="100%" height="100%"><path d="M7 5 L33 18 L21 22.5 L16 35 Z" fill="#fffaf0" stroke="#2e333d" stroke-width="4" stroke-linejoin="round"/></svg>';
   this.oops=el('dr-oops');this.pic=el('dr-gun');this.sub=el('dr-sub','Pick one');this.head.append(this.pic,this.oops,this.sub,this.time);
   for(let i=0;i<24;i++){const b=el('dr-bit');b.style.clipPath=SHAPES[i%SHAPES.length];this.bits.push(b)}
-  dr.append(el('dr-dim'),this.head,this.row,this.ring,...this.bits,this.cur)}
+  dr.append(el('dr-dim'),...old?[]:[dusk()],this.head,this.row,this.ring,...this.bits,this.cur)}
  get live(){return this.open&&!this.picked&&!G.paused}
  /** A press that was still a shot (or a jump) takes nothing: the cards have to lie, and whoever keeps on clicking has to pause for a moment first. The numbers are meant, they only wait for their card. */
  get ready(){return this.live&&this.age>this.calm&&(this.age>(this.touch?2.6:1.6)||this.age-this.quiet>.3)}
@@ -144,8 +156,8 @@ class Deal{
   this.cards=ids.map((id,i)=>{const info=tell(id,who),key=info.weapon?'w:'+info.weapon:'c:'+id,d=el('dc'),top=info.rarity==='epic'||info.tier>=2?2:info.rarity==='rare'||info.tier===1?1:0;this.row.append(d);
    return{id,i,d,face:null,shine:null,rim:null,flash:null,info,top,key,dealt:false,landed:false,wait:0,x:sp(210,21),y:sp(210,20),z:sp(230,20),s:sp(330,20,1),rx:sp(170,15),ry:sp(150,17),rz:sp(190,15),ph:i*1.7}});
   // a card is thirty small pieces and a picture: three of them at once took 10 to 13 ms of one frame. So each is put together in a frame of its own, just before it flies in (update); the frame of the event itself gets none (null)
-  this.fill=c=>{if(c.face)return;const{id,i,d,info,key,top}=c,face=cardEl(id,{info,px:Math.round(clamp(unit*pose(key).size,192,768)),count:own.filter(x=>x===id).length}),shine=el('dc-shine'),rim=el('dc-shine rim'),flash=el('dc-flash');for(const v of['--c','--l','--d','--dd'])d.style.setProperty(v,face.style.getPropertyValue(v));
-   const edge=[.4,.8,1.2,1.6].map((z,j)=>{const e=el('dc-e'+(j<1?' l':''));e.style.transform=`translate3d(0,calc(var(--u)*${(z*.63).toFixed(2)}),calc(var(--u)*${(-z*3.15).toFixed(2)}))`;return e});
+  this.fill=c=>{if(c.face)return;const{id,i,d,info,key,top}=c,face=cardEl(id,{info,px:Math.round(clamp(unit*pose(key).size,192,768)),count:own.filter(x=>x===id).length}),gold=info.rarity==='epic'||info.rarity==='weapon',shine=old?el('dc-shine'):light(gold),rim=old?el('dc-shine rim'):light(gold,1),flash=el('dc-flash');for(const v of['--c','--l','--d','--dd'])d.style.setProperty(v,face.style.getPropertyValue(v));
+   const edge=[.4,.8,1.2,1.6].map((z,j)=>{const e=el('dc-e'+(j<1?' l':j<3?' m':' z'));e.style.transform=`translate3d(0,calc(var(--u)*${(z*.63).toFixed(2)}),calc(var(--u)*${(-z*3.15).toFixed(2)}))`;return e});
    d.append(el('dc-glow'),el('dc-back'),...edge.reverse(),face,face.querySelector('.sc-pic'));face.prepend(el('dc-clip',rim));face.insertBefore(el('dc-clip',shine),face.querySelector('.sc-plate'));
    if(top>1&&!low)for(let j=0;j<7;j++){const m=el('dc-mote');m.style.cssText=`--x:${6+j*13+rand(-3,3)}%;--z:calc(var(--u)*${rand(2.6,4.8).toFixed(2)});--t:${rand(2.6,4.4).toFixed(2)}s;--w8:${(-j*.7).toFixed(2)}s`;face.querySelector('.sc-win').append(m)}const go=el('dc-take');go.innerHTML=TICK;go.append('Take it');face.append(el('dr-key',String(i+1)),el('dr-key dr-a'),flash);d.append(go);Object.assign(c,{face,shine,rim,flash});if(this.onPad!==null)this.padKey(c)};
   // they land in order of worth, the best one last. An epic one or a strong gun takes its time: it hangs there with its back to you and its light comes first
@@ -168,7 +180,7 @@ class Deal{
   this.dr.style.setProperty('--me',o.title?o.color||(nm?this.me:'#ffc95a'):y&&!y.self?hex(hx(y.team),255,.34):this.me);
   this.oops.replaceChildren(...[...text].map((c,i)=>{const s=document.createElement('span');s.textContent=c;s.style.cssText=`--a:${text==='OOPS!'?[-9,6,-5,8,12][i]:0}deg;animation-delay:${(i*.17/text.length).toFixed(3)}s`;return s}))}
  ask(){const t=this.sel<0?this.long||'Tap a card':'Tap again to take it';if(this.sub.textContent!==t)this.sub.textContent=t}
- choose(i,quiet){if(i===this.sel||!this.open||this.picked)return;this.sel=i;if(this.touch)this.ask();this.dr.classList.toggle('some',i>=0);this.cards.forEach((c,j)=>{c.d.classList.toggle('sel',j===i);c.d.style.zIndex=j===i?5:''});if(i<0)return;const c=this.cards[i];c.s.kick(quiet?.2:.45);if(!quiet){c.rz.kick((i%2?1:-1)*14);this.tick('hover',{rarity:c.info.rarity})}}
+ choose(i,quiet){if(i===this.sel||!this.open||this.picked)return;const t=performance.now(),o=this.cards[this.sel],q=this.cards[i];if(o&&o.info.rarity!=='epic'&&!this.dr.classList.contains('low'))o.d.style.setProperty('--turn',(o.turn=((o.turn||0)+(t-o.t0)*.36/70)%360).toFixed(2)+'deg');if(q)q.t0=t;this.sel=i;if(this.touch)this.ask();this.dr.classList.toggle('some',i>=0);this.cards.forEach((c,j)=>{c.d.classList.toggle('sel',j===i);c.d.style.zIndex=j===i?5:''});if(i<0)return;const c=this.cards[i];c.s.kick(quiet?.2:.45);if(!quiet){c.rz.kick((i%2?1:-1)*14);this.tick('hover',{rarity:c.info.rarity})}}
  /** What you see is what you touch: the card that came forward lies over its neighbours. */
  at(x,y){const s=this.near>1.04&&this.cards[this.sel];if(s&&Math.abs(x-s.fx)<s.w*this.near*.5&&Math.abs(y-s.fy)<s.h*this.near*.5)return this.sel;return this.cards.findIndex(c=>Math.abs(x-c.hx)<c.w*.51&&Math.abs(y-c.hy)<c.h*.51)}
  point(e,press){const m=this.mouse,lock=!!document.pointerLockElement&&!e.seat;
@@ -197,11 +209,11 @@ class Deal{
   c.x.k=c.y.k=420;c.x.c=c.y.c=30;c.x.target=W/2+(c.hx-W/2)*.35;c.y.target=H*.5;c.z.target=330;c.z.k=520;c.z.c=34;c.rx.target=-16;c.rz.target=-5;c.s.target=.8*this.near;
   for(const o of this.cards)if(o!==c){const s=Math.sign(o.hx-c.hx)||1;o.x.k=o.y.k=26;o.x.c=o.y.c=3;o.x.target=o.hx+s*W*.75;o.y.target=H*1.7;o.rz.k=20;o.rz.c=2;o.rz.target=s*110;o.y.kick(-H*1.1);o.x.kick(s*W*.35);o.ry.target=s*70}}
  slam(){const c=this.picked,auto=this.slammed==='auto',{ring}=this,w=c.w*this.near,h=c.h*this.near;this.slammed=true;c.z.k=900;c.z.c=30;c.z.target=40;c.z.v=-5200;c.rx.target=0;c.rx.kick(260);c.rz.target=0;c.rz.kick(-160);this.shake.kick(620*this.k);c.s.k=520;c.s.c=15;c.s.kick(-3.2);
-  c.flash.animate([{opacity:.95},{opacity:0}],{duration:240,easing:'ease-out'});
+  flare(c.flash,[{opacity:.95},{opacity:0}],{duration:240,easing:'ease-out'});
   const x=c.x.target,y=c.y.target,col=c.top>1?['#ffcf5c',c.info.c,'#fff3d0','#ffb52e',hex(c.info.c,255,.5)]:[c.info.c,hex(c.info.c,255,.5),'#bfe3fb','#fffaf0','#ffb52e'];
-  ring.style.fontSize=w/14+'px';ring.style.borderColor=hex(c.info.c,255,.6);ring.animate([{transform:`translate(${x}px,${y}px) scale(.5)`,opacity:.95},{transform:`translate(${x}px,${y}px) scale(2.6)`,opacity:0,borderWidth:'.1em'}],{duration:380,easing:'cubic-bezier(.1,.7,.3,1)'});
+  ring.style.fontSize=w/14+'px';ring.style.borderColor=hex(c.info.c,255,.6);flare(ring,[{transform:`translate(${x}px,${y}px) scale(.5)`,opacity:.95},{transform:`translate(${x}px,${y}px) scale(2.6)`,opacity:0,borderWidth:'.1em'}],{duration:380,easing:'cubic-bezier(.1,.7,.3,1)'});
   this.bits.forEach((b,i,B)=>{if(many()&&i%2)return;const a=i/B.length*6.283+rand(-.1,.1),R=w*rand(.95,2),s=w*rand(.07,.17),bx=x+Math.cos(a)*w*.42-s/2,by=y+Math.sin(a)*h*.42-s/2,r=rand(-400,400);b.style.width=b.style.height=s+'px';b.style.background=col[i%5];
-   b.animate([{transform:`translate(${bx}px,${by}px) scale(.4)`,opacity:1},{transform:`translate(${bx+Math.cos(a)*R*.8}px,${by+Math.sin(a)*R*.7}px) rotate(${r*.7}deg) scale(1.15)`,opacity:1,offset:.45,easing:'ease-in'},{transform:`translate(${bx+Math.cos(a)*R}px,${by+Math.sin(a)*R*.8+h*.4}px) rotate(${r}deg) scale(.2)`,opacity:0}],{duration:rand(480,700),easing:'cubic-bezier(.1,.8,.4,1)'})});
+   flare(b,[{transform:`translate(${bx}px,${by}px) scale(.4)`,opacity:1},{transform:`translate(${bx+Math.cos(a)*R*.8}px,${by+Math.sin(a)*R*.7}px) rotate(${r*.7}deg) scale(1.15)`,opacity:1,offset:.45,easing:'ease-in'},{transform:`translate(${bx+Math.cos(a)*R}px,${by+Math.sin(a)*R*.8+h*.4}px) rotate(${r}deg) scale(.2)`,opacity:0}],{duration:rand(480,700),easing:'cubic-bezier(.1,.8,.4,1)'})});
   const own=c.d.querySelector('.sc-own');if(own){own.textContent='\u00d7'+(+own.textContent.slice(1)+1);own.animate([{scale:'1.9'},{scale:'1'}],{duration:260,easing:'cubic-bezier(.3,1.8,.5,1)'})}
   this.tick('pick',{rarity:c.info.rarity,weapon:c.info.weapon});this.hold(false);this.dr.classList.remove('open');withPad(this.seat);if(!auto)this.give(c.id)}
  give(id){try{this.o.pick?this.o.pick(id):fake||match?.pickCard?.(this.seat.actor||G.me,id)}catch(e){console.error('pick',e)}}
@@ -214,7 +226,8 @@ class Deal{
   const lock=!!document.pointerLockElement&&mouse.on&&!this.picked;if(lock!==dr.classList.contains('locked'))dr.classList.toggle('locked',lock);
   if(!this.picked){const q=Math.ceil(this.left),on=this.left<5&&this.left>0;this.time.classList.toggle('on',on);if(on&&this.time._s!==q){this.time._s=q;this.time.textContent=q;this.tick('tick')}}
   for(const c of cards){if(age<c.wait)continue;if(!c.dealt){this.fill(c);c.dealt=true;c.d.style.visibility=''}
-   if(!c.landed&&age>c.land){c.landed=true;c.d.classList.remove('star');c.s.kick(-2.2-c.top*.5);c.rx.kick(-120-c.top*30);if(c.top){c.flash.animate([{opacity:c.top>1?.45:.3},{opacity:0}],{duration:c.top>1?260:200,easing:'ease-out'});c.d.firstChild.animate([{opacity:1},{opacity:0}],{duration:c.top>1?900:450,easing:'ease-out'});if(c.top>1)this.shake.kick(150*this.k)}this.tick('deal',{i:c.i,rarity:c.info.rarity});for(const o of cards)if(o.landed&&o!==c){const d=Math.sign(o.i-c.i)/Math.abs(o.i-c.i);o.rz.kick(d*14);o.y.kick(-60*this.k/Math.abs(o.i-c.i))}}
+   if(c.landed&&!c.flat&&Math.abs(c.ry.x)<12){c.flat=true;c.d.classList.add('flat')}
+   if(!c.landed&&age>c.land){c.landed=true;c.d.classList.remove('star');c.s.kick(-2.2-c.top*.5);c.rx.kick(-120-c.top*30);if(c.top){flare(c.flash,[{opacity:c.top>1?.45:.3},{opacity:0}],{duration:c.top>1?260:200,easing:'ease-out'});flare(c.d.firstChild,[{opacity:1},{opacity:0}],{duration:c.top>1?900:450,easing:'ease-out'});if(c.top>1)this.shake.kick(150*this.k)}this.tick('deal',{i:c.i,rarity:c.info.rarity});for(const o of cards)if(o.landed&&o!==c){const d=Math.sign(o.i-c.i)/Math.abs(o.i-c.i);o.rz.kick(d*14);o.y.kick(-60*this.k/Math.abs(o.i-c.i))}}
    if(!this.picked){const s=c.i===this.sel,t=age*1.3+c.ph;let rx=1.4+Math.sin(t)*.7,ry=Math.cos(t*.8)*1.3;
     const near=s?this.near:1,hx=s?c.fx:c.hx,hy=s?c.fy:c.hy;if(mouse.on){const nx=clamp((mouse.x-hx)/(c.w*near*.5),-3,3),ny=clamp((mouse.y-hy)/(c.h*near*.5),-3,3);if(s){ry=nx*6;rx=1-ny*3.5}else{ry+=nx*.6;rx-=ny*.4}}else if(s){ry=Math.sin(age*2.1)*4.5;rx=Math.cos(age*1.7)*2}
     c.ry.target=ry;c.rx.target=rx;c.rz.target=0;c.z.target=this.sel>=0&&!s?-46:0;c.s.target=s?near*1.006:1;c.y.target=hy+Math.sin(t*1.1)*c.h*.0015;c.x.target=hx;
@@ -243,7 +256,7 @@ export async function init(r){root=r;const st=document.createElement('style');st
  on('pointerdown',e=>{if(hand(e)){tapAt=performance.now();whose(e)?.finger(e)}else whose(e)?.down(e)});for(const n of['pointerup','pointercancel'])on(n,e=>{if(hand(e)){tapAt=performance.now();for(const d of deals.values())d.finger(e)}});
  on('keydown',e=>whose(e)?.key(e));on('resize',lay);on('orientationchange',()=>setTimeout(lay,350));   // iPhones tell the new notch side a little later
  Promise.all(["20px 'Lilita One'",'600 20px Fredoka','700 20px Fredoka'].map(f=>document.fonts.load(f))).then(()=>{wide.clear();lay()}).catch(()=>{});   // words are measured: the letters must be there first
- Promise.race([self.__calm||Promise.resolve(),new Promise(r=>bus.on('play',()=>setTimeout(r,1500)))]).then(()=>warmPictures((stats?.CARDS||[]).map(c=>c.id))).catch(()=>{})}      // the card pictures (1.6 MB) wait until the menu stands: nobody sees them before
+ Promise.race([self.__calm||Promise.resolve(),new Promise(r=>bus.on('play',()=>setTimeout(r,1500)))]).then(()=>{if(!old){for(const g of[0,1])for(const r of[0,1])light(g,r);dusk()}warmPictures((stats?.CARDS||[]).map(c=>c.id))}).catch(()=>{})}      // the card pictures (1.6 MB) wait until the menu stands: nobody sees them before
 /** Deal a hand to one person (seat 0 if none is given): card ids or card objects. o = {title, color: the words on top · pick(id): who gets the choice instead of the match · left(): seconds left on your own clock}. Returns the dealer: .hide(), .take(card,true) = chosen elsewhere. */
 export function show(hand,time=12,seat=seats[0],o={}){const d=dealOf(seat);d.show(hand,time,o);return d}
 export function update(dt){if(G.paused&&!fake)return;dt=Math.min(dt,.05);for(const d of deals.values())if(d.cards.length)d.update(dt)}

@@ -14,6 +14,8 @@ export const Z=G.Z={on:false,ctx:null,plan:null,       // index.js: running?, wh
  marks:[],                                              // places worth a walk, {pos,head:'slop'|'present'}: whoever has one adds it and takes it away again, the strip along the top shows it (compass.js)
  stats:{},                                              // index.js: actor id -> {kos,heads,downs,revives,tickets (earned),doors,boards}
 };
+/** How far the nearest pair of eyes at this screen is from a place on the map (m); 0 while nobody has any. */
+export const eyesTo=(x,z)=>{let d=1e18;for(const s of G.seats||[]){const p=s.camera?.position;if(p)d=Math.min(d,(p.x-x)**2+(p.z-z)**2)}return d<1e18?Math.sqrt(d):0};
 export const TEAM='sofa',HORDE='horde';
 // ---- the rules in numbers (zbalance tunes them; use these names, never your own copies)
 export const RULES={START_TICKETS:600,HIT:10,KO:55,get HEAD(){return Z.twist==='dark'?190:95},MELEE:120,BOARD:10,BOARD_MAX:60,REVIVE:100,SWEETS:400,HITS:9,       // tickets for a hit, a knockout, one with a head shot, one with the knife or a blade, a board put back (at most per round), a friend helped up, the heap of sweets after a piñata round (for everybody)

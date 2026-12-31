@@ -12,7 +12,7 @@
 //   eye      who sees it: 0 = everybody (default), k = only the person in seat k-1, -k = everybody but them. Take it from sides(actor), below
 // size, speed and life also take [min,max]. Never keep or reuse anything returned: there is nothing to clean up.
 import * as THREE from 'three';
-import {G} from '../game/state.js';import {bus,rng} from '../util.js';import {seatOf} from '../game/seats.js';
+import {G} from '../game/state.js';import {bus,rng,OLD} from '../util.js';import {seatOf} from '../game/seats.js';
 const MAX=4000,STEP=22,SOL=15;
 
 // ---- several pairs of eyes. An effect glued to somebody's own gun or nose is for their view only; the others see the version on the toy's body.
@@ -100,7 +100,8 @@ function simulate(dt){let asked=0;
      else{vy[i]=hit*(k===SPARK?.5:.42);vx[i]*=.66;vz[i]*=.66;spin[i]*=-.65}}}}}}
 
 const bucket=new Uint32Array(513),ord=new Uint16Array(MAX),dep=new Uint16Array(MAX),fwd=new THREE.Vector3();
-function pack(){const A=SB.array,B=OB.array,c=G.camera;let ns=0,no=0,cx=0,cy=0,cz=0;if(c){fwd.set(0,0,-1).applyQuaternion(c.quaternion);cx=c.position.x;cy=c.position.y;cz=c.position.z}
+const TIGHT=!OLD('puffs'),FILL=1.6;let trim=1;   // soft cards are eight-sided (no empty corners); when the clouds near the eyes would cover the picture more than FILL times, those shrink together
+function pack(){const A=SB.array,B=OB.array,c=G.camera;let ns=0,no=0,cx=0,cy=0,cz=0,full=0;const P5=c?c.projectionMatrix.elements[5]*.5:.5,wide=c?c.projectionMatrix.elements[0]*.5:.5;if(c){fwd.set(0,0,-1).applyQuaternion(c.quaternion);cx=c.position.x;cy=c.position.y;cz=c.position.z}
  // far ones first: a counting sort on depth, no allocation
  // with several people one order must do for all views: distance to the nearest eyes, right for whoever stands close to a cloud
  const E=G.seats,many=E?.length>1;
@@ -117,9 +118,10 @@ function pack(){const A=SB.array,B=OB.array,c=G.camera;let ns=0,no=0,cx=0,cy=0,c
   else if(k===RING){o*=Math.min(1,u*2.2)}
   else if(k===SPARK||k===DROP){const v=Math.hypot(vx[i],vy[i],vz[i]),l=s*str[i]*Math.min(1.4,v/v0[i])/Math.max(v,.001);dx=vx[i]*l;dy=vy[i]*l;dz=vz[i]*l;if(k===SPARK)g*=.25+.75*u;else if(t>.7)s*=u/.3}
   else if(t<.08)s*=.4+t*7.5;
+  if(TIGHT&&(k<=1||k===GLOW)){const b=(511-dep[i])/48,h=s/Math.max(.15,b*b);if(h*P5>.35){full+=Math.min(1,h*P5)*Math.min(1,h*wide);const f=1-(1-trim)*Math.min(1,(h*P5-.35)*2);s*=f;o*=f}}
   const p=ns++*STEP;A[p]=px[i];A[p+1]=py[i];A[p+2]=pz[i];A[p+3]=s;A[p+4]=dx;A[p+5]=dy;A[p+6]=dz;A[p+7]=rot[i];A[p+8]=cr;A[p+9]=cg;A[p+10]=cb;A[p+11]=o;A[p+12]=k;A[p+13]=seed[i];A[p+14]=t;A[p+15]=g;A[p+16]=shd[i];A[p+17]=flr[i];A[p+18]=who[i];A[p+19]=r1[i];A[p+20]=g1[i];A[p+21]=b1[i]}
  const up=(m,b,n,z)=>{m.visible=n>0;m.geometry.instanceCount=n;if(n){b.clearUpdateRanges();b.addUpdateRange(0,n*z);b.needsUpdate=true}};
- up(sprites,SB,ns,STEP);up(solids,OB,no,SOL)}
+ trim+=((full>FILL?Math.max(.6,Math.sqrt(FILL/full)):1)-trim)*.3;up(sprites,SB,ns,STEP);up(solids,OB,no,SOL)}
 
 export function update(dt){if(!sprites)return;time+=dt;asks=12;if((scan-=dt)<=0){scan=1;findLights()}if(!count){sprites.visible=solids.visible=false;return}
  simulate(Math.min(dt,.05));pack();light()}
@@ -155,7 +157,7 @@ function atlas(){const N=128,W=N*4,D=new Uint8Array(W*W*4),H=new Float32Array(N*
 const VS=`
 attribute vec4 a0,a1,a2,a3;attribute vec3 a4,a5;uniform float uH;${EYE_GLSL}
 varying vec2 vUv,vP,vRot;varying vec4 vC,vI;varying vec3 vX,vH;varying float vLen,vFog,vNear;
-void main(){if(away(a4.z)){gl_Position=vec4(2.,2.,2.,1.);return;}vec2 c=position.xy;float k=a3.x,s=a0.w;vC=a2;vI=a3;vH=a5;vLen=1.;vP=c;vRot=vec2(1.,0.);vNear=1.;
+void main(){if(away(a4.z)){gl_Position=vec4(2.,2.,2.,1.);return;}vec2 c=position.xy;float k=a3.x,s=a0.w;if(k==2.||k==5.)c=sign(c);vC=a2;vI=a3;vH=a5;vLen=1.;vP=c;vRot=vec2(1.,0.);vNear=1.;
  vec4 mv=viewMatrix*vec4(a0.xyz,1.);vec3 q=mv.xyz;
  float px=2.*max(.01,-mv.z)/(projectionMatrix[1][1]*uH);                                  // one pixel, in metres, at this distance
  if(k==2.||k==5.){float w=max(s,px*1.7);vC.a*=s/w;vec3 d=(viewMatrix*vec4(a1.xyz,0.)).xyz;float l=length(d);vec3 f=l>1e-4?d/l:vec3(0.,1.,0.);vec3 e=cross(f,normalize(q));float n=length(e);
@@ -182,7 +184,7 @@ uniform float fogNear,fogFar;
 #endif
 vec3 amb(float y){return mix(uGnd,uSky,y*.5+.5);}
 void main(){float k=floor(vI.x+.5),t=vI.z,g=vI.w,a=1.,add=0.;vec3 c=vC.rgb,L=vec3(1.),col;
- if(k<=1.){vec4 m=texture2D(uAtlas,vUv);vec2 n2=m.rg*2.-1.;n2=mat2(vRot.x,vRot.y,-vRot.y,vRot.x)*n2;vec3 N=vec3(n2,sqrt(max(.02,1.-dot(n2,n2))));
+ if(k<=1.){vec4 m=texture2D(uAtlas,vUv);${TIGHT?'if(m.a<=(k==0.?t*t*.8+t*.08:0.))discard;':''}vec2 n2=m.rg*2.-1.;n2=mat2(vRot.x,vRot.y,-vRot.y,vRot.x)*n2;vec3 N=vec3(n2,sqrt(max(.02,1.-dot(n2,n2))));
   float w=dot(N,uSun)*.5+.5,lit=smoothstep(.3,.92,w);
   float ao=mix(.62,1.12,m.b);
   if(k==0.){float e=t*t*.8+t*.08;a=smoothstep(e,e+.14+t*.28,m.a)*(1.-smoothstep(.65,1.,t))*smoothstep(-.1,1.,vX.y);                    // melts from the thin edges inward
@@ -229,7 +231,7 @@ export function init(sc){scene=sc;const old=sc.onBeforeRender;sc.onBeforeRender=
  if(sprites)return void sc.add(sprites,solids);
  const at=(g,b,L)=>{let o=0;for(const[n,s]of L){g.setAttribute(n,new THREE.InterleavedBufferAttribute(b,s,o));o+=s}g.instanceCount=0;g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e5)};
  SB=new THREE.InstancedInterleavedBuffer(new Float32Array(MAX*STEP),STEP,1);SB.setUsage(THREE.DynamicDrawUsage);OB=new THREE.InstancedInterleavedBuffer(new Float32Array(MAX*SOL),SOL,1);OB.setUsage(THREE.DynamicDrawUsage);
- const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);at(g,SB,[['a0',4],['a1',4],['a2',4],['a3',4],['a4',3],['a5',3]]);
+ const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(TIGHT?[1,-.415,0,1,.415,0,.415,1,0,-.415,1,0,-1,.415,0,-1,-.415,0,-.415,-1,0,.415,-1,0]:[-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex(TIGHT?[0,1,2,0,2,3,0,3,4,0,4,5,0,5,6,0,6,7]:[0,1,2,0,2,3]);at(g,SB,[['a0',4],['a1',4],['a2',4],['a3',4],['a4',3],['a5',3]]);
  U.uAtlas.value=atlas();
  const m=new THREE.ShaderMaterial({name:'particles',uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),...U},vertexShader:VS,fragmentShader:FSH,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendEquation:THREE.AddEquation});
  sprites=new THREE.Mesh(g,m);sprites.renderOrder=6;

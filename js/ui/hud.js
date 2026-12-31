@@ -1,7 +1,7 @@
 // HUD, one per person inside seat.el: live portrait and health bottom left; dash, shield, jetpack and ammo bottom right; the crosshair ring, scope, hit arcs, prompts and
 // friends' names, your cards as the toys you picked. The score race at the top is shared by everybody. Sizes: --p is one pixel of a 1080p picture, a bit less in a split view. Writes to the page only when a value changed.
 // Also exports face(char): round face as SVG text (moods as a class on any parent: mood-hurt, mood-happy, mood-blink).
-import {isRace} from '../game/modes.js';import {bus,clamp,smooth,damp,wrapPi,Spring,DEG,TAU,load,save} from '../util.js';import {G} from '../game/state.js';import {TIERS,WEAPONS} from '../weapons/index.js';import {seatOf} from '../game/seats.js';
+import {isRace} from '../game/modes.js';import {bus,clamp,smooth,damp,wrapPi,Spring,DEG,TAU,load,save,OLD} from '../util.js';import {soft,stops} from './soft.js';import {G} from '../game/state.js';import {TIERS,WEAPONS} from '../weapons/index.js';import {seatOf} from '../game/seats.js';
 import {badge} from './customize.js';export {portraits} from './customize.js';   // a person's badge is a photo of the real face
 let kit={},stats={},combat={},pics={};
 const INK='#2e333d',CREAM='#fff1d6',AMBER='#ffb52e',RED='#ff5a45',GREY='#d9dde2',hex=c=>'#'+(c>>>0).toString(16).padStart(6,'0');
@@ -29,6 +29,7 @@ export function face(char,team,look,bare){if(look||char==='Person')return badge(
 const FACECSS=`.face{display:block;width:100%;height:100%}.face .eh,.face .ey{display:none}.mood-hurt .eo,.mood-happy .eo,.mood-blink .eo{display:none}.mood-hurt .eh,.mood-happy .ey,.mood-blink .ey{display:inline}.pn .eh,.pn .ey{stroke:#fff}`,BALL='<radialGradient id="hudBall" cx=".36" cy=".24" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient>',
  DEFS=`<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${BALL}</defs></svg>`;
 export const p=n=>`calc(var(--p)*${n})`;
+const oldLayers=OLD('layers');      // ?old=layers: one layer as large as the screen, as it was
 const CSS=`
 ${FACECSS}
 /* --s1 keys and counts, --s2 names, --s3 prompts: the only three sizes of words (2.4, 2.9 and 3.3% of a full picture; never under 14 px). --nk: the big numbers give way a little in half-height views */
@@ -105,7 +106,12 @@ ${FACECSS}
 .tok.me{left:${p(-29)};top:${p(-1)};width:${p(58)};height:${p(58)}}.tok.me>div{border:${p(3)} solid ${INK};margin:${p(-6)};background:#fffaf0}.tok.out>div{filter:saturate(.25) brightness(.72)}
 .cr{position:absolute;left:50%;top:${p(-23)};width:${p(34)};height:${p(27)};margin-left:${p(-17)};display:none}.lead .cr{display:block}.cr svg{display:block;width:100%;height:100%}.tok .sc{position:absolute;left:50%;top:${p(51)};transform:translateX(-50%);font-size:${p(34)};line-height:1;display:none}.tok.me .sc{top:${p(57)}}.tok.num .sc{display:block}
 .tally{position:absolute;left:50%;top:max(16px,calc(4.6vh + env(safe-area-inset-top)));transform:translateX(-50%);display:flex;align-items:center;gap:${p(26)}}.tl{position:relative;display:flex;align-items:center;gap:${p(11)}}.tl>div{width:${p(54)};height:${p(54)}}.tl .cr{left:${p(27)};top:${p(-23)}}.tl b{font-size:${p(48)};line-height:1}.tl.skull{gap:${p(8)}}.tl.skull>div{background:none;width:${p(44)};height:${p(44)}}.tl svg{display:block;width:100%;height:100%}.six .race,.six .tally{top:max(8px,1.4vh)}.six .race{height:${p(48)}}
-@media (prefers-reduced-motion:reduce){.tok{transition-duration:.01s}}`;
+@media (prefers-reduced-motion:reduce){.tok{transition-duration:.01s}}`+(oldLayers?'':`
+/* the graphics card gets a few small pictures instead of one as large as the screen, and nothing for what is not on */
+.bl,.br,.race,.tally,.pr,.rl,.edge{will-change:opacity}.edge{visibility:hidden;width:100%;height:100%;background:none!important}
+.pr:not(.on){visibility:hidden;transition:opacity .12s,transform .2s cubic-bezier(.3,1.7,.5,1),visibility .12s}.rl:not(.on){visibility:hidden;transition:opacity .1s,visibility .1s}`);
+/** The red edge when you are hit: the gradient of .edge as a small picture. */
+let edgePic;const redEdge=()=>{const g=stops([[.62,'d92a1c00'],[.88,'d92a1c80'],[1.08,'b81c12d0']]);return(edgePic||=soft('edge',160,96,(x,y)=>g(Math.hypot((x-.5)/.76,(y-.5)/.78))))()};
 
 /* ---------- small helpers ---------- */
 /** Zombies: the name of a gun (the Slopinator gives it a new one) and the bullets left in the bag (Infinity = never runs out). */
@@ -166,7 +172,7 @@ function makeHud(seat){
  <div class="pr" data-e="pr"><span class="key" data-e="prK"></span><span class="hand">${HAND}</span><b data-e="prW"></b>${LESS}</div>
  <div class="bl live" data-e="bl"><div class="cards" data-e="cards"></div><div class="hrow"><div class="badge" data-e="badge"><div data-e="bface"></div><b class="mine big ol" data-e="mine"></b></div><div class="hp" data-e="hp"><div class="hpn"><b class="big ol" data-e="hpN"></b><span class="chip" data-e="cBurn" style="background:#ff7a2b">${own('flame')}</span><span class="chip" data-e="cFrost" style="background:#4db8ec">${own('ice')}</span><span class="chip" data-e="cPoison" style="background:#6cb53c">${own('poison')}</span></div><div class="bar"><i><u class="ghost" data-e="ghost"></u><u class="fill" data-e="fill"></u><u class="jet" data-e="jet"></u></i></div></div></div></div>
  <div class="br live" data-e="br"><div data-e="zr"></div><div class="sw" data-e="sw"></div><div class="wn" data-e="wnb"><i></i><span class="ol" data-e="wn"></span><s class="tp">${TAPS.next}</s></div><div class="mag" data-e="mag"></div><div class="rrow"><div class="dials" data-e="dials">${dial('dDash','dash')}${dial('dShield','shield')}${dial('dJet','jump')}</div><div class="am" data-e="am"><b class="big ol" data-e="ammo"></b><span class="big ol" data-e="magN"></span><s class="tp">${TAPS.reload}</s></div></div></div>`);
- E.dJet.style.setProperty('--dc','#ff8a4a');host.className='hud-seat';
+ E.dJet.style.setProperty('--dc','#ff8a4a');host.className='hud-seat';if(!oldLayers){const e=redEdge();e.dataset.k='edge';E.edge.replaceWith(e);E.edge=e}
  const{m:cache,put,text,cls}=memory(),pen=E.xh.getContext('2d'),tags=new Map(),chips=new Map(),fight=new Map();
  const M={word:null,tag:null,tagT:0,slow:0,need:{dash:1,shield:1,jump:1},fresh:true,fuel:0,burn:false,low:0,goo:0,goo1:1,bolt:0,guardT:-1,stuck:0,gaveT:-1,hit:0,hs:0,ko:0,block:0,dmg:0,kick:new Spring(420,24),flash:0,arcs:[],mood:0,happy:0,sw:0,aimT:0,lastYaw:0,sx:new Spring(160,16),sy:new Spring(160,16),lastPitch:0,blink:2,turn:0,faceYaw:0,range:0,shotF:0,hurtF:0,laneT:0,tapT:0,tapOk:null};
  let W=0,C=1,dot=1,room=320,sig='',shown=8,VW=0,VH=0,head=null,headAt='';
@@ -223,7 +229,7 @@ function makeHud(seat){
   const cans=a.drinks?.length||0;if(!a.down)put('hpw',Math.round(Math.min(Math.max(clamp(230*Math.sqrt(max/100),190,320),cans&&130+45*cans),room)),w=>E.hp.style.width=root.classList.contains('touch')?'':p(w));
   cls(E.bl,'safe',a.protect>0);const s=a.status||{};cls(E.cBurn,'on',s.burn>0);cls(E.cFrost,'on',s.frostT>0);cls(E.cPoison,'on',s.poisonT>0||s.poison>0&&s.poisonT===undefined);cls(E.hp,'crit',f<=.33);
   const jet=a.stats?.jetpack||0;cls(E.jet,'on',jet>0);if(jet>0)put('jetb',Math.round(clamp(a.fuel/jet,0,1)*50),x=>E.jet.style.transform=`scaleX(${x/50})`);
-  M.flash=Math.max(0,M.flash-dt*2.6);put('edge',Math.round(50*clamp(M.flash*.42+low*(.62+.16*Math.sin(G.time*(5+low*3))),0,.85)),v=>E.edge.style.opacity=v/50)}
+  M.flash=Math.max(0,M.flash-dt*2.6);put('edge',Math.round(50*clamp(M.flash*.42+low*(.62+.16*Math.sin(G.time*(5+low*3))),0,.85)),v=>{E.edge.style.opacity=v/50;if(!oldLayers)E.edge.style.visibility=v?'inherit':''})}
 
  function ammo(a,dt){const w=a.weapon||{},d=w.def;if(!d)return;const tier=TIERS[d.tier]||TIERS[0],melee=d.cls==='melee'||!(d.mag>0),max=Math.max(1,Math.round(a.stats?.mag||d.mag||1)),inf=w.ammo===Infinity||(G.mode==='practice'&&a.isMe),re=w.reload>=0,n=inf?max:clamp(Math.ceil(w.ammo||0),0,999),show=re?Math.max(n,Math.floor(max*clamp(w.reload,0,1))):n;
   const lv=a.slop?.[d.id]|0;put('wn',d.id+lv,()=>{E.wn.textContent=gunName(d,lv,a);E.wn.style.color=lv?SLOP:'';E.br.style.setProperty('--tc',tier.c);E.wnb.style.setProperty('--wf',Math.min(1,9.6/Math.max(...E.wn.textContent.split(' ').map(x=>x.length))).toFixed(2))});M.sw=Math.max(0,M.sw-dt);cls(E.sw,'on',M.sw>0);cls(E.br,'nomag',melee);if(melee)return;

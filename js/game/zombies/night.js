@@ -1,7 +1,7 @@
 // The night: blue moonlight and warm lamps, never black. Gives every map its night sky, and runs the lamps: many glow, but only six real lights exist, and each person's picture borrows them for the lamps nearest to their eyes.
 // Lamps come from L.lamps=[{x,y,z,color,power:bool,room,i:candela?,r:metres?}]; a map without any gets ten lanterns on its walls. After every step lamp.k (0..1) says how bright that lamp is now: let the bulb follow it.
 import * as THREE from 'three';
-import {Z,G,bus,standing} from './state.js';import {beforeView} from '../../fx/particles.js';import {LOOKS} from '../../fx/sky.js';import * as kit from '../../kit.js';import {clamp,smooth} from '../../util.js';
+import {Z,G,bus,standing,eyesTo} from './state.js';import {beforeView} from '../../fx/particles.js';import {LOOKS} from '../../fx/sky.js';import * as kit from '../../kit.js';import {clamp,smooth,OLD} from '../../util.js';
 const POOL=6,EYES=64,LAMPS=96,V3=THREE.Vector3;
 
 /* ---------- 1. The sky of each map at night ---------- */
@@ -55,7 +55,11 @@ function sink(g){const E=G.engine,F=E?.haze?.uniforms,s=E?.skyDef;if(!F||!s?.nig
 const RIM=.62;
 /** How strong the round's opening swell is at second t: the lamps draw a breath, then rise above their usual strength and settle. */
 const swell=t=>t>2.4?0:t<.35?-.7*smooth(t/.35):t<.9?-.7+1.1*smooth((t-.35)/.55):.4*(1-smooth((t-.9)/1.5));
-export function step(dt){if(!lamps.length&&!pool)return;const t=G.time;mood.t+=dt;mood.flick=Math.max(0,mood.flick-dt);mood.dip=Math.max(0,mood.dip-dt*1.6);const tint=TINT[mood.kind];mood.mix=clamp(mood.mix+(tint?dt:-dt)/1.2,0,1);if(tint)mood.tint=tint;mood.power+=((Z.power?1:0)-mood.power)*(1-Math.exp(-1.4*dt));
+/** Machines stand under roofs and in dark corners: further away than SHY m nobody sees their moonshadow, but each costs 15 000 to 60 000 triangles for it, in every picture. */
+const SHY=OLD('shy')?0:20;let shy=[],shyT=0;                    // null = look for them at the next step, when every part has built its machines
+function findShy(){if(!SHY||G.phone)return;for(const o of scene?.children||[])if(/^(drink |zpower|prizeboxes)/.test(o.name))for(const g of o.name==='prizeboxes'?o.children.filter(c=>c.name==='prizebox'):o.name==='zpower'?o.children:[o]){const L=[],b=new THREE.Box3(),p=new V3();g.updateMatrixWorld(true);g.traverse(m=>{if(m.isMesh&&m.castShadow&&!m.isInstancedMesh){L.push(m);b.expandByPoint(p.setFromMatrixPosition(m.matrixWorld))}});if(L.length){b.getCenter(p);shy.push({x:p.x,z:p.z,r:b.getSize(_f).length()/2,L,on:true})}}}
+function stepShy(dt){if((shyT-=dt)>0)return;shyT=.25;if(!shy){shy=[];findShy()}for(const s of shy){const on=eyesTo(s.x,s.z)<SHY+s.r+(s.on?1:0);if(on!==s.on){s.on=on;for(const m of s.L)m.castShadow=on}}}
+export function step(dt){stepShy(dt);if(!lamps.length&&!pool)return;const t=G.time;mood.t+=dt;mood.flick=Math.max(0,mood.flick-dt);mood.dip=Math.max(0,mood.dip-dt*1.6);const tint=TINT[mood.kind];mood.mix=clamp(mood.mix+(tint?dt:-dt)/1.2,0,1);if(tint)mood.tint=tint;mood.power+=((Z.power?1:0)-mood.power)*(1-Math.exp(-1.4*dt));
  const sw=swell(mood.t),shake=Math.min(1,mood.flick*2),out=Z.on&&Z.twist==='dark'&&mood.t>.8?1:0;mood.gloom=clamp(mood.gloom+(out?dt/2.2:-dt/1.4),0,1);const gl=mood.gloom,sky=smooth(gl);if(gl>0){folk.length=0;for(const a of G.actors)if(!a.horde&&standing(a))folk.push(a)}
  for(const l of lamps){if(l.want&&l.wait>0)l.wait-=dt;else if(l.want)l.age+=dt;
   let k=!l.want||l.wait>0?0:l.age<.9?smooth(l.age/.9)*(.35+.65*wave(l,l.age*2.4)):1;                                                  // a tube that wakes up stutters
@@ -103,11 +107,11 @@ function putLanterns(){lanterns=new THREE.Group();lanterns.name='lanterns';const
 
 /* ---------- 6. The part ---------- */
 export function init(S){scene=S||G.scene;beforeView(serve)}
-export function start(){clearLamps();lights();if(!halo)halo=makeHalo();if(halo.parent!==scene)scene?.add(halo);const L=G.level;Object.assign(mood,{t:9,flick:0,dip:0,kind:'normal',mix:0,power:Z.power?1:0,gloom:0});sink(0);
+export function start(){shy=null;shyT=.3;clearLamps();lights();if(!halo)halo=makeHalo();if(halo.parent!==scene)scene?.add(halo);const L=G.level;Object.assign(mood,{t:9,flick:0,dip:0,kind:'normal',mix:0,power:Z.power?1:0,gloom:0});sink(0);
  const list=L.lamps?.length?L.lamps:scene?putLanterns():[];
  lamps=list.slice(0,LAMPS).map((s,i)=>({src:s,p:new V3(s.x,s.y,s.z),c:new THREE.Color(s.color??0xffbe78),now:new THREE.Color(),i:s.i??15,r:s.r??13,halo:s.halo??.55,room:s.room,power:!!s.power,candle:!!s.candle,seed:(i*.618034+.13)%1,seen:[],want:s.power&&!Z.power?0:1,wait:0,age:9,k:0,held:1}));
  for(const l of lamps)l.now.copy(l.c);for(const s of G.seats){s.lamps=null;s.lampT=undefined}step(0)}
 function clearLamps(){lanterns?.traverse(m=>m.isInstancedMesh&&m.dispose());lanterns?.removeFromParent();lanterns=null;lamps=[];if(halo){halo.geometry.instanceCount=0;halo.visible=false}for(const p of pool||[])p.intensity=0}
-export function clear(){mood.gloom=0;sink(0);clearLamps();halo?.removeFromParent();dark();G.engine?.nightMood?.(1,1)}
+export function clear(){shy=[];mood.gloom=0;sink(0);clearLamps();halo?.removeFromParent();dark();G.engine?.nightMood?.(1,1)}
 /** For tests: the lamps and lights as they are now. */
 export const peek=()=>({lamps,pool,fill,mood});export{serve as serveFor};

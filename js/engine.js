@@ -3,8 +3,8 @@
 // from above dims the sky light under roofs. All three ride on directional lights so every normal three.js material gets them for free.
 import * as THREE from 'three';
 import {EffectComposer,RenderPass,EffectPass,Effect,EffectAttribute,BlendFunction,BloomEffect,SMAAEffect,SMAAPreset,EdgeDetectionMode,FXAAEffect} from 'postprocessing';
-import {N8AOPostPass} from 'n8ao';
-import './tidy.js';import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,PHONE as ON_PHONE} from './util.js';import {Blur,COC_FN,PACK} from './fx/blur.js';import {Sky,SKY_GLSL,lookOf,dropSkies} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
+import {N8AOPostPass} from 'n8ao';import {Shade,LAY} from './fx/shade.js';import {due} from './fx/due.js';
+import './tidy.js';import {light as light_} from './still.js';import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,OLD,PHONE as ON_PHONE} from './util.js';import {Blur,COC_FN,PACK,NEW as LENS,JOIN,AROUND} from './fx/blur.js';import {Sky,SKY_GLSL,lookOf,dropSkies,GRAIN} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
 
 /* ---------- 0. Phones and tablets (util.js decides which these are; everybody can ask G.phone) ---------- */
 const PH=G.phone=ON_PHONE;
@@ -20,14 +20,22 @@ if(PH){                                                       // no second layer
 `)}
 
 /* ---------- 1. Sun rig shader: switched on only in scenes with exactly three shadow lights (ours); menus and card pictures keep stock lighting ---------- */
+const WAS={edge:OLD('edge'),buf:OLD('buf'),glow:OLD('glow')};      // ?old=… in the address: the way it was, for measuring
+/** The first picture, in real light: 4 bytes a dot instead of 8 (nobody reads its fourth channel). Six, six and five bits of fineness, so whoever paints wide soft gradients into it adds GRAIN. The small stand-in for compiling has the same format, because Apple's driver makes a program anew for every format. */
+const slimLight=t=>{if(!WAS.buf){t.texture.format=THREE.RGBFormat;t.texture.type=THREE.UnsignedInt101111Type}return t};
 const RIG='defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 3',SC=THREE.ShaderChunk;
-const LOOK=PH?4:6,SOFT=PH?6:12;                       // looks into the shadow map: first to find what throws the shadow, then to soften its edge. A phone's dots are so small that fewer are enough
-const disk=(name,n)=>`const vec2 ${name}[${n}]=vec2[${n}](${Array.from({length:n},(_,i)=>{const q=Math.sqrt((i+.5)/n),t=i*2.3999632;return`vec2(${(q*Math.cos(t)).toFixed(7)},${(q*Math.sin(t)).toFixed(7)})`}).join()});`;      // the places of the looks: worked out once here, and only turned in the shader
+SC.dithering_fragment+=`
+#if ${RIG}
+ ${GRAIN('gl_FragColor.rgb')}
+#endif
+`;
+const LOOK=PH?4:6,SOFT=PH?6:12;                       // looks into the shadow map: first to find what throws the shadow (one near the middle and three round the rim; only where one of those four is in shadow the others too), then to soften its edge. A phone's dots are so small that fewer are enough
+const FEW=!OLD('sunlook'),disk=(name,n,o)=>`const vec2 ${name}[${n}]=vec2[${n}](${Array.from({length:n},(_,j)=>{const i=o?o[j]:j,q=Math.sqrt((i+.5)/n),t=i*2.3999632;return`vec2(${(q*Math.cos(t)).toFixed(7)},${(q*Math.sin(t)).toFixed(7)})`}).join()});`;      // the places of the looks: worked out once here, and only turned in the shader
 const SUN_GLSL=`
 #if ${RIG}
  float sunNoise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
  ${disk('SUN4',4)}
- ${disk('SUNL',LOOK)}
+ ${disk('SUNL',LOOK,FEW&&LOOK===6?[0,5,4,3,1,2]:0)}
  ${disk('SUNS',SOFT)}
  // Soft shadow that is crisp where the caster touches the ground and widens with distance. maxR: widest blur (uv), pen: blur per depth (uv).
  float sunSoft(sampler2D m,vec3 c,float maxR,float pen,float texel,float bias){
@@ -36,7 +44,7 @@ const SUN_GLSL=`
   float z=c.z-bias,a=sunNoise(gl_FragCoord.xy)*6.2831853;mat2 T=mat2(cos(a),sin(a),-sin(a),cos(a));
   if(maxR<=0.){float s=0.;for(int i=0;i<4;i++){vec2 o=T*SUN4[i]*(texel*1.6);s+=step(z+dot(o,g),unpackRGBAToDepth(texture2D(m,c.xy+o)));}return s*.25;}
   float n=0.,sum=0.;
-  for(int i=0;i<${LOOK};i++){vec2 o=T*SUNL[i]*maxR;float d=unpackRGBAToDepth(texture2D(m,c.xy+o));if(d<z+dot(o,g)){n+=1.;sum+=d;}}
+  for(int i=0;i<${LOOK};i++){vec2 o=T*SUNL[i]*maxR;float d=unpackRGBAToDepth(texture2D(m,c.xy+o));if(d<z+dot(o,g)){n+=1.;sum+=d;}${FEW?'if(i==3&&n<.5)return 1.;':''}}
   if(n<.5)return 1.;if(n>${LOOK-.5})return 0.;
   float r=clamp((z-sum/n)*pen,texel*1.5,maxR),s=0.;
   for(int i=0;i<${SOFT};i++){vec2 o=T*SUNS[i]*r;s+=step(z+dot(o,g),unpackRGBAToDepth(texture2D(m,c.xy+o)));}
@@ -51,11 +59,12 @@ if(!SC.slopRig){SC.slopRig='1';SC.shadowmap_pars_fragment+=SUN_GLSL;
  if(at<0||end<0)console.error('engine: three.js light code changed, sun rig is off');else{const stock=SC.lights_fragment_begin.slice(at,end);
   SC.lights_fragment_begin=SC.lights_fragment_begin.slice(0,at)+`#if ${RIG} && defined( RE_Direct )
  DirectionalLight directionalLight=directionalLights[0];getDirectionalLightInfo(directionalLight,directLight);
- if(receiveShadow&&dot(geometryNormal,directLight.direction)>0.){
-  float sh=sunSoft(directionalShadowMap[0],vDirectionalShadowCoord[0].xyz,directionalLightShadows[0].shadowRadius,directionalLightShadows[0].shadowIntensity,1./directionalLightShadows[0].shadowMapSize.x,directionalLightShadows[0].shadowBias);
-  if(sh>0.)sh*=sunSoft(directionalShadowMap[1],vDirectionalShadowCoord[1].xyz,directionalLightShadows[1].shadowRadius,directionalLightShadows[1].shadowIntensity,1./directionalLightShadows[1].shadowMapSize.x,directionalLightShadows[1].shadowBias);
-  directLight.color*=sh;}
- RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+ float sunLit=1.,sunUp=dot(geometryNormal,directLight.direction);
+ if(receiveShadow&&sunUp>0.){
+  sunLit=sunSoft(directionalShadowMap[0],vDirectionalShadowCoord[0].xyz,directionalLightShadows[0].shadowRadius,directionalLightShadows[0].shadowIntensity,1./directionalLightShadows[0].shadowMapSize.x,directionalLightShadows[0].shadowBias);
+  if(sunLit>0.)sunLit*=sunSoft(directionalShadowMap[1],vDirectionalShadowCoord[1].xyz,directionalLightShadows[1].shadowRadius,directionalLightShadows[1].shadowIntensity,1./directionalLightShadows[1].shadowMapSize.x,directionalLightShadows[1].shadowBias);
+  directLight.color*=sunLit;}
+ ${OLD('lobes')?'':'if(sunLit>0.&&sunUp>0.)'}RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
  #pragma unroll_loop_start
  for ( int i = 3; i < NUM_DIR_LIGHTS; i ++ ) {
   getDirectionalLightInfo(directionalLights[ i ],directLight);RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
@@ -68,6 +77,7 @@ ${stock}
   // a small lamp costs nothing where it does not reach or where the surface looks away from it (the flashes of guns and blasts wait at zero all the time)
   SC.lights_pars_begin=SC.lights_pars_begin.replace(/light\.color = pointLight\.color;/,'if(dot(lVector,lVector)>=pointLight.distance*pointLight.distance&&pointLight.distance>0.||pointLight.color==vec3(0.)){light.color=vec3(0.);light.visible=false;return;}$&');
   const p0=SC.lights_fragment_begin.indexOf('getPointLightInfo('),p1=SC.lights_fragment_begin.indexOf('RE_Direct(',p0);if(p0>0&&p1>0)SC.lights_fragment_begin=SC.lights_fragment_begin.slice(0,p1)+'if(directLight.visible&&dot(geometryNormal,directLight.direction)>0.)'+SC.lights_fragment_begin.slice(p1);
+  surfaceDiet();
   SC.lights_fragment_maps+=`
 #if ${RIG} && defined( RE_IndirectDiffuse )
  float openSky=skyOpen(),roof=mix(.62,1.,openSky);irradiance*=roof;iblIrradiance*=roof;
@@ -77,28 +87,97 @@ ${stock}
 #endif
 `}}
 
+/* ---------- 1b. The same light for less. Every solid dot of the picture runs this, so each line counts. ?old=lobes,lamps,mirror gives three.js' own way back ---------- */
+function surfaceDiet(){const swap=(k,from,to,f)=>{const s=SC[k],a=s.indexOf(from),b=s.indexOf(to,a+1);if(a<0||b<0)return console.error('engine: three.js light code changed: '+k);SC[k]=s.slice(0,a)+f(s.slice(a,b))+s.slice(b)},ODD='defined( USE_ANISOTROPY ) || defined( USE_IRIDESCENCE )';
+ // the shine of one light. The half-way vector is never built: |L+V|^2 = 2+2LV, so its angles follow from three dot products. Same result as three.js, body and lacquer share what they can
+ if(!OLD('lobes'))swap('lights_physical_pars_fragment','void RE_Direct_Physical(','void RE_IndirectDiffuse_Physical(',stock=>`#if ${ODD}
+${stock}
+#else
+float slopShine(float a,float nl,float nr,float h){float q=a*a,s=max(nl+nr,0.),d=min(s*s/h,1.)*(q-1.)+1.,v=saturate(nr),l=saturate(nl);return RECIPROCAL_PI*.5*q/(d*d*max(l*sqrt(q+(1.-q)*v*v)+v*sqrt(q+(1.-q)*l*l),EPSILON));}
+void RE_Direct_Physical(const in IncidentLight directLight,const in vec3 geometryPosition,const in vec3 geometryNormal,const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in PhysicalMaterial material,inout ReflectedLight reflectedLight){
+ vec3 L=directLight.direction;float nl=dot(geometryNormal,L);if(nl<=0.)return;
+ float h=max(2.+2.*dot(L,geometryViewDir),1e-5),vh=.5*sqrt(h),f=exp2((-5.55473*vh-6.98316)*vh);vec3 I=nl*directLight.color;
+ reflectedLight.directDiffuse+=I*BRDF_Lambert(material.diffuseColor);
+ reflectedLight.directSpecular+=I*(material.specularColor*(1.-f)+material.specularF90*f)*slopShine(material.roughness*material.roughness,nl,dot(geometryNormal,geometryViewDir),h);
+ #ifdef USE_CLEARCOAT
+  float cl=dot(geometryClearcoatNormal,L);clearcoatSpecularDirect+=directLight.color*(saturate(cl)*slopShine(material.clearcoatRoughness*material.clearcoatRoughness,cl,dot(geometryClearcoatNormal,geometryViewDir),h))*(material.clearcoatF0*(1.-f)+material.clearcoatF90*f);
+ #endif
+ #ifdef USE_SHEEN
+  sheenSpecularDirect+=I*BRDF_Sheen(L,geometryViewDir,geometryNormal,material.sheenColor,material.sheenRoughness);
+ #endif
+}
+#endif
+`);
+ // lamps: three sums and one question each, all else only within reach and on the side that faces it. What does not depend on the lamp is worked out once. Every lamp needs a reach (distance)
+ if(!OLD('lamps'))swap('lights_fragment_begin','#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )','#if ( NUM_SPOT_LIGHTS > 0 )',stock=>`#if ${RIG} && NUM_POINT_LIGHTS > 0 && NUM_POINT_LIGHT_SHADOWS == 0 && defined( STANDARD ) && defined( RE_Direct ) && !defined( USE_SHEEN ) && !( ${ODD} )
+ {vec3 lit=vec3(0.),shine=vec3(0.);float nr=dot(geometryNormal,geometryViewDir),nv=saturate(nr),a=material.roughness*material.roughness,q=a*a,gv=sqrt(q+(1.-q)*nv*nv);
+ #ifdef USE_CLEARCOAT
+  vec3 coat=vec3(0.);float cr=dot(geometryClearcoatNormal,geometryViewDir),cv=saturate(cr),ca=material.clearcoatRoughness*material.clearcoatRoughness,cq=ca*ca,cg=sqrt(cq+(1.-cq)*cv*cv);
+ #endif
+ #pragma unroll_loop_start
+ for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+  {vec3 l=pointLights[ i ].position-geometryPosition;float e=dot(l,l),w=pointLights[ i ].distance;w*=w;
+  if(e<w){float nl=dot(geometryNormal,l);vec3 C=pointLights[ i ].color;if(nl>0.&&C.g>0.){
+   float k=inversesqrt(e),t=e/w;nl*=k;t=1.-t*t;C*=t*t/max(pow(e,.5*pointLights[ i ].decay),.01);vec3 I=C*nl;lit+=I;
+   float h=max(2.+2.*k*dot(l,geometryViewDir),1e-5),vh=.5*sqrt(h),f=exp2((-5.55473*vh-6.98316)*vh),s=max(nl+nr,0.),d=min(s*s/h,1.)*(q-1.)+1.;
+   shine+=I*(material.specularColor*(1.-f)+material.specularF90*f)*(q/(d*d*max(nl*gv+nv*(nl*(1.-a)+a),EPSILON)));
+   #ifdef USE_CLEARCOAT
+    float cl=k*dot(geometryClearcoatNormal,l);s=max(cl+cr,0.);cl=saturate(cl);d=min(s*s/h,1.)*(cq-1.)+1.;coat+=C*(cl*(.04+.96*f)*cq/(d*d*max(cl*cg+cv*(cl*(1.-ca)+ca),EPSILON)));
+   #endif
+  }}}
+ }
+ #pragma unroll_loop_end
+ reflectedLight.directDiffuse+=lit*BRDF_Lambert(material.diffuseColor);reflectedLight.directSpecular+=shine*(.5*RECIPROCAL_PI);
+ #ifdef USE_CLEARCOAT
+  clearcoatSpecularDirect+=coat*(.5*RECIPROCAL_PI);
+ #endif
+ }
+#else
+${stock}
+#endif
+`);
+ // the mirrored sky: three.js reads two blurs of it and mixes them, for the body and again for the lacquer. Here the mix happens only in the middle of the way from one blur to the next, and matt things (4 percent mirror, blurred to nothing) take the read that lights them anyway
+ if(!OLD('mirror')){const at=`#if ${RIG} && defined( USE_ENVMAP ) && defined( STANDARD ) && defined( ENVMAP_TYPE_CUBE_UV ) && defined( RE_IndirectSpecular ) && !defined( USE_ANISOTROPY ) && !defined( USE_LIGHTMAP )`;
+  SC.envmap_physical_pars_fragment+=`
+#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
+ vec3 slopSky(vec3 d,float mip){return bilinearCubeUV(envMap,envMapRotation*inverseTransformDirection(d,viewMatrix),mip)*envMapIntensity;}
+ vec3 slopMirror(vec3 V,vec3 N,float r){vec3 d=normalize(mix(reflect(-V,N),N,r*r));float m=clamp(roughnessToMip(r),cubeUV_m0,CUBEUV_MAX_MIP),i=floor(m),f=saturate((m-i)*4.-1.5);
+  if(f<=0.)return slopSky(d,i);if(f>=1.)return slopSky(d,i+1.);return mix(slopSky(d,i),slopSky(d,i+1.),f);}
+#endif
+`;
+  SC.lights_fragment_maps=at+`
+ {vec3 air=slopSky(geometryNormal,cubeUV_m0);iblIrradiance+=PI*air;
+ if(material.roughness>=.8&&material.specularColor.g<.1)radiance+=air;else radiance+=slopMirror(geometryViewDir,geometryNormal,material.roughness);}
+ #ifdef USE_CLEARCOAT
+  clearcoatRadiance+=slopMirror(geometryViewDir,geometryClearcoatNormal,material.clearcoatRoughness);
+ #endif
+#else
+`+SC.lights_fragment_maps+`
+#endif
+`}}
+
 /* ---------- 2. Sky: lives in fx/sky.js (colours of each arena, real clouds baked once, the dome) ---------- */
 
 /* ---------- 3. Picture finish ---------- */
 /** Haze: reads depth, mixes toward the sky colour in that direction, thinner high up. Runs first, before bloom. */
-class HazeEffect extends Effect{constructor(sky,lens){const v=()=>new THREE.Uniform(new THREE.Vector3());
- super('Haze',SKY_GLSL+`uniform vec3 uCam,uF,uR,uU,uFog,uMistCol,uRoofR;uniform vec2 uFogR;uniform vec4 uMist,uShade;uniform vec3 uHalf;uniform sampler2D uRoof,tShade;uniform highp sampler2D tDeep;
+class HazeEffect extends Effect{constructor(sky,lens,n8=OLD('ao')){const v=()=>new THREE.Uniform(new THREE.Vector3());
+ super('Haze',SKY_GLSL+`uniform vec3 uCam,uF,uR,uU,uFog,uMistCol,uRoofR;uniform vec2 uFogR;uniform vec4 uMist,uShade;uniform vec3 uHalf;uniform sampler2D uRoof;uniform highp sampler2D tShade,tDeep;
   /* how blurred this dot will be, for fx/blur.js: here depth and place are at hand anyway */
   uniform sampler2D tM;uniform vec4 uRect,uW,uStand;uniform vec2 uNF;uniform vec3 uFocus,uLens;uniform float uReady;uniform vec4 uGun;
-`+COC_FN+PACK+`
+`+COC_FN+PACK+JOIN()+(n8?`
   /* The ambient shadow comes from n8ao and is laid on here. It is worked out at half size. Of the four nearest spots only those lying on the same surface as this dot count, so its edges stay where the full-size depth has them; where none does (a rim one dot wide) the lightest one speaks, or dark specks would sit on outlines. */
   float shade(vec2 uv,float z){if(uHalf.z<=0.)return texture2D(tShade,uv).r;ivec2 n=textureSize(tShade,0);vec2 q=uv*vec2(n)-.5,f=fract(q),t;ivec2 b=ivec2(floor(q)),p;vec3 P=vec3((uv*2.-1.)*uHalf.xy,-1.)*z;float s=0.,g=0.,h=0.,k=1./(.004+.0025*z);
    for(int i=0;i<4;i++){ivec2 c=ivec2(i&1,i>>1);p=clamp(b+c,ivec2(0),n-1);vec4 a=texelFetch(tShade,p,0);t=((vec2(p)+.5)/vec2(n)*2.-1.)*uHalf.xy;float e=dot(vec3(t,-1.)*-getViewZ(texelFetch(tDeep,p,0).r)-P,a.gba*2.-1.)*k;
-    vec2 l=mix(1.-f,f,vec2(c));float w=(l.x*l.y+.02)/(1.+e*e*e*e);s+=a.r*w;g+=w;h=max(h,a.r);}return mix(h,s/g,min(g*8.,1.));}
-  void mainImage(const in vec4 src,const in vec2 uv,const in float depth,out vec4 o){vec4 i=src;if(uReady>0.)i.a=pack(uv,depth,uGun.x);if(depth>=.9999999){o=i;return;}
-   vec3 ray=uF+(uv.x*2.-1.)*uR+(uv.y*2.-1.)*uU;float z=-getViewZ(depth);if(uShade.w>0.)i.rgb*=mix(uShade.rgb,vec3(1.),pow(shade(uv,z),uShade.w));vec3 w=ray*z;float dist=length(w),y=uCam.y+w.y;vec3 d=w/max(dist,.001);
+    vec2 l=mix(1.-f,f,vec2(c));float w=(l.x*l.y+.02)/(1.+e*e*e*e);s+=a.r*w;g+=w;h=max(h,a.r);}return mix(h,s/g,min(g*8.,1.));}`:LAY)+`
+  void ${LENS?'airImage':'mainImage'}(const in vec4 src,const in vec2 uv,const in float depth,out vec4 o){vec4 i=src;${LENS?'':'if(uReady>0.)i.a=pack(uv,depth,uGun.x);'}${n8?'':LENS?'vec2 dQ=dG;':'vec2 dQ=vec2(dFdx(depth),dFdy(depth))*(1./cameraFar-1./cameraNear);'}if(depth>=.9999999){o=i;return;}
+   vec3 ray=uF+(uv.x*2.-1.)*uR+(uv.y*2.-1.)*uU;float z=-getViewZ(depth);if(uShade.w>0.)i.rgb*=mix(uShade.rgb,vec3(1.),pow(shade(${n8?'uv,z':'1./z,dQ'}),uShade.w));vec3 w=ray*z;float dist=length(w),y=uCam.y+w.y;vec3 d=w/max(dist,.001);
    float x=max(dist-uFogR.x,0.)/max(uFogR.y-uFogR.x,1.);float f=1.-exp(-x*x*2.1-x*.2);f*=mix(1.,.55,smoothstep(8.,90.,y));f=max(f,.085*(1.-exp(-max(dist-6.,0.)/45.)));
    vec3 c=mix(uFog,skyColor(normalize(vec3(d.x,clamp(d.y,0.,.12),d.z))),.6);vec3 b=i.rgb;
    if(uMist.x>0.){float a=max(uCam.y,-1.)/uMist.y,e=max(y,-1.)/uMist.y,k=e-a,n=dist*(abs(k)>.01?(exp(-a)-exp(-e))/k:exp(-a));                     // fog on the ground at night: thin above the knees, only under the open sky, drifting in banks
     vec3 p=uCam+w;float t=uMist.z,open=1.-smoothstep(.4,1.8,texture2D(uRoof,vec2(p.x*uRoofR.x+uRoofR.y,uRoofR.z-p.z*uRoofR.x)).r-y),q=.62+.38*sin(p.x*.23+t*.21+1.6*sin(p.z*.17-t*.13))*sin(p.z*.29-t*.16+1.3*sin(p.x*.13+t*.09));
     b=mix(b,uMistCol*(.8+.2*q),min(1.-exp(-n*.085*q),.62)*uMist.x*mix(.12,1.,open));}
-   o=vec4(mix(b,c,min(f,.97)),i.a);}`,
-  {blendFunction:BlendFunction.SRC,attributes:EffectAttribute.DEPTH,uniforms:new Map([...['uTop','uHor','uGround','uSunCol','uSunDir'].map(k=>[k,sky.u[k]]),['uCam',v()],['uF',v()],['uR',v()],['uU',v()],['uFog',new THREE.Uniform(new THREE.Color())],['uFogR',new THREE.Uniform(new THREE.Vector2(40,200))],['uMist',new THREE.Uniform(new THREE.Vector4(0,1,0,0))],['uMistCol',new THREE.Uniform(new THREE.Color())],['uRoof',new THREE.Uniform(null)],['uRoofR',new THREE.Uniform(new THREE.Vector3())],['tShade',new THREE.Uniform(null)],['uShade',new THREE.Uniform(new THREE.Vector4())],['tDeep',new THREE.Uniform(null)],['uHalf',new THREE.Uniform(new THREE.Vector3())],['uReady',new THREE.Uniform(0)],...['tM','uRect','uW','uStand','uNF','uFocus','uLens','uGun'].map(k=>[k,lens.u[k]])])})}
+   o=vec4(mix(b,c,min(f,.97)),i.a);}`+AROUND,
+  {blendFunction:BlendFunction.SRC,attributes:EffectAttribute.DEPTH,uniforms:new Map([...['uTop','uHor','uGround','uSunCol','uSunDir'].map(k=>[k,sky.u[k]]),['uCam',v()],['uF',v()],['uR',v()],['uU',v()],['uFog',new THREE.Uniform(new THREE.Color())],['uFogR',new THREE.Uniform(new THREE.Vector2(40,200))],['uMist',new THREE.Uniform(new THREE.Vector4(0,1,0,0))],['uMistCol',new THREE.Uniform(new THREE.Color())],['uRoof',new THREE.Uniform(null)],['uRoofR',new THREE.Uniform(new THREE.Vector3())],['tShade',new THREE.Uniform(null)],['uShade',new THREE.Uniform(new THREE.Vector4())],['tDeep',new THREE.Uniform(null)],['uHalf',new THREE.Uniform(new THREE.Vector3())],['uReady',new THREE.Uniform(0)],...['tM','uRect','uW','uStand','uNF','uFocus','uLens','uGun',...(LENS?['tFar','tN','uStep','uWide']:[])].map(k=>[k,lens.u[k]])])});if(LENS)lens.hazy(this.fragmentShader,this.uniforms)}
  aim(c){const U=this.uniforms,e=c.matrixWorld.elements,t=Math.tan(c.fov*DEG/2)/c.zoom;U.get('uCam').value.setFromMatrixPosition(c.matrixWorld);U.get('uF').value.set(-e[8],-e[9],-e[10]);U.get('uR').value.set(e[0],e[1],e[2]).multiplyScalar(t*c.aspect);U.get('uU').value.set(e[4],e[5],e[6]).multiplyScalar(t)}}
 /** Film curve and grade. Colours stay saturated (toys), whites roll off softly, shadows lift toward cool blue, lights lean warm. Output is gamma 2 for AA. */
 class FilmEffect extends Effect{constructor(){super('Film',`uniform float uExp,uGrey,uPop,uCool;uniform vec3 uTune;
@@ -110,18 +189,35 @@ class FilmEffect extends Effect{constructor(){super('Film',`uniform float uExp,u
    c*=mix(vec3(1.),vec3(1.025,1.,.955),smoothstep(.12,.8,l))*mix(vec3(1.),vec3(.88,.985,1.13),uCool);   // uCool: the night, cooler the more you are hurt
    float sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=mix(vec3(l),c,(1.+.16*(1.-sat)+uPop*.15)*(1.-uGrey)*uTune.z);   // lift dull colours more than loud ones
    c=sqrt(clamp(c,0.,1.));if(uTune.y!=1.)c=clamp((c-.45)*uTune.y+.45,0.,1.);o=vec4(c,i.a);}`,{blendFunction:BlendFunction.SRC,uniforms:new Map([['uExp',new THREE.Uniform(1.16)],['uGrey',new THREE.Uniform(0)],['uPop',new THREE.Uniform(0)],['uCool',new THREE.Uniform(0)],['uTune',new THREE.Uniform(new THREE.Vector3(1,1,1))]])})}}
-/** Last pass: dash blur, sharpening, vignette, hurt edge, dither. */
-class LensEffect extends Effect{constructor(){super('Lens',`uniform float uBlur,uSharp,uHurt,uLow,uVig;
+/** Smoothing edges from one look round the dot, so it fits into the pass that sharpens (which has fetched the four neighbours anyway). After Timothy Lottes' FXAA 3.11, with two changes: the edge is searched in the one colour channel that differs most, so a red outline on grass of the same brightness counts too, and thin lines keep more of their strength. Dots without an edge, four of five, cost nothing extra. */
+const EDGE=`float along(vec3 q,int k){return k<1?q.r:k<2?q.g:q.b;}
+  vec3 even(vec2 uv,vec3 c,vec3 a,vec3 b,vec3 d,vec3 f,vec3 lo,vec3 hi){vec3 g=hi-lo;float e=max(g.r,max(g.g,g.b));if(e<max(.05,.09*max(hi.r,max(hi.g,hi.b))))return c;
+   int k=g.g>=g.r&&g.g>=g.b?1:g.r>=g.b?0:2;vec2 t=texelSize;float M=along(c,k),R=along(a,k),L=along(b,k),U=along(d,k),D=along(f,k);
+   float ru=along(textureLod(inputBuffer,uv+t,0.).rgb,k),ld=along(textureLod(inputBuffer,uv-t,0.).rgb,k),rd=along(textureLod(inputBuffer,uv+vec2(t.x,-t.y),0.).rgb,k),lu=along(textureLod(inputBuffer,uv+vec2(-t.x,t.y),0.).rgb,k);
+   bool flat_=abs(lu+ld-2.*L)+2.*abs(U+D-2.*M)+abs(ru+rd-2.*R)>=abs(lu+ru-2.*U)+2.*abs(L+R-2.*M)+abs(ld+rd-2.*D);
+   float n=flat_?D:L,p=flat_?U:R,gn=abs(n-M),gp=abs(p-M);bool low=gn>=gp;float s=(flat_?t.y:t.x)*(low?-1.:1.),mid=.5*((low?n:p)+M),G=max(gn,gp),lim=.25*G;
+   vec2 w=flat_?vec2(t.x,0.):vec2(0.,t.y),o=uv+(flat_?vec2(0.,s*.5):vec2(s*.5,0.));float dn=1.,dp=1.,en=0.,ep=0.,sn=0.,sp=0.;bool on=true,op=true;
+   for(int i=0;i<10;i++){float r=i<5?0.:.17;if(on){en=along(textureLod(inputBuffer,o-w*(dn-r),0.).rgb,k)-mid;on=abs(en)<lim;}if(op){ep=along(textureLod(inputBuffer,o+w*(dp-r),0.).rgb,k)-mid;op=abs(ep)<lim;}if(!on&&!op)break;float q=i<4?1.:i<5?1.5:i<8?2.:4.;if(on){dn+=q;sn=q;}if(op){dp+=q;sp=q;}}
+   if(!on){if(sn<1.2)dn-=.5;else{float q=along(textureLod(inputBuffer,o-w*(dn-.5),0.).rgb,k)-mid;if(abs(q)>=lim){en=q;dn-=sn>2.?2.:1.;}}}                    // from the sixth dot on each look sees two at once, the nearer one twice as strong (evenly, a crossing line one dot wide would cancel itself out); one more look at the nearer tells which is the end, or long edges get a dotted seam
+   if(!op){if(sp<1.2)dp-=.5;else{float q=along(textureLod(inputBuffer,o+w*(dp-.5),0.).rgb,k)-mid;if(abs(q)>=lim){ep=q;dp-=sp>2.?2.:1.;}}}
+   float near=min(dn,dp),x=((dn<dp?en:ep)<0.)!=(M<mid)?.5-near/(dn+dp):0.,v=clamp(abs((2.*(U+D+L+R)+ru+ld+rd+lu)/12.-M)/e,0.,1.);v=v*v*(3.-2.*v);x=max(x,v*v*.5);
+   return textureLod(inputBuffer,uv+(flat_?vec2(0.,x*s):vec2(x*s,0.)),0.).rgb;}`;
+/** The same as a pass of its own, for pictures softer than the screen (adaptive sharpness): edges are smoothed first and enlarged afterwards. */
+class EdgeEffect extends Effect{constructor(){super('Edge',EDGE+`
+  void mainImage(const in vec4 i,const in vec2 uv,out vec4 o){vec3 c=i.rgb,a=texture2D(inputBuffer,uv+vec2(texelSize.x,0.)).rgb,b=texture2D(inputBuffer,uv-vec2(texelSize.x,0.)).rgb,d=texture2D(inputBuffer,uv+vec2(0.,texelSize.y)).rgb,f=texture2D(inputBuffer,uv-vec2(0.,texelSize.y)).rgb;
+   o=vec4(even(uv,c,a,b,d,f,min(c,min(min(a,b),min(d,f))),max(c,max(max(a,b),max(d,f)))),i.a);}`,{blendFunction:BlendFunction.SRC,attributes:EffectAttribute.CONVOLUTION})}}
+/** Last pass: dash blur, sharpening, vignette, hurt edge, dither. twin: another one whose dials this one shares; it smooths the edges in the same go. */
+class LensEffect extends Effect{constructor(twin){super('Lens',(twin?EDGE:'')+`uniform float uBlur,uSharp,uHurt,uLow,uVig;
   float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
   void mainImage(const in vec4 i,const in vec2 uv,out vec4 o){vec3 c=i.rgb;vec2 q=uv-.5;float n=ign(gl_FragCoord.xy),e=dot(q,q);
-   if(uSharp>0.){vec3 a=texture2D(inputBuffer,uv+vec2(texelSize.x,0.)).rgb,b=texture2D(inputBuffer,uv-vec2(texelSize.x,0.)).rgb,d=texture2D(inputBuffer,uv+vec2(0.,texelSize.y)).rgb,f=texture2D(inputBuffer,uv-vec2(0.,texelSize.y)).rgb;
-    c=clamp(c+(c-(a+b+d+f)*.25)*uSharp,min(c,min(min(a,b),min(d,f))),max(c,max(max(a,b),max(d,f))));}
+   ${twin?'':'if(uSharp>0.)'}{vec3 a=texture2D(inputBuffer,uv+vec2(texelSize.x,0.)).rgb,b=texture2D(inputBuffer,uv-vec2(texelSize.x,0.)).rgb,d=texture2D(inputBuffer,uv+vec2(0.,texelSize.y)).rgb,f=texture2D(inputBuffer,uv-vec2(0.,texelSize.y)).rgb;
+    vec3 lo=min(c,min(min(a,b),min(d,f))),hi=max(c,max(max(a,b),max(d,f)));${twin?'c=even(uv,c,a,b,d,f,lo,hi);':''}c=clamp(c+(c-(a+b+d+f)*.25)*uSharp,lo,hi);}
    if(uBlur>.004){vec2 g=q*q;float k=uBlur*smoothstep(.0162,.11,dot(g,g));                                 // a rounded frame: nothing inside the middle 60 percent, full only in the corners
     if(k>.004){vec3 s=c;float w=1.;for(int j=1;j<16;j++){float t=(float(j)-n)/15.,a=1.-t*.85;s+=texture2D(inputBuffer,uv-q*k*.055*t).rgb*a;w+=a;}c=s/w;}}                          // 15 looks along at most 3 percent of the picture, fading out: a pull, never a second copy
    c*=c;vec2 v=q*vec2(1.,.92);float g=smoothstep(.16,.62,dot(v,v)*1.15);c*=1.-uVig*g;
    float h=max(uHurt,uLow)*smoothstep(.1,.5,e);c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.25,.22,.16)+vec3(.09,.004,.0),clamp(h,0.,.85));
    c+=(n-.5)/255.*(2.*sqrt(c)+.03);o=vec4(max(c,0.),1.);}`,{blendFunction:BlendFunction.SRC,attributes:EffectAttribute.CONVOLUTION,
-  uniforms:new Map([['uBlur',new THREE.Uniform(0)],['uSharp',new THREE.Uniform(.35)],['uHurt',new THREE.Uniform(0)],['uLow',new THREE.Uniform(0)],['uVig',new THREE.Uniform(.3)]])})}}
+  uniforms:twin?new Map(twin.uniforms):new Map([['uBlur',new THREE.Uniform(0)],['uSharp',new THREE.Uniform(.35)],['uHurt',new THREE.Uniform(0)],['uLow',new THREE.Uniform(0)],['uVig',new THREE.Uniform(.3)]])})}}
 
 /* ---------- 4. Graphics options ---------- */
 /** The four quality steps, as single options. The settings menu (ui/settings.js, PRESETS) has the last word; these stand in when it is not there. */
@@ -138,31 +234,39 @@ const CAP={low:1,medium:1.25,high:1.5,ultra:2},DOTS={low:2.1e6,medium:3.7e6,high
 export const density=(w,h,d,base,screenDots=w*h*d*d)=>screenDots>7e6?Math.min(d,Math.sqrt(DOTS[base]/(w*h))):Math.min(d,CAP[base]);
 /** What gets cheaper with more views. All views together have as many dots as one big one, so sharpness is nearly free to keep; what costs is everything done once per view. */
 const SPLIT=n=>n<2?{ao:2,dof:1,rush:1,glow:6,sharp:1}:n<3?{ao:1,dof:1,rush:1,glow:6,sharp:1}:n<5?{ao:0,dof:0,rush:0,glow:5,sharp:1}:{ao:0,dof:0,rush:0,glow:4,sharp:.9};
-const num=(v,d)=>Number.isFinite(+v)&&v!==null&&v!==''?+v:d,GAP=0x141a24,SPARE=0x6fa8d8;
+const r1=v=>Math.round(v*10)/10,num=(v,d)=>Number.isFinite(+v)&&v!==null&&v!==''?+v:d,GAP=0x141a24,SPARE=0x6fa8d8;
 
 /** Adaptive sharpness: decides from many pictures, never from one, jumps straight to the size that fits, then waits. It only acts when pictures really come late AND the graphics card is the reason.
  *  A bored card lowers its own clock and then looks busy, and a slow screen makes every picture look late: neither is a reason to blur the game. */
 export class Pacer{
- constructor(quick=false){this.quick=quick;this.few=quick?18:45;this.iv=new Float32Array(60);this.g=new Float32Array(31);this.sort=new Float32Array(60);this.scale=1;this.relief=0;this.changes=0;this.rest=quick?12:20;this.forget();this.clear();this.hold=2}
+ constructor(quick=false,old=false){this.quick=quick;this.old=old||quick;this.few=quick?18:45;this.F=.24;this.B=.76;/* what a picture costs, split: the share that stays whatever the sharpness, and the share that goes with the dots (measured on an M4; tune() in class Engine puts in this machine's own) */this.iv=new Float32Array(60);this.g=new Float32Array(31);this.sort=new Float32Array(60);this.scale=1;this.relief=0;this.changes=0;this.rest=quick?12:20;this.forget();this.clear();this.hold=2}
  clear(){this.n=this.gn=0;this.calm=this.slow=0;this.test=null;this.up=null}
  /** Another map, window or quality: what was too much before may fit now. */
  forget(){this.fails=null;this.wall=2}
  /** It was too much at this scale and this load (share of the time one picture may take). Two such notes give the line cost = a + b * dots, one gives at least an upper limit: from then on nobody tries what cannot fit. */
  _failed(s,l){const F=this.fails||=[],o=F.find(f=>Math.abs(f.s-s)>.03);if(o){const b=(l-o.l)/(s*s-o.s*o.s),a=l-b*s*s;this.wall=b>0&&a<.9?Math.min(Math.sqrt((.95-a)/b),s-.04):s-.04}else this.wall=s/Math.sqrt(Math.max(l,1))-.04;this.fails=[{s,l},...o?[o]:[]]}
+ /** The newest n answers of the graphics clock, their middle. */
+ _now(n){const s=this.sort.subarray(0,n);for(let i=0;i<n;i++)s[i]=this.g[(this.gn-1-i)%31];s.sort();return s[n>>1]}
+ /** The sharpness at which this moment's picture would need the share t of its time, when it needs l at the sharpness of now. */
+ _fits(t,l){const m=l/(this.F+this.B*this.scale*this.scale);return Math.sqrt(Math.max(0,t/m-this.F)/this.B)}
  _median(a,n){const s=this.sort.subarray(0,n);s.set(a.subarray(0,n));s.sort();return s[n>>1]}
  _to(v,hold){this.scale=v;this.changes++;this.n=this.gn=0;this.calm=0;this.hold=hold;return true}
  /** Phones do not say how long their graphics card worked, so go by the time alone, in at most two steps: a fifth softer, then the floor. A step up that proved too much goes back to where it came from and is never tried again in this match: no pumping. */
  _drop(late,usual,want,floor,more){if(this.up&&this.up.t<20){const v=this.wall=this.up.from;this.up=null;return this._to(v,.5)}
   if(this.scale<=floor+.005){if(more&&this.relief<2&&usual>want*1.3){this.relief++;return this._to(this.scale,1)}return false}
   if(!this.test)this.test={scale:this.scale,relief:this.relief,late,usual,t:0};const far=usual>want*2.2;return this._to(Math.max(floor,this.test.t>0||far?floor:Math.round(this.scale*40)/50,this.scale>.99&&far?Math.round(Math.sqrt(want/usual)*48.5)/50:0),.25)}
+ /** With a stopwatch for the graphics card three late pictures in a second are enough: straight to the sharpness that needs 80%, and from then on never above the one at which this moment would just have fitted (95%). So the next heavy moment finds the game prepared, and nothing goes up and down. */
+ _ease(load,late,usual,floor,more){this.wall=Math.min(this.wall,Math.max(floor,this._fits(.95,load)));if(this.up&&this.up.t<20)this.rest=Math.min(this.rest*2,900);this.up=null;
+  if(this.scale<=floor+.005){if(more&&this.relief<2&&load>.95){this.relief++;return this._to(this.scale,.6)}return false}
+  if(!this.test)this.test={scale:this.scale,relief:this.relief,late,usual,t:0};return this._to(Math.max(floor,Math.min(this.scale-.04,Math.floor(this._fits(.8,load)*50)/50)),.4)}
  /** ms since the last picture, gpu = what the card needed (ms, 0 = unknown), want = time one picture may take, floor = lowest sharpness, more = may simpler effects help too? True when scale or relief changed. */
- step(ms,gpu,want,floor=.7,more=true){if(!(ms>0)||ms>1500){this.clear();this.hold=Math.max(this.hold,1);return false}
-  this.iv[this.n++%60]=ms;if(gpu>0)this.g[this.gn++%31]=gpu;const s=Math.min(ms,250)/1000;this.hold-=s;if(this.up)this.up.t+=s;if(this.n<this.few||this.hold>0)return false;
-  const N=Math.min(this.n,60),usual=this._median(this.iv,N),know=this.gn>=(this.quick?6:15),load=know?this._median(this.g,Math.min(this.gn,31))/want:0;let late=0,even=0;for(let i=0;i<N;i++){if(this.iv[i]>want*1.4)late++;if(Math.abs(this.iv[i]/usual-1)<.08)even++}late/=N;even/=N;
-  const screen=even>.85&&usual>want*1.25,busy=late>.2&&(know?load>1||(load>.88&&!screen):true);this.load=load;this.late=late;     // screen: evenly late, so somebody else sets the beat
+ step(ms,gpu,want,floor=.7,more=true,rare=false){if(!(ms>0)||ms>1500){this.clear();this.hold=Math.max(this.hold,1);return false}
+  this.iv[this.n++%60]=ms;if(gpu>0)this.g[this.gn++%31]=gpu;const s=Math.min(ms,250)/1000;this.hold-=s;if(this.up)this.up.t+=s;const O=this.old,need=O?this.quick?6:15:rare?3:8;if(this.n<(!O&&this.gn>=need?20:rare?90:this.few)||this.hold>0)return false;
+  const N=Math.min(this.n,60),usual=this._median(this.iv,N),know=this.gn>=need,load=know?(O?this._median(this.g,Math.min(this.gn,31)):this._now(rare?3:Math.min(this.gn,11)))/want:0;let late=0,even=0;for(let i=0;i<N;i++){if(this.iv[i]>want*1.4)late++;if(Math.abs(this.iv[i]/usual-1)<.08)even++}late/=N;even/=N;
+  const screen=even>.85&&usual>want*1.25,busy=know&&!O?late>.04&&load>(screen?1:.9):late>.2&&(know?load>1||(load>.88&&!screen):true);this.load=load;this.late=late;     // screen: evenly late, so somebody else sets the beat
   if(this.test&&(this.test.t+=s)>(this.quick?.25:2.5)&&(!this.quick||this.scale<=floor+.005||late<.1)){const o=this.test;this.test=null;if(late>o.late*.75&&usual>o.usual*.9){this.relief=o.relief;this.rest=Math.min(this.rest*3,900);this.block=this.rest;return this._to(o.scale,3)}}      // smaller did not help: something else is slow. Back to the nice picture
   if(this.block>0){this.block-=s;return false}
-  if(busy){this.calm=0;if((this.slow+=s)<(this.quick?.3:.8))return false;this.slow=0;
+  if(busy){this.calm=0;if((this.slow+=s)<(this.quick?.3:know&&!O?.1:.8))return false;this.slow=0;if(know&&!O)return this._ease(load,late,usual,floor,more);
    if(know&&load>1)this._failed(this.scale,load);
    if(this.quick&&!know)return this._drop(late,usual,want,floor,more);
    if(this.up&&this.up.t<20){this.rest=Math.min(this.rest*2,900);this.up=null}
@@ -172,7 +276,7 @@ export class Pacer{
   this.slow=Math.max(0,this.slow-s*2);this.calm+=s;if(this.scale>=1&&!this.relief||late>.05)return false;
   if(this.calm<(know?8:this.rest))return false;
   if(this.scale>=1){if(know&&load>.55||this.calm<this.rest)return false;this.relief--;this.up={t:0,from:1};return this._to(1,2)}
-  const fit=know?Math.min(1,this.scale*Math.sqrt(.78/Math.max(load,.05))):Math.min(1,this.scale+.1);this.up&&=this.up.t<20?this.up:null;if(know&&fit>this.wall+.08)this.forget();const try1=this.calm>=this.rest,to=Math.min(this.wall,try1?Math.min(1,Math.max(fit,this.scale+.1)):fit);if(to<this.scale+.03&&to<1)return false;if(!try1&&fit<this.scale+.04&&fit<1)return false;   // a bored card always looks busy: every so often just try a little more
+  const fit=know?Math.min(1,O?this.scale*Math.sqrt(.78/Math.max(load,.05)):this._fits(.78,Math.max(load,.05))):Math.min(1,this.scale+.1);this.up&&=this.up.t<20?this.up:null;if(know&&fit>this.wall+.08){if(O)this.forget();else if(this.calm>=90)this.wall+=.04}const try1=this.calm>=this.rest,to=Math.min(this.wall,try1?Math.min(1,Math.max(fit,this.scale+.1)):fit);if(to<this.scale+.03&&to<1)return false;if(!try1&&fit<this.scale+.04&&fit<1)return false;   // a bored card always looks busy: every so often just try a little more
   this.up={t:0,from:this.scale};return this._to(Math.floor(to*50+.01)/50,this.quick?.5:2)}}
 /** What the graphics card has to remember: adds up every picture, drawing surface and shape the moment it is made and takes it off when it is thrown away. Megabytes in E.memory(). Only in tests (?phone=1, ?memory=1, ?bench=30). */
 const BYTES={0x8058:4,0x8C43:4,0x881A:8,0x8814:16,0x8229:1,0x822B:2,0x822D:2,0x822F:4,0x8C3A:4,0x81A5:2,0x81A6:4,0x8CAC:4,0x88F0:4,0x8D48:1,0x1908:4,0x1907:4,0x1903:1,0x8051:3,0x8C41:3,0x8230:8,0x822E:4,0x8815:12};
@@ -204,7 +308,7 @@ export class Engine{
   const r=this.renderer=new THREE.WebGLRenderer({canvas,antialias:false,depth:false,powerPreference:'high-performance',stencil:false,alpha:false});this.canvas=canvas;if(navigator.webdriver||/[?&](phone|memory|bench)=/.test(location.search)){this.ledger=new Ledger(r.getContext());r.resetState()}
   r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;      // only for scenes others draw straight to the screen (menu stage, card pictures)
   r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.setOpaqueSort(nearFirst);
-  const S=this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(75,1,.03,900);this.camera.rotation.order='YXZ';S.add(this.camera);
+  const S=this.scene=new THREE.Scene();light_(S);this.camera=new THREE.PerspectiveCamera(75,1,.03,900);this.camera.rotation.order='YXZ';S.add(this.camera);
   this.sunDir=new THREE.Vector3(.5,.6,.6).normalize();
   const light=(name)=>{const l=new THREE.DirectionalLight(0xffffff,0);l.name=name;l.castShadow=true;l.shadow.autoUpdate=false;l.shadow.needsUpdate=false;S.add(l,l.target);return l};
   this.sun=light('sun');this.sunLive=light('sunLive');this.skyLight=light('skyHeight');     // order matters: the shader uses them by number
@@ -213,18 +317,18 @@ export class Engine{
   this._heightRig();this.q={...SHADOWS.high};
   const C=this.composer=new EffectComposer(r,{frameBufferType:THREE.HalfFloatType,multisampling:0});
   this.renderPass=new RenderPass(S,this.camera);C.addPass(this.renderPass);
-  this.ao=new N8AOPostPass(S,this.camera,4,4);this.ao.autoDetectTransparency=false;Object.assign(this.ao.configuration,{aoRadius:1.5,distanceFalloff:.7,intensity:3.2,color:new THREE.Color(0x1d1626),gammaCorrection:false});this.ao.onlyShade=true;C.addPass(this.ao);
+  if(OLD('ao')){this.ao=new N8AOPostPass(S,this.camera,4,4);this.ao.autoDetectTransparency=false;Object.assign(this.ao.configuration,{aoRadius:1.5,distanceFalloff:.7,intensity:3.2,color:new THREE.Color(0x1d1626),gammaCorrection:false});this.ao.onlyShade=true}else this.ao=new Shade();C.addPass(this.ao);
   this.blur=new Blur();this.haze=new HazeEffect(this.sky,this.blur);this.film=new FilmEffect();this.lens=new LensEffect();
   this.bloom=new BloomEffect({blendFunction:BlendFunction.ADD,mipmapBlur:true,intensity:.75,radius:.72,levels:6});
   this._glow();
   this.mainPass=new EffectPass(this.camera,this.haze,this.bloom,this.film);C.addPass(this.mainPass);
   this.hazePass=new EffectPass(this.camera,this.haze);this.gradePass=new EffectPass(this.camera,this.bloom,this.film);C.addPass(this.hazePass);C.addPass(this.gradePass);this._studio();   // depth of field sits between haze and glow, so blurred lights glow as discs
-  this.mid=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,depthBuffer:false});   // the depth texture hangs on the first buffer, so the pass that reads it must write elsewhere
+  this.mid=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,depthBuffer:false});if(LENS)slimLight(this.mid);   // the depth texture hangs on the first buffer, so the pass that reads it must write elsewhere
   this.fin=[0,1].map(()=>{const t=new THREE.WebGLRenderTarget(4,4,{depthBuffer:false});t.texture.internalFormat='RGB10_A2';t.texture.type='UNSIGNED_INT_2_10_10_10_REV';return t});   // after the film curve everything lies between 0 and 1: ten bits per colour are four times finer than the screen and half the data to move
-  this.aaPasses={};this.lensPass=new EffectPass(this.camera,this.lens);C.addPass(this.lensPass);
+  this.aaPasses={};if(!WAS.edge)C.addPass(this.edgeLens=new EffectPass(this.camera,new LensEffect(this.lens)));this.lensPass=new EffectPass(this.camera,this.lens);C.addPass(this.lensPass);slimLight(C.inputBuffer);      // last: addPass hands the format of this buffer on to every pass
   r.autoClear=true;                    // the composer turns this off; the menu stage needs it
   G.renderer=r;G.scene=S;G.engine=this;
-  this.pacer=new Pacer(PH);this.autoScale=!navigator.webdriver;this.fps=60;this._n=0;this._t=performance.now();this.base='high';this.views=0;this.cell=new THREE.Vector2(4,4);this._cc=new THREE.Color();
+  this.pacer=new Pacer(PH,OLD('pacer'));this.autoScale=!navigator.webdriver;this.fps=60;this._n=0;this._t=performance.now();this.base='high';this.views=0;this.cell=new THREE.Vector2(4,4);this._cc=new THREE.Color();
   bus.on('seats',()=>this._place());this.gpu=new GpuClock(r.getContext());this._statics=[];
   this.setSky({});this.setQuality(G.settings?.quality||'high');
   const of=(n,f)=>bus.on(n,e=>{const s=seatOf(n==='hit'?e.v:e.a);if(s)f(s.fb,e)});
@@ -265,7 +369,7 @@ export class Engine{
  /** The menu's scenes throw shadows too (32 MB on the card). A match needs none of that: the maps go, and three.js makes new ones when the menu draws again. */
  _dark(){for(const s of this._sets||[])s.traverse(o=>{const h=o.isLight&&o.shadow;if(h?.map){h.map.dispose();h.map=null}})}
  /** The menu's toy studio draws itself (ui/stage.js) into its own picture, then grades it. Slip in between the two: give that picture a depth map and blur its background. */
- _studio(){const r=this.renderer,draw=r.render;r.render=(s,c)=>{if(G.phase==='menu'&&s!==this.scene&&c.isPerspectiveCamera)(this._sets||=new Set()).add(s);const t=G.phase==='menu'&&c.isPerspectiveCamera&&G.settings?.dof!==false?r.getRenderTarget():null,on=t&&t.samples>0&&t.texture.generateMipmaps&&t.width===r.domElement.width&&t.height===r.domElement.height;   // only the stage itself, not the card and gun photos
+ _studio(){const r=this.renderer,draw=r.render;r.render=(s,c)=>{if(G.phase==='menu'&&s!==this.scene&&c.isPerspectiveCamera)(this._sets||=new Set()).add(s);const t=G.phase==='menu'&&c.isPerspectiveCamera&&G.settings?.dof!==false?r.getRenderTarget():null,on=t&&t.samples>0&&(t.stage||t.texture.generateMipmaps)&&t.width===r.domElement.width&&t.height===r.domElement.height;   // only the stage itself, not the card and gun photos
   
    if(on&&!t.depthTexture){t.dispose();t.depthTexture=new THREE.DepthTexture(t.width,t.height,THREE.UnsignedIntType);r.setRenderTarget(t)}
    draw.call(r,s,c);if(on){try{this.blur.stage(r,t,c,this.dof)}catch(e){if(!this._bad){this._bad=1;console.error('menu blur',e)}}r.setRenderTarget(t)}}}
@@ -284,7 +388,7 @@ export class Engine{
  
   for(const o of hid)o.visible=true;for(const m of this._statics)m.castShadow=false}
  /** The arena's shadow map in two bytes a dot instead of four: three.js writes how far away a thing is as four bytes, the coarsest first, and two of them are steps of 3.4 mm; the shader allows for 20. It reads them with the same line as before. Saves 72 MB on ultra. Phones keep theirs until somebody has looked at one. */
- _slim(l,live){const h=l.shadow,w=h.mapSize.x;if(PH||h.map||!live&&this.fatShadows)return;const t=h.map=new THREE.WebGLRenderTarget(w,w,{format:live?THREE.RGBAFormat:THREE.RGFormat,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});if(live)t.depthTexture=new THREE.DepthTexture(w,w,THREE.UnsignedShortType);t.texture.name=l.name+'.shadowMap';h.camera.updateProjectionMatrix()}
+ _slim(l,live){const h=l.shadow,w=h.mapSize.x;if(PH||h.map||!live&&this.fatShadows)return;const t=h.map=new THREE.WebGLRenderTarget(w,w,{format:live&&OLD('toymap')?THREE.RGBAFormat:THREE.RGFormat,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});if(live)t.depthTexture=new THREE.DepthTexture(w,w,THREE.UnsignedShortType);t.texture.name=l.name+'.shadowMap';h.camera.updateProjectionMatrix()}
  /** This map is drawn once and then only read: its depth buffer (144 MB on ultra) can go. Every byte counts: at about 1.9 GB for the whole page Safari was seen compiling the game's code anew every 30 seconds, with a late picture each time (its memory guard looks every 30 s, from about 1.55 GB on). A new bake starts with a new map. */
  _depthless(t){const r=this.renderer,g=r.getContext(),p=t&&r.properties.get(t),b=p?.__webglDepthbuffer;if(!b||Array.isArray(b)||Array.isArray(p.__webglFramebuffer))return;r.setRenderTarget(t);g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.RENDERBUFFER,null);g.deleteRenderbuffer(b);p.__webglDepthbuffer=undefined;
   const pb=g.getParameter(g.PIXEL_PACK_BUFFER_BINDING);if(pb)g.bindBuffer(g.PIXEL_PACK_BUFFER,null);t.texture.type===THREE.HalfFloatType?g.readPixels(0,0,1,1,g.RGBA,g.FLOAT,PX4):g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,PX1);if(pb)g.bindBuffer(g.PIXEL_PACK_BUFFER,pb)}      // Safari's driver keeps what was hung off until the frame is used once more: without this one dot the 144 MB stayed (seen with vmmap)
@@ -320,22 +424,22 @@ export class Engine{
  get picture(){const r=this.renderer,d=devicePixelRatio||1;r.getDrawingBufferSize(_v2);return{window:[Math.round(this.canvas.clientWidth*d),Math.round(this.canvas.clientHeight*d)],size:[_v2.x,_v2.y],view:[this.composer.inputBuffer.width,this.composer.inputBuffer.height],views:this.views||1,scale:this.pacer.scale,relief:this.pacer.relief,changes:this.pacer.changes,load:this.pacer.load||0,gpuMs:this.gpu.ms}}
  _apply(n=this._nv||1){const o=this.opt,C=this.composer,k=SPLIT(n),R=this.pacer.relief,T=PH?SHADOWS_PH:SHADOWS,sh=T[o.shadows]||T.high,old=this.q,q=this.q={...sh};
   if(n>1)q.live=q.live&&Math.max(1536,n<3?Math.min(3072,sh.live*1.5):sh.live);
-  const ao=Math.max(0,Math.min({off:0,low:1,high:2}[o.ao]??2,PH?1:2,k.ao)-R*2),aoMode=ao>1?'Medium':'Performance';if(ao!==this._ao){this._ao=ao;this.ao.enabled=ao>0;if(ao&&aoMode!==this._aoMode){this._aoMode=aoMode;this.ao.configuration.halfRes=true;this.ao.setQualityMode(aoMode)}}      // worked out at half size, laid on with the full-size outlines (HazeEffect): at 100 % nobody can tell it from full size, and it costs a third
+  const ao=Math.max(0,Math.min({off:0,low:1,high:2}[o.ao]??2,PH?1:2,k.ao)-R*2),aoMode=ao>1?'Medium':'Performance';if(ao!==this._ao){this._ao=ao;this.ao.enabled=ao>0;if(ao&&this.ao.draw)this.ao.fine=ao>1?8:4;else if(ao&&aoMode!==this._aoMode){this._aoMode=aoMode;this.ao.configuration.halfRes=true;this.ao.setQualityMode(aoMode)}}      // worked out at half size, laid on with the full-size outlines (HazeEffect): at 100 % nobody can tell it from full size, and it costs a third
   if(PH&&R)q.every=R+1;this.dof=o.dof!==false&&k.dof&&R<2?PH?'medium':(this.base==='ultra'?'ultra':this.base==='high'?'high':'medium'):'';
-  const aa=o.aa==='off'?'':o.aa==='fxaa'||PH&&R?'fxaa':PH?'low':o.aa==='smaaultra'&&n<3?'ultra':this.base==='medium'&&this.wanted!=='custom'?'low':'medium';
+  const aa=o.aa==='off'?'':!WAS.edge&&!(o.aa==='smaaultra'&&n<3&&!PH)?'edge':o.aa==='fxaa'||PH&&R?'fxaa':PH?'low':o.aa==='smaaultra'&&n<3?'ultra':this.base==='medium'&&this.wanted!=='custom'?'low':'medium';
   {const was=this.aa;this.aa=aa?this._smooth(aa):null;if(was!==this.aa)this.views=0}      // _fit gives it full-size pictures
 
-  const glow=clamp(num(o.bloom,1),0,1.5);this.bloom.blendMode.opacity.value=1;this.bloom.intensity=.75*glow;this.glow=glow>0;if(this.bloom.mipmapBlurPass.levels!==k.glow){this.bloom.mipmapBlurPass.levels=k.glow;this.views=0}const br=o.shadows==='low'||o.shadows==='off'?.35:.5;if(this.bloom.resolution.scale!==br){this.bloom.resolution.scale=br;this.views=0}
+  const glow=clamp(num(o.bloom,1),0,1.5);this.bloom.blendMode.opacity.value=1;this.bloom.intensity=.75*glow;this.glow=glow>0;if(this.bloom.mipmapBlurPass.levels!==k.glow-(this.fine=!WAS.glow&&o.shadows!=='low'&&o.shadows!=='off')){this.bloom.mipmapBlurPass.levels=k.glow-this.fine;this.views=0}const br=this.fine?.25:o.shadows==='low'||o.shadows==='off'?.35:.5;if(this.bloom.resolution.scale!==br){this.bloom.resolution.scale=br;this.views=0}
   this.rush=k.rush*clamp(num(o.speedBlur,o.shake??1),0,1);this.lens.uniforms.get('uSharp').value=clamp(num(o.sharpen,.4),0,1)*.875;this.lens.uniforms.get('uVig').value=clamp(num(o.vignette,.5),0,1)*.6;
   this.film.uniforms.get('uTune').value.set(clamp(num(o.brightness,1),.5,1.6),clamp(num(o.contrast,1),.6,1.4),clamp(num(o.saturation,1),0,1.6));
   if(q.live){const s=this.sunLive.shadow;if(s.mapSize.x!==q.live){s.mapSize.set(q.live,q.live);s.map?.dispose();s.map=null}this._slim(this.sunLive,true);s.needsUpdate=true}
   if(old.sun!==q.sun||old.soft!==q.soft||!!old.live!==!!q.live)this._bakeSun();this.renderer.autoClear=true}
  /** One way of smoothing edges, built when first asked for: behind the loading picture, see _finishes. */
- _smooth(aa){if(!this.aaPasses[aa]){let e;if(aa==='fxaa')e=new FXAAEffect();else{e=new SMAAEffect({preset:{low:SMAAPreset.LOW,medium:SMAAPreset.MEDIUM,ultra:SMAAPreset.ULTRA}[aa],edgeDetectionMode:EdgeDetectionMode.COLOR});e.edgeDetectionMaterial.edgeDetectionThreshold=.06}const C=this.composer;C.addPass(this.aaPasses[aa]=new EffectPass(this.camera,e),C.passes.length-1);this.views=0}return this.aaPasses[aa]}
+ _smooth(aa){if(!this.aaPasses[aa]){let e;if(aa==='edge')e=new EdgeEffect();else if(aa==='fxaa')e=new FXAAEffect();else{e=new SMAAEffect({preset:{low:SMAAPreset.LOW,medium:SMAAPreset.MEDIUM,ultra:SMAAPreset.ULTRA}[aa],edgeDetectionMode:EdgeDetectionMode.COLOR});e.edgeDetectionMaterial.edgeDetectionThreshold=.06}const C=this.composer;C.addPass(this.aaPasses[aa]=new EffectPass(this.camera,e),C.passes.length-1);this.views=0}return this.aaPasses[aa]}
  /** Behind the loading picture: draw every finish the match may fall back to once (without ambient shadow, without depth of field, cheaper smoothing), so their shaders exist before a slow moment asks for them. */
  _finishes(){if(!this._nv||!this.blur)return;const r=this.renderer,C=this.composer,A=C.inputBuffer,M=this.mid,[P,Q]=this.fin,tm=r.toneMapping,ac=r.autoClear;r.toneMapping=THREE.NoToneMapping;
-  try{if(this.opt.aa==='smaaultra')this._smooth('medium');if(this.aa)this._smooth('fxaa');if(this.views!==this._nv){const n=this._nv,s=G.seats;this.views=0;this._fit(n,n<2?FULL:s[0].view)}
-   r.setRenderTarget(A);this._drawGlass(A);this.camera.layers.mask=7;this.hazePass.render(r,A,M,0);for(const p of[this.mainPass,this.gradePass])p.render(r,A,P,0);for(const k in this.aaPasses)this.aaPasses[k].render(r,P,Q,0);this.blur.warm(r,this.dof)}catch(e){console.warn('finishes',e.message)}
+  try{if(!WAS.edge)this._smooth('edge');else{if(this.opt.aa==='smaaultra')this._smooth('medium');if(this.aa)this._smooth('fxaa')}if(this.views!==this._nv){const n=this._nv,s=G.seats;this.views=0;this._fit(n,n<2?FULL:s[0].view)}
+   r.setRenderTarget(A);this._drawGlass(A);this.camera.layers.mask=7;this.hazePass.render(r,A,M,0);for(const p of[this.mainPass,this.gradePass])p.render(r,A,P,0);for(const k in this.aaPasses)this.aaPasses[k].render(r,P,Q,0);if(this.edgeLens){r.setRenderTarget(null);r.setScissor(0,0,1,1);r.setScissorTest(true);for(const p of[this.lensPass,this.edgeLens])p.render(r,P,null,0);r.setScissorTest(false)}this.blur.warm(r,this.dof)}catch(e){console.warn('finishes',e.message)}
   finally{r.toneMapping=tm;r.autoClear=ac;r.setRenderTarget(null)}}
  /** Two people: side by side, or one above the other (splitLayout 'stacked'). game/seats.js only knows side by side, so the boxes are turned here. */
  _place(){const L=G.seats;if(L.length!==2)return;const up=G.settings?.splitLayout==='stacked';if((L[1].view.y>0)===up)return;
@@ -346,7 +450,7 @@ export class Engine{
  /** Size of one view and of all pictures behind it. Cheap when nothing changed. */
  _fit(n,v){const r=this.renderer,s=this.pacer.scale;r.getDrawingBufferSize(_v2);const W=_v2.x,H=_v2.y;if(n===this.views&&s===this._s&&W===this._W&&H===this._H)return;if(n!==this._nv){this._nv=n;this._apply(n)}
   this.views=n;this._s=s;this._W=W;this._H=H;const cols=Math.round(1/v.w),rows=Math.round(1/v.h),gap=n>1?Math.max(2,Math.round(H/540)):0,cw=Math.floor((W-gap*(cols-1))/cols),ch=Math.floor((H-gap*(rows-1))/rows);this.cell.set(cw,ch);
-  const k=s*(n>1?SPLIT(n).sharp:1),x=Math.max(2,Math.round(cw*k)),y=Math.max(2,Math.round(ch*k)),C=this.composer;for(const t of[C.inputBuffer,this.mid,...this.fin])t.setSize(x,y);C.outputBuffer.setSize(1,1);const idle=Object.values(this.aaPasses).filter(p=>p!==this.aa);for(const q of C.passes)idle.includes(q)?q.setSize(4,4):q.setSize(x,y);      // the ways of smoothing nobody uses now stay ready, but small (28 MB at 1440 lines)
+  const k=s*(n>1?SPLIT(n).sharp:1),x=Math.max(2,Math.round(cw*k)),y=Math.max(2,Math.round(ch*k)),C=this.composer;this._one=!!this.aa&&this.aa===this.aaPasses.edge&&x===cw&&y===ch;for(const t of[C.inputBuffer,this.mid,this.fin[0]])t.setSize(x,y);this.aa&&!this._one?this.fin[1].setSize(x,y):this.fin[1].setSize(4,4);C.outputBuffer.setSize(1,1);const idle=Object.values(this.aaPasses).filter(p=>p!==this.aa);for(const q of C.passes)idle.includes(q)?q.setSize(4,4):q.setSize(x,y);      // the ways of smoothing nobody uses now stay ready, but small (28 MB at 1440 lines)
 
   this.camera.aspect=cw/ch;this.camera.updateProjectionMatrix()}
  /** Compile the materials of things that are hidden or not in the scene yet (weapons, effects), so their first appearance does not stutter.
@@ -358,7 +462,7 @@ export class Engine{
   const G0=this._cast=new THREE.Group(),bone=new THREE.Bone(),sk=new THREE.Skeleton([bone]);G0.add(bone);for(const t of[null,map])for(const side of[THREE.FrontSide,THREE.BackSide,THREE.DoubleSide]){const m=new THREE.ShaderMaterial({side,colorWrite:false,vertexShader:'void main(){gl_Position=vec4(0.,0.,2.,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(0.);}'});m.map=t;
    const skin=new THREE.SkinnedMesh(g,m),many=new THREE.InstancedMesh(g,m,1),tint=new THREE.InstancedMesh(g,m,1);skin.bind(sk,new THREE.Matrix4());tint.setColorAt(0,new THREE.Color());for(const o of[new THREE.Mesh(g,m),skin,many,tint]){o.castShadow=true;G0.add(o)}}return G0}
  /** Behind the loading picture: draw everything once into a tiny picture, also what is hidden or behind the camera, so every shape, texture and shadow shader is on the card before it first appears. */
- upload(more=[]){const extra=more,r=this.renderer,S=this.scene,cam=this.camera,rt=this._thumb||=new THREE.WebGLRenderTarget(64,64,{type:THREE.HalfFloatType}),hid=[],cull=[],dark=[],lod=[],tm=r.toneMapping,ac=r.autoClear,mask=cam.layers.mask;for(const o of extra)S.add(o);
+ upload(more=[]){const extra=more,r=this.renderer,S=this.scene,cam=this.camera,rt=this._thumb||=slimLight(new THREE.WebGLRenderTarget(64,64,{type:THREE.HalfFloatType})),hid=[],cull=[],dark=[],lod=[],tm=r.toneMapping,ac=r.autoClear,mask=cam.layers.mask;for(const o of extra)S.add(o);
   S.traverse(o=>{if(!o.isLight)return;let on=true;for(let k=o;k;k=k.parent)on&&=k.visible;if(!on)dark.push([o,o.visible])});                  // hidden lamps stay off: another number of lamps would mean other shaders
   S.traverse(o=>{if(!o.visible&&!o.isLight){o.visible=true;hid.push(o)}if(o.isMesh&&o.frustumCulled){o.frustumCulled=false;cull.push(o)}});for(const d of dark)d[0].visible=false;S.traverse(o=>{if(o.isLOD&&o.autoUpdate){o.autoUpdate=false;o.whole?.();lod.push(o)}});      // both the near and the far shape of everything
   try{cam.layers.mask=7;r.toneMapping=THREE.NoToneMapping;r.autoClear=true;this.sunLive.shadow.needsUpdate=true;r.setRenderTarget(rt);r.render(S,cam)}catch(e){console.warn('upload',e.message)}
@@ -368,7 +472,7 @@ export class Engine{
  _still(){if(G.mode==='zombies')for(const o of this.scene.children)if(/^(drink |zpower|prizebox|barriers)/.test(o.name))o.traverse(m=>{m.castShadow=false})}
  /** PHONES. An iPhone closes the page without a word when too much is asked of its graphics chip at once, and upload() above asks for everything in one picture. So here only what can really be seen goes to the card, a handful of things at a time: their shaders first (idle() waits until those are made), then their shapes and pictures, then a pause in which the card finishes and the phone can sweep up.
   *  idle(kind) = wait for 'shaders' or for the 'card'; seen(done, of) for the loading bar. */
- async gently(idle,seen,size=26){const r=this.renderer,S=this.scene,cam=this.camera,rt=this._thumb||=new THREE.WebGLRenderTarget(64,64,{type:THREE.HalfFloatType}),L=7,all=[],lamps=[];this._still();S.updateMatrixWorld();
+ async gently(idle,seen,size=26){const r=this.renderer,S=this.scene,cam=this.camera,rt=this._thumb||=slimLight(new THREE.WebGLRenderTarget(64,64,{type:THREE.HalfFloatType})),L=7,all=[],lamps=[];this._still();S.updateMatrixWorld();
   S.traverseVisible(o=>{if(o.isLight){if(!o.layers.isEnabled(L)){o.layers.enable(L);lamps.push(o)}}else if((o.isMesh||o.isPoints||o.isLine||o.isSprite)&&o.material)all.push(o)});
   const id=o=>[].concat(o.material)[0].id;all.sort((a,b)=>id(a)-id(b));                                                    // the same paint together: then a handful needs few new shaders
   const mode=f=>{const tm=r.toneMapping,ac=r.autoClear,mask=cam.layers.mask,was=r.getRenderTarget();r.toneMapping=THREE.NoToneMapping;r.autoClear=true;try{f()}catch(e){console.warn('gently',e.message)}finally{r.toneMapping=tm;r.autoClear=ac;cam.layers.mask=mask;r.setRenderTarget(was)}};
@@ -382,9 +486,9 @@ export class Engine{
  /** The shadow shaders of _casters(), and nothing but them: they stand where the sun's shadow camera sees them, while the picture is taken by a camera that looks at nothing. Their own 24 looks are never compiled. */
  _shadowKinds(){if(!this.q.live)return;const K=this._casters(),S=this.scene;S.add(K);K.position.copy(this.sunLive.target.position);K.updateMatrixWorld(true);try{this._shadowOnly()}catch(e){console.warn('casters',e.message)}finally{S.remove(K)}}
  /** Keeps the frame rate by changing the sharpness, seldom and only when that helps (class Pacer). G.clock.budget is the time the screen really gives a picture. */
- _pace(){const t=performance.now(),ms=t-this._t,got=this.gpu.poll(probe.gpu);this._t=t;if(document.hidden){this.pacer.clear();return}if(ms>0&&ms<1500)this.fps=damp(this.fps,1000/ms,1.5,ms/1000);
+ _pace(){const t=performance.now(),ms=t-this._t,got=this.gpu.poll(probe.gpu);this._t=t;this.gpu.idle=(!this.autoScale||this.opt.adaptive===false)&&!probe.gpu;if(document.hidden){this.pacer.clear();return}if(ms>0&&ms<1500)this.fps=damp(this.fps,1000/ms,1.5,ms/1000);
   if(!this.autoScale||this.opt.adaptive===false||G.phase!=='play'||G.paused){this.pacer.n=this.pacer.gn=0;return}
-  const P=this.pacer,R=P.relief;if(P.step(ms,got?this.gpu.ms:0,G.clock?.budget||1000/60,this._floor(),this.wanted!=='custom')&&P.relief!==R)this._apply()}
+  const P=this.pacer,R=P.relief;if(P.step(ms,got?this.gpu.ms:0,G.clock?.budget||1000/60,this._floor(),this.wanted!=='custom',this.gpu.rare)&&P.relief!==R)this._apply()}
  /** Phones only: may the game choose the quality itself? Yes until somebody picks one by hand (settings: autoQuality; without that switch: as long as it stands on the default). */
  _byItself(q){const S=G.settings||{};return PH&&q!=='custom'&&(typeof S.autoQuality==='boolean'?S.autoQuality:q==='medium')}
  /** Phones hide what they are, so ask with the real thing: behind the loading picture the first view of the match is drawn six times and the card must hand back one dot, which it can only do when all is finished.
@@ -395,6 +499,19 @@ export class Engine{
    else if(ms<6.5&&this.base==='medium'&&!PH){go('high');const m=look(4);T.push(['high',Math.round(m*10)/10]);if(m>11)go('medium');else ms=m}
    save('phoneTier',this.phoneTier)}
   if(ms>14.5&&this.opt.adaptive!==false){this.pacer.scale=Math.max(this._floor(),Math.round(Math.sqrt(12.5/ms)*50)/50);T.push(['sharpness',this.pacer.scale])}this.pacer.clear();this.pacer.hold=1.5}
+ /** Computers: with what sharpness should this match begin? Behind the loading picture the first view is drawn at full sharpness and at 70%, and the card must hand back one dot each time, which it can only do when all is finished. Two measurements give what stays and what goes with the dots. It begins with the sharpness that needs at most 72% of the time (a busy moment costs about 1.3 times the first view), and the Pacer never goes above the one that needs 85%.
+  *  At most .4 s, in two pieces. Kept per arena, window and people for this visit, together with what the match itself taught us. E.tried = what it found. ?old=tune: begin with full sharpness and find out in the fight. */
+ async tune(force=false){const P=this.pacer,S=G.settings||{},r=this.renderer,g=r.getContext();if(PH||OLD('tune')||!force&&!this.autoScale||this.opt.adaptive===false||this.wanted==='custom'||document.hidden)return null;
+  r.getDrawingBufferSize(_v2);const look=[_v2.x,_v2.y,S.quality,S.frameRate,G.seats.length].join(),key=[G.map?.id||G.map?.name,G.mode,!!this.level?.night,look].join(),M=this._tunes||=new Map(),was=this._tuned,T=S.frameRate==='30'?1000/30:Math.min(1000/60,G.clock?.budget||17),floor=this._floor();
+  if(was&&was.look===look){was.scale=P.scale;was.relief=P.relief}
+  const set=v=>{const R=P.relief;P.scale=v.scale;P.relief=v.relief;P.F=v.F;P.B=v.B;P.fails=null;P.wall=v.wall;P.clear();P.hold=.7;if(R!==P.relief)this._apply();this._tuned=v;return v},had=M.get(key);if(had)return set(had);
+  const px=new Uint8Array(4),t0=performance.now(),now=()=>performance.now(),dot=()=>{r.setRenderTarget(null);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px)},time=(s,warm)=>{P.scale=s;for(let i=0;i<warm;i++)this.render(1/60);dot();const a=now();this.render(1/60);dot();const one=now()-a,n=Math.max(1,Math.min(4,Math.floor(80/one))),b=now();for(let i=0;i<n;i++)this.render(1/60);dot();return(now()-b)/n};
+  const had1=P.scale,rel=P.relief;let v=null;try{if(rel){P.relief=0;this._apply()}const full=time(1,5);await new Promise(f=>setTimeout(f));if(now()-t0>400&&full<T*.72)return set({scale:1,relief:0,F:.24,B:.76,wall:2,look});const soft=now()-t0>280?full*.6124:time(.7,2),b=(full-soft)/.51,a=full-b;this.tried=[[this.base,r1(full)],['at 70%',r1(soft)]];
+   if(b<full*.12)v={scale:1,relief:0,F:.24,B:.76,wall:2};      // sharpness changes next to nothing: something else is slow
+   else{const fit=t=>Math.sqrt(Math.max(0,t*T-a)/b),s=Math.floor(fit(.72)*50)/50,w=fit(.85);v={scale:clamp(s,floor,1),relief:0,F:clamp(a/full,.05,.7),B:0,wall:w>=1?2:Math.max(floor,w)};v.B=1-v.F;
+    if(s<floor)for(let need=a+b*floor*floor;need>T*.72&&v.relief<2;){v.relief++;if(now()-t0>280){need*=.88;continue}P.relief=v.relief;this._apply();need=time(floor,2);this.tried.push(['simpler '+v.relief,r1(need)])}}
+   if(v.scale<1)this.tried.push(['sharpness',v.scale])}catch(e){console.warn('tune',e.message)}
+  v||={scale:had1,relief:rel,F:.24,B:.76,wall:2};v.look=look;v.took=Math.round(now()-t0);if(P.relief!==v.relief){P.relief=v.relief;this._apply()}M.set(key,v);return set(v)}
  _floor(){return clamp(num(this.opt.adaptiveMin,.7),.5,.9)}
  /** Glows, smoke, tracers and shields leave no depth, so over a blurred sky they would melt with it: they get their own layer and are drawn after the blur. */
  _sortFx(){const L=this._fx||=[];L.length=0;for(const c of this.scene.children)if(!c.isCamera&&c!==this.sky.group)c.traverse(o=>{if(o.isLight){o.layers.mask|=6;return}const m=o.material;if(o.isMesh&&m&&m.transparent&&!m.depthWrite&&!m.polygonOffset&&(m.isShaderMaterial||m.isMeshBasicMaterial)){o.layers.set(1);L.push(o)}})}
@@ -414,7 +531,7 @@ export class Engine{
  _shareSun(){if(!this.q.live){this._noSun();return}if(!this._sunC||this._n%this.q.every)return;this._aim(this.sunLive,this._sunC,this._sunH,220,this._sunUp);this._shadowOnly()}
  /** Draws the moving things' shadow map and no picture. */
  _shadowOnly(){const r=this.renderer,c=this._void||=(()=>{const k=new THREE.OrthographicCamera(-.01,.01,.01,-.01,.1,.2);k.position.set(0,-4000,0);k.updateMatrixWorld();return k})(),tm=r.toneMapping,S=this.scene,au=S.matrixWorldAutoUpdate;
-  this.sunLive.shadow.needsUpdate=true;S.matrixWorldAutoUpdate=false;r.toneMapping=THREE.NoToneMapping;r.setRenderTarget(this._thumb||=new THREE.WebGLRenderTarget(64,64,{type:THREE.HalfFloatType}));try{r.render(S,c)}finally{r.toneMapping=tm;S.matrixWorldAutoUpdate=au;r.setRenderTarget(null)}}
+  this.sunLive.shadow.needsUpdate=true;S.matrixWorldAutoUpdate=false;r.toneMapping=THREE.NoToneMapping;r.setRenderTarget(this._thumb||=slimLight(new THREE.WebGLRenderTarget(64,64,{type:THREE.HalfFloatType})));try{r.render(S,c)}finally{r.toneMapping=tm;S.matrixWorldAutoUpdate=au;r.setRenderTarget(null)}}
  /** Draw one more layer of the scene onto what is already there. 1 = solid things, 2 = glows and smoke, 4 = glass. */
  _more(A,mask){const r=this.renderer,S=this.scene,c=this.camera,au=S.matrixWorldAutoUpdate,ac=r.autoClear;c.layers.mask=mask;S.matrixWorldAutoUpdate=false;r.autoClear=false;r.setRenderTarget(A);try{r.render(S,c)}finally{S.matrixWorldAutoUpdate=au;r.autoClear=ac}}
  /** Glass that bends what is behind it (the black hole's lens). For that three.js draws the whole arena a second time, a quarter of all the work. The arena is already there: so glass gets a layer and a turn of its own, and the one solid thing in that layer is the finished picture. */
@@ -426,11 +543,13 @@ export class Engine{
  /** Bloom in our own order: picking out what shines (strongest channel, not brightness: a pure blue glow counts too, sunlit white does not) and the first halving are one step, and the soft pictures are kept in the small float format. */
  _glow(){const b=this.bloom,P=b.mipmapBlurPass,m=new THREE.ShaderMaterial({uniforms:{tC:{value:null}},depthTest:false,depthWrite:false,blending:THREE.NoBlending,toneMapped:false,vertexShader:'varying vec2 u;void main(){u=position.xy*.5+.5;gl_Position=vec4(position.xy,1.,1.);}',
    fragmentShader:`uniform sampler2D tC;varying vec2 u;void main(){ivec2 n=textureSize(tC,0);int w=dFdx(u.x)*float(n.x)<2.2?2:4;ivec2 b=ivec2(floor(u*vec2(n)+.25))-w/2;vec3 s=vec3(0.);for(int i=0;i<w*w;i++){vec3 c=texelFetch(tC,clamp(b+ivec2(i%w,i/w),ivec2(0),n-1),0).rgb;float m=max(c.r,max(c.g,c.b));if(m>1.55&&m<1e5)s+=c*(min(1.,5./m)*smoothstep(1.55,2.6,m));}s/=float(w*w);gl_FragColor=vec4(s,1.);}`});
-  const small=t=>{if(t.texture.type===THREE.HalfFloatType){t.texture.format=THREE.RGBFormat;t.texture.type=THREE.UnsignedInt101111Type;t.dispose()}};
+  const small=t=>{if(t.texture.format!==THREE.RGBFormat){t.texture.format=THREE.RGBFormat;t.texture.type=THREE.UnsignedInt101111Type;t.dispose()}};
   b.update=(r,input)=>{const D=P.downsamplingMipmaps,U=P.upsamplingMipmaps,d=P.downsamplingMaterial,u=P.upsamplingMaterial,go=(M,to)=>{P.fullscreenMaterial=M;r.setRenderTarget(to);r.render(P.scene,P.camera)};let from=D[0];for(const t of D)small(t);for(const t of U)small(t);
    m.uniforms.tC.value=input.texture;go(m,from);for(let i=1;i<D.length;i++){d.setSize(from.width,from.height);d.inputBuffer=from.texture;go(d,D[i]);from=D[i]}
-   for(let i=U.length-1;i>=0;i--){u.setSize(from.width,from.height);u.inputBuffer=from.texture;u.supportBuffer=D[i].texture;go(u,U[i]);from=U[i]}}}
+   for(let i=U.length-1;i>=0;i--){u.setSize(from.width,from.height);u.inputBuffer=from.texture;u.supportBuffer=D[i].texture;u.radius=!i&&this.fine?P.radius*P.radius:P.radius;go(u,U[i]);from=U[i]}u.radius=P.radius}}
  /** The first buffer without its depth: the blur reads that depth and may write its result straight back, no copy needed before the glows are drawn on top. */
+ _deep(M,A){const r=this.renderer,g=r.getContext(),q=r.properties,D=A.depthTexture,c=q.get(M.texture).__webglTexture,d=q.get(D).__webglTexture,f=this._deepRT||={rt:slimLight(new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType}))};
+  if(f.c!==c||f.d!==d||f.g!==g){if(f.fb)g.deleteFramebuffer(f.fb);f.c=c;f.d=d;f.g=g;f.fb=g.createFramebuffer();f.rt.setSize(M.width,M.height);r.state.bindFramebuffer(g.FRAMEBUFFER,f.fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,c,0);g.framebufferTexture2D(g.FRAMEBUFFER,D.format===THREE.DepthStencilFormat?g.DEPTH_STENCIL_ATTACHMENT:g.DEPTH_ATTACHMENT,g.TEXTURE_2D,d,0);r.setRenderTargetFramebuffer(f.rt,f.fb)}return f.rt}
  _bare(A){const r=this.renderer,g=r.getContext(),t=r.properties.get(A.texture).__webglTexture,f=this._bareRT||={rt:new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,depthBuffer:false})};
   if(f.t!==t||f.g!==g){if(f.fb)g.deleteFramebuffer(f.fb);f.t=t;f.g=g;f.fb=g.createFramebuffer();f.rt.setSize(A.width,A.height);r.state.bindFramebuffer(g.FRAMEBUFFER,f.fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,t,0);r.setRenderTargetFramebuffer(f.rt,f.fb)}return f.rt}
  _lens(s){const c=this.camera,e=s.camera;e.aspect=c.aspect;c.position.copy(e.position);c.quaternion.copy(e.quaternion);c.fov=e.fov;c.near=e.near;c.far=e.far;c.updateProjectionMatrix()}
@@ -444,14 +563,15 @@ export class Engine{
   if(!cam.parent)S.add(cam);cam.updateMatrixWorld();this.sky.update(cam,seat===G.seats[0]?k:0);if(n>1)this.sky.group.updateMatrixWorld();this.haze.aim(cam);
   const gun=G.vm?.gun;if(gun!==seat._gun||this._n%90===0){seat._gun=gun;for(const c of seat.camera.children)c.traverse(o=>{if(o.castShadow&&o.isMesh)o.castShadow=false});       // your own gun is too close to the eye for the shadow map
    if(G.vm?.guns)for(const e of G.vm.guns.values())if(e.g&&!e.g._lazy){e.g._lazy=true;e.g.updateMatrixWorld=lazyMatrix}}                                              // the 27 guns you are not holding need no sums either
-  if(!this.q.live){if(n<2)this._noSun()}else if(n<2&&this._n%this.q.every===0){       // moving-things shadow: a box ahead of the camera, snapped to whole texels so edges never crawl
+  if(!this.q.live){if(n<2)this._noSun()}else if(n<2&&this._n%this.q.every===0&&due(cam,dt)){       // moving-things shadow (fx/due.js: only when its lateness would show): a box ahead of the camera, snapped to whole texels so edges never crawl
    const e=cam.matrixWorld.elements;c0.set(-e[8],0,-e[10]).normalize().multiplyScalar(LIVE*.58);c0.x+=e[12];c0.y=e[13]-1;c0.z+=e[14];X.set(0,1,0).cross(this.sunDir).normalize();Y.copy(this.sunDir).cross(X);const tx=LIVE*2/this.q.live;
    const a=Math.round(c0.dot(X)/tx)*tx,b=Math.round(c0.dot(Y)/tx)*tx,d=c0.dot(this.sunDir);c0.copy(X).multiplyScalar(a).addScaledVector(Y,b).addScaledVector(this.sunDir,d);this._aim(this.sunLive,c0,LIVE,110);this.sunLive.shadow.needsUpdate=true}
   const tm=r.toneMapping,ac=r.autoClear;r.toneMapping=THREE.NoToneMapping;
   try{const A=this.composer.inputBuffer,M=this.mid,[P,Q]=this.fin;const dof=this.blur.aim(cam,k,this.dof,A.height,A.width,seat),late=dof&&!this.blur.w.all;if(late&&this._n%40===1&&seat===G.seats[0]||!this._fx)this._sortFx();const lens=this._glass?.some(shown);cam.layers.mask=late||lens?1:3;
-   this.renderPass.render(r,A,M,k);for(const e of r.renderLists.get(S,0).transmissive)this._toGlass(e.object);if(lens){this._drawGlass(A);if(!late)this._more(A,2)}{const h=this.haze.uniforms,w=h.get('uShade').value,o=this.ao;if(o.enabled){o.render(r,A,M,k);h.get('tShade').value=o.writeTargetInternal.texture;const t=Math.tan(cam.fov*DEG/2)/cam.zoom,f=o.configuration.halfRes;h.get('uHalf').value.set(t*cam.aspect,t,f?1:0);h.get('tDeep').value=f?o.depthDownsampleTarget.textures[0]:null;const c=this._cc.copy(o.configuration.color).convertSRGBToLinear();w.set(c.r,c.g,c.b,o.configuration.intensity)}else w.w=0}
-   this.haze.uniforms.get('uReady').value=dof?1:0;if(dof){this.hazePass.render(r,A,M,k);const more=late&&this._fx.some(o=>o.visible);this.blur.render(r,M,this.composer.depthTexture,more?A:this._bare(A),this.dof,undefined,true,more);
+   this.renderPass.render(r,A,M,k);for(const e of r.renderLists.get(S,0).transmissive)this._toGlass(e.object);if(lens){this._drawGlass(A);if(!late)this._more(A,2)}{const h=this.haze.uniforms,w=h.get('uShade').value,o=this.ao;if(o.enabled&&o.draw){const t=Math.tan(cam.fov*DEG/2)/cam.zoom,c=this._cc.set(0x1d1626).convertSRGBToLinear();o.draw(r,cam,t*cam.aspect,t);h.get('tShade').value=o.map;h.get('uHalf').value.set(t*cam.aspect,t,2);w.set(c.r,c.g,c.b,3.2)}else if(o.enabled){o.render(r,A,M,k);h.get('tShade').value=o.writeTargetInternal.texture;const t=Math.tan(cam.fov*DEG/2)/cam.zoom,f=o.configuration.halfRes;h.get('uHalf').value.set(t*cam.aspect,t,f?1:0);h.get('tDeep').value=f?o.depthDownsampleTarget.textures[0]:null;const c=this._cc.copy(o.configuration.color).convertSRGBToLinear();w.set(c.r,c.g,c.b,o.configuration.intensity)}else w.w=0}
+   this.haze.uniforms.get('uReady').value=dof?1:0;if(dof&&LENS){this.blur.far3(r,A,this.composer.depthTexture,this.dof);this.hazePass.render(r,A,M,k);if(late&&this._fx.some(o=>shown(o)&&o.count!==0))this._more(this._deep(M,A),2);this.gradePass.render(r,M,P,k)}
+   else if(dof){this.hazePass.render(r,A,M,k);const more=late&&this._fx.some(o=>o.visible);this.blur.render(r,M,this.composer.depthTexture,more?A:this._bare(A),this.dof,undefined,true,more);
     if(more)this._more(A,2);
     this.gradePass.render(r,A,P,k)}
-   else this.mainPass.render(r,A,P,k);if(this.aa)this.aa.render(r,P,Q,k);this.lensPass.render(r,this.aa?Q:P,null,k)}finally{S.matrixWorldAutoUpdate=n<2;cam.layers.mask=7;r.toneMapping=tm;r.autoClear=ac;r.setRenderTarget(null)}}
+   else this.mainPass.render(r,A,P,k);const aa=this._one?null:this.aa;if(aa)aa.render(r,P,Q,k);(this._one?this.edgeLens:this.lensPass).render(r,aa?Q:P,null,k)}finally{S.matrixWorldAutoUpdate=n<2;cam.layers.mask=7;r.toneMapping=tm;r.autoClear=ac;r.setRenderTarget(null)}}
 }

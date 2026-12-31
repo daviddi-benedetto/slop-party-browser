@@ -8,7 +8,7 @@
 //   lights placed far outside the arena (fx/sky.js distantLights, the menu's own in ui/stage.js), which exist only through this lens.
 // Everything happens in real light before glow and film curve.
 import * as THREE from 'three';
-import {G} from '../game/state.js';import {clamp,smooth} from '../util.js';import {distantLights} from './sky.js';
+import {G} from '../game/state.js';import {clamp,smooth,OLD} from '../util.js';import {distantLights,GRAIN} from './sky.js';
 const RES=256,PAD=14,IN=4,SPAN=17,CLOSE=3.5;                    // outline map: texels, metres round the arena, metres stored inside / in total, gaps up to 7 m wide count as arena
 const MAX=.036,RINGS={medium:2,high:3,ultra:4};                 // widest blur radius (share of the picture's width: 69 px at 1080p), rings of 8, 16, 24, 32 samples round the middle one
 const EDGE=.026,COIN=.019,GRID={medium:48,high:96,ultra:96};     // beyond the arena: the blur, the widest coin of light there; cells across the picture in which bright spots are looked for
@@ -52,6 +52,21 @@ export const PACK=`float pack(vec2 p,float d,float gun){float k=coc(p,d),z=viewZ
 `;
 const READY=`float blurOf(float a){return a<0.?floor(-a)/30.:a;}float gunZ(float a){return a<0.?(fract(-a)-.01)*.42/.98:1.;}
 `;
+/** THE SHORT WAY (?old=dof: the long one, which wrote the full-size picture twice more). Haze and lens are one step: a sharp dot is only read and hazed, a far dot takes the finished far layer (hazed already) and skips its own haze, the few dots in between make their own small disc. The far layer is a third of the size, two rings instead of three. Nothing is kept in the picture's fourth channel. */
+export const NEW=!OLD('dof'),THIRD=3,SOFTGUN=false,      // SOFTGUN: your gun's close end melts (NEAR LAYER above). It has been sharp on the screen since the morning of Dec 31, because the last pass before cut off the negative numbers that carried its distance; true brings the melting back for one small pass and 16 looks per dot of its rim
+ JOIN=()=>!NEW?'':kernel('kS',spiral(10,.7))+(SOFTGUN?kernel('kN',spiral(16,.2)):'')+`uniform sampler2D tFar,tN;uniform vec2 uStep;uniform float uWide;vec2 dG;
+  vec3 melt(vec3 c,vec2 u,float r){float R=min(r,5.);vec4 s=vec4(c,1.);for(int i=0;i<10;i++){vec2 p=u+kS[i].xy*R*uStep;float q=clamp(coc(p,readDepth(p))*uWide-kS[i].z*R+1.,0.,1.);if(q>0.)s+=vec4(texture2D(inputBuffer,p).rgb*q,q);}return s.rgb/s.a;}
+`+(!SOFTGUN?'':`  vec3 nearGun(vec3 c,vec2 u,float z,float R){bool gun=z<uGun.w;vec4 g=vec4(0.),b=vec4(0.);if(gun)g=vec4(c,1.);
+   for(int i=0;i<16;i++){vec2 p=u+kN[i].xy*R*uStep;float e=viewZ(readDepth(p));vec3 q=texture2D(inputBuffer,p).rgb;
+    if(e<uGun.w){float w=clamp(clamp((uGun.z-e)/(uGun.z-uGun.y),0.,1.)*uGun.x-kN[i].z*R+1.,0.,1.);g+=vec4(q*w,w);}else b+=vec4(q,1.);}
+   if(g.a<=0.)return c;float A=g.a/(g.a+b.a);vec3 back=gun?(b.a>0.?b.rgb/b.a:g.rgb/g.a):c;return mix(c,mix(back,g.rgb/g.a,A),smoothstep(.35,1.2,R));}
+`),
+ /** The haze effect's own picture function is called airImage then, and this one stands around it. */
+ AROUND=!NEW?'':`
+  void mainImage(const in vec4 src,const in vec2 uv,const in float depth,out vec4 o){dG=vec2(dFdx(depth),dFdy(depth))*(1./cameraFar-1./cameraNear);float r=uReady>0.?coc(uv,depth)*uWide:0.,m=smoothstep(2.5,5.,r);vec4 i=src,b=vec4(0.);
+   if(m>0.){b=texture2D(tFar,uv);if(b.a<=.0005)m=0.;}if(r>.4&&m<1.)i.rgb=melt(i.rgb,uv,r);
+   if(m<1.)airImage(i,uv,depth,o);else o=i;if(m>0.){vec3 x=b.rgb/b.a;${GRAIN('x')}o.rgb=mix(o.rgb,x,m);}
+   ${SOFTGUN?'if(uReady>0.&&uGun.x>0.){float R=texture2D(tN,uv).r;if(R>.35)o.rgb=nearGun(o.rgb,uv,viewZ(depth),R);}':''}o.a=1.;}`;
 /** Places on concentric rings: 8 on the first, 16 on the second, ... Each stands for the same area, so the disc is even; every other ring is turned by half a step. */
 const rings=n=>{const o=[];for(let i=1;i<=n;i++)for(let j=0;j<8*i;j++){const a=(j+(i&1?.5:0))/(8*i)*Math.PI*2,r=i/(n+.5);o.push(`vec3(${(Math.cos(a)*r).toFixed(5)},${(Math.sin(a)*r).toFixed(5)},${r.toFixed(5)})`)}return o},
  kernel=(name,L)=>`const vec3 ${name}[${L.length}]=vec3[${L.length}](${L.join()});`,
@@ -71,7 +86,7 @@ const COIN_F=`varying vec2 q;varying vec4 c;varying float e;void main(){float r=
 export class Blur{
  constructor(){const v=(x)=>({value:x}),V3=()=>v(new THREE.Vector3()),V4=()=>v(new THREE.Vector4());
   this.w={edge:0,all:0,focus:0,lens:0,gun:0};this.scene=new THREE.Scene();this.cam=new THREE.Camera();this.quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2));this.quad.frustumCulled=false;this.scene.add(this.quad);
-  const U=this.u={tD:v(null),tM:v(null),uRect:V4(),uCam:V3(),uF:V3(),uR:V3(),uU:V3(),uNF:v(new THREE.Vector2(.03,900)),uW:V4(),uFocus:V3(),uStand:V4(),uLens:V3(),tC:v(null),tH:v(null),tN:v(null),uPx:v(new THREE.Vector2()),uR0:v(10),uGun:V4(),tG:v(null),uCell:V4(),uVP:v(new THREE.Matrix4()),uTime:v(0),uCoin:v(1),uBare:v(1)};
+  const U=this.u={tD:v(null),tM:v(null),uRect:V4(),uCam:V3(),uF:V3(),uR:V3(),uU:V3(),uNF:v(new THREE.Vector2(.03,900)),uW:V4(),uFocus:V3(),uStand:V4(),uLens:V3(),tC:v(null),tH:v(null),tN:v(null),uPx:v(new THREE.Vector2()),uR0:v(10),uGun:V4(),tG:v(null),uCell:V4(),uVP:v(new THREE.Matrix4()),uTime:v(0),uCoin:v(1),uBare:v(1),uFine:v(1),tFar:v(null),uStep:v(new THREE.Vector2()),uWide:v(0),cameraNear:v(.03),cameraFar:v(900)};
   // 1. half size: colour times blur in rgb, blur in a. Averaging that (mip levels too) gives the right colour of the blurred things alone. Lamps (brighter than any sunlit wall) get their real strength back, the more the wider they open.
   const down=k=>pass((k?READY:COC)+`varying vec2 u;uniform sampler2D tC;uniform vec2 uPx;void main(){vec4 s=vec4(0.);for(int i=0;i<4;i++){vec2 p=u+(vec2(i&1,i>>1)-.5)*uPx;${k?'vec4 q=texture2D(tC,p);float k=blurOf(q.a);vec3 c=min(q.rgb,vec3(24.));':'float k=coc(p,texture2D(tD,p).r);vec3 c=min(texture2D(tC,p).rgb,vec3(24.));'}if(!(c.r+c.g+c.b<1e5))c=vec3(0.);
     c*=1.+3.*k*smoothstep(1.5,4.,max(c.r,max(c.g,c.b)));s+=vec4(c*k,k);}gl_FragColor=s*.25;}`,U);this.down=down(1);this.down0=down(0);
@@ -87,20 +102,21 @@ export class Blur{
     float r=max(.8,c.a*uR0*${(.78/(n+.5)).toFixed(4)});vec4 s=c;for(int i=0;i<8;i++)s+=texture2D(tH,u+K[i].xy*r*uPx);gl_FragColor=vec4(s.rgb/max(s.a,.0001)*c.a,c.a);}`,U);
   // 3b. bright spots of the picture: per cell where they are (middle of weight, from the cell's own middle) and how much light they hold (dots times strength). By day snow and white walls in the sun are no lamps, and neither are the bright rims of the clouds: up there only the sun counts
   //   Every spot of the 8 times finer grid belongs to four cells, so it is judged once (seek) and then added up along the rows (row) and the columns (find): the same sum as looking at 256 places per cell, for an eighth of the work.
-  this.seek=pass(`uniform sampler2D tH;uniform highp sampler2D tD;uniform float uBare;uniform vec4 uCell;varying vec2 u;void main(){float o=0.;vec4 h=textureLod(tH,u,uCell.z);if(h.a>=.06){
-    vec4 m=textureLod(tH,u,uCell.z+3.6);float l=max(h.r,max(h.g,h.b))/h.a,n=max(m.r,max(m.g,m.b))/max(m.a,.02),x=max(0.,l-max(mix(3.4,1.25,uBare),1.45*n));if(uBare<1.&&x>0.&&textureLod(tD,u,0.).r>=.999999)x=mix(max(0.,l-6.),x,uBare);o=min(x,30.)*smoothstep(.06,.25,h.a);}
+  this.seek=pass(`uniform sampler2D tH;uniform highp sampler2D tD;uniform float uBare,uFine;uniform vec4 uCell;varying vec2 u;void main(){float o=0.;vec4 h=textureLod(tH,u,uCell.z);if(h.a>=.06){
+    vec4 m=textureLod(tH,u,uCell.z+3.6);float l=max(h.r,max(h.g,h.b))/h.a,n=max(m.r,max(m.g,m.b))/max(m.a,.02),x=max(0.,l-max(mix(3.4,1.25*uFine*sqrt(uFine),uBare),1.45*n));if(uBare<1.&&x>0.&&textureLod(tD,u,0.).r>=.999999)x=mix(max(0.,l-6.),x,uBare);o=min(x,30.)*smoothstep(.06,.25,h.a);}
     gl_FragColor=vec4(o,0.,0.,1.);}`,U);
-  const add=(at,sum)=>pass(`uniform highp sampler2D tG;uniform vec4 uCell;void main(){ivec2 p=ivec2(gl_FragCoord.xy),n=textureSize(tG,0)-1;vec3 s=vec3(0.);for(int i=0;i<16;i++){float o=(float(i)+.5)/8.-1.,w=1.-abs(o);${at}}gl_FragColor=vec4(s${sum},1.);}`,U);
+  const add=(at,sum,N=16)=>pass(`uniform highp sampler2D tG;uniform vec4 uCell;void main(){ivec2 p=ivec2(gl_FragCoord.xy),n=textureSize(tG,0)-1;vec3 s=vec3(0.);for(int i=0;i<${N};i++){float o=(float(i)+.5)/${N/2}.-1.,w=1.-abs(o);${at}}gl_FragColor=vec4(s${sum},1.);}`,U);
   this.row=add('float v=texelFetch(tG,ivec2(clamp(p.x*8-4+i,0,n.x),p.y),0).r*w;s+=vec3(o*v,0.,v);','');
   this.find=add('vec3 v=texelFetch(tG,ivec2(p.x,clamp(p.y*8-4+i,0,n.y)),0).rgb*w;s+=vec3(v.x,o*v.z,v.z);','*uCell.w');
-  this.spot=new THREE.Mesh(new THREE.InstancedBufferGeometry(),coin(`uniform sampler2D tG,tH;uniform vec4 uCell;uniform float uCoin;${PUT}
-   void main(){ivec2 n=ivec2(uCell.xy),i=ivec2(gl_InstanceID%n.x,gl_InstanceID/n.x);vec3 g=texelFetch(tG,i,0).rgb;if(g.z<.02){none();return;}vec2 at=(vec2(i)+.5+g.xy/g.z)/uCell.xy;vec4 h=textureLod(tH,at,uCell.z);float R=min(h.a*uR0,uCoin);if(R<3.){none();return;}
+  if(NEW){this.row6=add('float v=texelFetch(tG,ivec2(clamp(p.x*6-3+i,0,n.x),p.y),0).r*w;s+=vec3(o*v,0.,v);','',12);this.find6=add('vec3 v=texelFetch(tG,ivec2(p.x,clamp(p.y*6-3+i,0,n.y)),0).rgb*w;s+=vec3(v.x,o*v.z,v.z);','*uCell.w',12)}
+  this.spot=new THREE.Mesh(new THREE.InstancedBufferGeometry(),coin(`uniform sampler2D tG,tH;uniform vec4 uCell;uniform float uCoin,uFine;${PUT}
+   void main(){ivec2 n=ivec2(uCell.xy),i=ivec2(gl_InstanceID%n.x,gl_InstanceID/n.x);vec3 g=texelFetch(tG,i,0).rgb;if(g.z<.02){none();return;}vec2 at=(vec2(i)+.5+g.xy/g.z)/uCell.xy;vec4 h=textureLod(tH,at,uCell.z);float R=min(h.a*uR0,uCoin);if(R<3.*uFine){none();return;}
     float x=g.z*26./(R*R),b=x*x/(.02+x)/(1.+.62*x);if(b<.015){none();return;}vec3 k=h.rgb/max(max(h.r,max(h.g,h.b)),.0001);put(at,R,vec4(k*k*b,min(.45,b*.4)));}`,U));this.spot.frustumCulled=false;{const g=this.spot.geometry;g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));g.setIndex([0,1,2,0,2,3])}
   // 3c. the lights far away. Hidden by blurred things in front of them (looked up at eight places inside the coin); sharp things cut them off dot by dot. By day a light also needs a hill, a tree or a house behind it: before open sky it fades away. Far lamps open as wide as near ones, although the hills behind them stay clearer
-  this.lampM=coin(COC+`attribute vec4 aP,aC;uniform mat4 uVP;uniform float uTime,uCoin,uBare;${PUT}
+  this.lampM=coin(COC+`attribute vec4 aP,aC;uniform mat4 uVP;uniform float uTime,uCoin,uBare,uFine;${PUT}
    void main(){bool air=aP.w>1.5;float tw=air?aP.w-2.:aP.w,ph=fract(aP.x*7.31+aP.z*3.17+aP.y*1.7)*6.283,on=1.;vec3 w=air?uCam+aP.xyz*20.:aP.xyz;vec4 s=uVP*vec4(w,1.);float z=s.w;vec2 at=s.xy/max(z,.001)*.5+.5;if(z<1.||abs(at.x-.5)>.6||abs(at.y-.5)>.65){none();return;}
     float k;if(air){k=max(uW.y,uW.z*uFocus.z);on=smoothstep(.12,.4,k);}else{float d=uNF.y*(z-uNF.x)/(z*(uNF.y-uNF.x));k=coc(at,min(d,.99999))/(1.-.58*smoothstep(50.,130.,z));}
-    float R=min(k*uR0,uCoin);if(R<2.5||on<=0.){none();return;}
+    float R=min(k*uR0,uCoin);if(R<2.5*uFine||on<=0.){none();return;}
     if(!air){float a=0.,n=0.,sky=0.;for(int i=0;i<8;i++){float t=float(i)*2.4,g=sqrt((float(i)+.5)/8.)*.75;vec2 p=clamp(at+vec2(cos(t),sin(t))*g*R*uPx,.001,.999);float d=texture2D(tD,p).r;if(coc(p,d)<.12)continue;n+=1.;if(d>=.999999)sky+=1.;else a+=viewZ(d)>z*.9?1.:0.;}if(n>0.)on*=(a+sky*uBare)/n;}
     float b=aC.a*on*mix(1.,tw>.8?pow(.5+.5*sin(uTime*(.5+ph*.13)+ph*9.),5.)*1.5:.8+.2*sin(uTime*(.7+ph*.2)+ph*5.),tw>0.?1.:0.);if(b<.01){none();return;}put(at,R,vec4(aC.rgb*b,min(.5,b*.4)));}`,U);
   // 4. a quarter-size map of the gun: how far its blur reaches here (dots of the full picture), also a little outside its outline
@@ -118,10 +134,26 @@ export class Blur{
       for(int i=0;i<16;i++){vec2 p=u+N[i].xy*R*uPx;float e=${k?'gunZ(texelFetch(tC,ivec2(clamp(p,0.,.99999)*sz),0).a)':'viewZ(texture2D(tD,p).r)'};vec3 q=texture2D(tC,p).rgb;
        if(e<uGun.w){float w=clamp(clamp((uGun.z-e)/(uGun.z-uGun.y),0.,1.)*uGun.x-N[i].z*R+1.,0.,1.);g+=vec4(q*w,w);}else b+=vec4(q,1.);}
       if(g.a>0.){float A=g.a/(g.a+b.a);vec3 back=gun?(b.a>0.?b.rgb/b.a:g.rgb/g.a):c;c=mix(c,mix(back,g.rgb/g.a,A),smoothstep(.35,1.2,R));}}}
-    gl_FragColor=vec4(c,1.);}`,U);this.mix=mix(1);this.mix0=mix(0);
+    ${k?GRAIN('c'):''}gl_FragColor=vec4(c,1.);}`,U);this.mix=mix(1);this.mix0=mix(0);
   this.copy=pass('uniform sampler2D tC;varying vec2 u;void main(){gl_FragColor=texture2D(tC,u);}',U);
   const o={type:THREE.HalfFloatType,depthBuffer:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.ClampToEdgeWrapping};
   this.h0=new THREE.WebGLRenderTarget(4,4,{...o,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});this.h1=new THREE.WebGLRenderTarget(4,4,o);this.h2=new THREE.WebGLRenderTarget(4,4,o);this.n0=new THREE.WebGLRenderTarget(4,4,{...o,format:THREE.RedFormat});{const t=(f=THREE.RGBAFormat)=>new THREE.WebGLRenderTarget(4,4,{...o,format:f,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});this.g0=t();this.g1=t(THREE.RedFormat);this.g2=t()}this.coins=new THREE.Scene()}
+ /** The first step of the short way: nine dots of the picture to one of the far layer, with their haze already on (contact shadows come straight from their small map: uDim). air = the haze effect's shader, so both do the same sums. */
+ hazy(air,uniforms){this.down3=pass(`uniform sampler2D tC;uniform highp sampler2D tD;uniform float cameraNear,cameraFar;uniform vec4 uDim;varying vec2 u;
+#define inputBuffer tC
+  float readDepth(vec2 p){return texture2D(tD,p).r;}float getViewZ(float d){return cameraNear*cameraFar/((cameraFar-cameraNear)*d-cameraFar);}
+`+air+`
+  void main(){ivec2 n=textureSize(tC,0),c=ivec2(u*vec2(n));vec4 land=vec4(0.),sky=vec4(0.);float far=0.;for(int i=0;i<9;i++){ivec2 q=clamp(c+ivec2(i%3,i/3)-1,ivec2(0),n-1);float d=texelFetch(tD,q,0).r,k=coc((vec2(q)+.5)/vec2(n),d);if(k<=0.)continue;
+    vec3 x=min(texelFetch(tC,q,0).rgb,vec3(24.));if(!(x.r+x.g+x.b<1e5))x=vec3(0.);x*=1.+3.*k*smoothstep(1.5,4.,max(x.r,max(x.g,x.b)));if(d>=.9999999)sky+=vec4(x*k,k);else{land+=vec4(x*k,k);far+=d*k;}}
+   if(land.a>0.){vec4 o;dG=vec2(0.);airImage(vec4(uDim.w>0.?land.rgb/land.a*mix(uDim.rgb,vec3(1.),pow(texture2D(tShade,u).r,uDim.w)):land.rgb/land.a,1.),u,min(far/land.a,.9999998),o);land.rgb=o.rgb*land.a;}gl_FragColor=(land+sky)/9.;}`,{...this.u,...Object.fromEntries(uniforms),uDim:uniforms.get('uShade'),uShade:{value:new THREE.Vector4()}})}
+ /** The short way: far layer and gun map only. The haze effect puts them into the picture (AROUND). src = the picture as drawn. */
+ far3(r,src,depth,tier,lamps=this.far){const W=src.width,H=src.height,w=Math.max(2,Math.round(W/THIRD)),h=Math.max(2,Math.round(H/THIRD)),U=this.u,ac=r.autoClear,n=tier==='ultra'?3:2,W4=U.uW.value;if(this.h0.width!==w||this.h0.height!==h){for(const t of[this.h0,this.h1,this.h2])t.setSize(w,h);this.n0.setSize(Math.max(2,W>>2),Math.max(2,H>>2))}
+  r.autoClear=false;U.tD.value=depth;U.tC.value=src.texture;U.uWide.value=MAX*W;U.uStep.value.set(1/W,1/H);U.cameraNear.value=U.uNF.value.x;U.cameraFar.value=U.uNF.value.y;U.uFine.value=2/THIRD;
+  if(W4.x+W4.y+W4.z+W4.w>0){U.uR0.value=MAX*w;U.uPx.value.set(1/w,1/h);this._draw(r,this.down3,this.h0);U.tH.value=this.h0.texture;this._draw(r,this.gathers[n],this.h1);
+   const X=GRID[tier]||96,Y=Math.max(2,Math.round(X*h/w));if(this.g0.width!==X||this.g0.height!==Y||this.g2.height!==Y*6){this.g0.setSize(X,Y);this.g1.setSize(X*6,Y*6);this.g2.setSize(X,Y*6)}U.uCoin.value=W4.x>0&&W4.y+W4.z<=.001?COIN*w:1e4;const q=w/X/6;U.uCell.value.set(X,Y,Math.max(0,Math.log2(q)),q*q);
+   this._draw(r,this.seek,this.g1);U.tG.value=this.g1.texture;this._draw(r,this.row6,this.g2);U.tG.value=this.g2.texture;this._draw(r,this.find6,this.g0);U.tG.value=this.g0.texture;
+   U.tH.value=this.h1.texture;this._draw(r,this.fills[n],this.h2);U.tH.value=this.h0.texture;this.spot.geometry.instanceCount=X*Y;this._coins(r,this.spot,this.h2);if(lamps)this._coins(r,lamps,this.h2);U.tFar.value=this.h2.texture}
+  if(SOFTGUN&&U.uGun.value.x>0){U.uPx.value.set(1/W,1/H);this._draw(r,this.near,this.n0);U.tN.value=this.n0.texture}U.uFine.value=1;r.autoClear=ac}
  /** A new map: draw its outline once. */
  setLevel(L,nav,area){this.map?.tex.dispose();this.map=null;try{this.map=bakeOutline(nav,L,area);this.u.tM.value=this.map.tex;this.u.uRect.value.copy(this.map.rect);
    const S=1/this.map.rect.z,far=distantLights(L.map?.id,L.night||!!L.sky?.night,this.map.rect.x+S/2,this.map.rect.y+S/2,S/2-PAD);this.bare=far.bare??1;this._lamps('far',far)}catch(e){console.error('blur outline',e)}}
@@ -140,21 +172,21 @@ export class Blur{
  /** One full picture. keep: the target already holds something that must stay (its depth); otherwise it is wiped first, which tells the graphics card that it need not fetch the old contents. */
  _draw(r,m,to,keep=false){this.quad.material=m;r.autoClear=!keep;r.setRenderTarget(to);r.render(this.scene,this.cam);r.autoClear=false}
  /** Behind the loading picture: every pass once into its own small picture, so the shaders are ready before the first blurred moment. */
- warm(r,tier){const n=RINGS[tier],U=this.u,ac=r.autoClear;if(!n)return;for(const k of['tC','tD','tH','tN'])U[k].value=null;r.autoClear=false;for(const m of[this.down,this.gathers[n],this.fills[n],this.near,this.mix,this.down0,this.mix0,this.copy,this.seek,this.row,this.find])this._draw(r,m,this.h1);U.tG.value=null;U.uCell.value.set(1,1,0,0);this.spot.geometry.instanceCount=1;const l=this._warm||=lampMesh([[0,-1,0,0,0,0,0]],this.lampM);for(const m of[this.spot,l])this._coins(r,m,this.h1);r.autoClear=ac}
+ warm(r,tier){const n=RINGS[tier],U=this.u,ac=r.autoClear;if(!n)return;for(const k of['tC','tD','tH','tN','tFar'])U[k].value=null;r.autoClear=false;for(const m of[this.down,this.gathers[n],this.fills[n],this.near,this.mix,this.down0,this.mix0,this.copy,this.seek,this.row,this.find,...(NEW?[this.down3,this.row6,this.find6,this.gathers[tier==='ultra'?3:2],this.fills[tier==='ultra'?3:2]]:[])])this._draw(r,m,this.h1);U.tG.value=null;U.uCell.value.set(1,1,0,0);this.spot.geometry.instanceCount=1;const l=this._warm||=lampMesh([[0,-1,0,0,0,0,0]],this.lampM);for(const m of[this.spot,l])this._coins(r,m,this.h1);r.autoClear=ac}
  _coins(r,m,to){this.coins.children.length=0;this.coins.children.push(m);r.setRenderTarget(to);r.render(this.coins,this.cam)}
  /** src (haze done) + depth -> out. ready: src carries the blur of every dot. onDepth: out has a depth that must stay, more will be drawn on top in the same go. */
- render(r,src,depth,out,tier,lamps=this.far,ready=true,onDepth=false){const W=src.width,H=src.height,w=Math.max(2,W>>1),h=Math.max(2,H>>1),U=this.u,ac=r.autoClear;if(this.h0.width!==w||this.h0.height!==h){for(const t of[this.h0,this.h1,this.h2])t.setSize(w,h);this.n0.setSize(Math.max(2,W>>2),Math.max(2,H>>2))}
-  const n=RINGS[tier]||3;
+ render(r,src,depth,out,tier,lamps=this.far,ready=true,onDepth=false,few=0){const W=src.width,H=src.height,w=Math.max(2,W>>1),h=Math.max(2,H>>1),U=this.u,ac=r.autoClear;if(this.h0.width!==w||this.h0.height!==h){for(const t of[this.h0,this.h1,this.h2])t.setSize(w,h);this.n0.setSize(Math.max(2,W>>2),Math.max(2,H>>2))}
+  const n=few?Math.min(few,RINGS[tier]||3):RINGS[tier]||3;
   r.autoClear=false;U.tD.value=depth;U.tC.value=src.texture;U.uR0.value=MAX*W/2;const W4=U.uW.value,any=W4.x+W4.y+W4.z+W4.w>0;
   if(any){U.uPx.value.set(1/W,1/H);this._draw(r,ready?this.down:this.down0,this.h0);U.uPx.value.set(1/w,1/h);U.tH.value=this.h0.texture;this._draw(r,this.gathers[n],this.h1);U.tH.value=this.h1.texture;this._draw(r,this.fills[n],this.h2);
-   const X=GRID[tier]||96,Y=Math.max(2,Math.round(X*h/w));if(this.g0.width!==X||this.g0.height!==Y){this.g0.setSize(X,Y);this.g1.setSize(X*8,Y*8);this.g2.setSize(X,Y*8)}U.uCoin.value=W4.x>0&&W4.y+W4.z<=.001?COIN*w:1e4;U.tH.value=this.h0.texture;const q=w/X/8;U.uCell.value.set(X,Y,Math.max(0,Math.log2(q)),q*q);
+   const X=GRID[tier]||96,Y=Math.max(2,Math.round(X*h/w));if(this.g0.width!==X||this.g0.height!==Y||this.g2.height!==Y*8){this.g0.setSize(X,Y);this.g1.setSize(X*8,Y*8);this.g2.setSize(X,Y*8)}U.uCoin.value=W4.x>0&&W4.y+W4.z<=.001?COIN*w:1e4;U.tH.value=this.h0.texture;const q=w/X/8;U.uCell.value.set(X,Y,Math.max(0,Math.log2(q)),q*q);
    this._draw(r,this.seek,this.g1);U.tG.value=this.g1.texture;this._draw(r,this.row,this.g2);U.tG.value=this.g2.texture;this._draw(r,this.find,this.g0);U.tG.value=this.g0.texture;this.spot.geometry.instanceCount=X*Y;this._coins(r,this.spot,this.h2);if(lamps)this._coins(r,lamps,this.h2);U.tH.value=this.h2.texture}
   U.uPx.value.set(1/W,1/H);if(U.uGun.value.x>0){this._draw(r,this.near,this.n0);U.tN.value=this.n0.texture}if(onDepth){r.autoClearDepth=false;try{this._draw(r,this.mix,out)}finally{r.autoClearDepth=true}}else this._draw(r,ready?this.mix:this.mix0,out);r.autoClear=ac}
  /** The menu's toy studio: everything but the toys and their stands (cam.userData.sharp={x,z,r}: where they stand, written by ui/stage.js). Works in place on the studio's own picture. */
  stage(r,rt,cam,tier){if(!RINGS[tier])return;const U=this.u,W=rt.width,H=rt.height;this._eye(cam);
   const e=cam.matrixWorld.elements,p=cam.userData.sharp||{x:0,z:0,r:1.3},z=(e[12]-p.x)*e[8]+(e[13]-.6)*e[9]+(e[14]-p.z)*e[10];U.uW.value.set(0,0,1,0);U.uFocus.value.set(z+p.r,1/8,MENU/MAX);U.uStand.value.set(p.x,p.z,p.r,1/3);U.uGun.value.set(0,0,0,0);
   if(!this.st||this.st.width!==W||this.st.height!==H){this.st?.dispose();this.st=new THREE.WebGLRenderTarget(W,H,{type:THREE.HalfFloatType,depthBuffer:false})}
-  U.uBare.value=1;const L=cam.userData.lights;if(L!==this._own){this._own=L;this._lamps('own',L)}this.render(r,rt,rt.depthTexture,this.st,tier,this.own||null,false);this.over(r,this.st,rt)}
+  U.uBare.value=1;const L=cam.userData.lights;if(L!==this._own){this._own=L;this._lamps('own',L)}this.render(r,rt,rt.depthTexture,this.st,tier,this.own||null,false,false,rt.rings||0);if(rt.stage)rt.final=this.st.texture;else this.over(r,this.st,rt)}
  /** Copy a picture onto another target, leaving its depth alone. */
  over(r,from,to){this.u.tC.value=from.texture;const ac=r.autoClear;r.autoClear=false;this._draw(r,this.copy,to,true);r.autoClear=ac}
 }

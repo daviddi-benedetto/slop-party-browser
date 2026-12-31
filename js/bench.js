@@ -1,6 +1,6 @@
 // Time: the frame clock (an even beat on every screen), the graphics card's stopwatch, and the benchmark that plays a match by itself and says where it stumbled.
 //  self.__bench(30,{map:'Castle',bots:5,quality:'high'}) -> report.   index.html?bench=30[&map=Suburb][&bots=7][&mode=rounds][&quality=high][&limit=max] shows it on screen, sets self.__report and hands it to window.desktop.saveReport.
-import * as THREE from 'three';import {G} from './game/state.js';import {bus,clamp} from './util.js';
+import * as THREE from 'three';import {G} from './game/state.js';import {bus,clamp,OLD,PHONE} from './util.js';
 const RATES=[24,25,30,48,50,60,72,75,85,90,100,120,144,165,170,175,180,200,240,280,300,360,480,500],num=(a,b)=>a-b;
 
 const LIMIT={30:30,60:60,120:120};
@@ -30,15 +30,40 @@ export class FrameClock{
   // whole refreshes instead of the jittery measured time, so steady running looks steady; the tiny rest is paid back too slowly to see
   const dt=Math.max(1,Math.round(s/this.tick))*this.tick;this.err=clamp(this.err+s-dt,-.03,.03);const back=clamp(this.err*.08,-.0003,.0003);this.err-=back;return dt+back}}
 
-/** How long the graphics card really worked on a picture. Answers arrive two or three pictures later. */
+/** Safari and Firefox have no stopwatch for the graphics card. So one picture in eight gets a flag behind its last command (a fence), and we ask between two pieces of work whether the card has got there. The picture before gets a flag too: if the card was still busy with that one, the time counts from its end.
+ *  ms = flag seen up - the later of (drawing began, card was done with the picture before). That is rather too long than too short: the flag is seen a moment late, the card may have waited for commands while the script was still drawing, and anything else the card did meanwhile counts as ours. `least` counts from the moment the script had sent everything instead: the truth lies between the two. Safari's clock ticks in whole milliseconds. */
+class Flags{
+ constructor(gl){this.gl=gl;this.n=0;this.ms=this.least=this.looks=this.guess=this.asked=this.vague=0;this.a=this.b=null;this.fresh=false;this.state=0;this.tag=this.t0=this.t1=this.from=0;const c=this.c=new MessageChannel();c.port1.onmessage=()=>this._look();this._go=()=>c.port2.postMessage(0)}
+ _flag(){const g=this.gl,f=g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE,0);g.flush();return f}
+ _up(f){const g=this.gl;return g.getSyncParameter(f,g.SYNC_STATUS)===g.SIGNALED}
+ begin(tag){if(this.state!==1)return;this.tag=tag;this.from=this._up(this.a)?1:0;this.t0=performance.now();this.state=2}
+ end(){if(this.state===0){if(++this.n%8===7){this.a=this._flag();if(this.a)this.state=1}}else if(this.state===2){this.n++;this.b=this._flag();this.t1=performance.now();if(!this.b){this.lost();return}this.state=3;this.looks=0;if(this.from){this.from=this.t0;this._wait()}else this._go()}}
+ /** Nothing to see before about 60% of the usual time: sleep until then, it costs nothing. */
+ _wait(){const t=performance.now(),s=this.from+this.guess*.6-t;this.asked=t+Math.max(0,s);if(s>1.5)setTimeout(this._go,s-1);else this._go()}
+ /** A picture that takes longer than 60 ms need not be known to the tenth. */
+ _again(t){if(t-this.t0>60)setTimeout(this._go,3);else this._go()}
+ _look(){if(this.state!==3)return;const t=performance.now();this.looks++;if(t-this.t0>1000||this.gl.isContextLost()){this.lost();return}
+  if(!this.from){if(!this._up(this.a)){this._again(t);return}this.from=this.looks===1?(this.t0+t)/2:t;this._wait();return}      // done with the picture before some time while we were drawing: take the middle
+  if(!this._up(this.b)){this.asked=t;this._again(t);return}
+  if(t-this.asked>Math.max(3,(t-this.from)*.2)){this.guess=0;this.vague++;this._drop();return}      // the page was too busy to look in time: this says nothing about the card
+  this.guess=this.ms=Math.max(.5,t-this.from);this.least=Math.max(.5,t-Math.max(this.from,this.t1));this.fresh=true;this._drop()}
+ _drop(){const g=this.gl;if(this.a)g.deleteSync(this.a);if(this.b)g.deleteSync(this.b);this.a=this.b=null;this.state=0}
+ poll(f){if(!this.fresh)return false;this.fresh=false;f?.(this.tag,this.ms);return true}
+ lost(){this._drop();this.fresh=false}}
+const both=/[?&]clock=(both|flags)/.exec(globalThis.location?.search||'')?.[1];   // ?clock=both: flags next to the real stopwatch, to compare them (E.gpu.ms and E.gpu.flags.ms). ?clock=flags: as if there were no stopwatch
+
+/** How long the graphics card really worked on a picture. Answers arrive two or three pictures later. x = the real stopwatch, flags = the stand-in (computers only, ?old=clock). */
 export class GpuClock{
- constructor(gl){this.gl=gl;this.x=gl.getExtension?.('EXT_disjoint_timer_query_webgl2')||null;this.pool=[];this.wait=[];this.ms=0;this.age=99;this.open=false}
- begin(tag){if(!this.x||this.open||this.wait.length>7)return;const q=this.pool.pop()||{q:this.gl.createQuery(),tag:0};q.tag=tag;this.gl.beginQuery(this.x.TIME_ELAPSED_EXT,q.q);this.wait.push(q);this.open=true}
- end(){if(this.open){this.gl.endQuery(this.x.TIME_ELAPSED_EXT);this.open=false}}
+ constructor(gl){this.gl=gl;this.x=both!=='flags'&&gl.getExtension?.('EXT_disjoint_timer_query_webgl2')||null;this.pool=[];this.wait=[];this.ms=0;this.age=99;this.open=false;this.idle=false;/* nobody asks: no flags (engine.js, _pace) */this.flags=null;if(!this.x||both)this._flags()}
+ _flags(){if(!PHONE&&!OLD('clock')&&this.gl.fenceSync&&self.MessageChannel)this.flags||=new Flags(this.gl)}
+ /** Only one picture in eight has an answer. */
+ get rare(){return !this.x&&!!this.flags}
+ begin(tag){this.flags?.begin(tag);if(!this.x||this.open||this.wait.length>7)return;const q=this.pool.pop()||{q:this.gl.createQuery(),tag:0};q.tag=tag;this.gl.beginQuery(this.x.TIME_ELAPSED_EXT,q.q);this.wait.push(q);this.open=true}
+ end(){if(!this.idle||both||this.flags?.state)this.flags?.end();if(this.open){this.gl.endQuery(this.x.TIME_ELAPSED_EXT);this.open=false}}
  /** Calls f(tag,ms) for every answer that is in. True if there was one. */
- poll(f){this.age++;let got=false;while(this.wait.length&&!this.open){const q=this.wait[0],g=this.gl;if(!g.getQueryParameter(q.q,g.QUERY_RESULT_AVAILABLE)){if(this.age>200){this.x=null;this.wait.length=0}break}
+ poll(f){this.age++;let got=false;if(!this.x){if(this.flags?.poll(f)){this.ms=this.flags.ms;return true}return false}while(this.wait.length&&!this.open){const q=this.wait[0],g=this.gl;if(!g.getQueryParameter(q.q,g.QUERY_RESULT_AVAILABLE)){if(this.age>200){this.x=null;this.wait.length=0;this._flags()}break}
    this.wait.shift();const bad=g.getParameter(this.x.GPU_DISJOINT_EXT),ms=g.getQueryParameter(q.q,g.QUERY_RESULT)/1e6;this.pool.push(q);this.age=0;if(!bad&&ms>0&&ms<2000){this.ms=ms;got=true;f?.(q.tag,ms)}}return got}
- lost(){this.pool.length=this.wait.length=0;this.open=false}}
+ lost(){this.pool.length=this.wait.length=0;this.open=false;this.flags?.lost()}}
 
 /** main.js writes how long each part of a picture took (milliseconds of processor time) and calls `on` once the picture is out. */
 export const probe={on:null,gpu:null,input:0,sim:0,toys:0,ui:0,draw:0};

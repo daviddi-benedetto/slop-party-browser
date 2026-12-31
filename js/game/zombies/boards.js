@@ -1,7 +1,7 @@
 // Barriers of the palace: six crooked planks in every window (torn off one by one, nailed back by people), double doors with a price, and heaps of party junk that get up and fly away when paid.
 // One InstancedMesh for all planks, one BatchedMesh for doors, frames, signs and junk, one for the lit sign faces. Everything is built in start() behind the loading picture; play only moves it.
 //   tear(win,z) -> planks left · shake(win,0..1) · mend(win,a) -> true · mendAll(a) · openDoor(id,a) · openAll() · win.n = planks now (0..6), win.inside / win.floor = where you stand to mend · model(k,arg) for the viewer
-import * as THREE from 'three';import {Z,G,bus,RULES,addUse,dropUse,stat,V} from './state.js';import {clamp,smooth,rng} from '../../util.js';import {burst} from '../../fx/particles.js';import {fuse} from '../../level.js';import * as kit from '../../kit.js';
+import * as THREE from 'three';import {Z,G,bus,RULES,addUse,dropUse,stat,V,eyesTo} from './state.js';import {clamp,smooth,rng,OLD} from '../../util.js';import {burst} from '../../fx/particles.js';import {fuse} from '../../level.js';import * as kit from '../../kit.js';
 const PI=Math.PI,H=PI/2,{sin,cos,abs,min,max,hypot}=Math,Q4=THREE.Quaternion,M4=THREE.Matrix4,UP=V(0,1,0),ONE=V(1,1,1);
 export const BOARDS=6,MEND=.8;                         // planks per window, seconds of holding per plank
 const PAINT=[0x3f8fd0,0xe8574a,0xf2b23c,0xf0e6d2,0x3fae9a,0xe58aae,0x6f7fc8,0xd98a45];     // leftovers from the palace's paint shed, a bit dusty
@@ -84,6 +84,14 @@ function drawSigns(list){signC=list;const c=faceM.map.image,g=c.getContext('2d')
 function faces(){if(faceG)return;faceG=new THREE.PlaneGeometry(2,.8).translate(0,0,.052);faceM=new THREE.MeshBasicMaterial({map:kit.canvasTex(2048,1025,()=>{}),color:0xd9d9d9});faceM.name='signs';
  faceM.onBeforeCompile=s=>{s.vertexShader='attribute float aCell;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvMapUv=vec2((vMapUv.x+mod(aCell,4.))*.25,1.-(floor(aCell*.25)+1.-vMapUv.y)*.2);')};faceM.customProgramCacheKey=()=>'signs'}
 
+/** Doors and junk of the whole map are one draw call of 278 000 triangles, and as many again for the shadow. Whoever is out of the picture counts 0 corners now, also shadows further than SHADE m from everybody's eyes. The list itself stays as it is, so nothing is sent again (see horde.js, list). */
+const SHADE=24,fru=new THREE.Frustum(),ball=new THREE.Sphere(),mv=new M4(),mi=new M4();
+function onlySeen(B){const rebuild=B.onBeforeRender,full=[];let n=-1;
+ const look=(r,s,cam,geo,mat,shade)=>{if(B._visibilityChanged||n<0){rebuild.call(B,r,s,cam,geo,mat);n=B._multiDrawCount;for(let i=0;i<n;i++)full[i]=B._multiDrawCounts[i]}
+  fru.setFromProjectionMatrix(mv.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),cam.coordinateSystem,cam.reversedDepth);const id=B._indirectTexture.image.data;
+  for(let i=0;i<n;i++){B.getMatrixAt(id[i],mi);B.getBoundingSphereAt(B._instanceInfo[id[i]].geometryIndex,ball).applyMatrix4(mi);B._multiDrawCounts[i]=fru.intersectsSphere(ball)&&!(shade&&eyesTo(ball.center.x,ball.center.z)>SHADE+ball.radius)?full[i]:0}};
+ B.onBeforeRender=(r,s,cam,geo,mat)=>look(r,s,cam,geo,mat,false);B.onBeforeShadow=(r,o,c,cam,geo,mat)=>look(r,null,cam,geo,mat,true)}
+
 // ---- building a set for a plan ---------------------------------------------------------------------------------------
 const pose=(x,y,z,rx=0,ry=0,rz=0,s=1)=>({p:V(x,y,z),q:new Q4().setFromEuler(new THREE.Euler(rx,ry,rz)),s});
 function build(plan){const root=new THREE.Group(),W=plan.windows||[],D=plan.doors||[],r=rng(97),X={plan,root,boards:[],wins:[],doors:[],bag:null,face:null,mesh:null,calls:[],clock:0,dirty:false,bagDirty:false};root.name='barriers';
@@ -100,7 +108,7 @@ function build(plan){const root=new THREE.Group(),W=plan.windows||[],D=plan.door
    if(d.junk){const f=D.indexOf(d)%2?-1:1;for(const[id,x,y,z,rx,ry,rz,s=1]of HEAP){const e=add(id,base,pose(x*f,y,z,rx,ry*f,rz*f,s));e.del=max(0,(3.3-y)*.13+r()*.12);e.ph=r()*6.28;K.junk.push(e)}}
    else{for(const s of[-1,1]){const e=add('leaf',base,pose(s*1.985,0,0,0,s<0?0:PI,0));e.side=s;K.leaves.push(e)}K.lock=add('lock',base,pose(0,0,0))}X.doors.push(K)}
   const kinds=[...new Set(items.map(e=>e.id))].map(id=>({id,g:part(id)}));let nv=0,ni=0;for(const q of kinds){nv+=q.g.attributes.position.count;ni+=q.g.index.count}
-  const B=X.bag=new THREE.BatchedMesh(items.length,nv,ni,paintM);B.name='doors and junk';B.castShadow=B.receiveShadow=true;B.frustumCulled=false;B.sortObjects=B.perObjectFrustumCulled=false;/* else its list is sent again twice a picture, once in mid-shadow: over 2 ms on Apple's chips */const gid={};for(const q of kinds)gid[q.id]=B.addGeometry(q.g);for(const e of items){e.i=B.addInstance(gid[e.id]);setItem(X,e)}root.add(B);B.computeBoundingBox();
+  const B=X.bag=new THREE.BatchedMesh(items.length,nv,ni,paintM);B.name='doors and junk';B.castShadow=B.receiveShadow=true;B.frustumCulled=false;B.sortObjects=B.perObjectFrustumCulled=false;/* else its list is sent again twice a picture, once in mid-shadow: over 2 ms on Apple's chips */const gid={};for(const q of kinds)gid[q.id]=B.addGeometry(q.g);for(const e of items){e.i=B.addInstance(gid[e.id]);setItem(X,e)}root.add(B);B.computeBoundingBox();if(!OLD('doorcull'))onlySeen(B);
   faces();const f=X.face=new THREE.InstancedMesh(faceG.clone(),faceM,signs.length);f.geometry.setAttribute('aCell',new THREE.InstancedBufferAttribute(Float32Array.from(signs,(_,i)=>i),1));f.frustumCulled=false;f.name='signs';root.add(f);for(const K of X.doors)for(const e of K.signs)if(e.id==='sign')setItem(X,e);f.computeBoundingBox();drawSigns(signs)}
  return X}
 function setBoard(X,b){m.compose(b.p,b.q,v2.set(b.sx,1,1));X.mesh.setMatrixAt(b.idx,m);X.mesh.instanceMatrix.needsUpdate=true}

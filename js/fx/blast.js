@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {mergeVertices} from './../../vendor/addons/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from './../../vendor/addons/RoundedBoxGeometry.js';
-import {bus,rand,pick,TAU,clamp} from '../util.js';import {G} from '../game/state.js';import {level} from './particles.js';import {REACH,spread,settle,surfaceAt} from './impacts.js';
+import {bus,rand,pick,TAU,clamp,OLD} from '../util.js';import {G} from '../game/state.js';import {level} from './particles.js';import {REACH,spread,settle,surfaceAt} from './impacts.js';
 
 /* ---------- palettes: hot -> cold, how strongly each step glows, dust colour, decal style (0 soot, 1 frost, 2 goo, 3 void, 4 dust) ---------- */
 const MAXP=16,ramp=Array.from({length:MAXP*5},()=>new THREE.Color()),info=Array.from({length:MAXP},()=>new THREE.Vector4()),pals=[],byColor=new Map();
@@ -63,7 +63,7 @@ void main(){float t=uT-iA.w,u=t/iB.w;if(u<0.||u>=1.||iC.x<=0.)DEAD
  #include <fog_vertex>
 }`,
 lobeF=FHEAD+BUMP+`varying float vHeat,vErode;
-void main(){vec3 dir=normalize(vN),g;float b=bump(dir,vS.x,g);if(b<vErode*.95-.02)discard;
+void main(){${OLD('blasts')?'':'if(!gl_FrontFacing&&vErode<=0.)discard;'}vec3 dir=normalize(vN),g;float b=bump(dir,vS.x,g);if(b<vErode*.95-.02)discard;   // the inside only shows once holes have burnt through: until then no noise is spent on it
  vec3 N=normalize(dir*1.15-.36*(g-dir*dot(g,dir))),V=normalize(cameraPosition-vP);bool in_=!gl_FrontFacing;if(in_)N=-N;float f=max(dot(N,V),0.),u=vS.y;int p=int(vPal+.5);vec3 c;
  if(vS.z>1.5){c=clay(vE*mix(.78,1.05,b),N,V,.05);}
  else{float crack=1.-smoothstep(.12,.5,b);float h=vHeat*(1.-u*1.25)+.2*f+.5*crack*(1.-u*.45)-.14+(b-.5)*.1;if(in_)h+=.35*(1.-u);float fr=smoothstep(2.,9.,length(cameraPosition-vP));h=clamp(h,0.,mix(.66,1.,fr));   // near fire keeps its colour and shape, only far fire is white
@@ -159,7 +159,7 @@ export function clearAll(){for(const p of pools)p.clear();for(const l of lights)
 
 /* ---------- one explosion ---------- */
 const v=new THREE.Vector3(),o=new THREE.Vector3(),n=new THREE.Vector3(),q=new THREE.Vector3(),tn=new THREE.Vector3(),bt=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),
- DIRS=[[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0]].map(a=>new THREE.Vector3(...a)),queue=[];let heat=0;
+ DIRS=[[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0]].map(a=>new THREE.Vector3(...a)),queue=[];let heat=0;const FULL=OLD('blasts')?[1.35,.12]:[1.2,.17];   // several blasts within a fifth of a second: the first is whole, the second has 86% of its parts, the fourth half
 const floorUnder=(p,r)=>{try{const y=G.world?.ground?.(p.x,p.y+.3,p.z);if(y!==null&&y!==undefined&&isFinite(y))return y}catch{}return G.world?p.y-r*4:0};
 /** Direction in the open half space around the surface normal n (k 0 = anywhere, 1 = hugs the normal). */
 const outward=k=>{do v.set(rand(-1,1),rand(-1,1),rand(-1,1));while(v.lengthSq()>1||v.lengthSq()<.05);v.normalize();if(n.lengthSq()){const d=v.dot(n);if(d<.05)v.addScaledVector(n,-2*d+.05);v.addScaledVector(n,k).normalize()}return v};
@@ -176,7 +176,7 @@ function wave(P,r,K){const y=floorUnder(o,r),low=o.y-y<2.2&&o.y>=y-.3,i=P.i,m=Ma
  spray({pos:o,n:Math.round(16*K),colors:[P.hex[1],P.hex[2]],kind:'spark',size:.07,size2:.01,speed:r*3+3,dir:UP,spread:.95,life:.35,gravity:12,drag:2.4,stretch:1.4,glow:2.6});
  const L=lights[0].userData.t/lights[0].userData.life>=lights[1].userData.t/lights[1].userData.life?lights[0]:lights[1];L.color.copy(P.light);L.position.copy(o);L.position.y+=.6;L.distance=r*2.5;Object.assign(L.userData,{t:0,life:.26,peak:5*r})}
 /** Spawn the whole effect. e = the bus event {pos,r,a,def,color}. */
-export function blast(e){if(!LOBE||!e?.pos)return;const P=lookOf(e),r=clamp(e.r||3,.8,14),low=[.5,.65,.85,1][level()+1];heat+=1;const K=low*clamp(1.35-heat*.12,.4,1),F=clamp(Math.sqrt(r/3.2),.82,1.5),N=K*clamp(r/3.2,.8,1.6);o.copy(e.pos);   // F, N: a big blast burns longer and has more parts, a small one is a pop
+export function blast(e){if(!LOBE||!e?.pos)return;const P=lookOf(e),r=clamp(e.r||3,.8,14),low=[.5,.65,.85,1][level()+1];heat+=1;const K=low*clamp(FULL[0]-heat*FULL[1],.4,1),F=clamp(Math.sqrt(r/3.2),.82,1.5),N=K*clamp(r/3.2,.8,1.6);o.copy(e.pos);   // F, N: a big blast burns longer and has more parts, a small one is a pop
  if(e.wave)return wave(P,r,K);
  // find the surface it went off against: marks and rings lie on it, the fireball is pushed out of it
  n.set(0,0,0);let near=r*.55+.35,hit=null,two=null;const reachM=near;if(G.world?.ray)for(const d of DIRS){let h=null;try{h=G.world.ray(o,d,reachM)}catch{}if(!h)continue;if(h.dist<near){two=hit;near=h.dist;hit=h}else if(!two||h.dist<two.dist)two=h}

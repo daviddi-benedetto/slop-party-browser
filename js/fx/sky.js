@@ -2,7 +2,10 @@
 // The panorama holds light, not colour: r = sunlight straight through the cloud, g = sunlight bounced about inside, b = skylight, a = how solid. Colours and the glow round the
 // sun are added when it is drawn, so the clouds can drift while the sun stays put, and reflections, haze and dome always agree.
 import * as THREE from 'three';
-import {G} from '../game/state.js';import {clamp,DEG} from '../util.js';
+import {G} from '../game/state.js';import {clamp,DEG,OLD} from '../util.js';
+/** The first picture holds only 5 or 6 bits of fineness per colour (engine.js, slimLight): half a step of still noise before writing, and wide soft gradients (sky, walls, blurred hills) show no bands. */
+export const GRAIN=c=>OLD('buf')?'':`${c}*=1.+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*vec3(.011,.011,.022);`;
+
 
 /** Colours of each arena, from the Unreal game's sky table (linear light): hor = at the horizon, top = overhead, amount of cumulus, high = thin ice clouds, lit / shade = the clouds' own tints, seed = which sky. */
 export const LOOKS={
@@ -71,17 +74,18 @@ vec4 moon(vec3 d){vec3 X=normalize(cross(vec3(0.,1.,0.),uSunDir)),Y=cross(uSunDi
  return vec4(mix(vec3(.40,.46,.74),vec3(1.32,1.24,1.02),smoothstep(.0,.8,l))*k,smoothstep(1.,.965,r));}
 `;
 const domeMat=(U,env=0,extra='')=>new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,toneMapped:false,uniforms:{...U,uEnv:{value:env}},
- vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
  fragmentShader:SKY_GLSL+CLOUD_GLSL+NIGHT_GLSL+`uniform float uEnv;varying vec3 vD;void main(){vec3 d=normalize(vD),q=d;${extra}vec3 c=skyColor(q);float s=dot(d,uSunDir);vec4 k=cloudAt(d);
   if(uEnv<.5){if(uNight.y>0.){if(d.y>0.)c+=stars(d)*uNight.x*smoothstep(.02,.3,d.y);vec4 m=moon(d);c=mix(c,m.rgb,m.a);}else c+=uSunCol*7.*smoothstep(.99925,.99955,s);}c=c*(1.-k.a)+cloudColor(k,d);
   if(uEnv>.5){c+=uSunCol*2.6*smoothstep(.8,.97,s);                                         // softboxes that only reflections see: they give plastic its shine
    c+=(uTop*.4+.6)*1.1*uNight.w*smoothstep(.86,.95,dot(d,normalize(vec3(-uSunDir.x,.75,-uSunDir.z))));
    c=mix(c,uGround*(.35+uSunCol*.32),smoothstep(.02,-.2,d.y));}
-  gl_FragColor=vec4(c,1.);}`});
+  if(uEnv<.5){${GRAIN('c')}}gl_FragColor=vec4(c,1.);}`});
 
 export class Sky{
  constructor(scene){const U=this.u=skyUniforms();U.uPano.value=blank();this.group=new THREE.Group();this.group.name='sky';scene.add(this.group);
   const g=new THREE.SphereGeometry(500,32,20),dome=this.dome=new THREE.Mesh(g,domeMat(U));dome.renderOrder=-100;dome.frustumCulled=false;this.group.add(dome);
+  if(!OLD('dome')){dome.renderOrder=90;dome.material.depthTest=true}                               // painted after everything solid, behind it all: only the dots where you really see sky. ?old=dome
   this.envScene=new THREE.Scene();const e=new THREE.Mesh(g,domeMat(U,1));e.frustumCulled=false;this.envScene.add(e);this.t=0;this.in=1}
  /** Colours at once; the clouds as soon as they are baked (onready), or at once when this sky was baked before. */
  set(s,sunDir,onready){const U=this.u,L=s.look||{};U.uTop.value.copy(col(s.top,0x4fa8ea));U.uHor.value.copy(col(s.horizon,0xcfe6f5));U.uGround.value.copy(col(s.ground,0x9c9468));U.uSunCol.value.copy(col(s.sun?.color,0xffe6c4)).multiplyScalar(s.night?.4:1);U.uSunDir.value.copy(sunDir);U.uNight.value.set(s.stars||0,s.night?s.moon??.075:0,0,s.night?.4:1);

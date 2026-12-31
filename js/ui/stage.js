@@ -1,7 +1,7 @@
 // The menu's world: a small stone island floating in a blue sky with soft white clouds. One to six toys stand on it, each on a round pedestal in their colour.
 // Everything is built, compiled and drawn once before the first picture is shown (prepare / ready). Own scene and post pass, drawn through G.renderer.
 import {THREE,C,mesh,rbox,cyl,ball,torus,lathe,extrude,star,bake,canvasTex} from '../kit.js';
-import * as kit from '../kit.js';import {bus,clamp,damp,rand,pick,rng,TAU,Spring,smooth} from '../util.js';import {G} from '../game/state.js';import {playFn} from '../audio.js';import {softToy,knit} from '../game/puppet.js';import {defaultOf,STILLISH} from '../characters/look.js';
+import * as kit from '../kit.js';import {bus,clamp,damp,rand,pick,rng,TAU,Spring,smooth,OLD} from '../util.js';import {G} from '../game/state.js';import {playFn} from '../audio.js';import {softToy,knit} from '../game/puppet.js';import {defaultOf,STILLISH} from '../characters/look.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),{sin,cos,PI,abs,max,min,hypot,sqrt,exp}=Math,DECK=-.25,R0=1.4,GRAV=15.7;
 const lin=h=>new THREE.Color(h),M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),P=V(),D=V(),col=new THREE.Color();
 
@@ -10,7 +10,9 @@ const lin=h=>new THREE.Color(h),M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),
 const SPOTS=[[[0,0,0]],[[-.6,.1,0],[.6,-.05,0]],[[0,.42,0],[-.98,-.2,.2],[.98,-.2,.2]],[[-.52,.5,0],[.52,.5,0],[-1.5,.08,.08],[1.5,.08,.08]],[[0,.62,0],[-1.01,.4,.04],[1.01,.4,.04],[-1.96,-.1,.1],[1.96,-.1,.1]],[[-.53,.66,0],[.53,.66,0],[-1.54,.2,.06],[1.54,.2,.06],[-1.04,-.78,.7],[1.04,-.78,.7]],[[-.53,.66,0],[.53,.66,0],[-1.54,.2,.06],[1.54,.2,.06],[0,-.86,.74],[-1.06,-.78,.7],[1.06,-.78,.7]],[[-.77,.6,0],[.26,.66,0],[-1.8,.14,.06],[1.28,.4,.03],[.77,-.8,.7],[-.26,-.88,.74],[-1.28,-.76,.7],[1.8,-.6,.68]]];
 const GROW=[.84,1.03,1.16,1.5,1.72,1.62,1.66,1.78],WIDE=[2.4,2.9,3.35,4.1,5.05,4.7,4.8,5.3],BACK=[1,1.04,1.13,1.22,1.3,1.44,1.46,1.5];   // size of the island, metres of width that must fit, how far the camera glides back
 
-let S=null,on=false,rt=null,scale=1,T=0,old=null,made=null,focusX=.62,focusY=.5,view=3,sky=0,whole=0;
+/** ?old=mdots,mback,mshade,mring,mpace: the way it was before (util.js OLD). ?ss=2: half as many samples at the edges, to be judged on a real screen. */
+const WAS={dots:OLD('mdots'),back:OLD('mback'),shade:OLD('mshade'),ring:OLD('mring'),pace:OLD('mpace')},EDGES=/[?&]ss=2/.test(globalThis.location?.search||'')?2:4;
+let S=null,on=false,rt=null,dim=null,odd=0,scale=1,T=0,old=null,made=null,focusX=.62,focusY=.5,view=3,sky=0,whole=0;
 const folk=[],mouse={x:0,y:0,at:0},drag={who:null,x:0,moved:0},foc=new Map(),cam={x:0,y:.62,z:0,v:3,fx:.62,f:.5,up:.4,ready:false},isle={k:new Spring(90,11,.9),dip:new Spring(60,5),tilt:new Spring(50,4.5),n:1};
 let tell;/** Resolves when the menu's world is built, compiled and has been drawn once out of sight. */
 export const ready=new Promise(r=>tell=r);
@@ -94,7 +96,7 @@ function build(){const r=G.renderer,sc=new THREE.Scene(),c=new THREE.Perspective
  {const e=new THREE.Scene(),pm=new THREE.PMREMGenerator(r),tm=r.toneMapping,b=skyBall(.12);e.add(b);const p=(w,h,k,q,x,y,z)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:lin(k).multiplyScalar(q),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);e.add(m)};p(15,11,0xfff8ee,8,15,16,15);p(6,16,0xeaf5ff,4,-20,8,7);p(26,5,0xffffff,2.4,0,13,-20);p(60,60,0xdfeefa,.8,0,-14,0);
   r.toneMapping=THREE.NoToneMapping;sc.environment=pm.fromScene(e,.03).texture;r.toneMapping=tm;sc.environmentIntensity=.5;pm.dispose();e.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}
  S.sky=skyBall();S.sky.renderOrder=-100;sc.add(S.sky,new THREE.HemisphereLight(0xcfe7ff,0xcddcec,.5));
- const sun=new THREE.DirectionalLight(0xfff5e8,2.75);sun.position.set(4.4,6.6,6.2);sun.castShadow=true;sun.shadow.mapSize.setScalar(G.phone?1024:2048);const q=sun.shadow.camera;q.left=-3.4;q.right=3.4;q.bottom=-3.2;q.top=3.2;q.near=1;q.far=18;sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;sun.shadow.radius=4;
+ const sun=S.sun=new THREE.DirectionalLight(0xfff5e8,2.75);sun.position.set(4.4,6.6,6.2);sun.castShadow=true;sun.shadow.mapSize.setScalar(G.phone?1024:2048);const q=sun.shadow.camera;q.left=-3.4;q.right=3.4;q.bottom=-3.2;q.top=3.2;q.near=1;q.far=18;sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;sun.shadow.radius=4;
  const rim=new THREE.DirectionalLight(0xe4f2ff,1.7);rim.position.set(-4,4.5,-6);sc.add(sun,sun.target,rim);
  const mt=mottle(),stone=new THREE.MeshStandardMaterial({vertexColors:true,map:mt,roughness:.86}),wood=new THREE.MeshStandardMaterial({vertexColors:true,map:grain(),roughness:.7});
  // everything that floats hangs on S.float; the island itself on S.isle, which grows with the number of people
@@ -115,13 +117,15 @@ function build(){const r=G.renderer,sc=new THREE.Scene(),c=new THREE.Perspective
  // puffs of cloud, bits of colour
  S.fx=['puff','star'].map(k=>{const g=k==='puff'?ball(1,14):extrude(star(1,.55),.3,.14),m=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial(k==='puff'?{roughness:1,emissive:0xbfd8ee,emissiveIntensity:.35}:{roughness:.4}),48);m.frustumCulled=false;m.setColorAt(0,col.set(0xffffff));m.p=Array.from({length:48},()=>({l:0,t:1,p:V(),v:V(),s:0,r:0,g:0}));m.i=0;for(let i=0;i<48;i++)m.setMatrixAt(i,M4.makeScale(0,0,0));sc.add(m);return m});
  // final picture: true colours (the sky must be the blue that was asked for), a soft shoulder for white, a breath of glow
- S.post=new THREE.ShaderMaterial({uniforms:{t:{value:null}},depthTest:false,depthWrite:false,vertexShader:FULL,fragmentShader:`uniform sampler2D t;varying vec2 u;
-vec3 soft(float l){vec2 p=exp2(l)/vec2(textureSize(t,0));return .25*(textureLod(t,u+p*vec2(.5,.25),l).rgb+textureLod(t,u+p*vec2(-.25,.5),l).rgb+textureLod(t,u+p*vec2(-.5,-.25),l).rgb+textureLod(t,u+p*vec2(.25,-.5),l).rgb);}
+ S.post=new THREE.ShaderMaterial({uniforms:{t:{value:null},g:{value:null},k:{value:0}},depthTest:false,depthWrite:false,vertexShader:FULL,fragmentShader:`uniform sampler2D t,g;uniform float k;varying vec2 u;
+vec3 soft(float l){vec2 p=exp2(l)/vec2(textureSize(t,0));l-=k;return .25*(textureLod(g,u+p*vec2(.5,.25),l).rgb+textureLod(g,u+p*vec2(-.25,.5),l).rgb+textureLod(g,u+p*vec2(-.5,-.25),l).rgb+textureLod(g,u+p*vec2(.25,-.5),l).rgb);}
 void main(){vec3 c=textureLod(t,u,0.).rgb,b=soft(3.)*.5+soft(4.6)*.5;c=mix(c,b,.03)+max(b-1.,0.)*.3;float y=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(y),c,1.07),0.);c=mix(c,c*c*(3.-2.*min(c,1.)),.16*step(y,1.));
 float p=max(c.r,max(c.g,c.b));if(p>.8){float n=1.-.04/(p-.6);c=mix(c*n/p,vec3(n),1.-1./(.12*(p-n)+1.));}
 vec2 q=u-.5;c*=1.-.1*smoothstep(.2,.6,dot(q,q)*1.2);
 c=mix(1.055*pow(c,vec3(1./2.4))-.055,c*12.92,vec3(lessThan(c,vec3(.0031308))));float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);gl_FragColor=vec4(c+(n-.5)/255.,1.);}`});
- const z=new THREE.Mesh(new THREE.PlaneGeometry(2,2),S.post);z.frustumCulled=false;S.qs=new THREE.Scene();S.qs.add(z);S.qc=new THREE.Camera()}
+ const z=new THREE.Mesh(new THREE.PlaneGeometry(2,2),S.post);z.frustumCulled=false;S.qs=new THREE.Scene();S.qs.add(z);S.qc=new THREE.Camera();
+ // the glow needs the picture small: every dot of a quarter-size one is the middle of sixteen, its mip levels do the rest
+ S.dim=flat({t:{value:null}},'uniform sampler2D t;varying vec2 u;void main(){vec2 p=1./vec2(textureSize(t,0));gl_FragColor=.25*(textureLod(t,u+p,0.)+textureLod(t,u-p,0.)+textureLod(t,u+vec2(p.x,-p.y),0.)+textureLod(t,u+vec2(-p.x,p.y),0.));}');S.ds=new THREE.Scene();{const q=new THREE.Mesh(z.geometry,S.dim);q.frustumCulled=false;S.ds.add(q)}}
 
 function puff(k,n,pos,{speed=1.4,up=.6,size=.1,life=.6,g=0,colors=[0xffffff],flat=0}={}){const m=S.fx[k];for(let i=0;i<n;i++){const p=m.p[m.i],a=rand(TAU),u=flat?rand(.1,.35):rand(-.3,1);p.p.copy(pos);p.v.set(cos(a),u+up,sin(a)).multiplyScalar(speed*rand(.6,1.2));p.l=p.t=life*rand(.7,1.2);p.s=size*rand(.6,1.25);p.r=rand(TAU);p.g=g;m.setColorAt(m.i,col.set(pick(colors)));m.i=(m.i+1)%48}m.instanceColor.needsUpdate=true}
 function stepFx(dt){for(const m of S.fx){let live=false;for(let i=0;i<48;i++){const p=m.p[i];if(p.l<=0&&!p.s)continue;live=true;p.l-=dt;if(p.l<=0){p.s=0;m.setMatrixAt(i,M4.makeScale(0,0,0));continue}const q=p.l/p.t;p.v.y-=p.g*dt;p.v.multiplyScalar(exp(-dt*(p.g?.8:3.5)));p.p.addScaledVector(p.v,dt);const s=p.s*(p.g?min(1,q*3):sin(min(1,(1-q)*3+.25)*PI/2)*min(1,q*2.2));m.setMatrixAt(i,M4.compose(p.p,Q.setFromEuler(E.set(p.g?p.r*.3:0,p.g?p.r+(1-q)*5:0,p.r+(1-q)*4)),D.set(s,s,s)))}if(live)m.instanceMatrix.needsUpdate=true}}
@@ -249,11 +253,16 @@ function glide(dt){const L=here(),n=clamp(L.length,1,8),A=innerWidth/innerHeight
  const q=cam.ready&&dt?1-exp(-(one?6.5:3.6)*dt):1;for(const[a,b]of[['x',x],['y',y],['z',z],['v',v],['fx',focusX],['f',f],['up',up]])cam[a]+=(b-cam[a])*q;cam.ready=true;
  const s=S.cam.userData.sharp;s.x=one?x:0;s.z=one?z:0;s.r=one?.8:max(1.3,GROW[n-1]*R0)}
 function lens(){const W=innerWidth,H=innerHeight,c=S.cam,d=cam.v/2/Math.tan(13*PI/180);c.aspect=W/H;c.fov=26;c.position.set(cam.x+sin(T*.21)*.09+mouse.x*.07,cam.y+cam.up*min(1,cam.v/3)+mouse.y*.05,cam.z+d);c.lookAt(cam.x,cam.y,cam.z);c.setViewOffset(W,H,-(cam.fx-.5)*W,-(cam.f-.5)*H,W,H);c.updateMatrixWorld()}
-function size(){const r=G.renderer,W=innerWidth,H=innerHeight,pr=min(self.devicePixelRatio||1,2,sqrt((G.phone?1.15e6:3.4e6)/(W*H)))*scale,w=max(2,W*pr|0),h=max(2,H*pr|0);if(r.domElement.width!==w||r.domElement.height!==h){r.setPixelRatio(1);r.setSize(w,h,false)}
- if(!rt||rt.width!==w||rt.height!==h){rt?.dispose();rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:G.phone?2:4,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter})}}
+function size(){const r=G.renderer,W=innerWidth,H=innerHeight,pr=min(self.devicePixelRatio||1,WAS.dots||G.phone||G.engine?.base==='ultra'?2:1.5,sqrt((G.phone?1.15e6:3.4e6)/(W*H)))*scale,w=max(2,W*pr|0),h=max(2,H*pr|0);if(r.domElement.width!==w||r.domElement.height!==h){r.setPixelRatio(1);r.setSize(w,h,false)}
+ const ss=G.phone?2:EDGES;if(!rt||rt.width!==w||rt.height!==h||rt.samples!==ss||rt.stage===WAS.back){rt?.dispose();rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:ss,generateMipmaps:WAS.back,minFilter:WAS.back?THREE.LinearMipmapLinearFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});rt.stage=!WAS.back;dim?.dispose();dim=WAS.back?null:new THREE.WebGLRenderTarget(max(8,w>>2),max(8,h>>2),{type:THREE.HalfFloatType,depthBuffer:false,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter})}}
 // Too slow? Try fewer pixels, and take it back if that did not help: then the screen itself is slow (a TV at 30 Hz) or the processor is busy, and a blurry picture would be for nothing.
-const pace={t:0,n:0,skip:2.5,was:0,lock:false};
-function keepPace(dt){if(self.__hold||pace.lock)return;if(pace.skip>0){pace.skip-=dt;return}if(dt>.2)return;pace.t+=dt;pace.n++;if(pace.t<1.6)return;const a=pace.t/pace.n,want=(G.clock?.budget||1000/60)/1000;pace.t=pace.n=0;
+const pace={t:0,n:0,skip:2.5,was:0,lock:false,at:0,late:0,rest:30};
+/** The same question, asked of the clock on the wall and of single pictures: at 18 ms of work the average still looks fine, but every twelfth picture comes a whole beat late. One small step softer; what did not help is taken back and not tried again for a long while. */
+function keepBeat(){const now=performance.now(),ms=now-pace.at;pace.at=now;if(self.__hold||document.hidden||ms>250)return;if(pace.skip>0){pace.skip-=ms/1000;return}
+ const want=G.clock?.budget||1000/60;pace.t+=ms;pace.n++;if(ms>want*1.4)pace.late++;if(pace.t<1300)return;const a=pace.t/pace.n,l=pace.late/pace.n,w=pace.was;pace.t=pace.n=pace.late=0;
+ if(w){pace.was=0;if(l>w.l*.7&&a>w.a*.93){scale=w.s;pace.skip=pace.rest;pace.rest*=4}return}
+ if((l>.07||a>want*1.35)&&scale>.6){pace.was={l,a,s:scale};scale*=a>want*1.35?.8:.88;pace.skip=.5}}
+function keepPace(dt){if(!WAS.pace)return keepBeat();if(self.__hold||pace.lock)return;if(pace.skip>0){pace.skip-=dt;return}if(dt>.2)return;pace.t+=dt;pace.n++;if(pace.t<1.6)return;const a=pace.t/pace.n,want=(G.clock?.budget||1000/60)/1000;pace.t=pace.n=0;
  if(pace.was){if(a>pace.was*.92){scale/=.8;pace.lock=true}pace.was=0;return}if(a>want*1.35){if(scale<.55){pace.lock=true;return}pace.was=a;scale*=.8;pace.skip=.6}}
 
 /* ---------- life and death of the scene ---------- */
@@ -261,7 +270,7 @@ function keepPace(dt){if(self.__hold||pace.lock)return;if(pace.skip>0){pace.skip
 export function prepare(){return made||=(async()=>{const r=G.renderer;const t0=performance.now(),lap=n=>{info[n]=Math.round(performance.now()-t0)};if(!S)build();lap('built');for(const f of folk){if(!f.root.parent)enter(f);f.rise.set(1)}if(!folk.length)setPeople([{i:0,char:G.chars?.Person?'Person':'Bear',team:0xef4b3f}]);for(const f of folk){f.rise.set(1);if(f.dirty){dress(f);veil(f)}}arrange(true);lap('dressed');
   // one of each kind of cloth and fur stays in the scene, unseen: whoever drops in later finds the shaders ready
   S.spare=[];for(const race of['human','bear','frog'])if(G.chars?.Person&&!folk.some(f=>kind(f.want)===race)){const t=make({char:'Person',team:0x2f8bff,look:defaultOf(race)});if(t){t.root.visible=false;S.sc.add(t.root);S.spare.push(t)}}
-  glide(0);lens();stands();const tm=r.toneMapping,tiny=new THREE.WebGLRenderTarget(8,8,{type:THREE.HalfFloatType,samples:G.phone?2:4}),sh=r.shadowMap.enabled;r.toneMapping=THREE.NoToneMapping;r.shadowMap.enabled=true;r.setRenderTarget(tiny);let w=null;try{w=r.compileAsync(S.sc,S.cam)}catch(e){console.warn('stage compile',e.message)}r.setRenderTarget(null);try{r.compile(S.qs,S.qc)}catch{}r.toneMapping=tm;r.shadowMap.enabled=sh;
+  glide(0);lens();stands();const tm=r.toneMapping,tiny=new THREE.WebGLRenderTarget(8,8,{type:THREE.HalfFloatType,samples:G.phone?2:4}),sh=r.shadowMap.enabled;r.toneMapping=THREE.NoToneMapping;r.shadowMap.enabled=true;r.setRenderTarget(tiny);let w=null;try{w=r.compileAsync(S.sc,S.cam)}catch(e){console.warn('stage compile',e.message)}r.setRenderTarget(null);try{r.compile(S.qs,S.qc);r.compile(S.ds,S.qc)}catch{}r.toneMapping=tm;r.shadowMap.enabled=sh;
   await Promise.race([w,new Promise(z=>setTimeout(z,20000))]);
   lap('compiled');
   // the hidden first drawing: textures, shapes and the shadow's own shaders reach the card now
@@ -270,19 +279,21 @@ export function prepare(){return made||=(async()=>{const r=G.renderer;const t0=p
 /** The first time everybody drops in, one after the other; later they are simply there and one waves. */
 function arrive(){if(!S.seen){S.seen=true;here().sort((a,b)=>a.i-b.i).forEach((f,k)=>{fromSky(f,2.4);f.wait=.15+k*.17;f.around=2.9+k*.2})}else{const f=here()[0];if(f)act(f,'wave',1.6)}}
 /** Open the menu's world (called when the menu appears). */
-export function enterStage(){const r=G.renderer;if(!r||on)return;old={pr:r.getPixelRatio(),sh:r.shadowMap.enabled};on=true;cam.ready=false;mouse.at=0;pace.skip=2.5;pace.t=pace.n=0;pace.was=0;for(const f of folk){f.y=f.vy=0;f.fall=false;f.act.name=''}for(const f of folk.filter(f=>f.bye>=0))gone(f);if(made?.done)arrive();else prepare()}
+export function enterStage(){const r=G.renderer;if(!r||on)return;old={pr:r.getPixelRatio(),sh:r.shadowMap.enabled};on=true;cam.ready=false;mouse.at=0;pace.skip=2.5;pace.t=pace.n=pace.late=0;if(pace.was?.s)scale=pace.was.s;pace.was=0;for(const f of folk){f.y=f.vy=0;f.fall=false;f.act.name=''}for(const f of folk.filter(f=>f.bye>=0))gone(f);if(made?.done)arrive();else prepare()}
 /** Close it and give the renderer back as it was. The people stay as they are, ready for the next visit. */
-export function leaveStage(){if(!on)return;on=false;hot=null;for(const f of folk)if(f.toy?.wob?.showing)f.toy.wob.boast(-1);drag.who=null;foc.clear();const r=G.renderer;rt?.dispose();rt=null;r.setRenderTarget(null);r.setPixelRatio(old.pr);r.setSize(innerWidth,innerHeight,false);G.engine?.resize?.()}
+export function leaveStage(){if(!on)return;on=false;hot=null;for(const f of folk)if(f.toy?.wob?.showing)f.toy.wob.boast(-1);drag.who=null;foc.clear();const r=G.renderer;rt?.dispose();dim?.dispose();rt=dim=null;r.setRenderTarget(null);r.setPixelRatio(old.pr);r.setSize(innerWidth,innerHeight,false);G.engine?.resize?.()}
 /** For phones: the scenes of the menu, so that a match can take them off the graphics card. */
-export const scenes=()=>S?[S.sc,S.qs].filter(Boolean):[];
+export const scenes=()=>S?[S.sc,S.qs,S.ds].filter(Boolean):[];
 /** Moves everything one step without drawing. */
 export function stepStage(dt){if(!on||!S||!made?.done)return;T+=dt;let next=null;for(const f of folk)if(f.dirty&&f.bye<0&&sewn(f))next||=f;if(next)dress(next);                                    // at most one new set of clothes per picture
  isle.k.update(dt);isle.dip.update(dt);isle.tilt.update(dt);for(const f of folk.slice())stepPerson(f,dt);S.isle.scale.set(isle.k.x,isle.k.x**.7,isle.k.x);S.isle.position.y=DECK*(1-isle.k.x**.7);S.float.position.y=isle.dip.x+sin(T*.7)*.018;S.float.rotation.z=isle.tilt.x+sin(T*.43)*.004;
  S.back.material.uniforms.T.value=S.front.material.uniforms.T.value=T;S.front.material.uniforms.k.value=isle.k.x;stands();flagWave();glide(dt);stepFx(dt)}
+/** Somebody moves fast: their shadow is drawn anew for every picture. Who only breathes and looks around gets a new one every second picture. */
+const hasty=()=>{if(drag.who||abs(isle.dip.v)>.02||abs(isle.k.v)>.02||S.sun.shadow.map===null)return true;for(const f of folk)if(f.fall||f.bye>=0||f.dirty||f.act.name||abs(f.spin)>.4||abs(f.squash.v)>.25||abs(f.rise.v)>.02||f.toy?.wob?.showing)return true;return false};
 export function renderStage(dt){if(!on||!G.renderer||!S||!made?.done)return;const r=G.renderer;stepStage(dt);keepPace(dt);size();lens();
- const ac=r.autoClear,sa=r.shadowMap.autoUpdate,tm=r.toneMapping;r.autoClear=true;r.shadowMap.enabled=true;r.shadowMap.autoUpdate=true;r.toneMapping=THREE.NoToneMapping;r.setScissorTest(false);r.setRenderTarget(rt);r.render(S.sc,S.cam);info.calls=r.info.render.calls;info.tris=r.info.render.triangles;r.setRenderTarget(null);S.post.uniforms.t.value=rt.texture;r.render(S.qs,S.qc);r.autoClear=ac;r.shadowMap.autoUpdate=sa;r.toneMapping=tm;r.shadowMap.enabled=old.sh}
+ const ac=r.autoClear,sa=r.shadowMap.autoUpdate,tm=r.toneMapping;r.autoClear=true;r.shadowMap.enabled=true;r.shadowMap.autoUpdate=WAS.shade||(odd^=1)===0||hasty();r.toneMapping=THREE.NoToneMapping;r.setScissorTest(false);r.setRenderTarget(rt);rt.final=null;rt.rings=WAS.ring?0:2;r.render(S.sc,S.cam);info.calls=r.info.render.calls;info.tris=r.info.render.triangles;const t=rt.final||rt.texture;S.post.uniforms.t.value=S.post.uniforms.g.value=t;if(dim){S.dim.uniforms.t.value=t;r.setRenderTarget(dim);r.render(S.ds,S.qc);S.post.uniforms.g.value=dim.texture}S.post.uniforms.k.value=dim?2:0;r.setRenderTarget(null);r.render(S.qs,S.qc);r.autoClear=ac;r.shadowMap.autoUpdate=sa;r.toneMapping=tm;r.shadowMap.enabled=old.sh}
 /** For tests: what the last picture cost. */
-export const info={calls:0,tris:0,folk};
+export const info={calls:0,tris:0,folk,was:WAS};
 /** view.html?kind=ui&file=stage&state=4 : four people on the island (state = how many, then species: "3,Bear,Cat"). */
 export function init(){}
 export async function preview(state){const c=G.renderer.domElement;c.style.cssText='position:fixed;inset:0;width:100%;height:100%';document.body.prepend(c);G.chars||={};const L=(state||'1').split(','),n=+L[0]||1,ids=L.slice(1);if(!ids.length)ids.push('Person');for(const id of new Set([...ids,'Person']))await import(`../characters/${id}.js`).then(m=>G.chars[id]=m.default).catch(e=>console.warn(id,e.message));

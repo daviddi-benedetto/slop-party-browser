@@ -1,0 +1,6 @@
+// Soft light over the picture: glows, shines, the dark behind the cards, the red edge when you are hit.
+import {clamp,lerp} from '../util.js';
+/** Soft light is a tiny picture, stretched (an img: Safari and Chrome hand it to the graphics card as it is, a CSS gradient becomes a layer in full size). at(x,y) -> [r,g,b,a] 0 to 255, colour already times alpha. tall: one row, drawn out to the shape it will have on the card (Chrome takes the coarser of the two directions). */
+export function soft(cls,w,h,at,tall){const c=document.createElement('canvas');c.width=w;c.height=tall||h;const x=c.getContext('2d'),I=x.createImageData(w,tall||h);for(let i=0;i<w*h;i++){const[r,g,b,a]=at((i%w+.5)/w,((i/w|0)+.5)/h),q=a?255/a:0;I.data.set([r*q+.5,g*q+.5,b*q+.5,a+.5],i*4)}for(let y=1;y<(tall||0);y++)I.data.copyWithin(y*w*4,0,w*4);x.putImageData(I,0,0);const url=c.toDataURL();return()=>Object.assign(new Image(),{className:cls,src:url,alt:'',draggable:false})}
+/** A CSS gradient by its stops: [place, 'rrggbbaa'] ... */
+export const stops=S=>{const P=S.map(([p,c])=>{const v=[0,2,4,6].map(i=>parseInt(c.slice(i,i+2),16)),a=v[3]/255;return[p,[v[0]*a,v[1]*a,v[2]*a,v[3]]]});return t=>{let i=1;while(i<P.length-1&&t>P[i][0])i++;const[p,u]=P[i-1],[q,v]=P[i],k=clamp((t-p)/(q-p),0,1);return u.map((n,j)=>lerp(n,v[j],k))}};

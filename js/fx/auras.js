@@ -3,8 +3,8 @@
 // Everything is pooled; one glass shader and one wave shader are shared by all actors. Drawing only, except the drone, which also shoots.
 import * as THREE from 'three';
 import * as k from '../kit.js';
-import {mergeGeometries} from '../../vendor/addons/BufferGeometryUtils.js';
-import {bus,clamp,damp,easeOutBack,rand,smooth,TAU} from '../util.js';
+import {mergeGeometries,mergeVertices} from '../../vendor/addons/BufferGeometryUtils.js';
+import {bus,clamp,damp,easeOutBack,OLD,rand,smooth,TAU} from '../util.js';
 import {G} from '../game/state.js';import {seatOf} from '../game/seats.js';import {sides,eyeNear,eyeDist,beforeView,eyeMask,level} from './particles.js';
 import {playFn} from '../audio.js';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),{sin,cos,PI,min,max,abs,exp,hypot}=Math,UP=V(0,1,0);
@@ -284,7 +284,7 @@ const steps={shield(a,f,dt){const m=f.shield,u=m.material.uniforms;if(f.sBreak>=
  size(a,f){if(!a.alive)return;const d=a.scale-f.scale;if(abs(d)<.02)return;const up=d>0;f.scale=a.scale;if(f.fresh)return;wave('ring',a.pos,up?3.4:1.5,{life:.5,h:up?.8:.35,color:a.team,a});burst({pos:v1.set(a.pos.x,a.pos.y+(up?.2:a.height),a.pos.z),n:up?22:14,colors:[0xfff1d6,0xffffff,a.team],kind:'puff',size:.25,size2:up?.8:.35,speed:up?5:2.5,dir:UP,spread:up?1:.6,life:.6,drag:3});if(up)seatOf(a)?.rig?.shake?.(.4)}};
 
 export function init(scene){S=scene;beforeView(glassFor);import('../game/combat.js').then(m=>{damage=m.damage;tough=m.tough}).catch(()=>{});import('../game/stats.js').then(m=>CARD=m.cardById).catch(()=>{});
- shell=shellGeo();ballG=glassGeo(new THREE.IcosahedronGeometry(1,24));
+ shell=shellGeo();{let b=new THREE.IcosahedronGeometry(1,OLD('bubble')?24:16);if(!OLD('bubble')){b.deleteAttribute('uv');b=mergeVertices(b,1e-4)}ballG=glassGeo(b)}
  const dome=[];for(let i=0;i<=14;i++){const t=i/14*PI/2;dome.push([cos(t),sin(t)])}const L=(s,lip)=>glassGeo(k.lathe([...(s>0?[[1.045,lip-.01],[1.06,lip+.02],[1.05,lip+.055],[1.005,lip+.065]]:[[1.05,-.075],[1.075,-.05],[1.075,-.01],[1.03,.005]]),...dome.slice(1).map(([r,y])=>[max(r,.0001),s*(y*.98+.06)])].sort((a,b)=>a[1]-b[1]),48),y=>abs(y)<.085?1:0);capT=L(1,.005);capB=L(-1,0);
  buildToys();buildWaves();
  bus.on('shield',e=>{if(!e.a)return;e.on?shieldUp(e.a):shieldDown(e.a)});

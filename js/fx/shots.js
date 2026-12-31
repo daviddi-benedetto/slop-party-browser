@@ -1,6 +1,6 @@
 // Projectiles you can see: glowing dashes, toy models, ribbons, rolling clay flames, lightning, the void orb, and the look every shot card adds.
 // Everything is drawn from four pooled batches (dashes, ribbons, lobes, instanced models), so a hundred shots cost a handful of draw calls.
-import * as THREE from 'three';import * as K from '../kit.js';import {bus,clamp,lerp,TAU} from '../util.js';import {play} from '../audio.js';import {G,mates} from '../game/state.js';import {WEAPONS} from '../weapons/index.js';import {sides,eyeDist,level,EYE_GLSL,eyeUniform} from './particles.js';
+import * as THREE from 'three';import {mergeVertices} from '../../vendor/addons/BufferGeometryUtils.js';import * as K from '../kit.js';import {bus,clamp,lerp,OLD,TAU} from '../util.js';import {play} from '../audio.js';import {G,mates} from '../game/state.js';import {WEAPONS} from '../weapons/index.js';import {sides,eyeDist,level,EYE_GLSL,eyeUniform} from './particles.js';
 const {C,mesh,group}=K,V=()=>new THREE.Vector3(),a=V(),b=V(),c=V(),dir=V(),side=V(),upv=V(),Y=new THREE.Vector3(0,1,0),X=new THREE.Vector3(1,0,0),Z=new THREE.Vector3(0,0,1),FWD=new THREE.Vector3(0,0,-1);
 const q=new THREE.Quaternion(),q2=new THREE.Quaternion(),M=new THREE.Matrix4(),S=V(),P0=V();
 let scene=null,T=0,combat=null,vm=null,D,R,L,sunDir=new THREE.Vector3(.5,.75,.4).normalize();
@@ -54,7 +54,8 @@ function ribbons(N){const g=new THREE.BufferGeometry(),at=(k,s)=>{const x=new TH
    if(i<k-1){const v=n+i*2;ix.array[j++]=v;ix.array[j++]=v+1;ix.array[j++]=v+2;ix.array[j++]=v+2;ix.array[j++]=v+1;ix.array[j++]=v+3}}n+=k*2},
   end(){g.setDrawRange(0,j);o.visible=j>0;for(const x of all){x.clearUpdateRanges();x.addUpdateRange(0,x===ix?j:n*x.itemSize);x.needsUpdate=true}}}}
 /** Lobes: solid rolling blobs. type 0 = clay flame (white-yellow heart, orange, dark red skin, burns away in holes), 1 = lit clay smoke, 2 = shiny goo. */
-function lobes(N){const base=new THREE.IcosahedronGeometry(1,4),g=new THREE.InstancedBufferGeometry();g.index=base.index;g.setAttribute('position',base.attributes.position);
+function lobes(N){let base=new THREE.IcosahedronGeometry(1,4);if(!OLD('lobes')){base.deleteAttribute('uv');base.deleteAttribute('normal');base=mergeVertices(base,1e-4)}      // every corner is shared by six triangles: 252 instead of 1500 runs of a dear vertex shader for each lobe, same shape
+ const g=new THREE.InstancedBufferGeometry();g.index=base.index;g.setAttribute('position',base.attributes.position);
  const A=['iA','iB','iC','iD'].map(k=>{const x=dyn(N,4);g.setAttribute(k,x);return x});
  const noise=`float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;

@@ -1,0 +1,20 @@
+// The three worst moments of a fight, frozen in view. First a match and a place (README.md):  await GPU.match('Suburb');await GPU.stage({x,y,z,yaw})   then this file:  node tools/gpu/ask.mjs --file tools/gpu/blasts.js
+// After that:  await GPU.fight.close()  a rocket goes off 2.5 m in front of you ·  .four()  four blasts, 5 to 9 m, everybody shooting ·  .chaos()  flames, frost, shield, smoke before your nose, goo on the glass.
+// Each stops at its worst picture and stays there; then GPU.time(), GPU.price(name,off) and GPU.shot(name) as usual. GPU.fight.parts() = switches for GPU.price, GPU.fight.all() = the whole table. Same seed = same picture.
+const F=GPU.fight={},V=(await import('three')).Vector3,C=await import('/js/game/combat.js'),B=await import('/js/util.js');
+const quiet=n=>{const J=self.__jobs,was=J.draw;J.draw=()=>{};try{for(let i=0;i<n;i++){F.hold?.(i);G.slow=1;self.__frame(1/60)}}finally{J.draw=was}};
+const spot=(d,side=0,up=1)=>{const m=G.me,s=Math.sin(m.yaw),c=Math.cos(m.yaw);return new V(m.pos.x-s*d+c*side,m.pos.y+up,m.pos.z-c*d-s*side)};
+const def=id=>C.giveWeapon(G.me,id)&&G.me.weapon.def;
+/** Only for the eye: nobody is hurt and nobody flies away. */
+const boom=(id,p,r=3.4)=>B.bus.emit('explode',{pos:p,r,a:G.me,def:F.W[id]});
+F.W=(await import('/js/weapons/index.js')).WEAPONS;
+const calm=()=>{F.hold=null;G.me.intent.fire=G.me.intent.fireHeld=false;for(const k in G.fx)G.fx[k].clear?.();G.fx.blast?.clearAll?.();const A=G.actors.map(a=>[a,a.pos.clone()]);const me=G.me,y=me.yaw;F.pin=()=>{for(const[a,p]of A){a.pos.copy(p);a.vel.set(0,0,0);a.alive=true;a.hp=a.maxHp;a.protect=0}me.yaw=y;me.pitch=-.04};F.hold=F.pin;quiet(150)};
+const shoot=(ids,on=true)=>{G.actors.forEach((a,i)=>{const id=ids[i%ids.length];if(on&&a.weapon.def?.id!==id)C.giveWeapon(a,id)});return()=>{F.pin();for(const a of G.actors){a.intent.fire=a.intent.fireHeld=true;a.weapon.ammo=Math.max(a.weapon.ammo,3);a.weapon.reload=-1}}};
+F.close=(t=5)=>{GPU.seed(5);calm();def('RocketLauncher');quiet(60);boom('RocketLauncher',spot(2.5,0,.9));quiet(t);return'close'};
+F.four=(t=6)=>{GPU.seed(6);calm();const h=shoot(['Minigun','RocketLauncher','GumballCannon','AssaultRifle','PlasmaRifle','Minigun']);quiet(45);F.hold=h;quiet(20);[[5,-1.5],[6,1.6],[7.5,-.2],[9,2.4]].forEach(([d,k],i)=>{boom(['RocketLauncher','PirateCannon','Cluster','Sticky'][i],spot(d,k,.8))});quiet(t);return'four'};
+F.chaos=(t=36)=>{GPU.seed(8);calm();const h=shoot(['Flamethrower','FlameStaff','FrostStaff','Flamethrower','StormStaff','Vortex']);quiet(45);F.hold=h;quiet(20);const s=G.seats[0];
+ B.bus.emit('shield',{a:G.me,on:true});for(let i=0;i<t;i++){if(i%6===0){G.fx.goo?.glass?.(s,1);G.fx.particles.burst({pos:spot(1.6,(i%12?.4:-.4),1.4),n:10,kind:'puff',size:.5,size2:1.4,speed:1.2,life:.9});boom(i%12?'FrostStaff':'FlameStaff',spot(4+i*.1,i%4-1.5,1),2.6)}quiet(1)}return'chaos'};
+F.meshes=()=>{const o={};G.scene.traverseVisible(m=>{if(!m.isMesh&&!m.isPoints)return;const n=m.name==='blast'?'blast '+m.material.fragmentShader.length:m.userData.fx?'particles '+(m.material.isShaderMaterial?'soft':'solid'):m.name;if(/^(blast|particles|muzzle|shots)/.test(n)||m.parent===G.scene&&!/sky|decals|standout/i.test(n)&&(m.material?.isShaderMaterial||m.isInstancedMesh&&m.instanceMatrix.usage===35048))(o[n||'other '+(m.material.name||m.material.type)]||=[]).push(m)});return o};
+F.parts=()=>{const o={};for(const[n,L]of Object.entries(F.meshes()))o[n]=()=>{const was=L.map(m=>m.visible);L.forEach(m=>m.visible=false);return()=>L.forEach((m,i)=>m.visible=was[i])};o['all effects']=()=>{const back=Object.values(F.meshes()).flat().map(m=>[m,m.visible]);back.forEach(([m])=>m.visible=false);return()=>back.forEach(([m,v])=>m.visible=v)};return o};
+F.all=async()=>{const out=[];for(const k of['close','four','chaos']){F[k]();out.push(k+' whole picture '+(await GPU.time(16)).join(' ms, script ')+' ms');for(const[n,off]of Object.entries(F.parts()))out.push('  '+await GPU.price(n,off,5,8));await GPU.shot('fight-'+k)}return out.join('\n')};
+return'ready: GPU.fight.close() .four() .chaos() .all()';

@@ -224,7 +224,8 @@ export function start(){clear();ups.clear();for(const a of team()){a.drinks=[];a
   m.g.position.set(p.x,p.y||0,p.z);m.g.rotation.y=p.ry||0;m.g.updateMatrixWorld(true);scene?.add(m.g);m.at=p;m.buy=0;m.power=0;m.ph=rand(9);m.look={x:0,y:0};
   m.mouth=V(0,.5,-.62).applyMatrix4(m.g.matrixWorld);const w=m.id==='buddy'?1.5:1.25;
   try{m.gate=G.world?.gate?.(p.x,p.y||0,p.z,w,2.2,1.1,p.ry||0);G.nav?.shut?.('drink-'+p.id,{x:p.x,y:p.y||0,z:p.z,w,h:2.2,d:1.1,ry:p.ry||0})}catch(e){console.error('drinks wall',e)}
-  m.use=addUse({id:'drink-'+p.id,kind:'drink',drink:p.id,pos:V(0,1,-.75).applyMatrix4(m.g.matrixWorld),ry:p.ry||0,r:1.9,hold:.25,label:a=>label(m,a),act:a=>buy(m,a)});made.push(m)}}
+  m.use=addUse({id:'drink-'+p.id,kind:'drink',drink:p.id,pos:V(0,1,-.75).applyMatrix4(m.g.matrixWorld),ry:p.ry||0,r:1.9,hold:.25,label:a=>label(m,a),act:a=>buy(m,a)});made.push(m);can(p.id)}      // the can is made now: at the first sip it cost 5 ms at once
+ if(scene&&made.some(m=>m.id==='eagle'))for(const s of G.seats){const g=ghost(s);if(g.o.parent!==scene)scene.add(g.o)}}                                  // and so are the shapes behind the walls, with their shader
 function label(m,a){const d=D[m.id],solo=m.id==='buddy'&&alone(),icon=ICONS[m.id],cost=costOf(m.id);if(sipping(a))return null;
  if(has(a,m.id))return{text:`You have ${d.name}`,icon,ok:false,why:'have'};
  if(m.id!=='buddy'&&!Z.power)return{text:`${d.name} needs power`,icon,ok:false,why:'power'};

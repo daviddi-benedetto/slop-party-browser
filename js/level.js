@@ -1,7 +1,7 @@
 // Level builder: maps call it to place geometry, collision, spawns and gameplay spots. Units are metres, y is up.
 // finish() turns the thousands of parts into few, small draw calls: see "The packer" below.
 import {THREE,rbox,mesh,bake,weld,C} from './kit.js';
-import {surface,plainSurface} from './surfaces.js';import {PHONE} from './util.js';
+import {surface,plainSurface} from './surfaces.js';import {own,freeze} from './still.js';import {PHONE,OLD} from './util.js';
 import {mergeGeometries} from './../vendor/addons/BufferGeometryUtils.js';
 const v=new THREE.Vector3();
 /* ---------- boxes: one soft bevel, 44 triangles instead of 300. The light runs round the edge just the same ---------- */
@@ -74,6 +74,11 @@ const solidMesh=(r,cast)=>{const m=new THREE.Mesh(weldAll(r.list,r.F),r.F.m);m.c
 /** Small or moving things: like kit's bake, with the shared paint. */
 export function fuse(root,o={}){const keep=[],L=pieces(root,[],keep),out=new THREE.Group(),inv=root.matrixWorld.clone().invert();for(const p of L)p.r=place(p,null,o.cell);
  for(const r of byFamily(L.filter(p=>p.r.I.length)))out.add(solidMesh(r,r.list.some(p=>p.cast)));for(const k of keep){const w=k.matrixWorld.clone();out.add(k);inv.clone().multiply(w).decompose(k.position,k.quaternion,k.scale)}out.userData={...root.userData};out.name=root.name;return out}
+/** Copies that move on their own know where they are: the ball round all of them is measured again whenever somebody moved them, so they are not drawn while they are behind you. Until now they were drawn always. ?old=cull */
+function follow(I){const g=I.geometry,A=I.instanceMatrix.array;if(!g.boundingSphere)g.computeBoundingSphere();const c=g.boundingSphere.center,r=g.boundingSphere.radius,S=I.boundingSphere||=new THREE.Sphere();let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9,k=0;
+ for(let i=0,n=I.count*16;i<n;i+=16){const q=Math.max(A[i]*A[i]+A[i+1]*A[i+1]+A[i+2]*A[i+2],A[i+4]*A[i+4]+A[i+5]*A[i+5]+A[i+6]*A[i+6],A[i+8]*A[i+8]+A[i+9]*A[i+9]+A[i+10]*A[i+10]);if(q<1e-8)continue;if(q>k)k=q;
+  const x=A[i]*c.x+A[i+4]*c.y+A[i+8]*c.z+A[i+12],y=A[i+1]*c.x+A[i+5]*c.y+A[i+9]*c.z+A[i+13],z=A[i+2]*c.x+A[i+6]*c.y+A[i+10]*c.z+A[i+14];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z}
+ if(!k){S.center.set(0,-999,0);S.radius=0;return}S.center.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);S.radius=Math.hypot(x1-x0,y1-y0,z1-z0)/2+r*Math.sqrt(k)*1.8}
 /** Halve a list along its longer side until each part is small or lies within one neighbourhood; a part that reaches over half the map must be smaller still, or you would draw what is behind you. at(p)->[x,z], cost(p)->triangles */
 function regions(list,at,cost,max=5000,room=13,wide=1e9){const out=[],cut=l=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,t=0;for(const p of l){const[x,z]=at(p);x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);t+=cost(p)}
   const w=Math.max(x1-x0,z1-z0);if(l.length<2||w<room||t<(w>wide?max*THIN:max)){out.push(l);return}const k=x1-x0>=z1-z0?0:1;l.sort((a,b)=>at(a)[k]-at(b)[k]);let h=0,i=0;while(i<l.length-1&&h<t/2)h+=cost(l[i++]);cut(l.slice(0,Math.max(1,i)));cut(l.slice(Math.max(1,i)))};cut(list);return out}
@@ -104,7 +109,7 @@ export class Level{
   const M=new THREE.Matrix4().makeRotationY(ry);M.setPosition(x,y+h/2,z);this._col(new THREE.BoxGeometry(w,h,d),M,ghost)}
  /** Many copies of one prop. list: [[x,y,z,ry,scale],…]. Not solid: add L.block or L.cyl for trunks. o.move: the copies are animated later, so they are made now and stay one piece. */
  scatter(proto,list,o={}){if(!list.length)return;const b=proto.isGroup?proto:new THREE.Group().add(proto);if(o.move){const f=fuse(b),t=f.children.reduce((s,m)=>s+m.geometry.index.count/3,0);for(const r of regions([...list],p=>[p[0],p[2]],()=>t,2500,30))this._copies(f,r,true)}else this.many.push([b,list])}
- _copies(b,list,cast,to=this.dynamic){const M=new THREE.Matrix4();for(const m of b.children){const I=new THREE.InstancedMesh(m.geometry,m.material,list.length);list.forEach((p,i)=>I.setMatrixAt(i,spot(p,M)));I.castShadow=cast&&m.castShadow;I.receiveShadow=true;I.computeBoundingSphere();to.add(I)}}
+ _copies(b,list,cast,to=this.dynamic){const M=new THREE.Matrix4();for(const m of b.children){const I=new THREE.InstancedMesh(own(m.geometry),m.material,list.length);list.forEach((p,i)=>I.setMatrixAt(i,spot(p,M)));I.castShadow=cast&&m.castShadow;I.receiveShadow=true;I.computeBoundingSphere();to.add(I)}}
  /** Moving or animated object: not baked. fn(t,dt) runs every frame. */
  live(obj,fn){this.dynamic.add(obj);if(fn)this.tick.push(fn);return obj}
  spawn(x,y,z,yaw=0){this.spawns.push({x,y,z,yaw})}
@@ -132,6 +137,7 @@ export class Level{
   const near=[],far=[];for(const p of L){const g=p.g;if(!g.boundingBox)g.computeBoundingBox();bx.copy(g.boundingBox).applyMatrix4(p.M);const d=off(bx.min.x,bx.max.x,bx.min.z,bx.max.z),big=Math.max(bx.max.x-bx.min.x,bx.max.z-bx.min.z)>70;p.x=(bx.min.x+bx.max.x)/2;p.z=(bx.min.z+bx.max.z)/2;
    const away=d>14||(big&&!p.cast);p.r=place(p,away?null:hide,d>14&&!p.m.map?Math.min(.5,.0055*d):0);if(p.r.I.length)(away?far:near).push(p)}
   for(const[set,cast,room]of[[near,true,13],[far,false,60]])for(const r of byFamily(set,p=>family(p.m).tint||!cast?'':p.cast))for(const l of regions(r.list,p=>[p.x,p.z],p=>p.r.I.length/3,cast?4500:3500,room,cast?WIDE:1e9))stat.add(solidMesh({F:r.F,list:l},cast&&l.some(p=>p.cast)));
-  this.many.length=0;for(const o of this.group.children)o.parent=null;this.group.children.length=0;this.group=new THREE.Group();const out=new THREE.Group();out.add(stat,this.dynamic);this.root=out;this.collision=mergeGeometries(this.solid,false);const S=this.collision.userData.ghost=new Uint8Array(this.tris);for(const [a,n] of this.ghosts)S.fill(1,a,a+n);this.solid.length=0;this.packMs=performance.now()-t0;return this}}      // the thousands of loose parts (group) are let go, also by each other: one that a map file kept held all the rest through its parent, 12 to 25 MB
+  if(!OLD('cull')){const run=[];this.dynamic.traverse(o=>{if(o.isInstancedMesh&&!o.frustumCulled&&!o.boundingSphere&&!o.userData.keep&&(!Object.hasOwn(o.material,'onBeforeCompile')||/^paint_/.test(o.material.name))){o.frustumCulled=true;follow(o);run.push(o,o.instanceMatrix.version)}});if(run.length)this.tick.push(()=>{for(let i=0;i<run.length;i+=2){const v=run[i].instanceMatrix.version;if(v!==run[i+1]){run[i+1]=v;follow(run[i])}}})}
+  this.many.length=0;for(const o of this.group.children)o.parent=null;this.group.children.length=0;this.group=new THREE.Group();const out=new THREE.Group();out.add(stat,this.dynamic);freeze(stat);this.root=out;this.collision=mergeGeometries(this.solid,false);const S=this.collision.userData.ghost=new Uint8Array(this.tris);for(const [a,n] of this.ghosts)S.fill(1,a,a+n);this.solid.length=0;this.packMs=performance.now()-t0;return this}}      // the thousands of loose parts (group) are let go, also by each other: one that a map file kept held all the rest through its parent, 12 to 25 MB
 const _q=new THREE.Quaternion(),_s=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
 function spot(p,M){_q.setFromAxisAngle(UP,p[3]||0);const s=p[4]??1;return M.compose(v.set(p[0],p[1],p[2]),_q,_s.set(s,s,s))}

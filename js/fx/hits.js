@@ -1,8 +1,8 @@
 // The answer to a hit on a toy: stuffing, felt, buttons and stars fly out, a comic spark, stacking damage numbers, fire, ice and poison on bodies, and the knockout pop.
 // For others: pop(actor,pos) = the soft stuffing cloud when a knocked-out body finally bursts; toss(kind,pos,vel,{color,size,life}) = throw one real toy bit.
 import {hexOf} from '../characters/look.js';
-import {THREE,rbox,torus,lathe,extrude,mat} from '../kit.js';import {mergeGeometries} from '../../vendor/addons/BufferGeometryUtils.js';
-import {bus,clamp,rand,pick,TAU,easeOut,easeOutBack} from '../util.js';import {play} from '../audio.js';import {G} from '../game/state.js';import {seatOf} from '../game/seats.js';import {eyeDist,eyeNear,eyeMask,share,EYE_GLSL,eyeUniform} from './particles.js';
+import {THREE,rbox,torus,lathe,extrude,mat} from '../kit.js';import {mergeGeometries,mergeVertices} from '../../vendor/addons/BufferGeometryUtils.js';
+import {bus,clamp,rand,pick,TAU,easeOut,easeOutBack,OLD} from '../util.js';import {play} from '../audio.js';import {G} from '../game/state.js';import {seatOf} from '../game/seats.js';import {eyeDist,eyeNear,eyeMask,share,EYE_GLSL,eyeUniform} from './particles.js';
 const {sin,cos,min,max,sqrt,PI,exp,abs,hypot}=Math,V3=THREE.Vector3;
 /** Main fur and second colour of each animal, for the bits torn out of it. */
 const FUR={Bear:[0xa8683a,0xe8c08a],Cat:[0xf09a45,0xfff0dc],Bunny:[0xf3e6da,0xffb3c4],Fox:[0xe8692c,0xfff3e2],Panda:[0xf5f1ea,0x2c2a30],Frog:[0x6fbf45,0xd9ec9a],Duck:[0xffd23f,0xff9130],Croc:[0x4f9e52,0xe3dc96]};
@@ -18,7 +18,7 @@ function ownColor(m,extra=''){m.onBeforeCompile=s=>{s.vertexShader=s.vertexShade
 /** A torn tuft of cotton: a soft, pulled-out wad (metaballs, so lobes melt together), about 1 across. */
 function fluffGeo(){const g=new THREE.IcosahedronGeometry(1,3),p=g.attributes.position,L=[[0,0,0,.4],[.33,.08,.1,.25],[-.3,.13,.04,.28],[.02,-.13,-.24,.22],[-.1,-.05,.27,.21],[.12,.24,-.05,.2],[-.52,-.02,-.06,.13],[.54,.17,.05,.12]],v=new V3(),N=[],F=(x,y,z)=>{let s=0;for(const[a,b,c,q]of L)s+=exp(-((x-a)**2+(y-b)**2+(z-c)**2)/(q*q)*1.4);return s-.45+.035*sin(x*19+2*sin(y*13))*sin(y*17+z*9)*sin(z*21)};
  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).normalize();let a=0,b=1;for(let k=0;k<14;k++){const m=(a+b)/2;F(v.x*m,v.y*m,v.z*m)>0?a=m:b=m}const x=v.x*a,y=v.y*a,z=v.z*a,e=.02,f=F(x,y,z);N.push(...new V3(f-F(x+e,y,z),f-F(x,y+e,z),f-F(x,y,z+e)).normalize().toArray());p.setXYZ(i,x,y,z)}
- g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));return paint(g)}
+ g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));return OLD('fluff')?paint(g):mergeVertices(paint(g),1e-4)}
 /** Sewn-on button, flat in y: moulded rim, dished face, four holes, a cross of leftover thread. */
 function buttonGeo(){const s=new THREE.Shape();s.absarc(0,0,.4,0,TAU);for(const[x,y]of[[1,1],[1,-1],[-1,1],[-1,-1]]){const h=new THREE.Path();h.absarc(x*.13,y*.13,.065,0,TAU,true);s.holes.push(h)}
  const face=new THREE.ExtrudeGeometry(s,{depth:.09,bevelEnabled:false,curveSegments:7}).translate(0,0,-.045).rotateX(PI/2),rim=lathe([[.36,-.09],[.46,-.085],[.5,-.03],[.5,.04],[.455,.1],[.4,.1],[.365,.05],[.36,-.09]],16);
