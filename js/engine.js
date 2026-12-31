@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {EffectComposer,RenderPass,EffectPass,Effect,EffectAttribute,BlendFunction,BloomEffect,SMAAEffect,SMAAPreset,EdgeDetectionMode,FXAAEffect} from 'postprocessing';
 import {N8AOPostPass} from 'n8ao';
-import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,PHONE as ON_PHONE} from './util.js';import {Blur,COC_FN,PACK} from './fx/blur.js';import {Sky,SKY_GLSL,lookOf,dropSkies} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
+import './tidy.js';import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,PHONE as ON_PHONE} from './util.js';import {Blur,COC_FN,PACK} from './fx/blur.js';import {Sky,SKY_GLSL,lookOf,dropSkies} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
 
 /* ---------- 0. Phones and tablets (util.js decides which these are; everybody can ask G.phone) ---------- */
 const PH=G.phone=ON_PHONE;
@@ -276,13 +276,15 @@ export class Engine{
   // turn the square map until the arena fits it best: an oblong arena seen at a slant would waste a fifth of its sharpness
   let half=1e9,best=0;const box=t=>{const ct=Math.cos(t),st=Math.sin(t);let hx=0,hy=0;for(let i=0;i<8;i++){Z.set(i&1?b.max.x:b.min.x,i&2?b.max.y:b.min.y,i&4?b.max.z:b.min.z).sub(c);const x=Z.dot(X),y=Z.dot(Y);hx=Math.max(hx,Math.abs(x*ct+y*st));hy=Math.max(hy,Math.abs(y*ct-x*st))}return Math.max(hx,hy)};
   for(let i=0;i<45;i++){const h=box(i*2*DEG);if(h<half-1e-6){half=h;best=i*2*DEG}}const up=this._sunUp||=new THREE.Vector3();up.copy(Y).multiplyScalar(Math.cos(best)).addScaledVector(X,-Math.sin(best));
-  const sun=this.sun,px=Math.min(this.q.sun,this.renderer.capabilities.maxTextureSize);if(sun.shadow.mapSize.x!==px||sun.shadow.map){sun.shadow.mapSize.set(px,px);sun.shadow.map?.dispose();sun.shadow.map=null}
+  const sun=this.sun,px=Math.min(this.q.sun,this.renderer.capabilities.maxTextureSize);if(sun.shadow.mapSize.x!==px||sun.shadow.map){sun.shadow.mapSize.set(px,px);sun.shadow.map?.dispose();sun.shadow.map=null}this._slim(sun);
   this._sunC=c;this._sunH=half+.5;this._aim(sun,c,this._sunH,220,up);
   const hid=[],hide=o=>{if(o.visible){o.visible=false;hid.push(o)}};for(const o of this.scene.children)if(o!==L.root&&!o.isLight)hide(o);for(const o of L.dynamic?.children||[])if(!this._statics.includes(o)&&!o.isLight)hide(o);
   for(const m of this._statics)m.castShadow=true;sun.shadow.needsUpdate=true;
   const r=this.renderer,rt=this._tiny||=new THREE.WebGLRenderTarget(4,4),ac=r.autoClear;this._topCam.updateMatrixWorld();r.setRenderTarget(rt);this.scene.overrideMaterial=this._flat||=new THREE.MeshBasicMaterial({fog:false,toneMapped:false});r.render(this.scene,this._topCam);this.scene.overrideMaterial=null;this._depthless(sun.shadow.map);r.setRenderTarget(null);r.autoClear=ac;   // only the shadow map matters: one plain material instead of a set of throwaway shaders
  
   for(const o of hid)o.visible=true;for(const m of this._statics)m.castShadow=false}
+ /** The arena's shadow map in two bytes a dot instead of four: three.js writes how far away a thing is as four bytes, the coarsest first, and two of them are steps of 3.4 mm; the shader allows for 20. It reads them with the same line as before. Saves 72 MB on ultra. Phones keep theirs until somebody has looked at one. */
+ _slim(l,live){const h=l.shadow,w=h.mapSize.x;if(PH||h.map||!live&&this.fatShadows)return;const t=h.map=new THREE.WebGLRenderTarget(w,w,{format:live?THREE.RGBAFormat:THREE.RGFormat,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});if(live)t.depthTexture=new THREE.DepthTexture(w,w,THREE.UnsignedShortType);t.texture.name=l.name+'.shadowMap';h.camera.updateProjectionMatrix()}
  /** This map is drawn once and then only read: its depth buffer (144 MB on ultra) can go. Every byte counts: at about 1.9 GB for the whole page Safari was seen compiling the game's code anew every 30 seconds, with a late picture each time (its memory guard looks every 30 s, from about 1.55 GB on). A new bake starts with a new map. */
  _depthless(t){const r=this.renderer,g=r.getContext(),p=t&&r.properties.get(t),b=p?.__webglDepthbuffer;if(!b||Array.isArray(b)||Array.isArray(p.__webglFramebuffer))return;r.setRenderTarget(t);g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.RENDERBUFFER,null);g.deleteRenderbuffer(b);p.__webglDepthbuffer=undefined;
   const pb=g.getParameter(g.PIXEL_PACK_BUFFER_BINDING);if(pb)g.bindBuffer(g.PIXEL_PACK_BUFFER,null);t.texture.type===THREE.HalfFloatType?g.readPixels(0,0,1,1,g.RGBA,g.FLOAT,PX4):g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,PX1);if(pb)g.bindBuffer(g.PIXEL_PACK_BUFFER,pb)}      // Safari's driver keeps what was hung off until the frame is used once more: without this one dot the 144 MB stayed (seen with vmmap)
@@ -326,7 +328,7 @@ export class Engine{
   const glow=clamp(num(o.bloom,1),0,1.5);this.bloom.blendMode.opacity.value=1;this.bloom.intensity=.75*glow;this.glow=glow>0;if(this.bloom.mipmapBlurPass.levels!==k.glow){this.bloom.mipmapBlurPass.levels=k.glow;this.views=0}const br=o.shadows==='low'||o.shadows==='off'?.35:.5;if(this.bloom.resolution.scale!==br){this.bloom.resolution.scale=br;this.views=0}
   this.rush=k.rush*clamp(num(o.speedBlur,o.shake??1),0,1);this.lens.uniforms.get('uSharp').value=clamp(num(o.sharpen,.4),0,1)*.875;this.lens.uniforms.get('uVig').value=clamp(num(o.vignette,.5),0,1)*.6;
   this.film.uniforms.get('uTune').value.set(clamp(num(o.brightness,1),.5,1.6),clamp(num(o.contrast,1),.6,1.4),clamp(num(o.saturation,1),0,1.6));
-  if(q.live){const s=this.sunLive.shadow;if(s.mapSize.x!==q.live){s.mapSize.set(q.live,q.live);s.map?.dispose();s.map=null}s.needsUpdate=true}
+  if(q.live){const s=this.sunLive.shadow;if(s.mapSize.x!==q.live){s.mapSize.set(q.live,q.live);s.map?.dispose();s.map=null}this._slim(this.sunLive,true);s.needsUpdate=true}
   if(old.sun!==q.sun||old.soft!==q.soft||!!old.live!==!!q.live)this._bakeSun();this.renderer.autoClear=true}
  /** One way of smoothing edges, built when first asked for: behind the loading picture, see _finishes. */
  _smooth(aa){if(!this.aaPasses[aa]){let e;if(aa==='fxaa')e=new FXAAEffect();else{e=new SMAAEffect({preset:{low:SMAAPreset.LOW,medium:SMAAPreset.MEDIUM,ultra:SMAAPreset.ULTRA}[aa],edgeDetectionMode:EdgeDetectionMode.COLOR});e.edgeDetectionMaterial.edgeDetectionThreshold=.06}const C=this.composer;C.addPass(this.aaPasses[aa]=new EffectPass(this.camera,e),C.passes.length-1);this.views=0}return this.aaPasses[aa]}
