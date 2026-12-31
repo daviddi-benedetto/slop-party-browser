@@ -1,6 +1,6 @@
 // A small server for measuring on a real machine (this machine only).   node tools/gpu/serve.mjs 8179   index.html?gpu=1 gets page.js; ask.mjs talks to that page
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {randomBytes} from 'node:crypto';import {fileURLToPath} from 'node:url';
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),out=path.join(root,'.swarm/gpu'),port=+process.argv[2]||8179,key=randomBytes(16).toString('hex');
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),out=path.join(root,'.gpu'),port=+process.argv[2]||8179,key=randomBytes(16).toString('hex');
 fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'key-'+port),key,{mode:0o600});
 const TYPE={js:'text/javascript',mjs:'text/javascript',html:'text/html; charset=utf-8',css:'text/css',json:'application/json',png:'image/png',jpg:'image/jpeg',webp:'image/webp',svg:'image/svg+xml',woff2:'font/woff2',mp3:'audio/mpeg',ogg:'audio/ogg',wav:'audio/wav',m4a:'audio/mp4'};
 const jobs=[],waits=new Map();let page=null,n=0;

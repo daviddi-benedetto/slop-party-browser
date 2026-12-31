@@ -6,3 +6,4 @@ desktop/node_modules/
 SlopParty-*.zip
 electron-v*.zip
 __pycache__/
+.gpu/

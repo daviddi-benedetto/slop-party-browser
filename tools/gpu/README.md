@@ -1,7 +1,7 @@
 # Measuring on a real Mac
 **How it works**
 1. `serve.mjs` (this machine only, port 8179) serves the game and slips `page.js` into index.html when the address has `?gpu=1`. The game's files stay untouched.
-2. `window.swift` opens a borderless window with Safari's engine. Build once: `mkdir -p .swarm/gpu; swiftc -O tools/gpu/window.swift -o .swarm/gpu/window`. With `front` it lies on top and quits as soon as mouse or keyboard are touched.
+2. `window.swift` opens a borderless window with Safari's engine. Build once: `mkdir -p .gpu; swiftc -O tools/gpu/window.swift -o .gpu/window`. With `front` it lies on top and quits as soon as mouse or keyboard are touched.
 3. `ask.mjs` sends a line of JavaScript to that page and prints the answer.
 4. GRAPHICS TIME: Safari has no timer for the graphics chip. Freeze the match, draw the same picture n times with `G.engine.render(0)`, then readPixels of one dot, which only returns when everything is drawn. Time / n = ms per picture (`GPU.time`). The time until the last render() returns is the script share of drawing.
 5. ONE PART: on / off / on / off, 5 pairs of 10 pictures, median of the differences (`GPU.price`). Always look at the spread.

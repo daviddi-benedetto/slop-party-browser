@@ -1,4 +1,4 @@
-// A bare window with Safari's own engine, for measuring (Safari itself freezes tabs nobody looks at).   swiftc -O tools/gpu/window.swift -o .swarm/gpu/window   then: window URL front
+// A bare window with Safari's own engine, for measuring (Safari itself freezes tabs nobody looks at).   swiftc -O tools/gpu/window.swift -o .gpu/window   then: window URL front
 import AppKit
 import WebKit
 final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate {
