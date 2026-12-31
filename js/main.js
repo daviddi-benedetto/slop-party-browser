@@ -78,7 +78,7 @@ let fought=false;const aired=new Set();   // has there been a match since the st
 /** While somebody looks at the menu and presses nothing: fetch what the first match needs, as long as it cannot be felt (files, no drawing, no sewing), and send a bird once the menu has settled. The first key or click ends it. */
 async function menuWarm(){let last=performance.now();const on=()=>{last=performance.now()},ev=['pointerdown','keydown','wheel','gamepadconnected'];for(const e of ev)addEventListener(e,on,{capture:true,passive:true});
  const calm=()=>G.phase==='menu'&&!busy&&!fought&&performance.now()-last>1200,when=async()=>{while(!calm()){if(fought||busy)return false;await new Promise(r=>setTimeout(r,250))}return true};
- try{for(const f of['./game/zombies/index.js','./game/zombies/night.js','./game/stats.js','./ui/rehearsal.js']){if(!await when())return;await opt(f)}
+ try{for(const f of['./game/zombies/index.js','./game/zombies/night.js','./game/stats.js','./ui/rehearsal.js']){if(!await when())return;await self.__boot?.later?.();await opt(f)}
   for(let i=0;i<4;i++){if(!await when())return;const F=await canary('menu',2000,{stop:()=>!calm()});if(F.ok||F.slow)return;await new Promise(r=>setTimeout(r,1500))}}finally{for(const e of ev)removeEventListener(e,on,{capture:true})}}
 /** Effects that have not happened yet consist of zero pieces, and nothing with zero pieces is ever really drawn. The driver finishes a shader only at its first real use, so the first shot of a match would pay for all of them at once.
  *  Lend each of them one piece while f draws. Returns how many were asleep. */
@@ -106,7 +106,7 @@ const stopwatch=P=>{let t=performance.now();const t0=t;return k=>{const n=perfor
 /** Eyes and a gun for one person. */
 const eyes=s=>{s.rig||=new M.cam.CameraRig(s);s.vm||=new M.vm.ViewModel(s);if(!s.camera.parent)G.scene.add(s.camera)};
 let busy=false;   // a match is being set up: nothing moves and nothing is drawn by itself until the loading picture lifts. Drawing in between would make the driver finish one shader after the other while everybody waits
-export async function play(o){if(busy)return;busy=true;G.phase='loading';at('match');const ban=M.ui.banners,md=G.maps[o.map]||Object.values(G.maps)[0],night=!!modeOf(o.mode).night;M.stage?.leaveStage?.();const lap=stopwatch(G.loadParts={});await ban?.loading?.(.05,md.name,modeOf(o.mode).name);await picture();const small=lean();
+export async function play(o){if(busy)return;busy=true;G.phase='loading';at('match');const ban=M.ui.banners,md=G.maps[o.map]||Object.values(G.maps)[0],night=!!modeOf(o.mode).night;M.stage?.leaveStage?.();const lap=stopwatch(G.loadParts={});await ban?.loading?.(.05,md.name,modeOf(o.mode).name);await picture();if(night)await self.__boot?.later?.();const small=lean();
  try{M.mat.clearMatch?.();if(small){at('match','sweep');G.swept=G.engine.forget(...M.stage?.scenes?.()||[],G.scene);await cardDone(3000)}at('match','build');
   if(G.level?.map!==md||!!G.level.night!==night||night){if(G.level){G.scene.remove(G.level.root);G.level.root.traverse(m=>{if(m.isMesh)m.geometry.dispose();if(m.isInstancedMesh)m.dispose()})}
    const L=new Level();L.night=night;L.sky=(night&&(await opt('./game/zombies/night.js'))?.sky?.(md))||md.sky||{};L.map=md;md.build(L);lap('build');await tick();ban?.loading?.(.35);at('match','melt');L.finish();lap('melt');G.level=L;G.map=md;ban?.loading?.(.5);await tick();

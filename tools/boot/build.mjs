@@ -20,7 +20,7 @@ const go=f=>{if(want.has(f))return;const s=src(f);if(s===null)return;want.add(f)
 go('js/main.js');go('js/ui/boot.js');go('js/ui/jokes.js');
 const listed=(re)=>{const m=main.match(re);return m?[...m[1].matchAll(/'([^']+)'/g)].map(x=>x[1]):[]};
 for(const x of listed(/FX=\[([^\]]*)\]/))go(`js/fx/${x}.js`);for(const x of listed(/UI=\[([^\]]*)\]/))go(`js/ui/${x}.js`);for(const x of listed(/SFX=\[([^\]]*)\]/))go(`js/${x}.js`);for(const x of listed(/MAPS=\[([^\]]*)\]/))go(`js/maps/${x}.js`);for(const x of [...listed(/CHARS=\[([^\]]*)\]/),'Person'])go(`js/characters/${x}.js`);
-for(const f of all)if(/^js\/(weapons|surfaces|game\/zombies)\/[^\/]+$/.test(f)&&!/\/_/.test(f))go(f);for(const m of main.matchAll(/['"`]\.\/([\w\/]+)\.js['"`]/g))go(`js/${m[1]}.js`);for(const f of ['js/game/hold.js','js/game/fair.js','js/game/modes.js','js/ui/cursor.js','js/ui/logo.js','js/ui/mark.js'])if(all.has(f))go(f);
+for(const f of all)if((/^js\/(weapons|surfaces|game\/zombies)\/[^\/]+$/.test(f)||/^js\/(characters\/people\/animals|game\/zombies\/kinds|maps\/palace)\//.test(f))&&!/\/_/.test(f))go(f);for(const m of main.matchAll(/['"`]\.\/([\w\/]+)\.js['"`]/g))go(`js/${m[1]}.js`);for(const f of ['js/game/hold.js','js/game/fair.js','js/game/modes.js','js/ui/cursor.js','js/ui/logo.js','js/ui/mark.js'])if(all.has(f))go(f);
 // THE ORDER of the first visit: files arrive in the order of the list, so what runs first stands first (every file after the ones it needs), and the code of Zombies, which the menu does not need, is not asked for at all (main.js fetches it while the menu is calm).
 const list=[],put=f=>{if(list.includes(f)||!want.has(f))return;const s=src(f);if(s===null)return;const at=list.length;list.push(f);const deps=[...s.matchAll(/(?:^|[;\n}*\/])\s*(?:import|export)\b[^'"();]*?['"]([^'"\n]+)['"]/g)].map(m=>bare[m[1]]||(/^\.\.?\//.test(m[1])?path.join(path.dirname(f),m[1]):'')).filter(Boolean);
  list.splice(at,1);busyOn.add(f);for(const d of deps)if(!busyOn.has(d))put(d);if(!list.includes(f))list.push(f)},busyOn=new Set();
@@ -35,6 +35,7 @@ const C=[[1,64,8,26,150,-20,.85],[2,30,22,17,190,-120,.7],[1,46,2,20,170,-88,.75
 const clouds=[[1,40,-6,150,-20,.95],[2,24,12,190,-118,.8],[1,30,3,170,-96,.85],[2,34,30,125,-70,.9],[1,20,38,210,-160,.7]].map(([s,w,t,d,o,a])=>`<b class="bt-c" style="width:${w}vw;top:${t}vh;opacity:${a};--t:${d}s;--o:${o}s"><svg viewBox="0 0 400 180"><use href="#ck${s}"/></svg></b>`).join('');
 const blob=`<svg viewBox="-30 -46 60 62"><ellipse cy="13" rx="20" ry="3" fill="#1f2a47" opacity=".18"/><path d="M-21 6c-2-14 6-29 21-29S23-8 21 6c0 5-4 7-8 5s-6-2-8 1-7 3-10 0-5-2-8-1-8 0-8-5z" fill="url(#lg-s)" stroke="#1f2a47" stroke-width="3.4" stroke-linejoin="round"/><path d="M-13-6c1-6 5-10 10-11" stroke="#fff" stroke-width="3.4" stroke-linecap="round" fill="none" opacity=".85"/><g stroke="#1f2a47" stroke-width="2.2" fill="#fff"><circle cx="0" cy="-7" r="5.4"/><circle cx="11" cy="-7.500" r="6"/></g><circle cx="1.800" cy="-6.500" r="2.700" fill="#1f2a47"/><circle cx="12.600" cy="-7" r="2.900" fill="#1f2a47"/><path d="M3 3q4 3.500 8 0" stroke="#1f2a47" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M-9-21 2-43l9 21q-10 4-20 1z" fill="#ff7f73" stroke="#1f2a47" stroke-width="3" stroke-linejoin="round"/><path d="M-5-29q7 3 13 0M-2-35q4 2 7 0" stroke="#fffaf0" stroke-width="2.6" fill="none"/><circle cx="2" cy="-43" r="3.6" fill="#ffb52e" stroke="#1f2a47" stroke-width="2.4"/></svg>`;
 const desc=(src('index.html').match(/<meta name="claude:search" content="([^"]*)"/)||[])[1]||'';
+const weigh=f=>[f,Math.max(1,Math.round(zlib.gzipSync(fs.readFileSync(W+f)).length/1e3))];
 const html=`<!DOCTYPE html><html lang="en" data-boot data-v="__V__"><head><meta charset="utf-8"><title>Slop Party: a toy party shooter for 1 to 6 people</title>${fs.readFileSync(W+'img/icon/favicon-line.html','utf8').trim()}
 <meta name="claude:search" content="Slop Party is a first-person party shooter for one to six people on one screen, played in the browser or as a Windows app: toy people and plush animals, 28 chunky toy weapons, wall runs and slides, and power-up cards that stack every time you are knocked out. Modes: Playground, Rounds and Zombies. Mouse and keyboard, gamepads or touch.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#4f9fe0">
@@ -56,15 +57,16 @@ ${logo}
 </div>
 <script nomodule>document.getElementById('bt-step').innerHTML='This browser is too old for the toys. Please update it, or try another one.'</script>
 <script>${js}</script>
+<!-- the files of the start in the order they are needed, with their kilobytes on the line (for an honest bar), and the ones only Zombies needs. boot-inline.js fetches them -->
+<script type="application/json" id="bt-list">${JSON.stringify(list.map(weigh))}</script><script type="application/json" id="bt-more">${JSON.stringify(wait.map(weigh))}</script>
+<script>self.__boot.files().catch(()=>{})</script>
 <link rel="stylesheet" href="./js/ui/style.css">
-<!-- the modules of the start at once and in the order they are needed, instead of one discovering the next. k = kilobytes on the line, for an honest bar. A line that is missing here only loads later; a line for a file that is gone costs one failed request -->
-${list.map(f=>`<link rel="modulepreload" href="./${f}" k="${Math.max(1,Math.round(zlib.gzipSync(fs.readFileSync(W+f)).length/1e3))}">`).join('\n')}
 <script type="module">
 ${tail}
 </script></body></html>
 `;
 // THE WORKER: every file of the game with the hash of its content (sw-src.js says why). The version is the hash of all of them, so it changes when anything changes, and only then.
-const old=new Set([...(src('index.html')||'').matchAll(/modulepreload" href="\.\/([^"]+)/g)].map(m=>m[1])),sha=b=>crypto.createHash('sha256').update(b).digest('hex').slice(0,16),files=d=>fs.readdirSync(W+d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(d+'/'+e.name):[d+'/'+e.name]).filter(f=>!/(^|\/)\./.test(f));
+const old=new Set([...(src('index.html')||'').matchAll(/\["(js\/[^"]+|vendor\/[^"]+)",\d+\]/g)].map(m=>m[1])),sha=b=>crypto.createHash('sha256').update(b).digest('hex').slice(0,16),files=d=>fs.readdirSync(W+d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(d+'/'+e.name):[d+'/'+e.name]).filter(f=>!/(^|\/)\./.test(f));
 const kept=['js','vendor','fonts','audio','img/cards','img/icon'].flatMap(files).filter(f=>/\.(js|css|ttf|woff2|json|jpg|png|webp|mp3)$/.test(f)&&!/^js\/view\.js$|^img\/icon\/(slime|shoot)/.test(f)),code=f=>/\.(js|css|ttf|woff2)$/.test(f)||f==='img/cards/sheets.json';
 const CORE={},MEDIA={};for(const f of kept.sort())(code(f)?CORE:MEDIA)[f]=sha(fs.readFileSync(W+f));CORE['manifest.json']=sha(fs.readFileSync(W+'manifest.json'));
 const worker=fs.readFileSync(D+'sw-src.js','utf8'),V=sha(html+worker+JSON.stringify([CORE,MEDIA])).slice(0,10),page=html.replace('__V__',V);CORE['index.html']=sha(page);
