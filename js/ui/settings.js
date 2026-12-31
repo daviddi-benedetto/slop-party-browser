@@ -6,20 +6,20 @@ import {h,icon,button,stepper,slider,toggle,tabs,panel,keycap,focusable,focusSco
 const phone=/[?&]phone=[01]/.test(location.search)?/[?&]phone=1/.test(location.search):!!(matchMedia?.('(hover:none) and (pointer:coarse)').matches||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),iphone=/iPhone|iPod/.test(navigator.userAgent),buzz='vibrate' in navigator,desk=()=>self.desktop||null;
 /** What one quality step sets. Changing one of these by hand makes the quality 'custom'. engine.js, blur.js and particles.js read the single values. */
 export const PRESETS={
- low:   {shadows:'low',   ao:'off', aa:'fxaa',     bloom:.7,dof:false,effects:'low',   resScale:.8},
+ low:   {shadows:'low',   ao:'off', aa:'smaa',     bloom:.7,dof:false,effects:'low',   resScale:.8},
  medium:{shadows:'medium',ao:'low', aa:'smaa',     bloom:.9,dof:true, effects:'medium',resScale:.9},
  high:  {shadows:'high',  ao:'high',aa:'smaa',     bloom:1, dof:true, effects:'high',  resScale:1},
  ultra: {shadows:'ultra', ao:'high',aa:'smaaultra',bloom:1, dof:true, effects:'high',  resScale:1}};
 // phones: engine.js counts the dots of a small screen itself, so nothing is made softer here; Balanced goes without the three things a phone pays most for (speed20's numbers)
-if(phone){for(const q of['low','medium','high'])PRESETS[q].resScale=1;Object.assign(PRESETS.medium,{ao:'off',aa:'fxaa',dof:false})}
-const PART=Object.keys(PRESETS.high),VER=6;
+if(phone){for(const q of['low','medium','high'])PRESETS[q].resScale=1;Object.assign(PRESETS.medium,{ao:'off',aa:'smaa',dof:false})}
+const PART=Object.keys(PRESETS.high),VER=7;
 export const DEFAULTS={sens:1,aimSens:1,padSens:1,touchSens:1,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false,autoQuality:phone,invertY:false,aimAssist:1,rumble:true,pauseKey:'KeyP',
  toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,rawMouse:true,shake:1,numbers:true,crosshair:true,rude:true,firstCard:true,outline:'normal',
- quality:phone?'medium':'high',...PRESETS[phone?'medium':'high'],resolution:'native',adaptive:phone,adaptiveMin:.6,frameRate:phone?'60':'display',vsync:true,      // a computer draws every dot of its screen at every refresh of it; a phone keeps what saves its battery
+ quality:phone?'medium':'high',...PRESETS[phone?'medium':'high'],resolution:'native',adaptive:true,adaptiveMin:phone?.6:.75,frameRate:phone?'60':'display',vsync:true,      // a computer draws every dot of its screen at every refresh of it, and gets softer (never below three quarters) only when it cannot keep up; a phone keeps what saves its battery
  speedBlur:0,sharpen:phone?.4:1,vignette:.5,brightness:1,contrast:1,saturation:1,fov:90,splitLayout:'side',showFps:false,textSize:1};
 const VOL={master:.8,sfx:.9,music:.5,ui:.8},
  LIMIT={sens:[.1,4],aimSens:[.2,2],padSens:[.3,2.5],touchSens:[.3,2.5],touchSize:[.8,1.3],touchAlpha:[.3,1],aimAssist:[0,1],fov:[60,120],shake:[0,1],resScale:[.5,1.5],adaptiveMin:[.5,.9],bloom:[0,1.5],speedBlur:[0,1],sharpen:[0,1],vignette:[0,1],brightness:[.7,1.4],contrast:[.8,1.2],saturation:[0,1.4]},
- ONE={quality:['low','medium','high','ultra','custom'],resolution:['native','2160','1440','1080','900','720'],frameRate:['30','60','120','display','max'],shadows:['off','low','medium','high','ultra'],ao:['off','low','high'],aa:['off','fxaa','smaa','smaaultra'],effects:['low','medium','high'],splitLayout:['side','stacked'],outline:['off','normal','strong'],textSize:[.9,1,1.15,1.3],pauseKey:['KeyP','KeyO','KeyL','KeyM','KeyB','KeyN']},      // pauseKey: only letters the game does not use (input.js, KEYS)
+ ONE={quality:['low','medium','high','ultra','custom'],resolution:['native','2160','1440','1080','900','720'],frameRate:['30','60','120','display','max'],shadows:['off','low','medium','high','ultra'],ao:['off','low','high'],aa:['off','smaa','smaaultra'],effects:['low','medium','high'],splitLayout:['side','stacked'],outline:['off','normal','strong'],textSize:[.9,1,1.15,1.3],pauseKey:['KeyP','KeyO','KeyL','KeyM','KeyB','KeyN']},      // pauseKey: only letters the game does not use (input.js, KEYS)
  WAS={fov:85,adaptive:true,frameRate:'60',speedBlur:1,sharpen:.4};                                                    // the defaults up to version 5
 const same=(a,b)=>PART.every(k=>a[k]===b[k]),parts=s=>Object.fromEntries(PART.map(k=>[k,s[k]]));
 /** Saved values, but only the ones that still make sense (right type, inside the range). Exported for tests. */
@@ -27,6 +27,8 @@ export function restore(o){const s={...DEFAULTS};o=o&&typeof o==='object'?{...o}
  if(!(o.v>=2)){if(o.fov===100)delete o.fov;if(o.resScale===1)delete o.resScale;if(o.dof===true)delete o.dof}          // before 1.3: 100 degrees was our old default, not anybody's choice; the other two were the only setting there was
  if(o.v===4&&o.sens===.65)delete o.sens;                                                                            // for a few minutes 1.5.4 had a slower mouse: nobody chose that
  if(!(o.v>=6))for(const k in WAS)if(o[k]===WAS[k])delete o[k];                                                      // the whole list is saved at every start, so an old default looks just like a choice. Whatever still stands on it follows to the new one, once
+ if(!phone&&!(o.v>=7)){if(o.adaptiveMin===.6)delete o.adaptiveMin;if(o.adaptive===false&&o.quality!=='ultra'&&o.quality!=='custom')delete o.adaptive}      // version 6 had it off on computers: whoever plays on the default quality follows to the new default, whoever picked 'ultra' or a mix keeps what was picked
+ if(o.aa==='fxaa')o.aa='smaa';                                                                                      // one way of smoothing since 1.9.1
  if(phone&&!(o.v>=3)&&o.quality!=='custom')for(const k of PART)delete o[k];                                          // the presets got other numbers on phones: that is not a mix of your own
  if(PRESETS[o.quality])Object.assign(s,PRESETS[o.quality]);
  for(const k in s){const v=o[k];if(typeof v!==typeof s[k]||(typeof v==='number'&&!Number.isFinite(v))||(ONE[k]&&!ONE[k].includes(v)))continue;s[k]=LIMIT[k]?clamp(v,...LIMIT[k]):v}
@@ -262,7 +264,7 @@ const K={
   why:()=>(phone?{low:'The fastest one. Simple shadows, and the battery lasts longer.',medium:'Smooth and pretty. Right for most phones.',high:'Fine shadows and soft light. For new, strong phones.',ultra:'Everything on. Too much for nearly every phone.',custom:'Your own mix. We remember it when you try the others.'}:{low:'For old laptops: soft picture, simple shadows.',medium:'For laptops: a bit softer, fewer sparks.',high:'What we made the game for. Runs well on any gaming computer.',ultra:'The finest shadows and edges, for strong graphics cards.',custom:'Your own mix. We remember it when you try the others.'})[settings.quality],cost:()=>({low:0,medium:1,high:2,ultra:3})[settings.quality]},
  shadows:{label:'Shadows',ic:'ghost',cost:3,o:ops(['off','Off'],['low','Low'],['medium','Medium'],['high','High'],['ultra','Ultra']),why:'How fine the sun\'s shadows are. Off makes everybody float a little.'},
  ao:{label:'Contact shadows',ic:'ground',cost:2,o:ops(['off','Off'],['low','Low'],['high','High']),why:'The soft dark line where things touch (ambient occlusion).'},
- aa:{label:'Anti-aliasing',ic:'stairs',cost:1,o:ops(['off','Off'],['fxaa','FXAA'],['smaa','SMAA'],['smaaultra','SMAA Ultra']),why:'No jagged edges. FXAA is quick and soft, SMAA stays sharp.'},
+ aa:{label:'Anti-aliasing',ic:'stairs',cost:1,o:ops(['off','Off'],['smaa','On'],['smaaultra','Best']),why:'No jagged edges. Best looks harder and costs a good deal more.'},
  effects:{label:'Particles',ic:'flame',cost:1,o:ops(['low','Few'],['medium','Medium'],['high','All']),why:'Sparks, stuffing, smoke and stars.'},
  bloom:{label:'Glow',ic:'bolt',f:pct,st:.1,cost:1,why:'Bright things shine past their edges (bloom).'},
  dof:{label:'Depth of field',ic:'focus',cost:2,why:'Soft focus past the edge of the arena. Where you fight stays sharp.'},
