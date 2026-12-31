@@ -1,8 +1,18 @@
 // Minigun: a clockwork toy rotary cannon. Fat amber housing, six steel barrels that glow hot when you hold the trigger, a belt of brass
 // rounds marching from the side drum, ten shells in the drum's face as the ammo counter, and a big wind-up key that faces the player.
+import {act,track,part,hump,rattle,ring,throwOut,bringIn} from '../game/reload.js';
 const AY=.078,RB=.0385,NC=10,NBELT=9,DX=-.116,DY=AY-.066,DZ=-.012;               // barrel line height; barrel ring radius; shells in the drum; rounds on the belt; drum centre
 const ez=(x,a,b)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
 let skin=null,hotMap=null,beat=0;
+// the reload: a glutton. It shakes its empty drum, kicks it off, slurps a long belt of rounds up like spaghetti in three pulls (the end whips), burps, claps a fresh drum on and winds itself up.
+const NP=20,LONG=40,GAP=.0225,TAU=Math.PI*2,
+ MOVE={x:[[0,0],[.1,.06,'out'],[.55,.075],[.7,.04],[.9,.02],[1,0,'in']],y:[[0,0],[.035,-.03,'out'],[.09,.12,'snap'],[.2,.135],[.55,.12],[.6,.09],[.635,.15,'snap'],[.72,.1],[.88,.085],[.935,.13,'out'],[1,0,'hard']],z:[[0,0],[.1,-.08,'out'],[.7,-.06],[.8,.03],[.9,.0],[1,0]],
+  rx:[[0,0],[.035,-.1],[.09,.12,'back'],[.13,-.02],[.16,.24,'snap'],[.235,-.04],[.31,.3,'out'],[.35,.1],[.42,.38,'out'],[.45,.16],[.535,.52,'out'],[.595,.02,'in'],[.635,.62,'snap'],[.7,.2],[.76,.02],[.88,-.04],[.935,.2,'out'],[1,-.02,'hard']],
+  ry:[[0,0],[.09,.54,'back'],[.24,.46],[.55,.48],[.7,.5],[.78,-.02],[.9,-.05],[1,0]],rz:[[0,0],[.09,-.22,'back'],[.13,-.1],[.16,.22,'snap'],[.24,-.12],[.55,-.05],[.7,-.16],[.78,.04],[1,0]]},
+ FEED=[[0,-14],[.18,-14],[.235,0,'in'],[.25,0],[.325,8,'out'],[.35,8],[.43,18,'out'],[.455,18],[.54,LONG,'in'],[1,LONG]],   // rounds swallowed; minus = the end of the belt is still on its way up
+ TURN=[[0,0],[.25,0],[.325,-1.2,'out'],[.35,-1.2],[.43,-2.6,'out'],[.455,-2.6],[.54,-TAU,'in'],[.86,-TAU],[1,TAU*2,'out']],
+ KEY=[[0,0],[.745,0],[.765,TAU/4,'back'],[.785,TAU/4],[.805,TAU/2,'back'],[.825,TAU/2],[.845,TAU*.75,'back'],[.865,TAU*.75],[.89,TAU,'back'],[1,TAU]],KEYOUT=[[0,0],[.72,0],[.745,.022,'back'],[.89,.022],[.92,0,'in'],[1,0]],
+ DROP=[-.16,.16,.05, .7,.5,3.2,.75],DRUM=[-.17,-.2,.06, .3,.2,2.6,.05];
 export default {id:'Minigun',name:'Minigun',desc:'Six barrels, a wall of hot lead\nheavy, and slow to spin up',tier:2,cls:'heavy',
  auto:true,aim:'zoom',recoil:[.25,.35],rpm:1500,damage:19,head:1.5,mag:150,reload:3,equip:.7,spread:2.6,pellets:1,knock:.16,range:60,falloff:[20,60,.55],move:.88,spinup:.24,
  proj:{kind:'hitscan',color:0xffa126},
@@ -56,36 +66,52 @@ export default {id:'Minigun',name:'Minigun',desc:'Six barrels, a wall of hot lea
   // --- one round: brass case, dark link, red-painted tip (vertex colours, so the belt and the drum are one instanced shape)
   const vc=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.55}),tint=(geo,c)=>{const q=new THREE.Color(c),n=geo.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)q.toArray(a,i*3);geo.setAttribute('color',new THREE.BufferAttribute(a,3));return mesh(geo,vc)};
   const shell=bake(group(tint(turn([[0,-.0225],[.0035,-.0225],[.0035,-.0235],[.0078,-.0235],[.0088,-.0225],[.0088,-.02],[.0074,-.0185],[.0084,-.017],[.0084,.01],[.0062,.016]],9),0xf7b63a),tint(turn([[.0062,.016],[.006,.021],[.0036,.028],[0,.031]],9),0xe04a2c),tint(turn([[.0082,-.006],[.0096,-.005],[.0096,.003],[.0082,.004]],9),0x2b3038))).children[0].geometry;
-  u.belt=new THREE.InstancedMesh(shell,vc,NBELT);u.cells=new THREE.InstancedMesh(shell,vc,NC);for(const m of[u.belt,u.cells]){m.frustumCulled=false;m.castShadow=true}g.add(u.belt);
+  u.belt=new THREE.InstancedMesh(shell,vc,NBELT);u.cells=new THREE.InstancedMesh(shell,vc,NC);u.pasta=new THREE.InstancedMesh(shell,vc,NP);u.pasta.visible=false;for(const m of[u.belt,u.cells,u.pasta]){m.frustumCulled=false;m.castShadow=true}g.add(u.belt,u.pasta);for(let i=0;i<NP;i++)u.pasta.setMatrixAt(i,new THREE.Matrix4().makeScale(0,0,0));
   // --- ammo drum: cream tin with charcoal hoops; its face holds ten shells
   const d=new THREE.Group(),L=.052;
   d.add(mesh(turn([[0,-L],[.05,-L],[.056,-L+.004],[.058,-L+.01],[.058,L-.01],[.055,L-.003],[.048,L],[0,L]],40),cream),mesh(torus(.0565,.0058,40),dark,0,0,L-.004),mesh(torus(.0565,.0058,40),dark,0,0,-L+.006),mesh(cylZ(.0595,.0595,.012,40),dark),mesh(turn([[0,-L-.012],[.009,-L-.0115],[.0125,-L-.007],[.0135,-L],[.0135,-L+.004]],20),dark));
   for(let i=0;i<NC;i++){const a=i/NC*PI*2;d.add(mesh(cylZ(.0108,.0108,.002,16),dark,Math.sin(a)*.0365,Math.cos(a)*.0365,L+.0002))}
   for(let i=0;i<8;i++){const a=i/8*PI*2;d.add(mesh(rbox(.008,.004,.07,.0018,1),cream,Math.sin(a)*.0585,Math.cos(a)*.0585,0,0,0,-a))}
   u.drum=bake(d);u.drum.add(u.cells);u.drum.position.set(DX,DY,DZ);g.add(u.drum);
-  Object.assign(u,{muzzle:new V(0,AY,-.51),sight:new V(0,AY+.165,-.03),ang:.0,kang:.5,feed:0,heat:0,last:0,o:new THREE.Object3D(),p:new V(),w0:0});return g},
+  Object.assign(u,{muzzle:new V(0,AY,-.51),sight:new V(0,AY+.165,-.03),ang:.0,kang:.5,feed:0,heat:0,last:0,o:new THREE.Object3D(),p:new V(),fed:0});return g},
  anim(g,s,dt){const u=g.userData,o=u.o,F=s.fire,R=s.reload,on=R>=0,d=Math.min(dt||0,.05);
   const shot=F>u.last+.08||F>.98&&u.last<=F;u.last=F;
   // barrels: just under half a barrel gap per 60 Hz frame at full speed, so the eye still sees which way they turn; one is painted amber
-  u.ang+=d*(s.spin*s.spin*25+(on?22*ez(R,.86,.93)*(1-ez(R,.95,1)):0));u.rotor.rotation.z=-u.ang;u.rotor.position.z=.007*F;
+  u.ang+=d*s.spin*s.spin*25;u.rotor.rotation.z=-u.ang;u.rotor.position.z=.007*F;
   u.heat=Math.min(1,Math.max(0,u.heat+(F>.2?d*.62:-d*.34)));u.steel.color.setRGB(.4-.24*u.heat,.47-.38*u.heat,.56-.5*u.heat);u.steel.emissiveIntensity=u.heat*u.heat*1.15*(.86+.14*F);         // ~1.6 s of fire and the muzzles glow
-  // the key unwinds as it fires; a reload winds it back with six clicks
-  if(on){const q=ez(R,.62,.9)*6,n=Math.floor(q);u.w0=(n+ez(q-n,0,.55))*1.047}else if(u.w0){u.kang+=u.w0;u.w0=0}
-  u.kang-=d*s.spin*7;u.key.rotation.z=u.kang+u.w0;u.key.position.z=.114+.004*F;
+  // the key unwinds as it fires; the reload winds it back, click by click
+  u.kang-=d*s.spin*7;u.key.rotation.z=u.kang;u.key.position.z=.114+.004*F;
   // belt and drum
   if(shot)u.feed+=.3;u.fs=(u.fs??u.feed)+(u.feed-(u.fs??u.feed))*Math.min(1,d*22);
-  const out=on?ez(R,.1,.24)*(1-ez(R,.42,.56)):0,full=on?(R<.33?s.ammo:1):s.ammo,have=on?(R<.1?1:ez(R,.56,.72)):Math.min(1,s.ammo*18),N=Math.ceil(full*NC-.001),f=u.fs+(on?ez(R,.56,.72)*3:0),fr=f%1;
+  const full=on&&R>.5?1:s.ammo,q=on?track(R,FEED):0,have=on?(R<.14?Math.min(1,s.ammo*18):q<0?-1:q/NBELT+.12):Math.min(1,s.ammo*18),N=Math.ceil(full*NC-.001),f=u.fs+Math.max(0,q),fr=f%1;   // the belt in its arch runs with the slurp
+  if(on)u.fed=.3;else if(u.fed>0&&(u.fed-=d)<=0){o.position.set(0,0,0);o.rotation.set(0,0,0);o.scale.setScalar(0);o.updateMatrix();for(let i=0;i<NP;i++)u.pasta.setMatrixAt(i,o.matrix);u.pasta.instanceMatrix.needsUpdate=true}
   for(let i=0;i<NBELT;i++){const t=(i+fr)/NBELT;u.path.getPointAt(Math.min(1,t),u.p);const e=t>have?0:1;o.position.copy(u.p);o.position.y+=.0022*F*Math.sin(s.t*70+i*1.9)*Math.sin(t*3.14);o.position.z+=.0016*Math.sin(i*2.6+f*6);o.rotation.set(0,0,0);o.scale.setScalar(e?1:.0001);o.updateMatrix();u.belt.setMatrixAt(i,o.matrix)}
   u.belt.instanceMatrix.needsUpdate=true;
   for(let i=0;i<NC;i++){const a=i/NC*Math.PI*2;o.position.set(Math.sin(a)*.0365,Math.cos(a)*.0365,.034);o.rotation.set(0,0,0);o.scale.setScalar(i<N?1:.0001);o.updateMatrix();u.cells.setMatrixAt(i,o.matrix)}
   u.cells.instanceMatrix.needsUpdate=true;
-  u.drum.rotation.set(.5*out,0,-f*.628-2.4*out);const hit=on?Math.max(0,1-Math.abs(R-.575)/.025)*.007:0;u.drum.position.set(DX-.09*out+hit,DY-.3*out,DZ+.05*out);
+  u.drum.rotation.set(0,0,-u.fs*.628);u.drum.position.set(DX,DY,DZ);
  },
+ beats:[[.035,'lift',.7],[.1,'shake',.8],[.15,'out',1.2,'dust','drum'],[.235,'in',.5],[.255,'slurp',.7],[.355,'slurp',.9],[.46,'slurp',1.2],[.54,'pop',.7,'crumb','drum'],[.62,'burp',1.3,'steam','muzzle'],[.655,'puff',.9,'steam','muzzle'],[.71,'slam',1.1,'dust','drum'],[.75,'tick',.6],[.79,'tick',.75],[.83,'tick',.9],[.87,'tick',1.05],[.895,'whirr',.5],[1,'slam',1.3,'dust']],
+ reload3d(t,o,u,x){act(o,t,MOVE);const q=track(t,FEED),gulp=hump(t,.255,.33)+hump(t,.355,.435)+hump(t,.46,.545),fat=hump(t,.535,.635);
+  // is it empty? rattle, rattle. Off with it
+  const r=rattle(t,.075,.135,2,x.T);o.rz+=.22*r;o.x+=.008*r;u.drum.rotation.z+=.5*r;
+  if(t<.5)throwOut(u.drum,t,.15,.3,DROP);else bringIn(u.drum,t,.62,.71,DRUM);
+  // spaghetti: rounds hang in a wavy line below the arch; the shorter it gets, the wilder its end whips
+  u.pasta.visible=t>.18&&t<.55;if(u.pasta.visible){const k=u.o,first=Math.ceil(Math.max(0,q)),wild=.4+1.1*Math.max(0,1-(LONG-q)/18),run=t*x.T;for(let i=0;i<NP;i++){const d=(first+i-q)*GAP,on=first+i<LONG;
+    const a=Math.min(1,d/.13)*.062*wild,w=d*24-run*15;k.position.set(DX-.013+a*Math.sin(w)-.05*d*wild,DY+.05-d,DZ+.7*a*Math.cos(w*.8));k.rotation.set(.45*wild*Math.sin(w*.8)*Math.min(1,d*6),.45*Math.sin(w),0);k.scale.setScalar(on?1.3:0);k.updateMatrix();u.pasta.setMatrixAt(i,k.matrix)}u.pasta.instanceMatrix.needsUpdate=true}
+  o.s+=.13*gulp-.24*fat+.2*hump(t,.61,.69)-.1*hump(t,.03,.08)+.1*hump(t,.89,.97);const sh=Math.sin(x.time*88)*(gulp*.5+fat*.8);o.x+=.0035*sh;o.rz+=.03*sh;
+  // the motor turns the belt in; the key winds it up; everything whirrs into place
+  u.rotor.rotation.z+=track(t,TURN);u.key.rotation.z+=track(t,KEY);u.key.position.z+=track(t,KEYOUT);u.key.scale.multiplyScalar(1+9*track(t,KEYOUT));
+  for(let i=0;i<4;i++){const h=hump(t,.745+i*.04,.785+i*.04);o.rz-=.12*h;o.y-=.006*h}o.rz+=.14*ring(t,.71,4);if(t>.89)o.x+=.004*Math.sin(x.time*120)*(1-t)*9},
+ // slurp (rising, wet), the lip smack, a burp from the bottom of a tin belly, the whirr
+ click:{slurp(v,d,w,n){const f=420+n*40;for(let i=0;i<5;i++)v.noise({f:f*(1.25+i*.5),f2:f*(1.9+i*.6),q:7,t:.04,g:.3,a:.006,delay:d+i*.04});v.noise({f:500,f2:2900,q:2.6,t:.21,g:.34,a:.03,delay:d}).tone({type:'triangle',f:170,f2:560,t:.21,g:.14,a:.03,delay:d,fm:{f:27,d:50}})},
+  pop(v,d){v.tone({f:260,f2:1250,t:.045,g:.55,delay:d}).noise({f:2100,q:2,t:.025,g:.4,delay:d}).thump(.35,150,.09,d+.06)},
+  burp(v,d){v.tone({type:'sawtooth',f:104,f2:66,t:.3,g:.5,a:.02,lp:620,drive:.7,delay:d,fm:{f:33,d:46}}).tone({type:'square',f:63,f2:47,t:.27,g:.24,a:.02,lp:420,delay:d+.02}).noise({f:520,f2:260,q:2.4,t:.28,g:.32,a:.02,delay:d}).noise({type:'highpass',f:3400,f2:5000,t:.3,g:.12,a:.05,delay:d+.05})},
+  puff(v,d){v.noise({f:900,f2:500,q:1.5,t:.1,g:.12,a:.03,delay:d})},
+  tick(v,d,w,n){const i=Math.max(0,n-11);v.noise({f:1900+i*280,q:6,t:.03,g:.5,delay:d}).tone({type:'triangle',f:410+i*70,f2:320+i*70,t:.06,g:.26,delay:d}).tone({type:'square',f:205+i*35,t:.03,g:.1,lp:1500,delay:d})},
+  whirr(v,d){v.tone({type:'sawtooth',f:120,f2:520,t:.3,g:.13,a:.05,lp:1500,delay:d}).noise({f:700,f2:2600,q:2.2,t:.28,g:.22,a:.06,delay:d})}},
  // "BRRRRT": six barrels, six slightly different cracks, so a held trigger chatters in a rhythm; a geared whine glues the shots together
  fire(v){const n=beat++%6,j=[1,.93,1.05,.96,1.09,.9][n]*(.98+Math.random()*.04),b=n?1:1.25;
   v.noise({type:'highpass',f:3400*j,f2:1800,t:.018,g:.3*b}).noise({f:1150*j,f2:260,q:.9,t:.06,g:.42*b}).tone({type:'square',f:255*j,f2:74,t:.055,g:.2*b,drive:.5,lp:1300}).thump(.5*b,150*j,.07)
    .tone({type:'sawtooth',f:412,f2:405,t:.085,g:.035,a:.02,lp:1500});if(n%2)v.tone({type:'triangle',f:3100*j,f2:2500,t:.035,g:.045,delay:.02})},
- // drum unclips and drops, a full one slams home, the belt rattles in, the key winds up click by click, the barrels whirr
- reloadSound(v){v.noise({f:1700,q:3,t:.04,g:.4,delay:.3}).tone({f:300,f2:170,t:.08,g:.25,delay:.32}).noise({f:600,f2:250,t:.16,g:.2,delay:.42})
-  .noise({f:1100,q:1.5,t:.06,g:.6,delay:1.7}).thump(.8,140,.14,1.7).tone({type:'triangle',f:210,f2:130,t:.14,g:.3,delay:1.7});for(let i=0;i<7;i++)v.noise({f:2600+i*170,q:5,t:.022,g:.26,delay:1.78+i*.05});
-  for(let i=0;i<6;i++)v.noise({f:1900+i*190,q:6,t:.03,g:.42,delay:2.0+i*.12}).tone({type:'triangle',f:420+i*45,f2:330+i*45,t:.05,g:.2,delay:2.0+i*.12});v.tone({type:'sawtooth',f:130,f2:430,t:.3,g:.09,a:.08,lp:1100,delay:2.62})}};
+};

@@ -14,7 +14,7 @@ const say=(p,t)=>self.__boot?.(p,t);                      // progress on the boo
 async function boot(){
  say(.04,'Waking the bear');const lap=stopwatch(G.startParts={});lap('page');   // for the bench report: where the seconds before the first match go
  const canvas=document.getElementById('game'),root=document.getElementById('ui');if(params.has('nohud'))root.style.display='none';   // ?nohud=1: a test without any text or buttons (desktop/pc/freezetest.py)
- M.settings=await opt('./ui/settings.js');G.settings=M.settings?.settings||{fov:85,sens:1,shake:1,quality:'high'};
+ M.settings=await opt('./ui/settings.js');G.settings=M.settings?.settings||{fov:90,sens:1,shake:1,quality:'high'};
  const [eng,inp,phys,mov,com,mat,nav,bot,pup,vm,cam,shr]=await Promise.all(['./engine.js','./input.js','./game/physics.js','./game/movement.js','./game/combat.js','./game/match.js','./game/nav.js','./game/bot.js','./game/puppet.js','./game/viewmodel.js','./game/camera.js','./game/shrine.js'].map(opt));
  Object.assign(M,{phys,mov,com,mat,nav,bot,pup,vm,cam,shr});
  G.clock=new FrameClock();if(!document.createElement('canvas').getContext('webgl2'))throw Error('this browser has no WebGL 2');G.engine=new eng.Engine(canvas);guard(canvas,comeBack);G.renderer=G.engine.renderer||G.renderer;G.scene=G.engine.scene||G.scene;home();slowBefore();lap('engine');

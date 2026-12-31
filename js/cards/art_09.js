@@ -1,4 +1,4 @@
-// Card pictures 9: Scavenger, Shock Guard, Thick Skin, Chain Lightning, Jetpack, Echo Guard. One moulded toy each.
+// Card pictures 9: Victory Snack, Shock Guard, Thick Skin, Chain Lightning, Jetpack, Double Take. One moulded toy each.
 import {THREE,C,mat,plastic,matte,metal,glow,mesh,rbox,cyl,ball,cap,torus,cone,lathe,extrude,tube,star,group,bake} from '../kit.js';
 const PI=Math.PI,H=PI/2,brass=()=>mat(C.gold,{rough:.28,metal:.75}),gloss=c=>mat(c,{rough:.22,clear:1}),V=(...p)=>new THREE.Vector3(...p);
 const RED=0xdc2216,many=(n,f)=>Array.from({length:n},(_,i)=>f(i,i/n));
@@ -20,7 +20,7 @@ const plus=(r,d,m)=>group(mesh(rbox(r*2,r*.72,d,r*.2,4),m),mesh(rbox(r*.72,r*2,d
 /** Flat zigzag bolt through points, thick at the start and pointed at the end. */
 function zig(pts,w,depth=.09){const L=[],R=[],n=pts.length;pts.forEach((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy),q=w*(1-.72*i/(n-1));L.push([p[0]-dy/l*q,p[1]+dx/l*q]);R.unshift([p[0]+dy/l*q,p[1]-dx/l*q])});return extrude([...L,...R],depth,.03,4)}
 
-// ---- Scavenger: a knocked-out rival's little gravestone, dug up: a fat heart pops out of the fresh earth
+// ---- Victory Snack: a knocked-out rival's little gravestone, dug up: a fat heart pops out of the fresh earth
 function scavenger(){const stone=matte(0xd9d3c4),dark=matte(0x9c9485),earth=matte(0x8a5230),slab=shape(s=>{s.moveTo(-.5,-.6);s.lineTo(-.5,.22);s.bezierCurveTo(-.5,.86,.5,.86,.5,.22);s.lineTo(.5,-.6);s.closePath()}),inner=shape(s=>{s.moveTo(-.37,-.5);s.lineTo(-.37,.2);s.bezierCurveTo(-.37,.68,.37,.68,.37,.2);s.lineTo(.37,-.5);s.closePath()});
  const grave=group(mesh(extrude(slab,.2,.06,5),stone),mesh(extrude(inner,.02,.012),dark,0,0,.165),mesh(rbox(1.24,.2,.46,.07,4),stone,0,-.56,0),mesh(extrude(star(.17,.085),.04,.02),brass(),0,.36,.2),
   mesh(tube([[.56,.3,.12],[.42,.24,.18],[.38,.1,.17],[.3,.02,.19]],.014),matte(0x6b6458)));grave.position.set(-.12,.18,-.3);grave.rotation.z=.09;
@@ -68,10 +68,10 @@ function jetpack(){const red=gloss(RED),cream=gloss(C.cream),dark=mat(C.charcoal
  const smoke=many(9,i=>mesh(ball(.13+.06*Math.abs(Math.sin(i*2.1)),20),matte(C.white),-.62+i*.155,-1.16+.06*Math.sin(i*1.9),.1*Math.cos(i*2.6)));
  const p=group(L,R,mid,strap(1),strap(-1));p.rotation.z=-.1;return bake(group(p,smoke))}
 
-// ---- Echo Guard: one solid shield, and the same shield again, and again, fading
+// ---- Double Take: one solid shield, and the same shield again, and again, fading
 function echoGuard(){const one=(rim,face,mark)=>group(mesh(loft(shield(.78),RIM.map(([t,z])=>[t,z*.8])),rim),mesh(loft(shield(.78),FACE.map(([t,z])=>[t,z*.8])),face),mark&&mesh(extrude(star(.27,.13),.07,.04,4),mark,0,.06,.2));
  const a=one(brass(),gloss(C.teal),gloss(C.cream)),b=one(mat(0x7ff0e0,{rough:.25,emissive:0x2ad0c0,glow:.4}),glass2(0x25d0be,.62)),c=one(mat(0xc9fff6,{rough:.25,emissive:0x59e0d0,glow:.4,opacity:.6}),glass2(0xa8fff2,.28));
  a.position.set(-.34,-.12,.36);b.position.set(.08,.08,-.16);c.position.set(.46,.27,-.68);const am=gloss(C.amber),ar=group(mesh(tube([[-.02,-.82,.3],[.3,-.84,.05],[.6,-.66,-.3],[.74,-.42,-.5]],.055,30),am),mesh(ball(.055,14),am,-.02,-.82,.3),mesh(cone(.15,.26,24),am,.78,-.3,-.56,-.25,0,-.3)),g=group(a,b,c,ar);g.rotation.y=-.2;return bake(group(g))}
 const glass2=(c,o)=>mat(c,{rough:.12,opacity:o});
 
-export default {Scavenger:{rarity:'common',build:scavenger},ShockGuard:{rarity:'rare',build:shockGuard},ThickSkin:{rarity:'rare',build:thickSkin},ChainLightning:{rarity:'rare',build:chainLightning},Jetpack:{rarity:'epic',build:jetpack},EchoGuard:{rarity:'epic',build:echoGuard}};
+export default {VictorySnack:{rarity:'common',build:scavenger},ShockGuard:{rarity:'rare',build:shockGuard},ThickSkin:{rarity:'rare',build:thickSkin},ChainLightning:{rarity:'rare',build:chainLightning},Jetpack:{rarity:'epic',build:jetpack},DoubleTake:{rarity:'epic',build:echoGuard}};

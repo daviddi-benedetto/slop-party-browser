@@ -1,5 +1,6 @@
-// Frost Staff: three fat strands of pale wood twisted into one, opening into claws round a floating ice crystal. Frost creeps down the
+// Snowman's Arm: three fat strands of pale wood twisted into one, opening into claws round a floating ice crystal. Frost creeps down the
 // wood from the head, ten ice shards circle the crystal (they are the ammo), and a red knitted scarf keeps the poor thing warm.
+import {act,part,track,hump,rattle,ring,throwOut,seg,EASE} from '../game/reload.js';
 const TAU=Math.PI*2,sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t;
 const HEAD=.6,SHARDS=10;                                                       // how far forward the crystal floats; shards = magazine
 let woodMat=null,knitMat=null,shotMat=null;
@@ -24,7 +25,17 @@ function iceMat(THREE,glow){const U={uG:{value:glow}},m=new THREE.MeshPhysicalMa
   {float f=1.-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=vColor.rgb*uG+vec3(.45,.8,1.)*f*f*f*(.35+uG*.4);}`)};m.customProgramCacheKey=()=>'frostice';return m}
 const LONG=[[-.15,0],[-.065,.086],[.05,.094],[.185,0]];
 
-export default {id:'FrostStaff',name:'Frost Staff',desc:'Ice shards that seek their target\nand chill whoever they hit',tier:4,cls:'staff',
+// the reload: it has caught a cold. Ah... aah... CHOO: the spent crystal and all its snow are gone. Shivering, it grows three long icicles, crack by crack, until they meet in the middle and burst into a new crystal. Ten shards ring out, chin up, never better.
+const CRACK=[.4,.49,.58],BORN=.7,SNEEZE=.235,
+ MOVE={x:[[0,0],[.08,.0],[.2,-.03],[.25,-.005,'in'],[.34,.02],[.6,.015],[.7,.02],[1,0]],
+  y:[[0,0],[.075,.025,'out'],[.105,.01],[.18,.06,'out'],[.212,.07],[.25,-.03,'in'],[.32,-.015,'out'],[.4,.012],[.6,.02],[.68,-.035],[.725,.085,'snap'],[.88,.075],[.92,.095,'out'],[1,0,'hard']],
+  z:[[0,0],[.075,.025,'out'],[.105,.012],[.2,.045,'out'],[.25,-.08,'in'],[.36,0],[.6,.03],[.68,.06],[.73,-.05,'snap'],[1,0]],
+  rx:[[0,0],[.075,.2,'out'],[.105,.1],[.185,.5,'out'],[.212,.54],[.25,-.42,'in'],[.31,-.3,'out'],[.4,.02],[.6,.06],[.68,-.16],[.73,.3,'snap'],[.88,.22],[.92,.36,'out'],[1,-.03,'hard']],
+  ry:[[0,0],[.2,-.14],[.25,.1,'in'],[.4,.16],[.68,.1],[.76,-.1],[1,0]],
+  rz:[[0,0],[.075,-.08,'out'],[.19,-.2,'out'],[.25,.16,'in'],[.4,.05],[.68,.02],[.74,-.16,'snap'],[.88,-.1],[1,0,'in']],
+  s:[[0,0],[.075,-.05],[.105,0],[.2,-.16],[.25,.24,'in'],[.3,-.04],[.36,0],[.6,0],[.685,-.17],[.725,.18,'snap'],[.8,0],[.93,.06],[1,-.06,'in']]},
+ GONE=[1.15,.95,-.1, 9,3,7, 1.1],FLY=[[.7,.5,-.3],[.1,.62,-.5],[.85,.2,-.2],[.4,.8,-.1],[1,.45,.1]],TAIL={rx:[[0,0],[.18,.35],[.27,-1.7,'snap'],[.4,.2],[.5,0],[.68,.15],[.75,-1,'snap'],[.92,.1],[1,0]]};
+export default {id:'FrostStaff',name:"Snowman's Arm",desc:'Ice shards that seek their target\nand chill whoever they hit',tier:4,cls:'staff',
  auto:false,aim:'zoom',recoil:[1.3,.25],rpm:64,damage:50,head:1.5,mag:SHARDS,reload:1.5,equip:.45,spread:1,pellets:1,knock:.6,range:100,move:1,
  // barely a trail, on purpose: in the old game its blue line covered the screen
  proj:{kind:'ball',color:0x8fdcff,speed:44,gravity:0,radius:.12,life:3,homing:1.3,frost:.35,trail:{color:0xbfeeff,width:.03,life:.07},
@@ -49,9 +60,10 @@ export default {id:'FrostStaff',name:'Frost Staff',desc:'Ice shards that seek th
   const thick=c=>f=>{const z=mix(Z0,c.end,f);return mix(c.r*(.9+.1*Math.sin(z*26+c.a)),.0135,sm(.46,c.end,z))};
   const paint=(f,x,y,z,o)=>{const d=Math.hypot(x,y),F=-z,crease=F<.42?mix(.4,1,sm(.024,.041,d)):mix(mix(.4,1,sm(.024,.041,d)),1,sm(.42,.48,F)),fr=.85*sm(.52,.8,F+.05*Math.sin(x*90)*Math.sin(y*70+F*40));o[0]=mix(1,.58,fr)*crease;o[1]=mix(.78,.85,fr)*crease**1.25;o[2]=mix(.5,1,fr)*crease**1.5};
   for(const c of claw)add(mesh(limb(THREE,path(c),thick(c),paint,84,12,5),woodMat));
+  const SNOW=[],ICE=[];                                                         // both are copies in an InstancedMesh: they leave and grow back in the reload
   // snow resting on the upper side of the claws, fat icicles under them
-  for(const[c,fs]of[[claw[0],[.66,.74,.82]],[claw[1],[.8]],[claw[2],[.8]]])for(const f of fs){const q=path(c)(f),t=thick(c)(f);add(mesh(ball(.019,12),snow,q[0],q[1]+t*.72,q[2],0,0,0,[1,.62,1.5]))}
-  for(const[i,f,l]of[[0,.9,.6],[0,.955,.42],[1,.8,.62],[1,.9,.42],[2,.82,.72],[2,.92,.45]]){const q=path(claw[i])(f),t=thick(claw[i])(f);add(mesh(crystal(THREE,[[-.012,.011],[.0,.014],[.085,0]],6,.1,.12),ice,q[0],q[1]-t*.7,q[2],-PI/2,0,0,[1,1,l]))}
+  for(const[c,fs]of[[claw[0],[.66,.74,.82]],[claw[1],[.8]],[claw[2],[.8]]])for(const f of fs){const q=path(c)(f),t=thick(c)(f);SNOW.push([q[0],q[1]+t*.72,q[2]])}
+  for(const[i,f,l]of[[0,.9,.6],[0,.955,.42],[1,.8,.62],[1,.9,.42],[2,.82,.72],[2,.92,.45]]){const q=path(claw[i])(f),t=thick(claw[i])(f);ICE.push([q[0],q[1]-t*.7,q[2],l])}
   // a sprig growing from the shaft, with one frosted bud
   const tw=f=>[.03+.034*f,.014+.022*f,-.135-.03*f];add(mesh(limb(THREE,tw,f=>.0155-.002*f,paint,12,10,1),woodMat),mesh(ball(.0165,14),snow,.062,.043,-.164,0,0,-.5,[1.05,.55,1.05]));
   // grip: navy leather wound round the wood, cream stitches, brass rings
@@ -74,26 +86,47 @@ export default {id:'FrostStaff',name:'Frost Staff',desc:'Ice shards that seek th
   // the crystal, the shards that circle it, and a little snow that falls off it
   u.ice=iceMat(THREE,.3);u.gem=mesh(crystal(THREE,LONG),u.ice,0,0,-HEAD);g.add(u.gem);
   u.sh=new THREE.InstancedMesh(crystal(THREE,[[-.028,0],[-.004,.0145],[.036,0]],5,.12,.24),u.ice,SHARDS);u.fl=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.0034),mat(0xf2fbff,{glow:.6,emissive:0xbfe8ff,rough:.6}),12);
-  for(const i of[u.sh,u.fl]){i.frustumCulled=false;g.add(i)}
+  u.caps=new THREE.InstancedMesh(ball(.019,12),snow,SNOW.length);u.ici=new THREE.InstancedMesh(crystal(THREE,[[-.012,.011],[.0,.014],[.085,0]],6,.1,.12),ice,ICE.length+3);u.SNOW=SNOW;u.ICE=ICE;u.cold=1;
+  // the three long ones of the reload: from the inside of each claw to the middle
+  u.LONG=claw.map((c,i)=>{const f=(HEAD-.01+.03*i-Z0)/(c.end-Z0),q=path(c)(f),d=new V(-q[0],-q[1],-HEAD-q[2]),l=d.length();return{q,l,t:new THREE.Quaternion().setFromUnitVectors(new V(0,0,-1),d.normalize())}});
+  for(const i of[u.sh,u.fl,u.caps,u.ici]){i.frustumCulled=false;g.add(i)}
   u.o=new THREE.Object3D();u.sc=new Float32Array(SHARDS).fill(1);u.turn=0;u.orb=0;u.hop=0;u.hv=0;u.flap=0;u.was=0;
-  u.muzzle=new V(0,0,-HEAD-.17);u.sight=new V(0,.2,-.1);return g},
+  u.LONG.forEach((L,i)=>u['c'+i]=new V(...L.q).multiplyScalar(.55).setZ(-HEAD+.05));u.muzzle=new V(0,0,-HEAD-.17);u.sight=new V(0,.2,-.1);return g},
  anim(g,s,dt){const u=g.userData,o=u.o,F=s.fire,R=s.reload,on=R>=0,d=Math.min(dt||0,.05),t=s.t;
-  const grow=on?(R<.5?1-sm(.02,.2,R):sm(.5,.8,R)*(1+.18*Math.sin(sm(.5,.95,R)*Math.PI))):1;           // reload: the crystal melts away and freezes anew
   if(F>u.was+.3){u.hv+=1.5;u.flap=1}u.was=F;u.hv+=(-u.hop*420-u.hv*17)*d;u.hop+=u.hv*d;u.flap*=Math.exp(-d*3.2);   // each shot kicks the crystal forward on a spring
-  u.turn+=d*(.75+s.spin*.8+F*16+(on?6:0));u.orb+=d*(.9+s.spin*1.1+F*5+(on?3:0));
-  const G=u.gem,q=Math.max(.001,grow);G.rotation.z=u.turn;G.position.set(0,.004*Math.sin(t*1.9),-HEAD-u.hop+.004*Math.sin(t*1.3));G.scale.set(q*(1-F*.16),q*(1-F*.16),q*(1+F*.28));
-  u.ice.userData.U.uG.value=.3+.05*Math.sin(t*2.1)+1.5*F+(on?.7*sm(.5,.75,R)*(1-sm(.8,1,R)):0);
+  u.turn+=d*(.75+s.spin*.8+F*16+(on&&R>BORN?16*(1-sm(BORN,.95,R)):0));u.orb+=d*(.9+s.spin*1.1+F*5+(on&&R>BORN?7*(1-sm(BORN,1,R)):0));
+  const G=u.gem,q=1;G.rotation.z=u.turn;G.position.set(0,.004*Math.sin(t*1.9),-HEAD-u.hop+.004*Math.sin(t*1.3));G.scale.set(q*(1-F*.16),q*(1-F*.16),q*(1+F*.28));
+  u.ice.userData.U.uG.value=.3+.05*Math.sin(t*2.1)+1.5*F+(on?R<BORN?-.22*sm(0,.15,R):2.4*Math.exp(-(R-BORN)*16):0);
   const have=Math.ceil(s.ammo*SHARDS-.01);
-  for(let i=0;i<SHARDS;i++){const want=on?(R>.55+i*.035?1:i<have&&R<.1?1:0):i<have?1:0;u.sc[i]+=(want-u.sc[i])*Math.min(1,d*16||1);
+  for(let i=0;i<SHARDS;i++){const want=on?(R>BORN+.03+i*.02?1:i<have&&R<SNEEZE?1:0):i<have?1:0;u.sc[i]+=(want-u.sc[i])*Math.min(1,d*(on?34:16)||1);
    const a=u.orb+i/SHARDS*TAU,r=.127+.006*Math.sin(t*2+i*2.1)+F*.014,k=Math.max(.001,u.sc[i]);o.position.set(Math.cos(a)*r,Math.sin(a)*r,-HEAD+.02+.018*Math.sin(a*2+t*.8)-u.hop*.6);o.rotation.set(0,0,a);o.scale.setScalar(k*(1+.5*k*(1-k)*4));o.updateMatrix();u.sh.setMatrixAt(i,o.matrix)}
   u.sh.instanceMatrix.needsUpdate=true;
   for(let i=0;i<12;i++){const p=(t*(.34+.03*(i%5))+i*.618)%1,a=i*2.4;o.position.set(Math.cos(a)*(.07+.03*p)+.012*Math.sin(t*2+i),Math.sin(a)*.03-.17*p,-HEAD+.07*Math.sin(i*5.1));o.rotation.set(t+i,t*1.3,i);o.scale.setScalar(Math.max(.001,Math.sin(p*Math.PI)*(1+F)));o.updateMatrix();u.fl.setMatrixAt(i,o.matrix)}
   u.fl.instanceMatrix.needsUpdate=true;
+  if(on||u.cold){u.cold=on?1:0;                                                  // snow and icicles: written only while they do something
+   for(let i=0;i<u.SNOW.length;i++){const q=u.SNOW[i],f=on?seg(R,SNEEZE,SNEEZE+.17+.02*(i%3)):0,b=on?R>.8?EASE.back(seg(R,.8+i*.02,.9+i*.02)):0:1,k=!on||R<SNEEZE?1:f<1?1.9-.6*f:b;
+    o.position.set(q[0],q[1],q[2]);if(f>0&&f<1){const w=FLY[i];o.position.x+=w[0]*f;o.position.y+=w[1]*f-.8*f*f;o.position.z+=w[2]*f}
+    o.rotation.set(f<1?f*5:0,f<1?f*i:0,0);o.scale.set(k,k*.62,k*1.5);if(k<=.001)o.scale.setScalar(.0005);o.updateMatrix();u.caps.setMatrixAt(i,o.matrix)}
+   for(let i=0;i<u.ICE.length;i++){const q=u.ICE[i],c=CRACK[i%3]+.03*(i/3|0),k=!on||R<SNEEZE?1:R<c?.0005:EASE.spring(seg(R,c,c+.16))*(1+1.9*(1-sm(.74,.96,R)));o.position.set(q[0],q[1],q[2]);o.rotation.set(-Math.PI/2,0,0);o.scale.set(Math.min(2.2,k),Math.min(2.2,k),k*q[3]);o.updateMatrix();u.ici.setMatrixAt(i,o.matrix)}
+   for(let i=0;i<3;i++){const L=u.LONG[i],c=CRACK[i],j=CRACK[i+1]??.64,k=!on||R<c||R>.84?0:(.62*EASE.back(seg(R,c,c+.045))+.18*EASE.back(seg(R,j,j+.045))+.22*EASE.in(seg(R,.63,BORN)))*(1-EASE.in(seg(R,BORN,.84)));   // every crack makes the others longer too
+    o.position.set(L.q[0],L.q[1],L.q[2]);o.quaternion.copy(L.t);o.scale.set(.0005+3.1*Math.min(1,k*1.6),.0005+3.1*Math.min(1,k*1.6),.0005+k*L.l/.085);o.updateMatrix();u.ici.setMatrixAt(6+i,o.matrix)}
+   u.caps.instanceMatrix.needsUpdate=u.ici.instanceMatrix.needsUpdate=true}
   u.tails.forEach((T,i)=>{const w=Math.sin(t*2.3+i*1.4),f=u.flap*Math.sin(t*19+i);T.rotation.x=-.5+.07*w-u.flap*.75+f*.2;T.rotation.z=T.userData.rz+.05*Math.sin(t*1.7+i*2);T.userData.b.rotation.x=.16+.12*Math.sin(t*2.3+i*1.4-.9)-u.flap*.5+f*.4})},
  // "ksshh-TIING": a snap of cracking ice, a cold breath that rushes away, and a glass chime that is never quite the same note
  fire(v){const p=[1,1.122,1.26,.944][Math.random()*4|0];
   v.noise({type:'highpass',f:6800,f2:3800,t:.022,g:.42}).noise({f:3100,f2:1500,q:3.5,t:.045,g:.42,delay:.012}).noise({f:900,f2:5200,q:1.1,t:.2,g:.26,a:.03})
    .tone({f:1480*p,f2:1440*p,t:.34,g:.17}).tone({f:2218*p,f2:2190*p,t:.24,g:.1,delay:.012}).tone({f:3975*p,t:.15,g:.06,delay:.02})
    .tone({type:'triangle',f:740*p,f2:240*p,t:.13,g:.3}).thump(.62,150,.13)},
- reloadSound(v){v.noise({f:2600,f2:500,t:.22,g:.22,a:.03}).tone({f:1200,f2:300,t:.26,g:.1}).noise({type:'highpass',f:2500,f2:7000,t:.45,g:.12,delay:.68,a:.3}).thump(.4,120,.12,.76);   // melts, then creaks as it freezes over
-  for(let i=0;i<SHARDS;i++)v.tone({f:1175*2**([0,2,4,7,9,12,14,16,19,21][i]/12),t:.13,g:.075,delay:.83+i*.052}).noise({type:'highpass',f:5200,t:.012,g:.14,delay:.83+i*.052});v.tone({f:2350,t:.4,g:.08,delay:1.38})}};
+ beats:[[.05,'lift',.6],[.135,'lift',1],[SNEEZE,'out',1.3,'frost','gem'],[CRACK[0],'tick',.8,'frost','c0'],[CRACK[1],'tick',1],[CRACK[2],'tick',1.2,'frost','c2'],[BORN,'slam',1.1,'frost','gem'],[.76,'pop',.5],[1,'home',1.1,'frost']],
+ reload3d(t,o,u,x){act(o,t,MOVE);
+  const brr=(rattle(t,.27,.68,13,x.T)*1.1+.35*rattle(t,.12,.235,5,x.T)),k=hump(t,CRACK[0],CRACK[0]+.06)-hump(t,CRACK[1],CRACK[1]+.06)+hump(t,CRACK[2],CRACK[2]+.06);
+  o.x+=.007*brr;o.rz+=.055*brr+.13*k;o.ry+=.1*k;o.y-=.012*Math.abs(k);o.rz+=.12*ring(t,BORN,4);
+  if(t<.5)throwOut(u.gem,t,SNEEZE,.4,GONE);else if(t<BORN)u.gem.visible=false;else{const g=EASE.back(seg(t,BORN,.765))+.42*hump(t,.71,.83);u.gem.scale.multiplyScalar(Math.max(.05,g));u.gem.scale.z*=1+.35*hump(t,BORN,.8)}
+  for(let i=0;i<2;i++){const T=u.tails[i];part(T,t-.012*i,TAIL);T.rotation.z+=.25*brr;T.userData.b.rotation.x+=track(t-.03-.012*i,TAIL.rx)*.6}},
+ // two sniffs that climb, a sneeze made of snow, three cracks in a frozen pond, a glass burst and ten notes up the scale
+ click:{lift(v,d,w,n){v.noise({f:700+500*n,f2:2300+900*n,q:1.6,t:.09+.05*n,g:.24+.08*n,a:.05,delay:d}).tone({type:'triangle',f:420*1.25**n,f2:620*1.3**n,t:.09+.04*n,g:.12,a:.03,delay:d,fm:{f:17,d:26}})},
+  out(v,d,w){v.noise({type:'highpass',f:2600,f2:7000,t:.05,g:.42,delay:d}).noise({f:2400,f2:480,q:.7,t:.26,g:.6,delay:d+.012}).tone({type:'triangle',f:880,f2:210,t:.13,g:.3,delay:d}).thump(.55,170,.12,d).tone({f:2350,f2:2280,t:.2,g:.06,delay:d+.07}).tone({f:3140,t:.14,g:.04,delay:d+.12})},
+  tick(v,d,w,n){const q=1.19**(n-3);v.noise({type:'highpass',f:4200*q,t:.014,g:.55,delay:d}).noise({f:1700*q,f2:900,q:3,t:.05,g:.5,delay:d+.008}).noise({f:3300*q,q:5,t:.02,g:.3,delay:d+.034}).tone({type:'square',f:230*q,f2:120,t:.03,g:.16,lp:1600,delay:d}).tone({f:1175*q,f2:1160*q,t:.2,g:.1,delay:d+.01})},
+  slam(v,d,w){v.noise({type:'highpass',f:6200,f2:3000,t:.04,g:.55,delay:d}).noise({f:2800,f2:900,q:1.4,t:.12,g:.5,delay:d}).tone({f:1175,f2:1160,t:.5,g:.17,delay:d}).tone({f:1760,t:.42,g:.12,delay:d+.01}).tone({f:2960,t:.3,g:.06,delay:d+.02}).thump(.8,130,.16,d)},
+  pop(v,d){for(let i=0;i<10;i++)v.tone({f:1175*2**([0,2,4,7,9,12,14,16,19,21][i]/12),t:.13,g:.09,delay:d+i*.028})},
+  home(v,d,w){v.thump(.85,112,.15,d).noise({f:1500,q:1.2,t:.03,g:.5,delay:d}).noise({type:'highpass',f:5200,t:.03,g:.26,delay:d}).tone({f:2350,f2:2330,t:.4,g:.1,delay:d+.02}).tone({f:3525,t:.24,g:.05,delay:d+.03}).sample('reload',{g:.6,rate:.95,delay:d})}}};

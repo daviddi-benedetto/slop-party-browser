@@ -162,7 +162,7 @@ export const wall=()=>packs;
 export const fill=(a,id)=>fillAmmo(a,1,id);
 /** view.html?kind=obj&file=game/zombies/armory.js&fn=model: arg = 'all', a gun's id, or nothing (one full, one just opened, one empty). */
 export async function model(k,arg){await loadWeapons();try{const f=await new FontFace('Lilita One',`url(${new URL('../../../fonts/LilitaOne.ttf',import.meta.url)})`).load();document.fonts.add(f)}catch{}
- const all=[['Magnum',500],['PopcornSMG',750],['PumpShotgun',1200],['Zapper',1000],['Tripler',1000],['PlasmaRifle',1500],['AssaultRifle',2000],['Longshot',1500]],ids=arg==='all'?all:arg&&WEAPONS[arg]?[[arg,1000]]:arg==='open'?[all[1]]:all.slice(0,3),col=arg==='all'?4:arg?1:3;
+ const all=[['Magnum',500],['PopcornSMG',750],['PumpShotgun',1200],['StaticCling',1000],['Tripler',1000],['PlasmaRifle',1500],['AssaultRifle',2000],['NosyNeighbour',1500]],ids=arg==='all'?all:arg&&WEAPONS[arg]?[[arg,1000]]:arg==='open'?[all[1]]:all.slice(0,3),col=arg==='all'?4:arg?1:3;
  const g=build(ids.map(([id,cost],i)=>({id,cost,x:(i%col-(Math.min(col,ids.length)-1)/2)*1.42,y:-(i/col|0)*1.2,z:0,ry:Math.PI})));if(arg==='open'){const b=packs[0];b.open=1.15;lid(b);ticket(b,1,true);b.hold.position.add(new V3(.1,.08,.4));b.hold.rotateY(.45)}
  if(!arg){const [a,b,c]=packs;b.open=1.1;lid(b);ticket(b,1,true);b.hold.position.add(new V3(.15,.1,.35));b.hold.rotateY(.5);c.open=.62;lid(c);c.hold.visible=false;ticket(c,0,false);ticket(c,1,true)}
  g.add(mesh(new THREE.BoxGeometry(col*1.5,arg==='all'?2.7:1.5,.1),K.matte(0x7d8fa8),0,arg==='all'?-.6:0,-.05));return g}

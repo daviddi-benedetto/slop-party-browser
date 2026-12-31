@@ -1,9 +1,14 @@
-// Ray Gun: a 1950s tin-toy space pistol. Red teardrop body, brass V fins, a glass plasma chamber with climbing rings, a dish that
+// Smoothie: a 1950s tin-toy space pistol. Red teardrop body, brass V fins, a glass plasma chamber with climbing rings, a dish that
 // slams back with every shot, and an ammo gauge on its tail that faces the player the whole game.
+import {act,part,track,hold,hump,rattle,ring,throwOut,bringIn} from '../game/reload.js';
 const AY=.042,GREEN=0x35ff2a,BRASS=0xf0a93a;                                      // AY = height of the barrel line above the grip
 const BODY=[[.031,-.071],[.038,-.064],[.0455,-.047],[.0495,-.02],[.05,.006],[.0485,.03],[.0455,.055],[.039,.082],[.031,.104],[.024,.122]];   // [radius, distance forward]
-let dialMat=null;                                                                 // the gauge's painted face, shared by every Ray Gun
-export default {id:'RayGun',name:'Ray Gun',desc:'Green plasma rings that splash\nnear misses still hurt',tier:3,cls:'pistol',
+let dialMat=null;                                                                 // the gauge's painted face, shared by every Smoothie
+// the reload: it has had too much. It swells and trembles, blows steam out of both ends and spits its flask, shakes itself dry like a wet dog, catches a fresh one from the side, and lights up from the tail to the dish with its fins spread, very pleased.
+const MOVE={x:[[0,0],[.2,.03],[.6,.045],[.9,.02],[1,0,'in']],y:[[0,0],[.14,-.012],[.2,.12,'snap'],[.36,.09],[.52,.1],[.57,.14,'out'],[.63,.07,'hard'],[.86,.085],[.92,.1,'out'],[1,0,'hard']],z:[[0,0],[.14,.03],[.22,-.13,'out'],[.66,-.12],[1,0]],
+  rx:[[0,0],[.14,-.06],[.2,.36,'back'],[.36,.1],[.62,-.02],[.8,.2],[.92,.32,'out'],[1,-.02,'hard']],ry:[[0,0],[.22,.62,'back'],[.64,.66],[.86,.28],[1,0]],rz:[[0,0],[.22,.3,'back'],[.36,.05],[.5,.1],[.58,.62,'out'],[.63,.4,'hard'],[.84,-.12],[1,0]]},
+ OUT=[-.02,.12,.12, 5,0,-3, .4],IN=[-.05,-.2,-.12, -6,0,2, .07],BIG={s:[[0,0],[.2,0],[.26,.9,'out'],[.54,1],[.63,0,'in']]},WINGS=[[0,0],[.16,.5],[.2,-.35,'snap'],[.35,-.2],[.52,-.3],[.66,-.3],[.82,.55,'spring'],[.94,.5],[1,0,'hard']];
+export default {id:'Smoothie',name:'Smoothie',desc:'Green plasma rings that splash\nnear misses still hurt',tier:3,cls:'pistol',
  auto:false,aim:'sight',recoil:[2.2,.4],rpm:170,damage:50,head:1.5,mag:14,reload:2.1,equip:.35,spread:1,pellets:1,knock:.9,range:160,move:1,
  proj:{kind:'bolt',color:0x46ff36,speed:68,radius:.1,length:.9,life:2.5,explode:1.6,trail:{color:0x46ff36,width:.085,life:.24},
   build(k){const {torus,ball,mesh,glow,group}=k,hot=glow(0xc8ffb0,3),g=glow(GREEN,2.6);                 // a hot bead pushing three smoke rings of plasma
@@ -62,19 +67,29 @@ export default {id:'RayGun',name:'Ray Gun',desc:'Green plasma rings that splash\
   D.add(mesh(new THREE.CircleGeometry(.0265,32),dialMat),u.needle);D.position.set(0,AY+.002,.074);D.rotation.x=-.2;g.add(D);
   u.flow=0;u.nd=0;u.nv=0;u.muzzle=new V(0,AY,-.275);u.sight=new V(0,AY+.066,0);return g},
  anim(g,s,dt){const u=g.userData,o=u.tmp,F=s.fire,R=s.reload,on=R>=0,d=Math.min(dt||0,.05),cl=x=>Math.max(0,Math.min(1,x)),ez=x=>x*x*(3-2*x);
-  const drain=on?1-ez(cl(R/.22)):1,fill=on?ez(cl((R-.62)/.34)):1,E=on?Math.max(drain,fill):1,amt=on?(R<.5?s.ammo*drain:fill):s.ammo;
-  u.flow=(u.flow+d*(.55+s.spin*1.2+F*7+(on&&R>.62?4:0)))%1;                      // rings climb towards the dish, and race when it fires or refills
-  for(let i=0;i<4;i++){const p=(i/4+u.flow)%1,q=Math.sin(p*Math.PI);o.position.set(0,AY,-.001-.04*p);o.scale.setScalar(Math.max(.001,E*(.35+.65*amt)*Math.sqrt(q)*(.92+.2*F+.04*Math.sin(s.t*9+i*2))));o.scale.z=o.scale.x*(1+F);o.updateMatrix();u.rings.setMatrixAt(i,o.matrix)}
-  u.rings.instanceMatrix.needsUpdate=true;const c=Math.max(.05,E)*(1+1.9*F+.12*Math.sin(s.t*17));u.core.scale.set(c,c,1);
+  const drain=on?1-ez(cl((R-.16)/.08)):1,fill=on?ez(cl((R-.63)/.24)):1,E=on?Math.max(drain,fill):1,amt=on?(R<.5?s.ammo*drain:fill):s.ammo,mad=on&&R<.2?R/.2:0;   // mad = the pressure before it blows
+  u.flow=(u.flow+d*(.55+s.spin*1.2+F*7+(on&&R>.63?4:0)+mad*9))%1;                      // rings climb towards the dish, and race when it fires or refills
+  for(let i=0;i<4;i++){const p=(i/4+u.flow)%1,q=Math.sin(p*Math.PI);o.position.set(0,AY,-.001-.04*p);o.scale.setScalar(Math.max(.001,Math.max(E*(.35+.65*amt),mad)*Math.sqrt(q)*(.92+.2*F+.04*Math.sin(s.t*9+i*2))));o.scale.z=o.scale.x*(1+F);o.updateMatrix();u.rings.setMatrixAt(i,o.matrix)}
+  u.rings.instanceMatrix.needsUpdate=true;const c=Math.max(.05,Math.max(E,mad*1.6))*(1+1.9*F+.12*Math.sin(s.t*17)+(on?1.3*Math.exp(-Math.max(0,R-.63)*14)*(R>=.63?1:0):0));u.core.scale.set(c,c,1);
   u.dish.position.z=.021*F;u.dish.rotation.z+=d*F*9;u.dish.scale.x=u.dish.scale.y=1+.14*F*(1-F)*4*.5;          // the dish slams home and springs back
-  const flare=F*.15+(on?Math.sin(cl(R/.9)*Math.PI)*.26:0)+.012*Math.sin(s.t*2.2);u.fins.scale.set(1+flare,1-flare*.35,1);
-  const out=on?ez(cl((R-.12)/.16))*(1-ez(cl((R-.42)/.16))):0;u.flask.position.y=-.012-.2*out;u.flask.rotation.x=.3+1.1*out;u.flask.scale.setScalar((on&&R>.28&&R<.42?.001:1)*(1+.1*F));
-  const want=amt,a=(want-u.nd)*260-u.nv*13+F*(Math.sin(s.t*160))*40;u.nv+=a*d;u.nd+=u.nv*d;if(!d||Math.abs(u.nd)>2)u.nd=want;if(!u.woke){u.woke=1;u.nd=want;u.nv=0}
+  const flare=F*.15+.012*Math.sin(s.t*2.2);u.fins.scale.set(1+flare,1-flare*.35,1);
+  u.flask.scale.setScalar(1+.1*F);
+  const want=mad?-.04+.09*mad*Math.sin(s.t*70):amt,a=(want-u.nd)*260-u.nv*13+F*(Math.sin(s.t*160))*40;u.nv+=a*d;u.nd+=u.nv*d;if(!d||Math.abs(u.nd)>2)u.nd=want;if(!u.woke){u.woke=1;u.nd=want;u.nv=0}
   u.needle.rotation.z=2.356-4.712*u.nd},
+ beats:[[.04,'tick',.6],[.09,'tick',.8],[.13,'tick',1],[.2,'hiss',1.3,'steam','dish'],[.21,'pop',1.1,'steam','flask'],[.36,'shake',.8],[.44,'shake',1],[.63,'slam',1,'spark','flask'],[.82,'pop',.6,'spark','dish'],[1,'home',1.1]],
+ reload3d(t,o,u,x){act(o,t,MOVE);const mad=hump(t,-.16,.2)*(t<.2?t/.2:0),b=Math.sin(x.time*95)*mad,wet=rattle(t,.33,.53,4,x.T),w=track(t,WINGS);
+  o.x+=.004*b;o.rz+=.05*b;o.s+=.1*mad+.03*b-.2*hump(t,.19,.27)-.16*hump(t,.625,.7)+.1*hump(t,.78,.86)-.07*hump(t,.94,1);
+  o.rz+=.85*wet;o.x+=.014*wet;o.rx+=.1*Math.abs(wet);o.ry+=.16*wet;                                                              // the wet dog
+  u.fins.scale.x*=1+w*.6;u.fins.scale.y*=1-w*.3;u.fins.rotation.z-=.35*wet;u.fins.position.y+=.004*wet;
+  u.dish.position.z+=.03*hump(t,.195,.3)-.016*mad+.018*ring(t,.63,5);const d=1+.3*hump(t,.8,.88)+.12*mad;u.dish.scale.x*=d;u.dish.scale.y*=d;u.dish.rotation.x+=.22*wet;u.dish.rotation.y+=.1*wet;
+  if(t<.45)throwOut(u.flask,t,.21,.38,OUT);else bringIn(u.flask,t,.46,.63,IN,'in');part(u.flask,t,BIG)},
+ // the kettle: three worried pips, a long steam whistle; the shake: loose teeth in a tin; the dish: the first bar of a saucer
+ click:{tick(v,d,w,n){const f=620*1.26**n;v.tone({type:'triangle',f,f2:f*1.12,t:.07,g:.2,delay:d,fm:{f:29,d:60}}).noise({f:2600,q:4,t:.016,g:.2,delay:d})},
+  hiss(v,d,w){v.noise({type:'highpass',f:2600,f2:5600,t:.5,g:.36,a:.01,delay:d}).tone({f:1700,f2:2500,t:.42,g:.1,a:.02,delay:d,fm:{f:13,d:90}}).noise({f:1200,f2:500,q:.8,t:.24,g:.24,delay:d})},
+  pop(v,d,w,n){if(n>6){for(let i=0;i<4;i++)v.tone({type:'triangle',f:[440,660,880,1320][i],t:.13,g:.15,delay:d+i*.035,fm:{f:47,d:40}});return}v.tone({f:260,f2:820,t:.06,g:.45,delay:d}).tone({type:'triangle',f:700,f2:110,t:.3,g:.16,delay:d+.03,fm:{f:22,d:60}}).thump(.4,150,.08,d)},
+  shake(v,d,w){for(let i=0;i<5;i++)v.noise({f:1700+380*(i%3),q:4,t:.02,g:.36-.04*i,delay:d+i*.034}).tone({type:'triangle',f:900+210*(i%2),t:.02,g:.1,delay:d+i*.034})}},
  // "wee-YOWM": a glassy snap, a wobbling saucer tone that falls two octaves, a throaty second voice and a soft echo of itself
  fire(v){const j=.96+Math.random()*.08;
   v.noise({type:'highpass',f:5200,f2:2200,t:.028,g:.42}).noise({f:1900,f2:320,q:1.4,t:.13,g:.4})
    .tone({type:'triangle',f:1250*j,f2:190,t:.24,g:.42,fm:{f:47,d:150}}).tone({type:'sawtooth',f:620*j,f2:88,t:.2,g:.2,drive:.4,lp:1700,fm:{f:47,d:60}})
-   .tone({type:'sine',f:2500*j,f2:1250,t:.06,g:.16}).tone({type:'triangle',f:900*j,f2:170,t:.2,g:.09,delay:.11,fm:{f:47,d:110}}).thump(.85,118,.18)},
- reloadSound(v){v.noise({f:900,f2:300,t:.08,g:.3,delay:.18}).tone({type:'triangle',f:700,f2:110,t:.3,g:.14,delay:.04,fm:{f:22,d:60}}).tone({f:330,f2:150,t:.06,g:.3,delay:.24})   // plasma sighs out, flask unplugs
-  .noise({f:2400,f2:700,t:.05,g:.4,delay:1.0}).thump(.45,160,.09,1.0);for(let i=0;i<6;i++)v.tone({type:'sine',f:260+i*85,f2:420+i*120,t:.07,g:.13,delay:1.16+i*.095});v.tone({type:'triangle',f:1480,t:.22,g:.14,delay:1.76})}};
+   .tone({type:'sine',f:2500*j,f2:1250,t:.06,g:.16}).tone({type:'triangle',f:900*j,f2:170,t:.2,g:.09,delay:.11,fm:{f:47,d:110}}).thump(.85,118,.18)}};

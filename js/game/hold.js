@@ -1,4 +1,4 @@
-// How every gun is held on screen: low and to the right like in Doom, so the middle of the picture stays free. One table and the rule behind it.
+// How every gun is held on screen: low and to the right, so the middle of the picture stays free. One table and the rule behind it.
 // The rule: at rest nothing of a gun is left of 58% of the width or above 60% of the height, and it covers 2 to 8% of the picture
 // (the limit is 16). For a new gun: guess pos and rot, pick a scale that shows about two thirds of it, and the rule pushes it into its corner.
 // Everything is in the gun lens (60 degrees high, metres, -Z forward), so it looks the same with every field of view.
@@ -11,7 +11,7 @@ export const HOLD={
  PewPistol:{pos:[0.208,-0.203,-0.4],rot:[0.032,0.044,0.012],scale:0.9,ads:'sight'},
  BananaBlaster:{pos:[0.185,-0.172,-0.385],rot:[0.044,0.068,-0.03],scale:0.7,ads:'low'},
  PopcornSMG:{pos:[0.192,-0.217,-0.375],rot:[0.032,0.044,0.018],scale:0.7,ads:'low'},
- Zapper:{pos:[0.184,-0.214,-0.36],rot:[0.045,0.071,-0.03],scale:0.66,ads:'sight'},
+ StaticCling:{pos:[0.184,-0.214,-0.36],rot:[0.045,0.071,-0.03],scale:0.66,ads:'sight'},
  ThrowingKnives:{pos:[0.244,-0.204,-0.31],rot:[0.62,0.2,-0.1],scale:0.64,ads:'side'},
  PlasmaRifle:{pos:[0.18,-0.188,-0.4],rot:[0.05,0.08,-0.1],scale:0.6,ads:'sight'},
  GumballCannon:{pos:[0.283,-0.28,-0.49],rot:[0.041,0.062,0],scale:0.84,ads:'low'},
@@ -20,18 +20,18 @@ export const HOLD={
  Magnum:{pos:[0.159,-0.169,-0.315],rot:[0.041,0.062,-0.03],scale:0.7,ads:'sight'},
  Tripler:{pos:[0.213,-0.197,-0.42],rot:[0.045,0.071,-0.018],scale:0.66,ads:'sight'},
  PumpShotgun:{pos:[0.183,-0.192,-0.37],rot:[0.05,0.08,0.042],scale:0.58,ads:'sight'},
- LaserKatana:{pos:[0.238,-0.312,-0.47],rot:[0.84,0.36,-0.56],scale:0.56,ads:'side'},
- Longshot:{pos:[0.19,-0.162,-0.375],rot:[0.041,0.062,0],scale:0.52,ads:'sight'},
+ SweetSlice:{pos:[0.238,-0.312,-0.47],rot:[0.84,0.36,-0.56],scale:0.56,ads:'side'},
+ NosyNeighbour:{pos:[0.19,-0.162,-0.375],rot:[0.041,0.062,0],scale:0.52,ads:'sight'},
  Minigun:{pos:[0.26,-0.252,-0.52],rot:[0.05,0.08,0.018],scale:0.76,ads:'low'},
  Sticky:{pos:[0.195,-0.246,-0.375],rot:[0.044,0.068,0],scale:0.56,ads:'low'},
- Ripper:{pos:[0.31,-0.231,-0.42],rot:[0.041,0.062,0.096],scale:0.72,ads:'low'},
+ FlyingSaucers:{pos:[0.31,-0.231,-0.42],rot:[0.041,0.062,0.096],scale:0.72,ads:'low'},
  Spear:{pos:[0.274,-0.319,-0.41],rot:[0.66,0.2,-0.18],scale:0.5,ads:'side'},
  Cluster:{pos:[0.245,-0.315,-0.46],rot:[0.045,0.071,0],scale:0.72,ads:'low'},
  AssaultRifle:{pos:[0.209,-0.201,-0.43],rot:[0.045,0.071,-0.012],scale:0.68,ads:'sight'},
  PirateCannon:{pos:[0.262,-0.286,-0.62],rot:[0.045,0.071,0],scale:0.62,ads:'low'},
- WarHammer:{pos:[0.348,-0.359,-0.45],rot:[0.82,0.2,-0.86],scale:0.78,ads:'side'},
+ CourtOrder:{pos:[0.348,-0.359,-0.45],rot:[0.82,0.2,-0.86],scale:0.78,ads:'side'},
  RocketLauncher:{pos:[0.215,-0.243,-0.42],rot:[0.04,0.059,0],scale:0.55,ads:'low'},
- RayGun:{pos:[0.177,-0.162,-0.335],rot:[0.044,0.068,0.036],scale:0.76,ads:'sight'},
+ Smoothie:{pos:[0.177,-0.162,-0.335],rot:[0.044,0.068,0.036],scale:0.76,ads:'sight'},
  FrostStaff:{pos:[0.238,-0.253,-0.29],rot:[0.5,0.13,-0.1],scale:0.43,ads:'side'},
  FlameStaff:{pos:[0.228,-0.349,-0.265],rot:[0.7,0.17,0],scale:0.47,ads:'side'},
  StormStaff:{pos:[0.211,-0.208,-0.26],rot:[0.22,0.17,-0.12],scale:0.45,ads:'side'},
@@ -61,6 +61,6 @@ export const narrow=asp=>asp>=1.6?1:Math.max(.66,.66+.34*(asp-.85)/.75);
 const F={x:0,y:0,l:0,t:0};
 /** Where the grip rests for a view this wide: out.p and out.k. The table is for 16:9; the rule does the rest. */
 export function rest(h,P,q,asp,out,pair=false,edge=0){const s=narrow(asp),k=out.k=h.scale*s,p=out.p,r=asp/(16/9);p.set(h.pos[0]*(pair?s:r>1?r:lerp(s,1,.25)*r**.35),h.pos[1]*lerp(s,1,.6),h.pos[2]);
- if(edge&&!pair)p.x=Math.min(p.x,Math.max(.02,(2*edge-1.18)*-p.z*T30*asp));                    // a phone: the right side belongs to the thumb, so the gun stands beside its buttons, under the ring like in the old Doom
+ if(edge&&!pair)p.x=Math.min(p.x,Math.max(.02,(2*edge-1.18)*-p.z*T30*asp));                    // a phone: the right side belongs to the thumb, so the gun stands beside its buttons, under the ring
  for(let i=0;i<4;i++){fence(P,p,q,k,asp,pair?-9:edge?THUMB:FRAME.left,FRAME.top,F);p.x+=F.x;p.y-=F.y;if(F.x+F.y<1e-4)break}return out}
 const lerp=(a,b,t)=>a+(b-a)*t;

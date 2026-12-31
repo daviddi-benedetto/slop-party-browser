@@ -1,8 +1,9 @@
 // Boom Cannon: a ship's cannon you carry. Black iron barrel, brass hoops, oak carriage on red wheels. A one-eyed skull on its tail looks back at you
 // and its jaw drops with every boom; three bombs wait in a rack (your ammo), and after a shot the next one hops through the brass hatch.
+import {act,track,hold,hump,ring,seg} from '../game/reload.js';
 const AY=.125,IRON=0x3b434f,BRASS=0xf2ab38,OAK=0xb8703a,IVORY=0xffedc8,RED=0xd9301f,ROPE=0xd8b27a,INK=0x1b1d22,TAU=Math.PI*2;   // AY = barrel line above the grip
 const RACK=[-.119,AY+.034],SLOT=i=>-.012-.078*i,HATCH=[0,AY+.067,-.03],BR=.036;                                               // rack x,y; slot 0 is the next bomb; hatch in the barrel
-const c01=x=>x<0?0:x>1?1:x,ez=(x,a,b)=>{x=c01((x-a)/(b-a));return x*x*(3-2*x)},drop=x=>x>=1?0:x<.6?1-(x/.6)**2:.16*(1-((x-.8)/.2)**2);   // drop: fall, then one small bounce
+const c01=x=>x<0?0:x>1?1:x,ez=(x,a,b)=>{x=c01((x-a)/(b-a));return x*x*(3-2*x)};
 let grain=null;
 /** Give a geometry its own colour (vertex colours), so many colours can share one mesh. shade(x,y,z) darkens or lightens by hand. */
 const tint=(k,g,hex,shade)=>{const p=g.attributes.position,a=new Float32Array(p.count*3),c=new k.THREE.Color(hex);for(let i=0;i<p.count;i++){const f=shade?shade(p.getX(i),p.getY(i),p.getZ(i)):1;a[i*3]=c.r*f;a[i*3+1]=c.g*f;a[i*3+2]=c.b*f}g.setAttribute('color',new k.THREE.BufferAttribute(a,3));return g};
@@ -11,8 +12,16 @@ const vc=(k,o)=>{const m=k.mat(0xffffff,{...o,vc:1});m.vertexColors=true;return 
 function bomb(k,r){const {lathe,ball,tube,mesh,group}=k,M=vc(k,{rough:.27,metal:.62});
  return k.bake(group(mesh(tint(k,ball(r,24),0x2c323c),M),mesh(tint(k,lathe([[.52*r,.8*r],[.56*r,.86*r],[.5*r,.98*r],[.4*r,1.16*r],[.3*r,1.2*r],[.24*r,1.12*r],[0,1.1*r]],20),BRASS),M),
   mesh(tint(k,new k.THREE.TorusGeometry(r*.995,r*.055,6,26),RED).rotateX(Math.PI/2),M),mesh(tint(k,tube([[0,1.05*r,0],[.03*r,1.36*r,0],[.2*r,1.56*r,.04*r]],r*.12,8),ROPE),M)))}
+// the reload: a drunken captain on a rolling deck. It coughs the last smoke out, then heads three bombs into the rack like a footballer; stands up on its tail, has its own ramrod stuffed down its throat, twice; the fuse catches, it laughs, and down it comes.
+const FALL=.115,BONK=.085,HEAD=[.004,AY+.112,.205],
+ MOVE={x:[[0,0],[.1,.02],[.18,-.01],[.3,.03],[.44,-.005],[.6,.03],[.695,.0],[.75,.06,'back'],[.9,.06],[1,0,'in']],y:[[0,0],[.045,-.035,'out'],[.1,.07,'snap'],[.14,.1],[.26,.05],[.695,.05],[.72,.0,'in'],[.76,.12,'out'],[.9,.12],[.94,.17,'out'],[1,0,'hard']],
+  z:[[0,0],[.1,-.03,'out'],[.7,-.02],[.76,-.2,'out'],[.92,-.16],[1,0]],
+  rx:[[0,0],[.045,-.1],[.1,.22,'snap'],[.15,-.12],[.2,.06],[.26,-.02],[.695,-.02],[.72,-.2],[.765,.56,'back'],[.9,.52],[.935,.74,'out'],[1,-.02,'hard']],
+  ry:[[0,0],[.1,.36,'back'],[.26,.52],[.695,.5],[.76,.3,'back'],[.93,.2],[1,0]],rz:[[0,0],[.1,-.14],[.2,.16],[.31,-.16],[.44,.1],[.56,-.14],[.69,.08],[.76,-.3,'back'],[.93,-.22],[1,0]]},
+ RAM=[[.73,-.42],[.77,-.2],[.795,0,'hard'],[.805,0],[.83,-.18,'out'],[.85,.03,'hard'],[.862,.03],[.92,-.6,'in']],RAMX=[[.73,.5],[.77,0,'out'],[.87,0],[.92,.3,'in']],
+ LID=[[0,1],[.69,1],[.715,0,'hard'],[1,0]],FUSE=[[0,.95],[.05,.12,'out'],[.88,.12],[.91,1,'back'],[1,1]];
 export default {id:'PirateCannon',name:'Boom Cannon',desc:'Lobs fat iron bombs in an arc\nthree huge booms, then reload',tier:3,cls:'heavy',
- auto:false,shells:true,aim:'zoom',recoil:[6.2,.8],rpm:46,damage:112,head:1,pellets:1,mag:3,reload:2.1,equip:.5,spread:.6,knock:2.9,range:100,move:.88,
+ auto:false,shells:[.74,.357,3],aim:'zoom',recoil:[6.2,.8],rpm:46,damage:112,head:1,pellets:1,mag:3,reload:2.1,equip:.5,spread:.6,knock:2.9,range:100,move:.88,
  proj:{kind:'ball',color:0xff8a2b,speed:50,gravity:6.2,radius:.13,life:3,explode:3.4,spin:9,trail:{color:0xffe2b8,width:.15,life:.6},
   build(k){const s=k.mesh(k.ball(.036,12),k.glow(0xff8a1a,2.4),.025,.2,0);s.castShadow=false;const g=k.group(bomb(k,.12),s);g.rotation.x=1.1;return k.group(g)}},   // the same bomb, lit
  hip:[.222,-.262,-.62],hipRot:[.05,.09,0],adsDist:.7,zoom:.8,kick:3,
@@ -49,6 +58,8 @@ export default {id:'PirateCannon',name:'Boom Cannon',desc:'Lobs fat iron bombs i
   S(P(ball(.0172,16),INK,.0186,.0065,.041,0,.42,0,[1,1,.42]),P(torus(.0485,.0036,36),INK,0,.016,-.001,PI/2-.16,.42,0,[1,1,1.6]));    // eye patch and its strap
   const jaw=bake(group(P(rbox(.05,.017,.042,.0075),IVORY,0,-.012,.021),...[0,1,2,3].map(i=>P(rbox(.0094,.011,.007,.003),0xfff8e6,(i-1.5)*.0103,-.001,.0365))));jaw.position.set(0,-.043,-.002);
   u.skull=bake(sk);u.skull.rotation.order='YXZ';u.skull.scale.setScalar(.95);u.jaw=jaw;u.ember=mesh(ball(.0082,14),new THREE.MeshStandardMaterial({color:0x5a1500,emissive:0xff6a12,emissiveIntensity:2}),-.0195,.0055,.0425);u.ember.castShadow=false;u.skull.add(jaw,u.ember);u.skull.position.set(-.006,AY+.012,.2);u.brl.add(u.skull);
+  // --- its own ramrod, inside the barrel until the reload: oak pole, brass bands, a fat wool head
+  u.ram=bake(group(P(cyl(.015,.017,.4,14),OAK,0,AY,-.545,PI/2),P(k.lathe([[0,-.004],[.03,-.004],[.041,.004],[.043,.02],[.038,.028],[.043,.036],[.043,.054],[.034,.064],[0,.066]],20).rotateX(PI/2),0xd9c9a8,0,AY,-.4),P(cyl(.019,.019,.02,16),BRASS,0,AY,-.412,PI/2),P(ball(.028,14),RED,0,AY,-.752)));u.ram.visible=false;u.brl.add(u.ram);
   // --- fuse and its fire: a flickering star that throws nine small ones
   u.fuse=mesh(tint(k,tube([[0,0,0],[.006,.022,.002],[.026,.03,.008],[.046,.02,.014],[.056,.022,.016]],.0056,20),ROPE),paint,.034,AY+.092,.05);u.brl.add(u.fuse);
   u.sp=new THREE.InstancedMesh(extrude(k.star(.02,.008,5),.004,.003,1),k.glow(0xff7408,1.9),10);u.sp.frustumCulled=false;u.brl.add(u.sp);
@@ -76,22 +87,47 @@ export default {id:'PirateCannon',name:'Boom Cannon',desc:'Lobs fat iron bombs i
   const slide=.066*Math.exp(-T*6.5)*Math.cos(T*15),m=Math.round(s.ammo*3),n=on?u.n0??(u.n0=m):(u.n0=null,m);                                                  // the barrel slams back, overshoots, settles; the wheels roll with it
   u.brl.position.z=slide;u.brl.rotation.x=.05*Math.exp(-T*9)*Math.cos(T*20);for(let i=0;i<2;i++){o.position.set(0,-.012,i?.088:-.195);o.rotation.set(slide*42,0,0);o.scale.setScalar(1);o.updateMatrix();u.ax.setMatrixAt(i,o.matrix)}
   // bombs: the next one hops into the hatch while the rest roll down; a reload drops new ones in, one by one
-  let clack=0;const roll=T<.6?1-ez(T,.2,.5):0,put=(i,x,y,z,q,rx)=>{o.position.set(x,y,z);o.rotation.set(-.25+rx,0,.42);o.scale.setScalar(Math.max(q,.0001));o.updateMatrix();u.balls.setMatrixAt(i,o.matrix)};
-  for(let i=0;i<3;i++){let q=i<n?1:0,y=0,p=i+(on?0:roll);if(on&&i>=n){const x=(R-.26-.17*(i-n))/.15;q=x>0?1:0;y=.2*drop(c01(x));if(x>.5&&x<1.6)clack=Math.max(clack,1-Math.abs(x-1)/.6)}if(p>2.1)q*=c01(3-p)*1.1>1?1:c01((3-p)*1.1);put(i,RACK[0],RACK[1]+y,SLOT(p),q,(p-i)*-2.1)}
-  const h=c01((T-.14)/.3);put(3,RACK[0]+(HATCH[0]-RACK[0])*h,RACK[1]+(HATCH[1]-.02-RACK[1])*h+.32*h*(1-h),SLOT(0)+(HATCH[2]-SLOT(0))*h+slide*h,T<.45?1-.3*h:0,-h*5);
-  const lid=Math.max(ez(T,.05,.16)*(1-ez(T,.45,.52)),on?ez(R,.06,.16)*(1-ez(R,.8,.85)):n===0?ez(T,.05,.16):0);u.lid.rotation.z=-1.95*lid+.1*Math.exp(-Math.abs(T-.56)*40);
+  const roll=T<.6?1-ez(T,.2,.5):0,put=(i,x,y,z,q,rx)=>lay(u,i,x,y,z,q,rx);
+  for(let i=0;i<3;i++){let q=i<n?1:0,p=i+(on?0:roll);if(p>2.1)q*=c01(3-p)*1.1>1?1:c01((3-p)*1.1);put(i,RACK[0],RACK[1],SLOT(p),q,(p-i)*-2.1)}
+  const h=c01((T-.14)/.3);put(3,RACK[0]+(HATCH[0]-RACK[0])*h,RACK[1]+(HATCH[1]-.02-RACK[1])*h+.32*h*(1-h),SLOT(0)+(HATCH[2]-SLOT(0))*h+slide*h,T<.45&&!on?1-.3*h:0,-h*5);
+  const lid=Math.max(ez(T,.05,.16)*(1-ez(T,.45,.52)),!on&&n===0?ez(T,.05,.16):0);u.lid.rotation.z=-1.95*lid+.1*Math.exp(-Math.abs(T-.56)*40);
   // skull: head rattles, jaw drops at the boom, snaps at every bomb that lands, and grumbles quietly the rest of the time
   const rat=Math.exp(-T*5.5);u.skull.rotation.set(-.4+rat*.32*Math.sin(T*34)+.02*Math.sin(t*1.7),-.66+rat*.2*Math.sin(T*27)+.05*Math.sin(t*.9),rat*.18*Math.sin(T*41)+.03*Math.sin(t*1.3));
-  u.jaw.rotation.x=.07+.05*Math.max(0,Math.sin(t*2.1))**6+Math.max(.62*Math.exp(-T*4.5)*(.55+.45*Math.cos(T*30)),.42*clack);
-  // fuse: burnt short by the shot, pops back out; sparks race while the trigger is down
-  const e=c01((T-.3)/.28),L=T<.6?.22+.78*(e*e*(3-2*e)+.35*Math.sin(e*Math.PI)):1,fl=.8+.25*Math.sin(t*37)+.18*Math.sin(t*61+1),hot=fl*(1+1.3*F+.5*s.spin);u.fuse.scale.setScalar(L);
-  const x=.034+.058*L,y=AY+.092+.025*L,z=.05+.017*L;o.position.set(x,y,z);o.rotation.set(0,0,t*9);o.scale.setScalar(hot);o.updateMatrix();u.sp.setMatrixAt(9,o.matrix);u.ember.material.emissiveIntensity=1.5*fl+5*F+s.spin;u.ember.scale.setScalar(1+.45*F);u.bore.material.emissiveIntensity=7*F*F;
-  for(let i=0;i<9;i++){const w=t*(2.1+i*.13)+i*.37,p=w%1,c=(w|0)*2.4+i*2.1,v=.055*(1+F+.4*s.spin);o.position.set(x+Math.cos(c)*v*p,y+(.75+.35*Math.sin(c*3))*v*p-.07*p*p,z+Math.sin(c)*v*p);o.rotation.set(0,0,c+t*6);o.scale.setScalar(Math.max(.001,(1-p)*(.24+.14*(i%2))));o.updateMatrix();u.sp.setMatrixAt(i,o.matrix)}
+  u.jaw.rotation.x=.07+.05*Math.max(0,Math.sin(t*2.1))**6+.62*Math.exp(-T*4.5)*(.55+.45*Math.cos(T*30));
+  // fuse: burnt short by the shot, pops back out; sparks race while the trigger is down. A reload smothers it, and lights it again just before the end
+  const e=c01((T-.3)/.28),L=on?track(R,FUSE):T<.6?.22+.78*(e*e*(3-2*e)+.35*Math.sin(e*Math.PI)):1,lit=on?1-seg(R,.02,.06)+seg(R,.885,.9)*(1+2.2*hump(R,.885,.96)):1,fl=.8+.25*Math.sin(t*37)+.18*Math.sin(t*61+1),hot=fl*(1+1.3*F+.5*s.spin)*lit;u.fuse.scale.setScalar(L);
+  const x=.034+.058*L,y=AY+.092+.025*L,z=.05+.017*L;o.position.set(x,y,z);o.rotation.set(0,0,t*9);o.scale.setScalar(Math.max(.001,hot));o.updateMatrix();u.sp.setMatrixAt(9,o.matrix);u.ember.material.emissiveIntensity=1.5*fl+5*F+s.spin;u.ember.scale.setScalar(1+.45*F);u.bore.material.emissiveIntensity=7*F*F;
+  for(let i=0;i<9;i++){const w=t*(2.1+i*.13)+i*.37,p=w%1,c=(w|0)*2.4+i*2.1,v=.055*(1+F+.4*s.spin)*(on?Math.min(2,lit):1);o.position.set(x+Math.cos(c)*v*p,y+(.75+.35*Math.sin(c*3))*v*p-.07*p*p,z+Math.sin(c)*v*p);o.rotation.set(0,0,c+t*6);o.scale.setScalar(Math.max(.001,(1-p)*(.24+.14*(i%2))*lit));o.updateMatrix();u.sp.setMatrixAt(i,o.matrix)}
   u.ax.instanceMatrix.needsUpdate=u.balls.instanceMatrix.needsUpdate=u.sp.instanceMatrix.needsUpdate=true},
+ beats:[[.045,'lift',.8],[.1,'cough',1,'smoke','bore'],[.17,'cough',.6,'smoke','bore'],...[0,1,2].flatMap(i=>[[(.74+.357*i)/2.1-BONK,'bonk',.5+.1*i,'dust','skull'],[(.74+.357*i)/2.1,'in',.75]]),[.715,'lid',.7],[.745,'lift',.9],[.795,'ram',1,'smoke','bore'],[.85,'ram',1.25,'smoke','bore'],[.895,'light',.5,'ember','fuse'],[.93,'laugh',.5],[1,'slam',1.4,'dust']],
+ reload3d(t,o,u,x){act(o,t,MOVE);const have=Math.round(x.had*3),miss=3-have,S=u.skull,J=u.jaw;let nod=0,up=0,near=0;
+  // each bomb comes up from below right, falls on the skull, is headed on into the rack. Is the rack full, it only bounces the ones that lie there
+  for(let i=0;i<3;i++){const c=x.click(i),b=c-BONK,n=(have+i)%3,fresh=i<miss;
+   if(fresh){if(t<c-BONK-FALL)lay(u,n,0,0,0,0,0);else if(t<b){const h=(t-b+FALL)/FALL,q=1-h;lay(u,n,HEAD[0]+.16*q,HEAD[1]-.62*q*q+.36*4*h*q*.62,HEAD[2]+.02*q,1.12,q*7)}else if(t<c){const h=(t-b)/BONK;lay(u,n,HEAD[0]+(RACK[0]-HEAD[0])*h,HEAD[1]+(RACK[1]-HEAD[1])*h+.15*4*h*(1-h),HEAD[2]+(SLOT(n)-HEAD[2])*h,1.12-.12*h,-h*6.3)}else lay(u,n,RACK[0],RACK[1]+.02*hump(t,c,c+.05),SLOT(n),1,0)}
+   else if(t>b&&t<c)lay(u,n,RACK[0],RACK[1]+.09*hump(t,b,c),SLOT(n),1,-6.283*(t-b)/BONK);
+   near+=hump(t,b-FALL,b+.02);up+=hump(t,b-.022,b+.03);nod+=hump(t,b,b+.055);const d=hump(t,c,c+.05);o.y-=.014*d;o.rz+=.12*d;o.s-=.06*d}
+  u.balls.instanceMatrix.needsUpdate=true;
+  // the captain: looks up at the bomb, jumps at it, grins; later it chokes on the rod and laughs
+  const ha=t>.9?Math.abs(Math.sin((t-.9)*62))*hump(t,.9,1):0,gag=hump(t,.785,.83)+hump(t,.84,.885),stand=hold(t,.725,.765,.94,1);
+  S.position.y+=.034*up-.012*nod;S.position.z+=.02*up;S.rotation.x+=-.5*near+.55*nod-.62*stand-.25*ha;S.rotation.y+=.35*near*(1-stand)+.3*stand;S.rotation.z+=.25*Math.sin(t*x.T*5)*(1-stand);S.scale.multiplyScalar(1+.12*nod+.1*gag);
+  J.rotation.x+=.55*hump(t,.09,.15)+.35*hump(t,.16,.21)+.4*near+.75*gag+.6*ha;
+  // lid, ramrod
+  const L=x.had<=.001?track(t,LID):track(t,LID)*seg(t,.04,.1);u.lid.rotation.z-=1.95*L;
+  if(u.ram.visible=t>.73&&t<.92){u.ram.position.z+=track(t,RAM);u.ram.position.x+=track(t,RAMX);u.ram.rotation.y=-.9*seg(t,.87,.92)+.5*(1-seg(t,.73,.77))}
+  for(const c of HITS){const h=hump(t,c,c+.05);o.y-=.045*h;o.s-=.17*h;o.rx-=.05*h}
+  o.s+=-.1*hump(t,.02,.08)+.14*hump(t,.09,.15)+.07*hump(t,.16,.21)+.14*hump(t,.915,.985);o.rz+=.1*ring(t,.715,4)},
+ // cough, the bomb on a hollow skull, iron on brass (each lower), the rod, the match, har har
+ click:{cough(v,d,w){v.noise({f:700,f2:300,q:1.3,t:.11,g:.6*(.5+w*.6),a:.012,delay:d}).tone({type:'sawtooth',f:180,f2:95,t:.1,g:.3*w,a:.01,lp:700,delay:d,fm:{f:41,d:50}}).noise({type:'highpass',f:2600,t:.2,g:.08,a:.04,delay:d+.03})},
+  bonk(v,d,w,n){const f=1+.09*n;v.tone({type:'triangle',f:560*f,f2:470*f,t:.09,g:.5,delay:d}).tone({f:1120*f,f2:960*f,t:.05,g:.2,delay:d}).noise({f:1500,q:3,t:.018,g:.5,delay:d}).thump(.3,210,.06,d)},
+  in(v,d,w,n){const i=Math.max(0,(n-4)>>1);v.thump(.6,170-i*18,.1,d).tone({type:'triangle',f:620-i*70,f2:560-i*70,t:.17,g:.19,delay:d}).noise({f:1700-i*150,q:4,t:.035,g:.45,delay:d})},
+  lid(v,d){v.noise({f:2300,q:5,t:.05,g:.5,delay:d}).tone({f:1180,f2:1110,t:.2,g:.14,delay:d}).thump(.45,150,.09,d)},
+  ram(v,d,w,n){v.thump(.85*w,120-(n&1)*12,.15,d).noise({type:'lowpass',f:900,f2:240,q:1.2,t:.09,g:.7,delay:d}).tone({type:'square',f:210,f2:92,t:.07,g:.3,lp:900,delay:d}).tone({f:300,f2:520,t:.07,g:.12,delay:d+.05})},
+  light(v,d){v.noise({type:'highpass',f:3000,f2:6500,t:.22,g:.4,a:.01,delay:d}).noise({f:1900,f2:3600,q:1.5,t:.1,g:.3,delay:d})},
+  laugh(v,d){for(let i=0;i<3;i++)v.tone({type:'sawtooth',f:158-i*14,f2:112-i*12,t:.055,g:.34,lp:900,a:.006,delay:d+i*.075,fm:{f:36,d:34}}).noise({f:1250,q:3,t:.014,g:.24,delay:d+i*.075+.04})}},
  // a spit of fuse, a broadside you feel in the floor, thunder rolling off, then the next bomb: tok, tok, CLANG of the lid
  fire(v){const j=.95+Math.random()*.1;v.noise({type:'highpass',f:5200,t:.03,g:.5}).noise({type:'lowpass',f:3400,f2:240,q:.5,t:.26,g:1}).tone({type:'triangle',f:210*j,f2:36,t:.42,g:.85,drive:.5,lp:900}).tone({type:'sine',f:92*j,f2:29,t:.55,g:.8}).thump(1.1,150,.3)
    .sample('cannon',{g:.8,rate:.85}).noise({type:'lowpass',f:520,f2:80,q:.7,t:.95,g:.5,delay:.05,a:.03}).noise({f:300,f2:120,q:1.2,t:.5,g:.22,delay:.32,a:.08})
-   .tone({type:'triangle',f:430,f2:300,t:.05,g:.2,delay:.24}).tone({type:'triangle',f:360,f2:240,t:.06,g:.22,delay:.42}).noise({f:2300,q:5,t:.045,g:.38,delay:.5}).tone({f:1180*j,f2:1120,t:.16,g:.1,delay:.5}).tone({f:1790*j,t:.1,g:.05,delay:.5})},
- // lid creaks open, three iron bombs drop into the brass gutter (each clonk lower), lid slams, the jaw rattles
- reloadSound(v){v.noise({f:900,f2:1700,q:6,t:.13,g:.2,delay:.14});for(let i=0;i<3;i++){const d=.55+.357*i+.19;v.thump(.55,170-i*18,.1,d).tone({type:'triangle',f:620-i*70,f2:560-i*70,t:.16,g:.17,delay:d}).noise({f:1700-i*150,q:4,t:.035,g:.4,delay:d}).tone({type:'triangle',f:640-i*70,t:.08,g:.07,delay:d+.12})}
-  v.noise({f:2300,q:5,t:.05,g:.45,delay:1.76}).tone({f:1180,f2:1110,t:.2,g:.13,delay:1.76}).thump(.5,150,.09,1.76);for(let i=0;i<4;i++)v.noise({f:1250,q:3,t:.014,g:.22,delay:1.86+i*.05})}};
+   .tone({type:'triangle',f:430,f2:300,t:.05,g:.2,delay:.24}).tone({type:'triangle',f:360,f2:240,t:.06,g:.22,delay:.42}).noise({f:2300,q:5,t:.045,g:.38,delay:.5}).tone({f:1180*j,f2:1120,t:.16,g:.1,delay:.5}).tone({f:1790*j,t:.1,g:.05,delay:.5})}};
+const HITS=[.795,.85];
+/** Bomb i of the rack: where, how big, how far it has rolled. */
+function lay(u,i,x,y,z,q,rx){const o=u.o;o.position.set(x,y,z);o.rotation.set(-.25+rx,0,.42);o.scale.setScalar(Math.max(q,.0001));o.updateMatrix();u.balls.setMatrixAt(i,o.matrix)}

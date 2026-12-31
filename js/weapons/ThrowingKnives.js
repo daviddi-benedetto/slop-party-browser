@@ -1,5 +1,6 @@
 // Throwing Knives: three fat circus knives fanned out of a ratchet hub by their ring pommels. The front one flies, the hub clicks round,
-// the next takes its place; the fan closes as the hand runs out, and a reload folds it shut and snaps it open full again.
+// the next takes its place; the fan closes as the hand runs out, and a reload is a card trick.
+import {act,track,hump,ring,seg,EASE} from '../game/reload.js';
 const TAU=Math.PI*2,sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)},FAN=.5,B0=.106,BL=.198;   // angle between knives; where the blade starts, how long it is
 let steel=null,paintM=null,throws=0;
 /** One material for every painted part; the colour lives in the geometry, so a whole knife is three meshes. */
@@ -30,6 +31,11 @@ function knife(k,col){const {THREE,C,mesh,lathe,torus,cyl,ball,rbox,extrude,star
  return bake(g)}
 const COL=k=>[k.C.red,k.C.amber,k.C.teal];
 
+// the reload: a stage magician. Nothing up this side, nothing up that side; a pack of six leaps out of the empty hub, is swept open into a peacock's tail one click at a time, admired, clapped shut and dealt.
+const MOVE={x:[[0,0],[.17,-.015,'back'],[.36,0],[.6,.07],[.8,.065],[1,0,'in']],y:[[0,0],[.06,-.03,'out'],[.16,.115,'back'],[.3,.11],[.36,.03,'in'],[.42,.065,'snap'],[.76,.075],[.8,.1,'out'],[.85,.02,'hard'],[.92,.05,'out'],[1,0,'hard']],z:[[0,0],[.17,-.06,'out'],[.3,-.06],[.42,-.24],[.8,-.24],[1,0]],
+  rx:[[0,0],[.06,-.2],[.18,.5,'back'],[.34,.45],[.38,.1],[.43,.72,'snap'],[.78,.66],[.85,.2,'hard'],[1,0,'in']],ry:[[0,0],[.06,.2],[.16,-.75,'back'],[.23,-.7],[.3,.7,'back'],[.36,.55],[.42,-.1,'snap'],[.8,.05],[1,0]],
+  rz:[[0,0],[.16,.6,'back'],[.23,.5],[.3,-.7,'back'],[.36,-.6],[.42,-.45,'snap'],[.62,-.12],[.8,-.2],[.86,.1,'hard'],[1,0]]},
+ BIG=[[0,1],[.06,.85],[.16,2,'back'],[.3,2],[.36,.8,'in'],[.43,1.45,'back'],[.8,1.4],[.85,1,'hard']],SWEEP=[[.37,-1.2],[.43,-1.2],[.64,1.2,'io']],LEAP=[[.37,0],[.43,1,'back']],WIDE=[[.64,1],[.72,1.07,'spring'],[.79,1.14,'out'],[.85,.02,'hard'],[.92,.02],[1,1,'in']];
 export default {id:'ThrowingKnives',name:'Throwing Knives',desc:'Six quick knives, then reload\nlight on your feet',tier:0,cls:'thrown',
  auto:false,aim:'zoom',recoil:[.9,.25],rpm:150,damage:52,head:2,mag:6,reload:.9,equip:.2,spread:.6,pellets:1,knock:.5,range:110,move:1.08,
  proj:{kind:'ball',color:0xdfe9f5,speed:60,gravity:7,radius:.07,life:2.5,spin:26,sticky:.8,trail:{color:0xf2f7ff,width:.05,life:.12},
@@ -44,23 +50,34 @@ export default {id:'ThrowingKnives',name:'Throwing Knives',desc:'Six quick knive
   for(let i=0;i<6;i++){const a=i/6*TAU;dial.add(mesh(paint(k,k.ball(.0037,10),i?C.cream:COL(k)[0]),pm,Math.cos(a)*.0229,.0275,Math.sin(a)*.0229))}
   const D=bake(dial);F.add(bake(hub),D);
   const kn=COL(k).map(c=>{const o=knife(k,c);F.add(o);return o});
+  const ex=kn.map(o=>{const c=o.clone();c.visible=false;F.add(c);return c});                                      // the other half of the pack: same knives again, only seen in the trick
   const tip=new THREE.Vector3(-Math.sin(FAN),0,-Math.cos(FAN)).multiplyScalar(B0+BL);tip.y=.012;tip.applyAxisAngle(new THREE.Vector3(1,0,0),.2);
-  g.userData={muzzle:tip,sight:new THREE.Vector3(0,.115,0),fx:{kn,D,F,q:[0,1,2],slot:[0,1,2],size:[1,1,1],fly:-1,ft:9,was:0,click:0,turn:0,open:1,wind:0}};return g},
+  g.userData={muzzle:tip,tipL:new THREE.Vector3(0,.1,-.24),sight:new THREE.Vector3(0,.115,0),fx:{kn,ex,D,F,q:[0,1,2],slot:[0,1,2],size:[1,1,1],fly:-1,ft:9,was:0,click:0,turn:0,open:1,wind:0}};return g},
  anim(g,s,dt){const f=g.userData.fx;if(!f?.kn)return;dt=Math.min(dt||.016,.05);const r=s.reload,e=x=>1-Math.exp(-dt*x);
   if(s.fire>f.was+.2){f.fly=f.q.shift();f.q.push(f.fly);f.ft=0;f.click++}f.was=s.fire;                         // the front knife leaves, everybody moves up one
   if(f.ft<1&&(f.ft+=dt/.07)>=1){f.slot[f.fly]=3.1;f.size[f.fly]=0;f.fly=-1}
   const n=r>.42?3:Math.min(3,Math.ceil(s.ammo*6-.01));
-  f.open=r<0?f.open+(1-f.open)*e(20):(1-sm(.04,.24,r))+(r>.7?sm(.7,.84,r)*(1+.45*Math.sin(Math.PI*sm(.78,1,r))):0);   // reload: fold shut, fill up, snap open past full
+  if(r>.37){f.fly=-1;for(let i=0;i<3;i++){f.slot[f.q[i]]=i;f.size[f.q[i]]=1}}                                        // the new pack is there: whole at once, reload3d shows it
   f.wind+=((s.spin||0)*(1-s.fire)-f.wind)*e(26);f.turn+=(f.click-f.turn)*e(24);
-  f.D.rotation.y=f.turn*TAU/6+(r<0?0:sm(.1,.8,r)*TAU);
+  f.D.rotation.y=f.turn*TAU/6;
   for(let i=0;i<3;i++){const o=f.kn[i],at=f.q.indexOf(i),fly=f.fly===i,on=at<n,to=n>2?at:n===2?at+.5:1;
    if(!fly){f.slot[i]+=(to-f.slot[i])*e(22);f.size[i]+=((on?1:0)-f.size[i])*e(on?20:40)}
-   const S=fly?0:f.slot[i],k=1-S,z=fly?f.ft*f.ft*.42:0,lead=at===0&&!fly?f.wind:0,a=k*FAN*f.open+Math.sin(s.t*1.7+i*2.1)*.014;
+   const S=fly?0:f.slot[i],k=1-S,z=fly?f.ft*f.ft*.42:0,lead=at===0&&!fly?f.wind:0,a=k*FAN+Math.sin(s.t*1.7+i*2.1)*.014;
    o.visible=fly||f.size[i]>.03;o.scale.setScalar(Math.max(.03,f.size[i]));o.rotation.set((fly?-f.ft*.5:0)+lead*.12,a,Math.sin(s.t*1.3+i)*.02+k*.05);
    o.position.set(-Math.sin(a)*z,.012*k,-Math.cos(a)*z+lead*.014)}},
+ beats:[[.06,'lift',.4],[.16,'rack',.35],[.3,'rack',.45],[.42,'pop',1.1,'spark'],[.475,'tick',.4],[.505,'tick',.5],[.53,'tick',.6],[.555,'tick',.7],[.585,'tick',.85],[.64,'hiss',.6,'spark','tipL'],[.85,'slam',1],[1,'slam',.9]],
+ reload3d(t,o,u,x){act(o,t,MOVE);const f=u.fx,S=track(t,SWEEP),L=track(t,LEAP),W=track(t,WIDE);
+  o.s+=.14*hump(t,.4,.52)-.12*hump(t,.84,.92);o.rz+=.12*ring(t,.42,5)+.07*ring(t,.85,5);o.ry+=.12*Math.sin(seg(t,.64,.8)*TAU);                         // the tail catches the light
+  f.F.scale.multiplyScalar(track(t,BIG));f.D.rotation.y-=TAU*(EASE.io(seg(t,.1,.32))+EASE.io(seg(t,.43,.64)));
+  if(t<.37){const k=EASE.in(seg(t,.02,.14)),z=EASE.in(seg(t,.12,.2));for(const i of f.q){const n=f.kn[i];if(i===f.fly||!n.visible)continue;n.rotation.y*=1-k;n.position.z+=.3*z;n.scale.multiplyScalar(1-.9*z);if(z>=1)n.visible=false}}   // what is left goes up the sleeve
+  else for(let j=0;j<6;j++){const n=(j&1?f.ex:f.kn)[f.q[2-(j>>1)]],home=((j>>1)-1)*FAN,far=-1.2+j*.48,b=t<.85?(Math.min(S,far))*W:home*W,late=EASE.back(seg(S,far-.42,far+.02));                   // j 0 = right end
+    n.visible=L>.04&&(t<.985||!(j&1));n.scale.setScalar(Math.max(.05,L)*(1+.05*(t<.85?late:0)));n.rotation.set(0,b,t<.85?(1-late)*-.5*(j?1:0):0);n.position.set(0,.004*(j&1?-1:j)*(t<.85?1:1-seg(t,.86,1))+.012*((j>>1)-1)*seg(t,.86,1),.16*(1-L))}},
+ // felt gloves: two soft swishes; a spring; six clicks up a scale and a chord; a pack of cards the size of a door
+ click:{rack(v,d,w){v.noise({f:900,f2:2600,q:1.4,t:.09,g:.34,a:.02,delay:d}).noise({f:3000,q:4,t:.014,g:.2,delay:d+.06})},
+  tick(v,d,w,n){const f=1180*[1,1.122,1.26,1.5,1.682][Math.max(0,n-4)%5];v.noise({type:'highpass',f:4600,t:.014,g:.34,delay:d}).tone({f,t:.2,g:.09,delay:d}).tone({f:f*2.76,t:.1,g:.045,delay:d}).tone({type:'square',f:f*.6,f2:f*.35,t:.014,g:.1,delay:d})},
+  hiss(v,d,w){for(let i=0;i<4;i++)v.tone({f:2360*[1,1.26,1.5,2][i],t:.34-.04*i,g:.06,delay:d+i*.018});v.noise({type:'highpass',f:6000,t:.2,g:.1,a:.02,delay:d})},
+  slam(v,d,w,n){v.noise({f:n>8?1900:3400,f2:n>8?6500:1500,q:1.6,t:n>8?.09:.04,g:.6,delay:d}).noise({type:'highpass',f:4200,t:.018,g:.45,delay:d}).tone({f:3380,t:n>8?.3:.08,g:.07,delay:d}).tone({f:5070,t:n>8?.2:.05,g:.04,delay:d}).thump(.55,185,.09,d)}},
  // steel leaving a fan of steel: a ratchet tick, a "shing" that rings in three pitches, the flutter of a spinning blade going away
  fire(v){const p=[1,1.122,.944][throws++%3];v.noise({type:'highpass',f:6500,f2:4200,t:.022,g:.4}).tone({type:'square',f:2100*p,f2:1300*p,t:.014,g:.1}).noise({f:2600*p,f2:7800*p,q:3,t:.11,g:.34,a:.012})
   .tone({f:3380*p,t:.26,g:.075,delay:.012}).tone({f:5230*p,t:.17,g:.045,delay:.012}).tone({f:7410*p,t:.1,g:.025,delay:.012}).noise({f:900,f2:320,q:1.1,t:.13,g:.4,a:.018});
-  for(let i=0;i<4;i++)v.noise({f:1700-i*230,q:2.2,t:.034,g:.2-i*.042,delay:.07+i*.042,a:.01});v.thump(.5,175,.09)},
- reloadSound(v){v.noise({f:5200,f2:1800,q:1.5,t:.12,g:.28});[.36,.44,.52].forEach((d,i)=>v.noise({type:'highpass',f:4200,t:.02,g:.3,delay:d}).tone({f:2500+i*420,t:.1,g:.06,delay:d}).tone({type:'square',f:900+i*140,f2:500,t:.018,g:.09,delay:d}));
-  v.noise({f:1600,f2:7200,q:2,t:.12,g:.42,delay:.66,a:.03}).tone({f:3380,t:.3,g:.06,delay:.76}).tone({f:5070,t:.2,g:.035,delay:.76}).thump(.45,190,.08,.78)}};
+  for(let i=0;i<4;i++)v.noise({f:1700-i*230,q:2.2,t:.034,g:.2-i*.042,delay:.07+i*.042,a:.01});v.thump(.5,175,.09)}};

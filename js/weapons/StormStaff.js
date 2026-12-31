@@ -1,8 +1,9 @@
-// Storm Staff: a lacquered thunder fork. A tame clay storm cloud floats between two gold-tipped horns: it is the ammo (fat when full, a wisp
+// Bad Weather: a lacquered thunder fork. A tame clay storm cloud floats between two gold-tipped horns: it is the ammo (fat when full, a wisp
 // when empty). Live lightning jumps from horn to horn, and a ring of six red thunder drums clicks round one place with every shot.
+import {act,part,track,hump,rattle,ring,EASE} from '../game/reload.js';
 const BLUE=0x1747c9,GOLD=0xf2ae38,ARC=0x59b7ff,TAU=Math.PI*2,HP=[0,.012,-.285],HR=.5;   // HP, HR: where the fork is joined to the shaft and how far it leans up
 const NS=6,NP=7,NR=6,HS=1.22;                                                            // lightning: strands, points along each, sides; HS: size of the head
-const TIP=[.079,0,-.222],cl=x=>Math.max(0,Math.min(1,x)),ez=x=>x*x*(3-2*x);
+const TIP=[.079,0,-.222],sm3=t=>t>.3&&t<.54?1:0,cl=x=>Math.max(0,Math.min(1,x)),ez=x=>x*x*(3-2*x);
 /** Rewrites one strand of lightning in place: a jagged fat wire from a to b, bowing forward by bow. r=0 hides it. */
 function strand(u,i,ax,ay,az,bx,by,bz,amp,r,bow=0){const P=u.pos,N=u.nor,dx=bx-ax,dy=by-ay,dz=bz-az,l=Math.hypot(dx,dy,dz)||1,X=dx/l,Y=dy/l,Z=dz/l;
  let sx=Y,sy=-X,sz=0,m=Math.hypot(sx,sy);if(m<.1){sx=0;sy=Z;sz=-Y;m=Math.hypot(sy,sz)||1}sx/=m;sy/=m;sz/=m;const ux=Y*sz-Z*sy,uy=Z*sx-X*sz,uz=X*sy-Y*sx;   // two directions across the wire
@@ -10,7 +11,20 @@ function strand(u,i,ax,ay,az,bx,by,bz,amp,r,bow=0){const P=u.pos,N=u.nor,dx=bx-a
   const x=ax+dx*f+sx*w+ux*h,y=ay+dy*f+sy*w+uy*h,z=az+dz*f+sz*w+uz*h-bow*Math.sin(f*Math.PI);
   for(let k=0;k<NR;k++,o+=3){const a=k/NR*TAU,c=Math.cos(a),s=Math.sin(a),nx=sx*c+ux*s,ny=sy*c+uy*s,nz=sz*c+uz*s;P[o]=x+nx*q;P[o+1]=y+ny*q;P[o+2]=z+nz*q;N[o]=nx*n;N[o+1]=ny*n;N[o+2]=nz*n}}}
 
-export default {id:'StormStaff',name:'Storm Staff',desc:'Live lightning that jumps\nfrom one enemy to the next',tier:4,cls:'staff',
+// the reload: it dares the sky. The drums roll, its little cloud climbs out of the fork and grows fat, black and angry, the fork stretches up on tiptoe: come on then. ZAP. It gets exactly what it asked for, is rattled to the bone, sways about seeing stars, and the cloud, white and sorry, drops back into its lap, full.
+const ROLL=[.1,.19,.27,.34,.4,.455],ZAP=.54,LAP=.86,
+ MOVE={x:[[0,0],[.09,-.01],[.3,.03],[.5,.03],[ZAP+.03,-.02,'out'],[.68,-.005],[.8,.01],[.9,.02],[1,0]],
+  y:[[0,0],[.07,-.03],[.16,.03,'out'],[.3,.02],[.5,.055],[ZAP,.06],[ZAP+.03,.035,'out'],[.7,.045],[.84,.045],[.875,.02,'out'],[.93,.065,'out'],[1,0,'hard']],
+  z:[[0,0],[.07,.03],[.3,-.02],[.52,-.05],[ZAP+.03,-.01,'out'],[.75,0],[1,0]],
+  rx:[[0,0],[.07,-.12],[.17,.36,'out'],[.3,.42],[.5,.72],[ZAP,.75],[ZAP+.03,.4,'out'],[.68,.42],[.84,.22],[.875,.08,'out'],[.93,.3,'out'],[1,-.03,'hard']],
+  ry:[[0,0],[.17,-.12],[.5,-.16],[ZAP+.03,.08,'out'],[.7,.06],[.84,.05],[1,0]],
+  rz:[[0,0],[.3,.06],[.52,.12],[.64,.1],[.7,-.3],[.77,.26],[.84,-.12],[.9,.04],[1,0]],
+  s:[[0,0],[.07,-.14],[.16,.08,'out'],[.3,.02],[.5,.2],[ZAP,.22],[ZAP+.025,-.2,'out'],[.66,-.06],[.84,0],[.875,-.15,'out'],[.93,.1,'out'],[1,-.06,'in']]},
+ // the cloud, in the room of the fork (-z = out between the horns), and how fat it is
+ SKY={x:[[0,0],[.12,0],[.36,.03],[ZAP,.05],[.74,.05],[LAP,0]],y:[[0,0],[.12,0],[ZAP,-.02],[.74,0],[LAP,0]],z:[[0,0],[.12,0],[.3,-.3,'back'],[.5,-.36],[ZAP,-.34],[ZAP+.03,-.62,'out'],[.74,-.45],[LAP,0,'in']]},
+ FAT=[[0,0],[.1,.05],[.19,.35,'back'],[.27,.75,'back'],[.34,1.3,'back'],[.4,1.9,'back'],[.47,2.5,'back'],[ZAP,2.75],[ZAP+.05,1.2,'out'],[.74,1],[LAP,.95],[LAP+.03,1.35,'out'],[.95,1]],
+ DARK=[[0,1],[.12,1],[.45,.3],[ZAP,.24],[ZAP+.05,2.6,'out'],[.8,2.2],[1,1]];
+export default {id:'StormStaff',name:'Bad Weather',desc:'Live lightning that jumps\nfrom one enemy to the next',tier:4,cls:'staff',
  auto:false,aim:'zoom',recoil:[1.9,.4],rpm:94,damage:46,head:1.5,mag:8,reload:1.6,equip:.45,spread:.8,pellets:1,knock:.6,range:30,move:1,
  proj:{kind:'chain',color:ARC,chain:3,speed:70,radius:.1,length:.8,life:1.2,trail:{color:ARC,width:.09,life:.2},
   build(k){const {mesh,ball,extrude,glow,group}=k,b=extrude([[.035,.2],[-.075,-.02],[-.012,-.02],[-.04,-.2],[.075,.035],[.014,.035]],.03,.014,2).rotateX(-Math.PI/2);   // a flying toy bolt with a hot heart
@@ -60,26 +74,32 @@ export default {id:'StormStaff',name:'Storm Staff',desc:'Live lightning that jum
    vertexShader:'uniform float uG;varying vec3 vN,vV;void main(){vec4 p=modelViewMatrix*vec4(position+normal*uG,1.);vN=normalMatrix*normal;vV=-p.xyz;gl_Position=projectionMatrix*p;}',
    fragmentShader:'uniform vec3 uC;varying vec3 vN,vV;void main(){float f=abs(dot(normalize(vN),normalize(vV)));gl_FragColor=vec4(uC*1.7,smoothstep(0.,.75,f)*.85);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
   const wire=new THREE.Mesh(G,glow(0xf4fbff,3)),halo=new THREE.Mesh(G,hm);wire.frustumCulled=halo.frustumCulled=false;halo.renderOrder=2;H.add(wire,halo);
-  H.updateMatrix();const u=g.userData;u.fx={pos:G.attributes.position.array,nor:G.attributes.normal.array,G,hm,cloud,cm,horns,drums,next:0,step:0,ang:0,was:0,size:1,boil:0};
+  H.updateMatrix();const u=g.userData;u.cloud=cloud;u.fx={pos:G.attributes.position.array,nor:G.attributes.normal.array,G,hm,cloud,cm,horns,drums,next:0,zap:0,roll:0,step:0,ang:0,was:0,size:1,boil:0};
   u.muzzle=new V(0,0,-.25).applyMatrix4(H.matrix);u.sight=new V(0,.24,0);return g},
  anim(g,s,dt){const u=g.userData.fx,F=s.fire,R=s.reload,on=R>=0,d=Math.min(dt||.016,.05);
   // a shot: the drums jump one place round, the horns ring apart like a tuning fork
   if(F>u.was+.2){u.step++;u.boil=Math.min(1,u.boil+.16)}else u.boil=Math.max(0,u.boil-d*(s.spin>.3?.15:.8));u.was=F;
-  u.ang+=(u.step*TAU/6+(on?ez(R)*TAU:0)-u.ang)*(1-Math.exp(-d*26));u.drums.rotation.z=u.ang;u.drums.scale.setScalar(1+.12*F);
-  const open=1+.13*F*Math.cos((1-F)*14)+(on?.1*Math.sin(cl(R)*Math.PI):0);u.horns.scale.x=open;
+  let hit=0;if(on){let n=0;for(let i=0;i<6;i++){if(R>=ROLL[i])n=i+1;hit+=hump(R,ROLL[i],ROLL[i]+.05)}u.roll=n}else if(u.roll){u.step+=u.roll;u.roll=0}   // one drum for every beat of the roll
+  u.ang+=((u.step+u.roll)*TAU/6-u.ang)*(1-Math.exp(-d*26));u.drums.rotation.z=u.ang;u.drums.scale.setScalar(1+.12*F+.3*hit+(on?.25*hump(R,ZAP,ZAP+.12):0));
+  const open=1+.13*F*Math.cos((1-F)*14)+(on?-.12*hump(R,.2,ZAP+.02)+.34*hump(R,ZAP,ZAP+.1)+.1*hump(R,ZAP+.1,.74)*Math.sin(s.t*75):0);u.horns.scale.x=open;
   // the cloud: size is ammo. Reloading blows it out, then a fresh one swells up with a bounce
-  const want=on?(R<.3?s.ammo*(1-ez(R/.3)):1-(1-cl((R-.42)/.45))**3+.16*Math.sin(cl((R-.42)/.5)*Math.PI)):s.ammo;u.size+=(want-u.size)*(1-Math.exp(-d*18));
-  const z=Math.max(.001,on&&R>.28&&R<.43?.001:.42+.62*u.size),b=u.cloud,w=1+.05*Math.sin(s.t*2.3)+.16*F,shake=.006*F+.0025*u.boil;
+  const want=on?(R<.1?Math.max(s.ammo*(1-ez(cl(R/.1))),track(R,FAT)):track(R,FAT)):s.ammo;u.size+=(want-u.size)*(1-Math.exp(-d*(on?45:18)));
+  const z=.42+.62*u.size,b=u.cloud,w=1+.05*Math.sin(s.t*2.3)+.16*F,shake=.006*F+.0025*u.boil;
   b.position.set(Math.sin(s.t*61)*shake,.012+.005*Math.sin(s.t*1.9),-.114+Math.cos(s.t*53)*shake+.01*F);b.scale.set(z*w,z*(2-w)*(1+.04*Math.sin(s.t*3.1)),z*w);b.rotation.y=.22*Math.sin(s.t*.8);
-  const flick=Math.sin(s.t*7.3)*Math.sin(s.t*11.9+1)>.72?.4:0;u.cm.emissiveIntensity=.05+flick+.9*F+.3*u.boil;
+  const flick=Math.sin(s.t*7.3)*Math.sin(s.t*11.9+1)>.72?.4:0;u.cm.emissiveIntensity=.05+flick+.9*F+.3*u.boil+(on?1.6*Math.exp(-Math.max(0,R-ZAP)*22)*(R>=ZAP?1:0)+.7*hit*sm3(R):0);u.cm.color.setScalar(on?track(R,DARK):1);
   // lightning: redrawn about 25 times a second, at once on a shot
-  if(s.t<u.next&&s.t>u.next-1&&F<.9)return;u.next=s.t+.032+Math.random()*.02;const x=TIP[0]*open,y=TIP[1],e=TIP[2],live=on?ez(cl((R-.55)/.3)):1,rr=Math.random;
+  const zap=on&&R>=ZAP&&R<ZAP+.105?2:on&&R>=ZAP&&R<.76?1:0;if(s.t<u.next&&s.t>u.next-1&&F<.9&&zap===u.zap)return;u.zap=zap;u.next=s.t+(zap===2&&R<ZAP+.04?.012:.032+Math.random()*.02);const x=TIP[0]*open,y=TIP[1],e=TIP[2],live=on?(R<.1?1-R*10:R<ZAP?0:zap?1.5:.35+.65*ez(cl((R-.8)/.12))):1,rr=Math.random;
+  if(on&&zap!==1&&R>.2&&R<ZAP+.105){                                              // from the cloud down into the horns: first it only licks at them, then all of it at once
+   const X=track(R,SKY.x),Y=.012+track(R,SKY.y),Z=-.114+track(R,SKY.z)+.03*z,k=zap===2?1:0,a=k||hit>.2&&R>.3?1:0;
+   strand(u,0,X-.02,Y,Z,-x,y,e,k?.034:.016,a*(k?.014:.0036),0);strand(u,1,X+.02,Y,Z,x,y,e,k?.034:.016,a*(k?.014:.0036),0);
+   strand(u,2,X,Y,Z,0,.01,-.06,.045,k*.021,0);strand(u,3,-x,y,e,x,y,e,.02,k*.012,.02);strand(u,4,x*1.2,0,-.12,x*1.2+.12*rr(),.12*rr()-.04,-.06-.1*rr(),.02,k*.007);strand(u,5,-x*1.2,0,-.12,-x*1.2-.08*rr(),.12*rr()-.04,-.06-.1*rr(),.02,k*.007);
+   u.G.attributes.position.needsUpdate=u.G.attributes.normal.needsUpdate=true;u.hm.uniforms.uG.value=k?.024:.009;return}
   strand(u,0,-x,y,e,x,y,e,.012+.006*F,(.0062+.004*F)*live,.012+.02*F);                       // tip to tip, always alive
   const cb=(s.t*1.7)%1;strand(u,1,-x,y,e,x,y,e,.014,(.0042-.002*cb+.002*F)*live,.02+.075*cb);   // a second arc stretches, snaps and starts again
   const L=rr()<.35+s.spin*.4+F,Q=rr()<.35+s.spin*.4+F;                              // the cloud spits at its horns
   strand(u,2,-.03*z,.01,-.14,-x,y,e,.01,(L?.003+.002*F:0)*live);strand(u,3,.03*z,.01,-.14,x,y,e,.01,(Q?.003+.002*F:0)*live);
-  const a=rr()*TAU,l=.05+.13*F*rr();strand(u,4,0,y,e,Math.cos(a)*l*.7,Math.sin(a)*l*.7,e-.03-l,.014,F>.05?.0055*F:0);
-  const q=rr()<.5?-1:1;strand(u,5,q*.119*open,.018,-.1,q*.092*open,.02,-.19,.012,(rr()<.3+u.boil*.5?.0023:0)*live);   // a stray one crawls along a horn
+  const a=rr()*TAU,l=.05+.13*F*rr();strand(u,4,0,y,e,Math.cos(a)*l*.7,Math.sin(a)*l*.7,e-.03-l,.014,F>.05?.0055*F:zap?.005:0);
+  const q=rr()<.5?-1:1;strand(u,5,q*.119*open,.018,-.1,q*.092*open,.02,-.19,.012,(zap||rr()<.3+u.boil*.5?.0023+.003*zap:0)*live);   // a stray one crawls along a horn
   u.G.attributes.position.needsUpdate=u.G.attributes.normal.needsUpdate=true;u.hm.uniforms.uG.value=.0085+.007*F},
  // "krr-ZAK": a dry crack, a few loose crackles and a ripping buzz; the thunder under it is long, so holding the trigger makes it roll
  fire(v){const j=.92+Math.random()*.16,r=Math.random;
@@ -87,5 +107,13 @@ export default {id:'StormStaff',name:'Storm Staff',desc:'Live lightning that jum
   for(let i=0;i<3;i++)v.noise({f:2600+r()*3600,q:3,t:.011,g:.26-.05*i,delay:.03+i*.021+r()*.013});
   v.tone({type:'sawtooth',f:330*j,f2:74,t:.1,g:.24,drive:.6,lp:3000,fm:{f:113,d:150}}).tone({type:'square',f:1480*j,f2:260,t:.05,g:.11,lp:5200,fm:{f:190,d:420}})
    .noise({type:'lowpass',f:420,f2:70,t:.42,g:.3,delay:.02,a:.02}).tone({type:'sine',f:1864,t:.2,g:.03,delay:.02}).thump(.7,125*j,.12)},
- reloadSound(v){v.noise({f:1500,f2:260,t:.3,g:.22,a:.02});for(let i=0;i<6;i++)v.thump(.2+i*.05,170+i*14,.07,.5+i*.085);                 // the cloud blows out, six drums roll, a new one cracks alive
-  v.noise({f:300,f2:1700,q:1.2,t:.42,g:.2,delay:.66,a:.2}).noise({type:'highpass',f:5200,f2:2200,t:.04,g:.34,delay:1.22}).noise({type:'lowpass',f:380,f2:70,t:.5,g:.34,delay:1.24}).tone({type:'triangle',f:932,f2:1864,t:.16,g:.1,delay:1.2})}};
+ beats:[...ROLL.map((t,i)=>[t,'tick',.55+.09*i]),[ZAP,'slam',1.4,'spark','muzzle',0x9fd4ff],[.63,'shake',.8,'smoke','muzzle'],[LAP,'in',1,'dust','cloud',0xc9d6ff],[1,'home',1.1,'spark','muzzle',0x9fd4ff]],
+ reload3d(t,o,u,x){act(o,t,MOVE);const eager=rattle(t,.26,ZAP,11,x.T)*t*1.6,fry=t>ZAP&&t<.7?Math.sin((t-ZAP)*Math.min(260,150*x.T))*(1-(t-ZAP)/.16):0;
+  o.rz+=.04*eager+.11*fry;o.x+=.004*eager+.011*fry;o.ry+=.09*fry;o.rz+=.1*ring(t,LAP,4);
+  part(u.cloud,t,SKY);u.cloud.rotation.z+=.25*eager;u.cloud.scale.y*=1-.3*hump(t,LAP-.005,LAP+.05)+.25*hump(t,.76,LAP);u.cloud.scale.x*=1+.25*hump(t,LAP-.005,LAP+.05)},
+ // six drums that climb, a held breath, the sky falls on it, teeth chattering, a wet flop into the lap, a proud hum
+ click:{tick(v,d,w,n){v.thump(.42+.09*n,96+17*n,.1,d).noise({f:900+160*n,q:1.6,t:.026,g:.3,delay:d}).tone({type:'triangle',f:150+26*n,f2:92+15*n,t:.08,g:.26,delay:d})},
+  slam(v,d){v.noise({type:'highpass',f:7000,f2:2200,t:.05,g:.7,delay:d}).noise({f:3300,f2:520,q:.8,t:.16,g:.65,delay:d}).tone({type:'sawtooth',f:420,f2:58,t:.2,g:.34,drive:.7,lp:3200,delay:d,fm:{f:113,d:170}}).thump(1.15,104,.26,d).noise({type:'lowpass',f:460,f2:60,t:.75,g:.6,a:.02,delay:d+.03});for(let i=0;i<3;i++)v.noise({f:3000+900*i,q:3,t:.012,g:.32-.07*i,delay:d+.05+i*.027})},
+  shake(v,d){for(let i=0;i<5;i++)v.tone({type:'square',f:1240-90*(i%2),t:.014,g:.1-.012*i,lp:4200,delay:d+i*.034}).noise({f:2700,q:5,t:.012,g:.26-.03*i,delay:d+i*.034})},
+  in(v,d){v.noise({type:'lowpass',f:1300,f2:260,t:.13,g:.55,delay:d}).tone({f:330,f2:150,t:.12,g:.36,delay:d}).thump(.55,118,.12,d)},
+  home(v,d){v.thump(.95,108,.16,d).noise({f:1700,q:1.2,t:.03,g:.5,delay:d}).noise({type:'highpass',f:5200,f2:2400,t:.035,g:.36,delay:d}).tone({type:'triangle',f:932,f2:1864,t:.2,g:.13,delay:d+.02}).tone({type:'sawtooth',f:233,t:.16,g:.07,lp:1500,delay:d,fm:{f:59,d:70}}).sample('reload',{g:.6,rate:.95,delay:d})}}};

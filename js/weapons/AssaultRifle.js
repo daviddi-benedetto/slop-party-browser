@@ -1,5 +1,6 @@
-// Rattler: the Ultimate assault rifle. Pressed gunmetal body, honey-orange wood, a curved ribbed magazine with a window that empties, and a
+// Hissy Fit: the Ultimate assault rifle. Pressed gunmetal body, honey-orange wood, a curved ribbed magazine with a window that empties, and a
 // brass rattle (like the snake's tail) riding on top that shakes with every shot. Bolt knob, rattle, magazine, trigger and barrel heat all move.
+import {act,track,hump,rattle,ring,throwOut} from '../game/reload.js';
 let WOOD=null;
 /** Oiled orange-brown wood with long painted grain; made once and shared by every copy. */
 function wood(k){if(WOOD)return WOOD;const map=k.canvasTex(256,256,(g,w,h)=>{g.fillStyle='#c9702c';g.fillRect(0,0,w,h);
@@ -9,7 +10,16 @@ function wood(k){if(WOOD)return WOOD;const map=k.canvasTex(256,256,(g,w,h)=>{g.f
 /** Lay the grain along the gun, whatever shape the piece is. */
 const grain=g=>{g=g.index?g.toNonIndexed():g;const p=g.attributes.position,u=g.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,p.getZ(i)*3.2,(p.getY(i)+p.getX(i)*.8)*7);return g};
 const R=.27,Z0=-.1,arc=(a,r)=>[R-Math.cos(a)*r-Z0,-Math.sin(a)*r];   // the magazine curves forward round one centre: [forward, y]
-export default {id:'AssaultRifle',name:'Rattler',desc:'Full auto, 30 rounds\nkicks up as you hold it',tier:3,cls:'rifle',
+// the reload: a snake. It spits the empty magazine out, rears up, sways and rattles, tongue out. A fresh one floats up in front of it. Dead still. STRIKE. It shakes its catch, a lump runs down its brass spine, the bolt snaps.
+const BEADS=7,TAU=Math.PI*2,
+ MOVE={x:[[0,0],[.1,.04,'out'],[.2,.1],[.29,.05],[.38,.12],[.48,.07],[.555,.09],[.6,.0,'hard'],[.75,.04],[.9,.03],[1,0,'in']],y:[[0,0],[.06,-.035,'out'],[.105,.06,'snap'],[.2,.13],[.245,.105],[.29,.14],[.335,.11],[.38,.15],[.43,.12],[.48,.14],[.52,.14],[.555,.175,'out'],[.6,.0,'hard'],[.66,.05,'back'],[.8,.06],[.93,.12,'out'],[1,0,'hard']],
+  z:[[0,0],[.06,.03],[.12,-.05,'out'],[.5,-.02],[.555,.07,'out'],[.6,-.1,'hard'],[.68,-.07],[.82,-.05],[1,0]],
+  rx:[[0,0],[.06,-.16,'out'],[.11,.34,'snap'],[.2,.62,'back'],[.29,.7],[.38,.74],[.5,.72],[.555,.86,'out'],[.6,-.24,'hard'],[.66,-.08,'back'],[.8,.06],[.93,.34,'out'],[1,-.02,'hard']],
+  ry:[[0,0],[.1,.4,'back'],[.2,.02],[.29,.62],[.38,-.02],[.48,.5],[.555,.5],[.6,.66],[.7,.6],[.78,.35],[.93,.2],[1,0]],rz:[[0,0],[.1,-.25,'back'],[.2,-.3],[.29,.24],[.38,-.32],[.48,.1],[.555,.02],[.6,-.2],[.8,-.16],[1,0]]},
+ SPIT=[-.06,.02,-.1, 2.6,.4,1.4,.62],
+ PREY={y:[[.36,-.34],[.46,-.15,'out'],[.5,-.165],[.555,-.17],[.6,0,'hard']],z:[[.36,-.02],[.46,-.075],[.555,-.075],[.6,0,'hard']],x:[[.36,-.03],[.46,-.03],[.555,-.03],[.6,0,'hard']],rx:[[.36,2.2],[.46,.5,'out'],[.555,.42],[.6,0,'hard']],rz:[[.36,-.5],[.46,.3,'out'],[.555,.1],[.6,0]]},
+ LICK=[[.175,0],[.2,1,'back'],[.235,1],[.26,0],[.35,0],[.375,1,'back'],[.42,1],[.445,0],[.765,0],[.785,1,'back'],[.815,1],[.84,0],[1,0]],RACK=[[0,0],[.845,0],[.875,1,'snap'],[.9,1],[.925,0,'hard'],[1,0]];
+export default {id:'AssaultRifle',name:'Hissy Fit',desc:'Full auto, 30 rounds\nkicks up as you hold it',tier:3,cls:'rifle',
  auto:true,aim:'sight',recoil:[.85,.35],rpm:560,damage:25,head:2,mag:30,reload:1.7,equip:.35,spread:2,pellets:1,knock:.6,range:90,falloff:[35,90,.7],move:.97,
  proj:{kind:'hitscan',color:0xffb52e,length:2.2,radius:.03},
  hip:[.195,-.182,-.43],hipRot:[.03,.12,-.02],adsDist:.3,zoom:.78,kick:1.35,
@@ -46,8 +56,7 @@ export default {id:'AssaultRifle',name:'Rattler',desc:'Full auto, 30 rounds\nkic
   const g=new THREE.Group();g.add(bake(S));const U=g.userData;
   // moving parts: bolt knob, two halves of the rattle, trigger, magazine and its rounds, hot barrel
   U.bolt=bake(group(mesh(cyl(.0062,.0062,.026,14).rotateZ(q),brass,-.05,.055,0),mesh(ball(.0135,18),brass,-.067,.055,0)));U.bolt.position.z=-.122;
-  const bead=i=>{const r=.0375-i*.0022;return mesh(lathe([[.012,-.0125],[r*.84,-.0125],[r*.97,-.0095],[r,-.004],[r*.96,.002],[r*.8,.0075],[r*.64,.0115],[.012,.0125]],26).rotateX(-q),brass,0,.083,-.132-i*.0262)};
-  U.ra=bake(group(bead(0),bead(2),bead(4),bead(6)));U.rb=bake(group(bead(1),bead(3),bead(5)));
+  const r=.0375;U.beads=new THREE.InstancedMesh(lathe([[.012,-.0125],[r*.84,-.0125],[r*.97,-.0095],[r,-.004],[r*.96,.002],[r*.8,.0075],[r*.64,.0115],[.012,.0125]],26).rotateX(-q),brass,BEADS);U.beads.castShadow=true;U.o=new THREE.Object3D();for(let i=0;i<BEADS;i++)bead(U,i,0,0,0,0,0);U.beads.computeBoundingSphere();   // the brass rattle: seven beads
   U.trig=mesh(side([[-.004,.004],[.006,.004],[.004,-.012],[.012,-.026],[.004,-.027],[-.004,-.012]],.014,.003),red,0,0,-.034);
   const M=new THREE.Group(),N=14,out=[],inn=[];for(let i=0;i<=N;i++){const a=i/N*.66;out.push(arc(a,R-.04));inn.unshift(arc(a,R+.04))}M.add(mesh(side([...out,...inn],.05,.008),gun));
   for(let i=1;i<7;i++){const a=.05+i*.093,[f,y]=arc(a,R);M.add(mesh(rbox(.057,.0085,.087,.004),gun,0,y,-f,a))}
@@ -55,15 +64,33 @@ export default {id:'AssaultRifle',name:'Rattler',desc:'Full auto, 30 rounds\nkic
   U.mag=bake(M);const B=new THREE.Group(),[pf,py]=arc(.67,R),shell=cylZ(.0036,.005,.026,9).toNonIndexed();B.add(mesh(rbox(.062,.016,.094,.007),brass,0,py,-pf,.67));U.n=10;for(let i=0;i<U.n;i++){const a=.155+i*.0485,[f,y]=arc(a,R+.002);B.add(mesh(shell,brass,-.0285,y,-f,a),mesh(shell,brass,.0285,y,-f,a))}
   const rb=bake(B);U.rounds=rb.children[0];U.per=shell.attributes.position.count*2;U.base=U.rounds.geometry.attributes.position.count-U.n*U.per;U.mag.add(rb);
   U.hot=new THREE.MeshStandardMaterial({color:0x2a2c33,roughness:.5,emissive:0xff4208,emissiveIntensity:0});U.glow=mesh(cylZ(.0315,.0315,.05,20),U.hot,0,.036,-.446);U.heat=0;U.shake=0;
-  g.add(U.bolt,U.ra,U.rb,U.trig,U.mag,U.glow);U.muzzle=new V(0,.036,-.502);U.sight=new V(0,.1335,.03);return g},
- anim(g,s,dt){const U=g.userData,f=s.fire,r=s.reload,sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+  // only for the reload: its tongue, red and forked, kept in the barrel
+  U.tongue=mesh(extrude([[-.011,0],[.011,0],[.013,.075],[.031,.122],[.022,.128],[0,.094],[-.022,.128],[-.031,.122],[-.013,.075]],.005,.0032).rotateX(-q).rotateZ(1.05),red,0,.036,-.36);U.tongue.visible=false;
+  g.add(U.bolt,U.beads,U.tongue,U.trig,U.mag,U.glow);U.muzzle=new V(0,.036,-.502);U.sight=new V(0,.1335,.03);return g},
+ anim(g,s,dt){const U=g.userData,f=s.fire,r=s.reload;
   U.heat+=((s.spin>.5||f>.5?1:0)-U.heat)*Math.min(1,dt*(f>.1?1.1:.7));U.shake=Math.max(f,U.shake-dt*4);          // barrel warms while you hold the trigger
-  const rack=r>=0?sm(.76,.84,r)*(1-sm(.86,.9,r)):0,w=U.shake;U.bolt.position.z=-.122+Math.max(Math.min(1,f*1.5),rack)*.088;
-  U.ra.position.set(Math.sin(s.t*151)*.0016*w,Math.abs(Math.sin(s.t*118))*.0042*w,f*.008);U.rb.position.set(Math.sin(s.t*139+2)*-.0016*w,Math.abs(Math.cos(s.t*127))*.0042*w,-f*.006);U.ra.rotation.z=Math.sin(s.t*88)*.09*w;U.rb.rotation.z=-U.ra.rotation.z;
+  if(r>.93)U.shake=1;const w=U.shake;U.bolt.position.z=-.122+Math.min(1,f*1.5)*.088;                                                           // after a reload it goes on rattling for a moment
+  for(let i=0;i<BEADS;i++){const e=i&1;bead(U,i,e?Math.sin(s.t*139+2)*-.0016*w:Math.sin(s.t*151)*.0016*w,Math.abs(Math.sin(s.t*(e?127:118)+e*1.57))*.0042*w,e?-f*.006:f*.008,Math.sin(s.t*88)*(e?-.09:.09)*w,0)}U.beads.instanceMatrix.needsUpdate=true;
   U.trig.rotation.x=-(s.spin>.05||f>.3?.3:0);U.hot.emissiveIntensity=U.heat*U.heat*3.2+f*1.6;
-  const out=r>=0?sm(.1,.3,r)*(1-sm(.5,.66,r)):0;U.mag.position.set(0,-out*.26-f*.003,-out*.05);U.mag.rotation.x=out*.5+Math.sin(s.t*96)*.012*w;U.mag.visible=out<.97;
-  const a=r>=0?(r>.4?1:0):s.ammo;U.rounds.geometry.setDrawRange(0,U.base+Math.ceil(a*U.n-.001)*U.per)},
+  U.mag.position.set(0,-f*.003,0);U.mag.rotation.x=r<0?Math.sin(s.t*96)*.012*w:0;
+  const a=r>.33?1:s.ammo;U.rounds.geometry.setDrawRange(0,U.base+Math.ceil(a*U.n-.001)*U.per)},
+ beats:[[.05,'lift',.8],[.11,'spit',1,'goo','mag'],[.19,'hiss',.5],[.23,'tail',.5],[.32,'tail',.6],[.36,'hiss',.6],[.41,'tail',.75],[.6,'bite',1.35,'spark','mag'],[.655,'shake',.7],[.71,'gulp',.6],[.775,'hiss',.3],[.875,'rack',.8],[.925,'tick',.9],[1,'slam',1.2,'dust']],
+ reload3d(t,o,u,x){act(o,t,MOVE);
+  if(t<.34){if(t>.31)u.mag.visible=false;throwOut(u.mag,t,.105,.29,SPIT)}else if(t<.6){u.mag.visible=t>.36;act(P0,t,PREY);u.mag.position.set(P0.x,P0.y,P0.z);u.mag.rotation.set(P0.rx,0,P0.rz+.07*Math.sin(x.time*31)*hump(t,.42,.6));P0.x=P0.y=P0.z=P0.rx=P0.rz=0}
+  // the rattle: louder and louder, then not a sound; after the bite a lump runs along it
+  const w=t<.5?1.5*hump(t,.12,.58)*(t<.49?1:0):1.1*hump(t,.61,.72)+1.3*hump(t,.9,1.05),T=x.time;for(let i=0;i<BEADS;i++){const e=i&1?-1:1,lump=hump(t,.66+i*.017,.735+i*.017);bead(u,i,Math.sin(T*(104+i*7)+i)*.0042*w,Math.abs(Math.sin(T*(83+i*5)+i))*.008*w,-.012*i*.35*hump(t,.12,.55),e*Math.sin(T*71)*.2*w,lump)}u.beads.instanceMatrix.needsUpdate=true;
+  const k=track(t,LICK);if(u.tongue.visible=k>.02){u.tongue.position.z-=.125*k;u.tongue.rotation.set(.32*Math.sin(t*x.T*46),.12*Math.sin(t*x.T*33),0)}
+  u.bolt.position.z+=.088*track(t,RACK);const s=rattle(t,.61,.75,3,x.T);o.rz+=.3*s;o.ry+=.16*s;o.x+=.014*s;
+  o.s+=-.12*hump(t,.03,.09)+.2*hump(t,.555,.6)-.16*hump(t,.597,.66)+.1*hump(t,.08,.14)-.06*hump(t,.87,.93);o.rz+=.12*ring(t,.875,5)},
+ // spit, a tail like a maraca, the bite, the lump going down
+ click:{spit(v,d,w){v.noise({f:3000,f2:900,q:1.4,t:.05,g:.6,delay:d}).tone({f:520,f2:150,t:.06,g:.34,delay:d}).noise({f:1900,q:3,t:.03,g:.4,delay:d+.012}).tone({type:'square',f:360,f2:200,t:.035,g:.14,lp:1800,delay:d+.012})},
+  hiss(v,d,w){v.noise({type:'highpass',f:4200,f2:6200,t:.3,g:.3*(.5+w),a:.05,delay:d}).noise({f:3000,f2:4200,q:2.5,t:.24,g:.1,a:.04,delay:d})},
+  tail(v,d,w){for(let i=0;i<6;i++)v.noise({f:5200+(i&1)*900,q:3.4,t:.02,g:(.16+.045*i)*(.5+w),delay:d+i*.024}).tone({type:'triangle',f:3100+(i&1)*500,t:.012,g:.035,delay:d+i*.024})},
+  bite(v,d,w){v.noise({f:2600,q:2.4,t:.03,g:.85,delay:d}).noise({f:1200,f2:420,q:1.2,t:.07,g:.7,delay:d}).tone({type:'square',f:300,f2:105,t:.07,g:.34,lp:1600,delay:d}).thump(1,150,.15,d).tone({type:'triangle',f:2900,f2:2300,t:.06,g:.13,delay:d+.015,fm:{f:380,d:600}})},
+  gulp(v,d){v.tone({f:330,f2:105,t:.12,g:.4,delay:d}).tone({f:150,f2:290,t:.08,g:.24,delay:d+.13}).noise({f:600,f2:300,q:4,t:.1,g:.2,delay:d})}},
  // a dry crack, a barking wooden body, a deep punch, then the brass rattle answering behind it
  fire(v){const p=.95+Math.random()*.1;v.noise({type:'highpass',f:2600,f2:1400,t:.035,g:.55}).noise({f:1500*p,f2:320,q:.6,t:.13,g:.6}).tone({type:'sawtooth',f:330*p,f2:62,t:.11,g:.42,drive:.6,lp:2100}).thump(1,142*p,.15)
-  .tone({type:'triangle',f:3150*p,f2:2500,t:.03,g:.12,delay:.03,fm:{f:410,d:700}}).tone({type:'triangle',f:3900*p,f2:3000,t:.035,g:.09,delay:.055,fm:{f:530,d:800}})},
- reloadSound(v){v.noise({f:1800,f2:700,t:.05,g:.35,delay:.18}).tone({type:'square',f:420,f2:210,t:.04,g:.14,delay:.18,lp:1600}).noise({f:1200,f2:400,t:.07,g:.5,delay:1.08}).thump(.6,170,.09,1.08).noise({f:2600,f2:1500,t:.04,g:.35,delay:1.34}).noise({f:1900,f2:800,t:.05,g:.45,delay:1.47}).tone({type:'triangle',f:2900,f2:2300,t:.06,g:.12,delay:1.48,fm:{f:380,d:600}})}};
+  .tone({type:'triangle',f:3150*p,f2:2500,t:.03,g:.12,delay:.03,fm:{f:410,d:700}}).tone({type:'triangle',f:3900*p,f2:3000,t:.035,g:.09,delay:.055,fm:{f:530,d:800}})}};
+const P0={x:0,y:0,z:0,rx:0,rz:0};
+/** Bead i of the rattle, away from its place by x y z, turned by rz; fat = the lump that is just going through. */
+function bead(U,i,x,y,z,rz,fat){const d=U.o,r=1-i*.0587;d.position.set(x,.083+y+.012*fat,-.132-i*.0262+z);d.rotation.set(0,0,rz);d.scale.set(r*(1+.6*fat),r*(1+.75*fat),1+.35*fat);d.updateMatrix();U.beads.setMatrixAt(i,d.matrix)}

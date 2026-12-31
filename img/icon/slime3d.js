@@ -1,5 +1,5 @@
-// The slime from the icon as a real toy: one smooth blob of jelly (a distance field turned into triangles), glass eyes, a paper party hat and the game's own Ray Gun. build({gun}) returns the toy (about 1.7 m tall, looks toward +Z); shoot.mjs photographs it.
-import * as THREE from 'three';import * as kit from '../../js/kit.js';import RayGun from '../../js/weapons/RayGun.js';
+// The slime from the icon as a real toy: one smooth blob of jelly (a distance field turned into triangles), glass eyes, a paper party hat and the game's own Smoothie. build({gun}) returns the toy (about 1.7 m tall, looks toward +Z); shoot.mjs photographs it.
+import * as THREE from 'three';import * as kit from '../../js/kit.js';import Smoothie from '../../js/weapons/Smoothie.js';
 const {mesh,ball,lathe,group,mat,canvasTex,torus}=kit,V=(x,y,z)=>new THREE.Vector3(x,y,z),H=Math.hypot;
 export const INK=0x16224a,CREAM=0xfff3dc,CORAL=0xff5a52,AMBER=0xffc93f;
 const smin=(a,b,k)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25},smax=(a,b,k)=>-smin(-a,-b,k);
@@ -42,5 +42,5 @@ function hat(){const t=canvasTex(1024,512,(c,w,h)=>{c.fillStyle='#f2604f';c.fill
 export function build({gun=true}={}){const root=group(mesh(skin(),jelly()),hat());root.children[0].userData.k="skin";root.children[1].children[0].userData.k="hat";
  const a=eye(.23,[.22,-.02,1]),b=eye(.285,[.2,.0,1]);a.position.set(-.27,.76,.43);b.position.set(.2,.8,.43);root.add(a,b);
  root.add(mesh(ball(.13,32),mat(CORAL,{rough:.35,clear:.6}),.0,.265,.42,-.3,0,0,[1.1,.55,.9]),mesh(kit.rbox(.105,.1,.05,.022,5),mat(CREAM,{rough:.2,clear:1}),-.075,.43,.5,-.1,0,.05));
- if(gun){const g=RayGun.build(kit);RayGun.anim?.(g,{t:.4,fire:0,spin:0,reload:-1,ammo:1,charge:0},.016);const s=group(g);s.scale.setScalar(3.1);s.position.set(HAND[0]+.02,HAND[1]+.1,HAND[2]+.06);s.rotation.order='YXZ';s.rotation.set(.98,-1.75,0);root.add(s);root.userData.gun=s}
+ if(gun){const g=Smoothie.build(kit);Smoothie.anim?.(g,{t:.4,fire:0,spin:0,reload:-1,ammo:1,charge:0},.016);const s=group(g);s.scale.setScalar(3.1);s.position.set(HAND[0]+.02,HAND[1]+.1,HAND[2]+.06);s.rotation.order='YXZ';s.rotation.set(.98,-1.75,0);root.add(s);root.userData.gun=s}
  return root}

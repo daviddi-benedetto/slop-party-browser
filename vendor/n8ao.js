@@ -1159,6 +1159,8 @@ const $e52378cd0f5a973d$export$57856b59f317262e = {
         if (count > 0.0) {
           occlusion /= count;
         }
+        // Slop Party: a spot that no neighbour confirms (a loose dot on a ragged outline) is noise, not shade.
+        occlusion = mix(1.0, occlusion, smoothstep(1.0, 2.2, count));
         occlusion = clamp(occlusion, 0.0, 1.0);
         if (occlusion == 0.0) {
           occlusion = 1.0;
@@ -2621,6 +2623,11 @@ class $87431ee93b037844$export$2489f9981ab0fa82 extends (0, $5Whe3$Pass1) {
                 this.accumulationQuad.material.uniforms["frame"].value = this.frame;
                 this.accumulationQuad.render(renderer);
                 renderer.autoClear = oldAutoClear;
+            }
+            // Slop Party: the haze pass multiplies the AO in itself (js/engine.js), which saves two full-size passes.
+            if (this.onlyShade) {
+                renderer.xr.enabled = xrEnabled;
+                return;
             }
         }
         // Now, we have the blurred AO in writeTargetInternal

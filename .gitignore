@@ -1,3 +1,4 @@
+.swarm/
 desktop/dist/
 desktop/node_modules/
 *.exe

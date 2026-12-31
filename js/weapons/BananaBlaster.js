@@ -1,6 +1,6 @@
 // Banana Blaster: a real banana on a brass pistol frame. The peel hangs open at the back, the fruit inside is the ammo gauge
 // (it sinks into the peel as you fire), the stem is the hammer. Lobs little bananas that bounce twice and hit harder each time.
-import * as THREE from 'three';
+import * as THREE from 'three';import {act,track,hump,ring,rattle} from '../game/reload.js';
 const PI=Math.PI,cos=Math.cos,sin=Math.sin,mix=(a,b,t)=>a+(b-a)*t,cl=t=>Math.min(1,Math.max(0,t)),sm=t=>(t=cl(t))*t*(3-2*t);
 // The banana's spine is an arc in the YZ plane: f = angle from its highest point, positive toward the player.
 const R=.40,YC=-.348,ZC=-.165,F0=-.27,F1=.53,SPLIT=.215;
@@ -42,6 +42,12 @@ export function miniBanana(k){const {mesh,plastic,C,group,cylZ}=k,q=.135,a=.8;
  const tip=(f,l,r1,r2)=>mesh(cylZ(r1,r2,l,10),plastic(0x6b4020),0,-q*.88+q*cos(f),q*sin(f),f);
  return k.bake(group(mesh(body,k.mat(0xffc91c,{rough:.35,clear:.6,emissive:0xff9a00,glow:.18})),tip(-a-.03,.016,.009,.011),tip(a+.22,.012,.0105,.0095),mesh(cylZ(.0125,.0085,.034,10),plastic(0xb5b02e),0,-q*.88+q*cos(a+.08),q*sin(a+.08),a+.08)))}
 
+// the reload: it peels itself. An empty peel shuts its lips, strains three times, each one redder in the face, and out shoots a whole new fruit. It turns over once up there; the gun looks up, gets under it and gulps it down with a slap.
+const MOVE={x:[[0,0],[.15,.06],[.44,.07],[.5,.04,'snap'],[.66,.05],[1,0,'in']],y:[[0,0],[.07,-.035,'out'],[.16,.055,'back'],[.44,.02],[.5,.1,'snap'],[.62,.06],[.7,.1,'out'],[.765,-.005,'hard'],[.86,.06,'back'],[1,0,'hard']],z:[[0,0],[.16,-.13,'out'],[.8,-.12],[1,0]],
+  rx:[[0,0],[.07,.1],[.17,-.42,'back'],[.44,-.62],[.5,-.05,'snap'],[.62,-.34],[.7,-.5],[.765,-.12,'hard'],[.86,-.3,'back'],[1,.02,'hard']],ry:[[0,0],[.16,.26,'back'],[.44,.2],[.5,.42,'snap'],[.8,.34],[1,0]],rz:[[0,0],[.16,.16],[.44,-.08],[.5,.2,'snap'],[.7,.0],[1,0]]},
+ // how far the peel stands open: 0 = as it hangs, below 0 = lips shut
+ LIPS=[[0,0],[.08,.35],[.18,-1,'hard'],[.45,-1.12],[.5,1.35,'snap'],[.6,.9],[.72,1.2],[.775,-.75,'hard'],[.87,.25,'back'],[1,0]],UP=[[.47,-.03],[.5,.1,'lin'],[.61,.2,'out'],[.7,.17,'in'],[.765,0,'in']],AWAY=[[.49,0],[.6,.07,'out'],[.765,0,'in']],BACK=[[.47,-.1],[.5,.02,'lin'],[.6,.05],[.765,0]],TURN=[[.49,0],[.7,1],[.765,1]],FAT=[[.49,0],[.54,.75,'out'],[.7,.6],[.765,0,'in']],STEM=[[0,0],[.12,.5],[.46,.75],[.5,1.25,'snap'],[.74,1.1],[.92,1],[1,-.18,'hard']];
+const CY=R*cos(.32),CZ=R*sin(.32);                                      // the middle of the fruit, seen from the hinge it hangs on
 export default {id:'BananaBlaster',name:'Banana Blaster',desc:'Lobs bouncy bananas\nharder hits after each bounce',tier:0,cls:'pistol',
  auto:false,aim:'zoom',recoil:[2,.5],rpm:170,damage:52,head:1.6,mag:8,reload:1.3,equip:.3,spread:.5,pellets:1,knock:1.2,range:90,
  proj:{kind:'ball',color:0xffb80a,speed:42,gravity:9,radius:.11,bounces:2,bounceDmg:.35,life:3,spin:15,trail:{color:0xffd84a,width:.07,life:.16},build:miniBanana},
@@ -86,12 +92,22 @@ export default {id:'BananaBlaster',name:'Banana Blaster',desc:'Lobs bouncy banan
   ham.add(bake(group(mesh(stem,skin),mesh(lathe([[.0132,-.0085],[.0142,-.003],[.0115,.0015],[.006,.0035],[0,.004]],14),choc,0,.0755,.0242,.42))));
   const trig=mesh(side([[-.006,0],[.008,0],[.006,-.016],[-.002,-.03],[-.012,-.037],[-.015,-.033],[-.008,-.022]],.008,.003),plastic(C.coral),0,-.043,-.042);
   g.add(fruit,fL,fR,ham,trig);
-  g.userData={muzzle:new THREE.Vector3(0,my,mz-.036),sight:new THREE.Vector3(0,st,rz[2]),fruit,fL,fR,ham,trig,sag:0,am:1};return g},
- anim(g,s,dt){const u=g.userData,r=s.reload,out=r<0?0:sm(r/.2)*(1-sm((r-.62)/.16)),pop=r<0?0:sin(PI*cl((r-.72)/.28))*(1-r)*2;      // reload: peel flings open, a new fruit shoves in, it all snaps shut
-  u.am+=((r<0?s.ammo:r<.6?0:1)-u.am)*Math.min(1,(dt||.016)*22);const f=s.fire,open=f*.5+out*.55+pop*.5+sin(s.t*2.1)*.018;
-  u.fruit.visible=u.am>.03;u.fruit.rotation.x=-(1-u.am)*.2-out*.06+f*.09;                                                                         // ammo gauge, plus a slide-like kick
+  g.userData={muzzle:new THREE.Vector3(0,my,mz-.036),sight:new THREE.Vector3(0,st,rz[2]),fruit,fL,fR,ham,trig,lap:new THREE.Vector3(0,.05,.03),am:1};return g},
+ anim(g,s,dt){const u=g.userData,r=s.reload;
+  if(r>=.4)u.am=1;else u.am+=((r<0?s.ammo:0)-u.am)*Math.min(1,(dt||.016)*22);const f=s.fire,open=f*.5+sin(s.t*2.1)*.018;
+  u.fruit.visible=u.am>.03;u.fruit.rotation.x=-(1-u.am)*.2+f*.09;                                                                         // ammo gauge, plus a slide-like kick
   u.fL.rotation.y=-open*.34;u.fR.rotation.y=open*.34+sin(s.t*2.1+1)*.006;u.fL.rotation.z=-open*.12;u.fR.rotation.z=open*.12;
-  u.ham.rotation.x=.18-f*.95+out*.5+(s.spin||0)*.12;u.trig.rotation.x=Math.max(f,s.spin||0)*.38},
+  u.ham.rotation.x=.18-f*.95+(s.spin||0)*.12;u.trig.rotation.x=Math.max(f,s.spin||0)*.38},
+ beats:[[.07,'lift',.6],[.18,'in',.45],[.27,'shake',.5],[.35,'shake',.75],[.43,'shake',1],[.5,'pop',1.3,'goo','lap',0xffe7a0],[.765,'slam',1.15,'goo','lap',0xffe7a0],[.94,'tick',.7],[1,'home',1]],
+ reload3d(t,o,u,x){act(o,t,MOVE);const k=track(t,LIPS),nn=hump(t,.21,.29)*.5+hump(t,.29,.37)*.75+hump(t,.37,.47),b=sin(x.time*88)*nn;
+  o.y-=.022*nn;o.z+=.03*nn;o.s+=-.19*nn+.2*hump(t,.485,.6)-.2*hump(t,.755,.85)-.06*hump(t,.93,1);o.rz+=.06*b+.09*ring(t,.5,5)+.08*ring(t,.765,5);o.x+=.003*b;o.rx-=.1*nn;                       // three pushes
+  const w=(k+.3*nn+.12*b)*(k<0?1.45:.8);u.fL.rotation.y-=w;u.fR.rotation.y+=w;u.fL.rotation.z-=w*.2;u.fR.rotation.z+=w*.2;u.ham.rotation.x+=track(t,STEM)+.25*b;
+  if(t<.2)u.fruit.rotation.x-=.25*Math.min(1,t/.16);else if(t<.488)u.fruit.visible=false;
+  else if(t<.765){const a=-track(t,TURN)*2*PI,b=track(t,FAT),y=CY*(1+b*.2),z=CZ*(1+b),c=cos(a),s=sin(a),f=u.fruit;f.visible=true;f.position.x+=track(t,AWAY);f.position.y+=track(t,UP)+CY-y*c+z*s;f.position.z+=track(t,BACK)+CZ-y*s-z*c;f.rotation.x+=a;f.scale.set(1+b*.2,1+b*.2,1+b)}
+  else u.fruit.rotation.x-=.1*ring(t,.765,4)+.07*hump(t,.765,.84)},
+ // a rubber balloon that is pinched harder each time; a cork; a wet slap
+ click:{shake(v,d,w,n){const f=230*1.22**(n-2);v.tone({type:'sawtooth',f,f2:f*1.7,t:.1,g:.13,a:.02,lp:1500,drive:.3,delay:d,fm:{f:36,d:55}}).noise({f:f*5,f2:f*8,q:5,t:.1,g:.3,a:.03,delay:d})},
+  pop(v,d,w){v.tone({f:230,f2:1150,t:.06,g:.62,delay:d}).noise({f:2100,q:1.3,t:.035,g:.5,delay:d}).tone({type:'triangle',f:330,f2:880,t:.3,g:.16,a:.02,delay:d+.04,fm:{f:9,d:60}}).thump(.45,170,.08,d)},
+  slam(v,d,w){v.noise({type:'lowpass',f:1700,f2:240,t:.13,g:.85,delay:d}).noise({f:1500,q:1.2,t:.025,g:.7,delay:d}).tone({f:420,f2:120,t:.09,g:.4,delay:d}).tone({f:190,f2:520,t:.08,g:.26,delay:d+.07}).thump(.8,135,.13,d)}},
  // a cork leaving a rubber bottle: pop, upward "bwoop", wobbling boing, wet squish, brass click
- fire(v){v.noise({f:2400,f2:700,q:1.2,t:.035,g:.6}).tone({type:'sine',f:210,f2:880,t:.055,g:.5}).tone({type:'triangle',f:620,f2:150,t:.2,g:.38,delay:.035,fm:{f:27,d:70}}).noise({type:'lowpass',f:1500,f2:220,t:.12,g:.32,delay:.02}).tone({type:'square',f:3100,f2:2300,t:.018,g:.07}).thump(.85,155,.15)},
- reloadSound(v){v.noise({f:700,f2:3400,q:1.6,t:.22,g:.32}).noise({f:900,f2:2600,q:2,t:.12,g:.22,delay:.18}).noise({type:'lowpass',f:900,f2:260,t:.14,g:.4,delay:.74}).tone({type:'sine',f:240,f2:620,t:.07,g:.3,delay:.8}).tone({type:'square',f:2500,f2:1700,t:.025,g:.1,delay:1}).thump(.4,170,.09,1)}};
+ fire(v){v.noise({f:2400,f2:700,q:1.2,t:.035,g:.6}).tone({type:'sine',f:210,f2:880,t:.055,g:.5}).tone({type:'triangle',f:620,f2:150,t:.2,g:.38,delay:.035,fm:{f:27,d:70}}).noise({type:'lowpass',f:1500,f2:220,t:.12,g:.32,delay:.02}).tone({type:'square',f:3100,f2:2300,t:.018,g:.07}).thump(.85,155,.15)}};

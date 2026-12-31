@@ -87,7 +87,7 @@ function makeQuads(scene){const c=document.createElement('canvas');c.width=1024;
  const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,1,0,0,1,1,0,0,1,0],3));g.setIndex([0,1,2,0,2,3]);for(const[n,s]of[['iP',3],['iR',4],['iU',4],['iC',4],['iM',4]]){A[n]=new THREE.InstancedBufferAttribute(new Float32Array(QN*s),s).setUsage(THREE.DynamicDrawUsage);g.setAttribute(n,A[n])}
  const m=new THREE.ShaderMaterial({uniforms:{T:{value:atlas},uEye:eyeUniform},transparent:true,depthWrite:false,vertexShader:`attribute vec3 iP;attribute vec4 iR,iU,iC;attribute vec4 iM;${EYE_GLSL}varying vec2 vU,vQ;varying vec4 vC;varying float vO;
 void main(){if(away(iM.w)){gl_Position=vec4(2.,2.,2.,1.);return;}vQ=position.xy;vU=iU.xy+vec2(position.x,1.-position.y)*iU.zw;vC=iC;vO=iM.z;vec2 p=iR.xy+(position.xy-.5)*iR.zw;float s=sin(iM.x),c=cos(iM.x);vec3 P=iP;if(iM.y<.5){vec3 e=cameraPosition-P;float d=length(e);P+=e/max(d,1e-3)*min(.35,d*.3);}vec4 v=viewMatrix*vec4(P,1.);v.xy+=vec2(c*p.x-s*p.y,s*p.x+c*p.y);gl_Position=projectionMatrix*v;if(iM.y>.5)gl_Position.z=-.98*gl_Position.w;else{vec4 n=projectionMatrix*vec4(v.xy,min(v.z+1.1,-.12),1.);gl_Position.z=n.z/n.w*gl_Position.w;}}`,
-  fragmentShader:`uniform sampler2D T;varying vec2 vU,vQ;varying vec4 vC;varying float vO;void main(){if(vO>1.5){float r=length(vQ-.5),w=vC.a,d=abs(r-.49+w*.5)-w*.5,q=fwidth(r);float a=1.-smoothstep(-q,q,d);if(a<.02)discard;gl_FragColor=vec4(mix(vC.rgb*1.25,vC.rgb*vec3(.8,.3,.15),smoothstep(-w*.22-q,-w*.22+q,d)*.8),a*.95);}else{vec4 t=texture2D(T,vU);if(t.a<.02)discard;t.rgb/=t.a;vec3 f=vC.rgb*mix(.85,1.3,smoothstep(.2,.75,vQ.y));f=mix(f,vec3(1.4,1.3,1.1),smoothstep(.45,.8,vQ.y)*.22*(1.-vO));f=mix(f,vec3(1.5,1.4,1.05),t.g);
+  fragmentShader:`uniform sampler2D T;varying vec2 vU,vQ;varying vec4 vC;varying float vO;void main(){if(vO>1.5){float r=length(vQ-.5),w=vC.a,d=abs(r-.49+w*.5)-w*.5,q=fwidth(r);float a=1.-smoothstep(-q,q,d);if(a<.02)discard;gl_FragColor=vec4(mix(vC.rgb*1.25,vC.rgb*vec3(.8,.3,.15),smoothstep(-w*.22-q,-w*.22+q,d)*(vO>2.5?0.:.8)),a*.95);if(vO>2.5){float h=max(1.5*q,w*.2),e=smoothstep(-h-q*.7,-h+q*.7,d);gl_FragColor=vec4(mix(vC.rgb*1.7,vec3(.012,.014,.022),e),a*mix(1.,.72,e));}}else{vec4 t=texture2D(T,vU);if(t.a<.02)discard;t.rgb/=t.a;vec3 f=vC.rgb*mix(.85,1.3,smoothstep(.2,.75,vQ.y));f=mix(f,vec3(1.4,1.3,1.1),smoothstep(.45,.8,vQ.y)*.22*(1.-vO));f=mix(f,vec3(1.5,1.4,1.05),t.g);
 vec3 o=mix(vec3(.022,.017,.03),vC.rgb*vec3(.8,.3,.15),vO);gl_FragColor=vec4(mix(o,f,t.r),t.a*vC.a);}
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -116,6 +116,17 @@ function drawNumbers(dt){for(const n of nums){const z=n.v?.horde?.62:1,end=(n.ko
  const ox=n.side*(.4*(v.scale||1)+d*.012+(w+sw)*.5),oy=n.rise+out*h*.8,al=1-out*out;let x=ox-(w+sw)/2;
  if(hd){col.setHex(0xffc22e);quad(va,'star',x+sw*.42,oy-h*.02,h*.72,h*.69,col,al,n.tilt,true);x+=sw}
  for(const c of s){const g=GW[c]*h;quad(va,c,x+g/2,oy,h*102/160,h,NC,al,n.tilt,true);x+=g}}eye=0}
+
+// ---- playing without the crosshair: the answer to your own shot stands where it landed -----------------------------------
+// With the ring on hud.js draws it round the ring and nothing of this is seen. One ring per person, only for that person, always the same size on the screen and in front of everything; it follows the toy it belongs to.
+// px of a 1080p picture: from, to, width · seconds · colour · strength (a knockout is never cut off by the next hit). A toy that is knocked out bursts with a ring of its own: only zombies need one here
+const HIT={r:[10,26,4.6],life:.27,c:0xffffff,k:1},HEAD={r:[12,34,5.6],life:.32,c:0xffc02e,k:2},GOO={...HIT,c:0x8df03a},CLANG={r:[46,13,5.6],life:.3,c:0x5fc8ff,k:1},KO={r:[13,44,7],life:.4,c:0xff4a36,k:3};
+const tells=[...Array(6)].map(()=>({on:null,s:null,t:9,g:0,v:null,p:new V3(),off:new V3()})),TC=new THREE.Color();
+function tell(s,k,p,v,dmg=0){if(G.settings?.crosshair!==false||!s||!p)return;const q=tells[s.i];if(!q)return;const live=q.on&&q.t<q.on.life,u=q.t;
+ if(live&&k.k<q.on.k&&u<q.on.life*.7)return;q.g=min(1,(live?q.g:0)+dmg/80);if(!(live&&k===q.on&&u<.09)){q.on=k;q.t=0}q.s=s;q.v=v||null;q.p.copy(p);if(v)q.off.copy(p).sub(v.pos)}   // pellets and fast guns add up instead of starting anew
+function drawTells(dt){for(const q of tells){const k=q.on;if(!k)continue;q.t+=dt;const s=q.s,t=q.t/k.life;if(t>=1||!s?.on||!s.camera){q.on=q.v=q.s=null;continue}if(q.v?.alive)q.p.copy(q.v.pos).add(q.off);
+ const cam=s.camera,m=max(.6,q.p.distanceTo(cam.position))/(cam.projectionMatrix.elements[5]*sqrt(s.view.h)*540);eye=G.seats.length>1?s.i+1:0;     // m = metres of one pixel at that distance
+ const R=k.r[0]+(k.r[1]+(k===HIT||k===HEAD?q.g*12:0)-k.r[0])*easeOut(t)+3,z=2*R*m;quad(q.p,'b3',0,0,z,z,TC.setHex(k.c),(k.r[2]*(1-.45*t)+3.6)*min(1,(1-t)*3)/(2*R),0,true,3)}eye=0}
 
 // ---- fire, ice and poison on bodies --------------------------------------------------------------------------------------
 let iceW,flameW,fluff,patch,button,starP,conf,shard,bubble,ice,flame,fT={value:0};const FN=170,IN=170,rec=new Map(),mt=new THREE.Matrix4(),mw=new THREE.Matrix4(),sc=new V3(),E=new THREE.Euler();
@@ -158,7 +169,7 @@ function onBump(e){const v=e.v;if(!v?.pos||eyeDist(v.pos)>60)return;const me=cen
  if(!(v.horde&&G.fx.goo))fling(fluff,2+3*w|0,STUFF,.08,.16,2.4+1.6*w,1.6,1,2,.2*s);pt({pos:from,n:5+5*w|0,colors:STUFF,kind:'puff',size:.16*s,size2:.55*s,speed:2.2+1.5*w,dir:dv,spread:1,life:.45,gravity:-.3,drag:5,jitter:.2*s});
  spark(from,(.8+.45*w)*s,0xfff1d6,.24,true);if(e.kind==='stomp')headStars(from,0,5);eye=0}
 /** Steel on a shield or on steel: a hard white flash and a fan of sparks, back at the one who struck. */
-function onClang(e){if(!e.melee||!e.pos)return;const d=eyeDist(e.pos);if(d>50)return;from.copy(e.pos);const b=e.by?.pos,l=b?hypot(b.x-from.x,b.z-from.z)||1:1;dv.set(b?(b.x-from.x)/l*.7:0,.5,b?(b.z-from.z)/l*.7:0);const k=e.guard?.6:1;
+function onClang(e){if(e.pos&&e.by&&e.by!==e.a)tell(seatOf(e.by),CLANG,e.pos,null);if(!e.melee||!e.pos)return;const d=eyeDist(e.pos);if(d>50)return;from.copy(e.pos);const b=e.by?.pos,l=b?hypot(b.x-from.x,b.z-from.z)||1:1;dv.set(b?(b.x-from.x)/l*.7:0,.5,b?(b.z-from.z)/l*.7:0);const k=e.guard?.6:1;
  spark(from,.62*k,0xffffff,.13);spark(from,.95*k,0xffe2a0,.2,true);pt({pos:from,n:16*k|0,colors:[0xffffff,0xffe2a0,0xffb63a],kind:'spark',size:.04,size2:.008,speed:8.5,dir:dv,spread:.65,life:.34,gravity:7,drag:2,glow:3.2})}
 
 // ---- throwing bits -------------------------------------------------------------------------------------------------------
@@ -169,7 +180,7 @@ const light=(c,k)=>col.setHex(c).lerp(NC.setHex(0xffffff),k).getHex(),shades=new
 /** A colour with a lighter and a deeper sister, cached. */
 const shade=c=>{let s=shades.get(c);if(!s)shades.set(c,s=[c,c,light(c,.4),col.setHex(c).multiplyScalar(.62).getHex()]);return s};
 const skins=new Map(),skin=v=>{const l=v.look,wild=!!l?.coat,k=v.char+v.team+(l?wild?l.coat+l.coat2:l.skin+l.hairColor:'');let s=skins.get(k);if(!s){const f=l?[hexOf(l,'skin'),hexOf(l,wild?'coat2':'hairColor')]:FUR[v.char]||FUR.Bear;skins.set(k,s={fur:[f[0],f[0],f[1]],felt:[f[0],v.team,v.team,f[1]],btn:[v.team,v.team,0xffb52e,0xfff1d6]})}return s};
-function onHit(e){const v=e.v;if(!v?.pos)return;const kind=e.kind||'',dot=kind==='burn'||kind==='poison'||kind==='frost',by=e.a&&e.a!==v?seatOf(e.a):null;if(by&&e.dmg>0)number(e,by);
+function onHit(e){const v=e.v;if(!v?.pos)return;const kind=e.kind||'',dot=kind==='burn'||kind==='poison'||kind==='frost',by=e.a&&e.a!==v?seatOf(e.a):null;if(by&&e.dmg>0){number(e,by);if(!dot&&!e.killed)tell(by,e.head?HEAD:HIT,e.pos||v.pos,v,e.dmg)}
  if(e.killed||v.horde&&G.fx.goo)return;// the knockout does the rest; zombies answer in fx/goo.js
  const r=R(v),c=skin(v),vs=seatOf(v),inside=!!vs&&!vs.rig?.third,s=v.scale||1,pw=clamp((e.dmg||8)/45,.2,1.7);from.copy(e.pos||v.pos);if(!e.pos)from.y+=.9*s;
  const far=near(from),me=inside&&G.seats.length<2;if(far>70)return;if(inside&&!me)eye=-vs.i-1;
@@ -191,7 +202,7 @@ const vb2=new V3();
 function headStars(p,far=0,n=7){const cam=eyeNear(p);if(!cam)return;const X=vR.setFromMatrixColumn(cam.matrixWorld,0),Y=vY.setFromMatrixColumn(cam.matrixWorld,1),o=rand(TAU);for(let i=0;i<n;i++){const a=o+i/n*TAU,v=rand(3.4,4.8),x=cos(a)*v,y=sin(a)*v;starP.add(p.x+X.x*cos(a)*.15,p.y+.1+Y.y*sin(a)*.15,p.z+X.z*cos(a)*.15,X.x*x+Y.x*y,X.y*x+Y.y*y+2.2,X.z*x+Y.z*y,pick(GOLD),rand(.13,.2)*(1+min(.6,far*.015)),rand(.9,1.5))}
  spark(p,1.15,0xffc93a,.3,true)}
 const vR=new V3(),vY=new V3();
-function onKO(e){const v=e.v;if(!v?.pos)return;const s=v.scale||1,c=skin(v),k=shade(e.a?.team??0xffb52e),vs=seatOf(v),inside=!!vs&&!vs.rig?.third,me=inside&&G.seats.length<2;R(v).budget=0;if(R(v).ice>.2){shatter(v,v.horde?.5:1);R(v).ice=0}if(v.horde&&G.fx.goo)return;
+function onKO(e){const v=e.v;if(!v?.pos)return;const s=v.scale||1;if(v.horde&&e.a)tell(seatOf(e.a),KO,va.set(v.pos.x,v.pos.y+.9*s,v.pos.z),null);const c=skin(v),k=shade(e.a?.team??0xffb52e),vs=seatOf(v),inside=!!vs&&!vs.rig?.third,me=inside&&G.seats.length<2;R(v).budget=0;if(R(v).ice>.2){shatter(v,v.horde?.5:1);R(v).ice=0}if(v.horde&&G.fx.goo)return;
  from.set(v.pos.x,v.pos.y+.9*s,v.pos.z);if(e.head&&e.pos)from.lerp(e.pos,.6);const far=near(from),lod=far>45?.45:1;if(e.dir)dv.copy(e.dir).multiplyScalar(.45);else dv.set(0,0,0);dv.y+=.2;const z=.35*s;
  fling(fluff,30*lod|0,STUFF,.14*s,.36*s,5.2,3,2.6,5,z);fling(fluff,12*lod|0,c.fur,.09*s,.17*s,5.6,3,2,3.6,z);fling(patch,9*lod|0,c.felt,.17*s,.29*s,5.4,3.6,4,7,z);fling(button,6*lod|0,c.btn,.12*s,.17*s,5.8,4,4.5,7,z);fling(button,2,[0x17151a],.13*s,.15*s,4.6,4.8,5,7,z);// the last two are its eyes
  fling(starP,(e.head?11:6)*lod|0,GOLD,.15,.24,6,3.6,1.8,3,z);dv.multiplyScalar(.5);fling(conf,(me?40:70)*lod|0,[...k,...k,0xfff1d6,0xffc53a],.075,.125,8.5,5.4,2.8,4.6,z);
@@ -202,7 +213,7 @@ export function pop(a,pos){if(!a||!fluff)return;const p=pos||a.puppet?.center,s=
  fling(fluff,20*n|0,STUFF,.14*s,.32*s,3.4,2.6,2,3.8,z);fling(fluff,8*n|0,c.fur,.09*s,.16*s,3.6,2.6,1.6,3,z);fling(patch,5*n|0,c.felt,.16*s,.26*s,3.6,3,3,5,z);fling(button,2,c.btn,.12*s,.16*s,3.6,3.4,3,5,z);spark(from,1.3*s,0xfff1d6,.3,true)
 }
 export function toss(kind,p,v,{color=0xffffff,size=.12,life=3}={}){({fluff,patch,button,star:starP,confetti:conf,shard})[kind]?.add(p.x,p.y,p.z,v.x,v.y,v.z,color,size,life)}
-export function clear(){for(const p of[fluff,patch,button,starP,conf,shard,bubble])if(p)p.n=0;for(const s of sparks)s.on=false;for(const n of nums){n.v=n.s=null;n.t=9}rec.clear()}
+export function clear(){for(const p of[fluff,patch,button,starP,conf,shard,bubble])if(p)p.n=0;for(const s of sparks)s.on=false;for(const n of nums){n.v=n.s=null;n.t=9}for(const q of tells)q.on=q.v=q.s=null;rec.clear()}
 
 export function init(scene){
  const soft=ownColor(new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}),`float fz;{vec3 q=vBP*9.;q+=1.3*sin(q.yzx*1.7+vec3(0.,2.,4.));fz=.5+.5*sin(q.x*5.+3.*sin(q.y*1.3))*sin(q.y*4.+3.*sin(q.z*1.2)+1.);float px=abs(dFdx(vViewPosition.x));float e=(1.-smoothstep(.004,.014,px))*(.08+.36*fz);if(dot(normalize(vNormal),normalize(vViewPosition))<e)discard;diffuseColor.rgb*=(.86+.2*fz)*(.8+.3*smoothstep(.1,.45,length(vBP)));}`);
@@ -223,9 +234,9 @@ export function init(scene){
  flameW=wh(fg,FN);flame=new THREE.InstancedMesh(fg,fm,FN);flame.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(FN*3),3);
  for(const m of[ice,flame]){m.frustumCulled=false;m.count=0;m.visible=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage)}ice.castShadow=true;flame.renderOrder=3;bubble.mesh.renderOrder=4;
  for(const p of[fluff,patch,button,starP,conf,shard,bubble])scene.add(p.mesh);scene.add(ice,flame);makeQuads(scene);
- bus.on('hit',onHit);bus.on('ko',onKO);bus.on('frozen',onFrozen);bus.on('react',onReact);bus.on('bump',onBump);bus.on('block',onClang);bus.on('menu',clear);bus.on('levelready',warm);
+ bus.on('hit',onHit);bus.on('ko',onKO);bus.on('frozen',onFrozen);bus.on('react',onReact);bus.on('bump',onBump);bus.on('block',onClang);bus.on('stuck',e=>{if(e.a&&e.a!==e.v&&e.v?.pos)tell(seatOf(e.a),GOO,e.pos||e.v.pos,e.v)});bus.on('menu',clear);bus.on('levelready',warm);
  bus.on('pop',e=>{let a=e.a,b=1e9;if(!a)for(const v of G.actors){const d=(v.puppet?.center||v.pos).distanceToSquared(e.pos);if(d<b){b=d;a=v}}pop(a,e.pos)})}
 /** Show one empty copy of everything behind the loading screen, so no effect stutters the first time it is seen. */
 function warm(){clear();for(const m of[fluff,patch,button,starP,conf,shard,bubble].map(p=>p.mesh).concat(ice,flame)){m.instanceMatrix.array.fill(0,0,16);m.instanceMatrix.needsUpdate=true;m.count=1;m.visible=true}A.iR.setXYZW(0,0,0,0,0);A.iR.needsUpdate=true;quads.geometry.instanceCount=1;quads.visible=true}
 export function update(dt){if(!fluff)return;fT.value=(fT.value+dt)%1000;for(const p of[fluff,patch,button,starP,conf,shard,bubble])if(p.n||p.mesh.visible)p.update(dt);stepStatus(dt);
- qn=0;if(G.camera){drawSparks(dt);drawNumbers(dt)}quads.geometry.instanceCount=qn;quads.visible=qn>0;if(qn)for(const k in A)sent(A[k],qn)}
+ qn=0;if(G.camera){drawSparks(dt);drawTells(dt);drawNumbers(dt)}quads.geometry.instanceCount=qn;quads.visible=qn>0;if(qn)for(const k in A)sent(A[k],qn)}

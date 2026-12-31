@@ -5,7 +5,7 @@
 // The match rows and Play listen to player 1 only. Emits `play` {mode,map,bots,difficulty,target,char,team,look}. Built once, nothing is measured per frame.
 import {fullButton,playFull} from './full.js';import {h,button,stepper,focusable,panel,icon,focusScope,onTop,setDevice,device,hex,replay,toast,TOUCH} from './kit.js';
 import {bus,save,load} from '../util.js';import {G} from '../game/state.js';import {seats,COLORS,MAX} from '../game/seats.js';import {MODES,modeOf,targetWord,targetFor} from '../game/modes.js';
-import * as stage from './stage.js';import * as wardrobe from './customize.js';import * as net from '../net/room.js';import * as online from './online.js';
+import * as stage from './stage.js';import * as wardrobe from './customize.js';import * as net from '../net/room.js';import * as online from './online.js';import {toyButton,oneMore,pressSet} from './press.js';
 // [id, name, rivals that fill it in Rounds until you pick a number yourself]
 const MAPS=[['Castle','Castle'],['NeonYard','Neon Yard'],['FrostLine','Frost Line'],['Suburb','Suburb',7],['Stadium','Toybox Stadium'],['SlopPalace','Slop Palace']],own=new Set(MODES.flatMap(m=>m.maps||[])),mapList=m=>[...(m.maps||[]),...MAPS.map(x=>x[0]).filter(id=>!own.has(id))].map(id=>({value:id,label:MAPS.find(x=>x[0]===id)[1]})),LEVELS=[['easy','Easy'],['normal','Normal'],['hard','Hard'],['brutal','Brutal']],CHARS=wardrobe.WHO,
  ONLINE={...modeOf('rounds'),id:'online',bots:[0,7]};                  // a room plays Rounds; its numbers are remembered on their own
@@ -48,12 +48,14 @@ function hang(){const F=R()?folksNow():seats,n=F.length;for(let k=0;k<n;k++){con
 
 let nowF=null,nowAt=0;const folksNow=()=>{if(!nowF||T0()-nowAt>300){nowF=folks();nowAt=T0()}return nowF},T0=()=>performance.now();                                    // the list only changes with a letter from the host
 
-// ---- 'Press A to join' ---------------------------------------------------------------------------------------------------------
-const cap=(t,c)=>h('kbd.sp-key.sp-key--pad'+(c?'.sp-key--round':''),{style:c?{'--kc':c}:{}},h('span',t));
-/** Says exactly what works: a pad in use starts the match with A, so only another one can join with it; next to a keyboard a single pad joins with Menu. */
-function joinHint(){if(R()&&(TOUCH||innerWidth<innerHeight||crowd()>=net.MOST)){ui.join.hidden=true;return}const n=seats.length,k=G.input?.kind,A=()=>cap(k==='sony'?'✕':k==='nintendo'?'B':'A',k==='sony'?'#5b86d6':'#5fb548'),pads=[...navigator.getGamepads?.()||[]].filter(p=>p?.connected&&p.buttons.length>9).length,taken=seats.filter(s=>s.device.kind==='pad').length;
- ui.join.hidden=n>=MAX||dressing()||G.input?.device==='touch';const free=n>1?pads>taken:pads>1;
- ui.join.replaceChildren(...free||n>1?['Press',A(),'to join']:pads===1&&device()==='kb'?['Press',cap(k==='sony'?'OPTIONS':'MENU'),'to join']:pads===1?['Second gamepad: press',A(),'to join']:['Gamepad: press any button'])}
+// ---- a toy button that presses itself: 'pick up a gamepad', and with a toy beside it 'one more can join' (press.js) ------------------
+/** The pad that would join, else the one used last, also last time: its own symbol is on the button. */
+const padKind=taken=>{const I=G.input,on=(I?.pads||[]).filter(p=>p.on),free=on.find(p=>!taken.includes(p.i)&&p.i!==I.padI);return(free||on[0])?.kind||load('padKind','xbox')};
+/** Shows exactly what works: a pad in use starts the match with A, so only another one can join with it; next to a keyboard a single pad joins with Menu. No pad yet: the button alone, because browsers only show us a pad once it is pressed. */
+function joinHint(){if(R()&&(TOUCH||innerWidth<innerHeight||crowd()>=net.MOST)){ui.join.hidden=true;return}const n=seats.length,pads=[...navigator.getGamepads?.()||[]].filter(p=>p?.connected&&p.buttons.length>9).length,own=seats.filter(s=>s.device.kind==='pad').map(s=>s.device.pad);
+ if(ui.join.hidden=n>=MAX||dressing()||G.input?.device==='touch')return;
+ const more=n>1||pads>0,face=n<2&&pads===1&&device()==='kb'?'menu':padKind(own),c=more?hex(COLORS.find(c=>!folks().some(t=>t.team===c))??COLORS[0]):'',k=face+c;if(ui.join._k===k)return;ui.join._k=k;   // the same picture as before keeps its beat
+ ui.join.setAttribute('aria-label',more?'Another gamepad: press the button to join':'Gamepad: press the button');ui.join.replaceChildren(pressSet(toyButton(face),more&&oneMore(c)))}
 
 // ---- the match rows ------------------------------------------------------------------------------------------------------------
 const botList=m=>{const n=crowd(),lo=n>1?0:m.bots[0],hi=Math.min(m.bots[1],8-n);return Array.from({length:Math.max(1,hi-lo+1)},(_,i)=>i+lo)};
@@ -114,7 +116,7 @@ const CSS=`.mn{position:absolute;inset:0;pointer-events:none;overflow:hidden}.mn
 .mn-tags{position:absolute;inset:0;pointer-events:none!important;transition:opacity .15s}
 .mn .mn-tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:.55rem;min-height:2.5rem;padding:0 .85rem 0 .28rem!important;border-radius:.75rem;background:var(--cream)!important;box-shadow:inset 0 .08rem 0 #fff,0 .22rem 0 var(--cream-side),0 .5rem .8rem rgba(22,48,84,.25);font:600 var(--t2)/1.2 var(--font)!important;white-space:nowrap;pointer-events:auto;will-change:transform}
 .mn-tag i{display:grid;place-items:center;height:1.45em;min-width:2.6rem;padding:0 .45rem;border-radius:.52rem;background:var(--c);color:var(--t);font:400 var(--t2)/1 var(--num)}.mn-tag b{font-weight:600;max-width:11rem;overflow:hidden;text-overflow:ellipsis}.mn-tags.many b{max-width:8rem}.mn-tags.many .up b{max-width:11rem}.mn-tag:hover{filter:brightness(1.05)}.mn-tag.pop i{animation:mn-pop .3s var(--pop)}@keyframes mn-pop{35%{scale:1.3}}
-.mn-join{position:absolute;right:var(--mx);bottom:var(--my);display:flex;align-items:center;gap:.55rem;min-height:2.9rem;padding:.2rem 1.1rem;border-radius:.85rem;background:var(--cream);box-shadow:inset 0 .08rem 0 #fff,0 .24rem 0 var(--cream-side),0 .5rem .8rem rgba(22,48,84,.22);font-weight:600;font-size:var(--t2);white-space:nowrap;pointer-events:none!important}.mn-join .sp-key{margin:0 0 .1em;font-size:.92em}
+.mn-join{position:absolute;right:calc(var(--mx) + .6rem);bottom:calc(var(--my) + .6rem);font-size:2.3rem;pointer-events:none!important}.mn.low .mn-join{font-size:1.8rem}
 .mn-col{transition:opacity .16s}.mn.aside .mn-col{opacity:0}
 .mn.dress .mn-col,.mn.dress .mn-tags,.mn.dress .mn-join{display:none!important}
 /* the room */
@@ -129,7 +131,7 @@ const CSS=`.mn{position:absolute;inset:0;pointer-events:none;overflow:hidden}.mn
 .mn.low .mn-col{width:40rem;gap:.55rem;display:grid;grid-template-columns:1fr 1fr;align-content:center}.mn.low .mn-logo{height:8rem;min-height:0;margin:0;grid-row:1/3;align-self:center;justify-self:center}.mn.low .mn-play .sp-cap{min-height:3.7rem!important;font-size:var(--t4)!important}.mn.low .mn-soft .sp-cap{min-height:2.8rem}
 .mn.low .mn-set,.mn.low .mn-two{grid-column:1/3}.mn.low .mn-room{grid-row:1/3;align-self:stretch;justify-content:center;margin:0;padding:.3rem .8rem}.mn.low .mn-code{font-size:var(--t6)}.mn.low .mn-room small{font-size:var(--t1)}.mn.low.room .mn-set .sp-row:nth-child(2){grid-column:2}.mn.low.room .mn-set .sp-row.mn-map{grid-row:1/4}.mn.low .mn-set .sp-panel-body{height:auto;display:grid;grid-template-columns:1fr 1fr}.mn.low .mn-set .sp-row{min-height:3rem}.mn.low .mn-set .sp-step-btn{width:2.4rem}.mn.low .mn-set .sp-row-label{font-size:var(--t2)}.mn.low .mn-set .sp-stepper .sp-row-ctl{width:10.4rem}.mn.low .mn-set .sp-row:first-child .sp-row-ctl{width:13rem}.mn.low .mn-set .sp-row:first-child:has(+[hidden]){grid-column:1/3}
 .mn.low .mn-set .sp-row.mn-map{grid-column:1;grid-row:2/4}.mn.low .mn-set .mn-map.sp-stepper .sp-row-ctl{width:auto}.mn.low .mn-set .mn-map .sp-step-btn{width:3rem;height:auto}.mn.low .mn-set .mn-map .sp-step-val{font-size:var(--t3)}
-@media (max-aspect-ratio:1/1){.mn-col{left:50%;translate:-50% 0;top:max(var(--my),env(safe-area-inset-top));bottom:max(var(--my),env(safe-area-inset-bottom));width:min(calc(22rem + 6rem*var(--text)),94vw);justify-content:flex-end}.mn-col>.mn-logo{flex:0 1 auto;width:43%;min-height:0;align-self:flex-start;margin:.2rem 0 auto}.mn-join{bottom:auto;top:.6rem}}
+@media (max-aspect-ratio:1/1){.mn-col{left:50%;translate:-50% 0;top:max(var(--my),env(safe-area-inset-top));bottom:max(var(--my),env(safe-area-inset-bottom));width:min(calc(22rem + 6rem*var(--text)),94vw);justify-content:flex-end}.mn-col>.mn-logo{flex:0 1 auto;width:43%;min-height:0;align-self:flex-start;margin:.2rem 0 auto}.mn.mn .mn-join{bottom:auto;top:1.1rem;right:5.6rem;font-size:1.25rem}}
 /* fingers: nothing under 14 px, nothing to hit under 44 px, 8 px between, clear of the notch and the home bar. The arrows reach the edges of their row */
 @media (hover:none) and (pointer:coarse){.mn{--mx:max(1rem,env(safe-area-inset-left),2.4vw);--t1:max(14px,calc(1.12rem*var(--text)*var(--k)));--t2:max(15px,calc(1.34rem*var(--text)*var(--k)))}
  .mn-set .sp-row{min-height:46px}.mn-set .sp-row:hover{background:#fbe9c6}.mn-set .sp-row.is-press{background:#ffe3a6}.mn-set .sp-step-btn,.mn.low .mn-set .sp-step-btn{width:44px;min-height:44px}.mn-set .sp-step-btn::before{inset:0 -3px}.mn-set .sp-step-btn.is-press .sp-ico{scale:1.3}.mn .mn-soft .sp-cap,.mn.low .mn-soft .sp-cap{min-height:44px}.mn .mn-tag{min-height:44px}.mn-line{font-size:var(--t1)!important}}
@@ -148,20 +150,20 @@ async function mark(){const box=h('div.mn-logo',{'aria-label':'Slop Party',role:
 
 export async function init(root){const [logo]=await Promise.all([mark(),document.fonts?.load('20px "Lilita One"','PLAY').catch(()=>{})]);document.head.append(h('style',CSS));
  const catcher=h('div.mn-stage'),set=(k,f)=>v=>{o[k]=v;keep();f?.()},per=k=>v=>{const p=o.per[mode().id];p[k]=v;p.my[k]=k==='bots'||v!==auto();keep();if(k==='bots')rows(true)};stage.bindStage(catcher,r=>wardrobe.voice?(wardrobe.voice(r),true):false);   // back on the number that fits = it follows the rivals again
- ui.mode=stepper({label:'Mode',options:MODES.map(m=>({value:m.id,label:m.name})),value:o.mode,onChange:set('mode',()=>rows())});ui.kills=stepper({label:'Kills to win',options:[0],onChange:per('target')});
+ ui.mode=stepper({label:'Mode',options:MODES.map(m=>({value:m.id,label:m.name})),value:o.mode,onChange:set('mode',()=>rows())});ui.kills=stepper({label:'First to',options:[0],onChange:per('target')});
  ui.map=stepper({label:'Map',options:MAPS.map(([value,label])=>({value,label})),value:o.map,onChange:v=>{for(const id in o.per)if(!modeOf(id).mapDefault||id===mode().id)o.per[id].map=v;o.map=v;keep();picture();rows(true)}});ui.bots=stepper({label:'Bots',options:[0],onChange:per('bots')});ui.diff=stepper({label:'Difficulty',options:LEVELS.map(([value,label])=>({value,label})),value:o.difficulty,onChange:set('difficulty',()=>choose())});
  ui.pics=Object.fromEntries(MAPS.map(([id])=>[id,h('img',{src:new URL(`./mapshots/${id}.jpg`,import.meta.url).href,alt:'',decoding:'async',fetchpriority:'low',draggable:false})]));const strip=h('div.mn-strip',{'aria-hidden':'true'},Object.values(ui.pics),ui.line=h('p.mn-line'));ui.mode.classList.add('mn-mode');ui.map.classList.add('mn-map');ui.map.prepend(strip);ui.map.setAttribute('aria-label','Map');
  ui.play=button({label:'PLAY',icon:'play',kind:'primary',size:'lg',class:'mn-play',onClick:go});ui.net=button({label:'Play online',class:'mn-soft mn-net',onClick:invite});ui.cz=button({label:'Customize',class:'mn-soft mn-cz',onClick:()=>customize()});
  ui.room=h('div.mn-room',h('small','Room code'),ui.code=h('b.mn-code'),ui.how=h('small'));
  const bye=button({label:'Leave room',class:'mn-soft',sfx:'back',onClick(){const r=R();if(!r)return;if(off||crowd()<=seats.length){clearTimeout(off);off=0;bye.set({label:'Leave room'});r.end();return}bye.set({label:TOUCH?'Sure?':r.host?'Close it for all?':'Really leave?'});replay(bye,'sp-no');off=setTimeout(()=>{off=0;bye.set({label:'Leave room'})},2600)}});let off=0;ui.leave=bye;
  const gear=button({label:'Settings',class:'mn-soft mn-gear',onClick:()=>openSettings()}),quit=self.desktop?.quit&&button({label:'Quit',class:'mn-soft',sfx:'back',onClick(){if(sure){self.desktop.quit();return}quit.set({label:'Really quit?'});replay(quit,'sp-no');sure=setTimeout(()=>{sure=0;quit.set({label:'Quit'})},2600)}});let sure=0;ui.quit=quit;
- ui.tags=h('div.mn-tags');ui.join=h('div.mn-join',{hidden:true});
+ ui.tags=h('div.mn-tags');ui.join=h('div.mn-join',{hidden:true,role:'img'});
  cz=wardrobe.create({stage,change:(s,how)=>people(how,s),
   close(s){calm.set(s,.25);sync();people();if(s===seats[0]&&scope)(back?.isConnected&&!back.hidden?back:ui.cz).focus({preventScroll:true})}});
  el=h('div.mn',{hidden:true},catcher,ui.tags,ui.col=h('div.mn-col',logo,ui.room,ui.play,h('div.mn-mid',ui.net,ui.cz),ui.set=panel({class:'mn-set',screws:false},ui.mode,ui.kills,ui.map,ui.bots,ui.diff),h('div.mn-two',gear,bye,quit)),ui.join,fullButton(),cz.el);root.append(el);
  for(const s of seats)seatUp(s);picture();sync();people();
  bus.on('join',({seat})=>{seatUp(seat);calm.set(seat,.4);if(el.hidden)return;sync();people('join')});bus.on('leave',({seat})=>{if(el.hidden)return;sync();people('leave')});
- bus.on('device',e=>{save('lastDevice',e.device==='pad'?'pad':'');if(!el.hidden)joinHint()});for(const n of['gamepadconnected','gamepaddisconnected'])addEventListener(n,()=>el.hidden||joinHint());addEventListener('resize',()=>el.hidden||layout());bus.on('play',hide);bus.on('sheet',e=>{sheet=e.el;el.classList.toggle('aside',!!sheet);if(!el.hidden)layout()});   // settings are open: the column makes room, the toys step out from behind the panel
+ bus.on('device',e=>{save('lastDevice',e.device==='pad'?'pad':'');if(e.device==='pad'&&G.input?.kind)save('padKind',G.input.kind);if(!el.hidden)joinHint()});for(const n of['gamepadconnected','gamepaddisconnected'])addEventListener(n,()=>el.hidden||joinHint());addEventListener('resize',()=>el.hidden||layout());bus.on('play',hide);bus.on('sheet',e=>{sheet=e.el;el.classList.toggle('aside',!!sheet);if(!el.hidden)layout()});   // settings are open: the column makes room, the toys step out from behind the panel
  if(load('lastDevice','')==='pad')setDevice('pad','keys')}                                       // on the sofa the ring around Play is there from the first picture
 
 let came=false;

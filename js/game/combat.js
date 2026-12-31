@@ -146,7 +146,7 @@ function react(v,by,kind){const s=v.status;if(Math.abs(G.time-(s.reactT??-9))<1)
 export function freeze(v,slow,t,by=null){if(v.remote){if(by&&!by.remote)G.net?.freeze(v,slow,t,by);return}const s=v.status,had=s.frostT>0?s.frost||0:0;if(s.burn>0&&react(v,by,'steam'))s.burn=s.burnDps=0;
  if(slow>=had)s.frost=clamp(slow,0,.8);s.frostT=Math.max(s.frostT||0,t);
  if(s.frost>=.74&&had<.74){bus.emit('frozen',{v,a:by});if(v.horde&&!v.def?.solo)v.stun=Math.max(v.stun||0,.8)}}
-/** The Frost Staff lays ice on ice: 35%, 58%, 80%. The card Frost Rounds stays at what it says. A rival never freezes a person solid. */
+/** The Snowman's Arm lays ice on ice: 35%, 58%, 80%. The card Frost Rounds stays at what it says. A rival never freezes a person solid. */
 function chill(v,n,a,def){const s=v.status;if(def?.proj?.frost&&s.frostT>0&&s.frost>0&&G.time-(s.frostAt??-9)>.15)n=Math.min(a?.ai&&v.person?.58:.8,s.frost+n*.65);s.frostAt=G.time;freeze(v,n,2,a)}
 export function ignite(v,dps,by,t=2,def=null){if(v.remote){if(by&&!by.remote)G.net?.ignite(v,dps,by,t,def);return}const s=v.status;
  if(s.frostT>0&&s.frost>0&&react(v,by,'steam')){s.frost=s.frostT=0;damage(v,15*(v.horde?clamp(v.maxHp/100,1,8):1),{a:by||null,def,kind:'burn',pos:mid(v,V())});if(!v.alive)return}   // melted at once: steam scalds
@@ -166,7 +166,7 @@ export function fell(v,e){const a=e.a&&e.a!==v?e.a:null,s=a?.stats;
  if(a?.alive&&s&&!a.remote){if(s.killHeal)heal(a,s.killHeal);if(s.killReload)refill(a);if(e.melee&&s.meleeHeal){heal(a,s.meleeHeal);refill(a)}}
  const at=mid(v,V());                                                            // card blasts go off a beat later, so chains are readable
  if(s?.corpseBomb){const n=65*(.5+.5*copies(a,'ChainReaction'));after(.14,()=>explode(at,s.corpseBomb,n,{a,def:null,color:0xff8a2b,tough:240}))}
- if(v.stats?.martyr){const r=v.stats.martyr,n=75*(.5+.5*copies(v,'Martyr'));after(.22,()=>explode(at,r,n,{a:v,def:null,color:v.team,tough:240}))}}
+ if(v.stats?.martyr){const r=v.stats.martyr,n=75*(.5+.5*copies(v,'PartyPooper'));after(.22,()=>explode(at,r,n,{a:v,def:null,color:v.team,tough:240}))}}
 
 /**
  * A blast. o={a,def,color,skip (already hit: thrown but not hurt again),normal,mult (throw), wave (shield shockwave), quiet}.
@@ -315,7 +315,7 @@ function flame(a,def,s,dmg){const R=s.range;for(const v of G.actors){if(!v.alive
   const an=Math.acos(clamp(t2.dot(aim)/Math.max(d,.01),-1,1))-Math.atan2(v.radius,Math.max(d,.3));if(an>FLAME*DEG&&d>v.radius+.4)continue;const p=mid(v,V());if(!los(eye,p))continue;
   damage(v,dmg*(d<R*.5?1:1.4-.8*d/R),{a,def,pos:p,dir:aim.clone(),knock:s.knock*.35});if(s.explode>0)explode(p,s.explode,dmg*.6,{a,def,skip:v,mult:.3})}
  if(a.weapon.shots%3===0){const w=G.world?.ray?.(eye,aim,R);if(w)bus.emit('impact',{pos:w.point.clone(),normal:w.normal.clone(),def,a,dir:aim.clone()})}}
-/** Storm Staff: grabs the target nearest to the crosshair, then leaps on. */
+/** Bad Weather: grabs the target nearest to the crosshair, then leaps on. */
 function lightning(a,def,s,dmg,from){let best=null,bs=(a.person?GRAB:4)*DEG;
  for(const v of G.actors){if(!v.alive||v===a||mates(a,v))continue;mid(v,t2).sub(eye);const d=t2.length();if(d>s.range)continue;const an=Math.acos(clamp(t2.dot(aim)/Math.max(d,.01),-1,1))-Math.atan2(v.radius,Math.max(d,.3));if(an<bs&&los(eye,mid(v,t3))){bs=an;best=v}}
  if(best){const p=mid(best,V());bus.emit('tracer',{from:from.clone(),to:p,def,a,chain:true});damage(best,dmg,{a,def,pos:p,dir:p.clone().sub(eye).normalize(),knock:s.knock});if(s.explode>0)explode(p,s.explode,dmg*.6,{a,def,skip:best,mult:.5});return}
@@ -467,7 +467,7 @@ function cut(a,def,s){eyePos(a,eye);lookDir(a,aim);const o=eye.clone(),d=aim.clo
  if(!any&&w)bus.emit('impact',{pos:w.point.clone(),normal:w.normal.clone(),def,a,melee:true,dir:d})}
 
 // ---------------------------------------------------------------- the shield
-/** What raising it sets off (cards). Echo Guard runs this a second time. */
+/** What raising it sets off (cards). Double Take runs this a second time. */
 function guardPerks(a,s){
  if(s.blockReload)refill(a);
  if(s.blockEmpower)a.status.empower=true;
@@ -475,7 +475,7 @@ function guardPerks(a,s){
  if(s.blockBlink)blink(a,s.blockBlink);
  if(s.blockFrost)for(const v of G.actors)if(v!==a&&v.alive&&!mates(a,v)&&v.pos.distanceTo(a.pos)<=s.blockFrost)freeze(v,.75,2.6,a);
  if(s.blockPull)for(const v of G.actors){if(v===a||!v.alive||mates(a,v))continue;t1.copy(a.pos).sub(v.pos).setY(0);const d=t1.length();if(d>s.blockPull||d<1.3)continue;t1.divideScalar(d);v.vel.x=v.vel.z=0;shove(v,t1,Math.min(15,3+d)/(v.person?.7:1),2.4,false,a);v.lastHitBy=a;v.lastHitT=G.time}}
-/** Radiant Guard: a ring of your own bullets. */
+/** Sunflower: a ring of your own bullets. */
 function ring(a,s){const def=a.weapon.def;mid(a,org);const o=org.clone(),r={...s,speed:clamp(s.speed,30,90),drop:s.drop*.25,pellets:1,pierce:s.pierce,sticky:0,cluster:0,pull:0},q=damageMult(a,null)*s.damage*.75;
  for(let i=0;i<s.blockBurst;i++){const y=a.yaw+TAU*i/s.blockBurst;launch(a,def,r,o,dir.set(-Math.sin(y),.02,-Math.cos(y)).normalize(),q,null,{life:1.4,explode:Math.min(s.explode,2.2)})}}
 /** Blink Guard: jump along the way you move, never into a wall. */

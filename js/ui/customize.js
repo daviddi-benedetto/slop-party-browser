@@ -104,7 +104,7 @@ const ring=k=>playFn(NOISE[k]||NOISE.colour,{bus:'ui',vol:.75});
 export const WHO=RACE_IDS.map(r=>RACES[r].char);
 const raceBy=c=>RACE_IDS.find(r=>RACES[r].char===c);
 /** The drawers, the same for everybody: [id, name, picture, slots]. A race shows the slots it has (slotsFor): a frog has no nose, a human no tail. A colour belongs to the slot it paints. */
-const GROUPS=[['race','Race','race',['race']],['body','Body','build',['build','tail']],['face','Face','face',['head','ears','muzzle','face','eyes','brows','nose','cheeks','beard']],['fur','Fur','coat',['skin','coat','coat2','marks']],['hair','Hair','hair',['hair']],['wear','Wear','top',['top','bottom','shoes','hat','glasses','extra']],['looks','Looks','looks',['looks']]];
+const GROUPS=[['race','Species','race',['race']],['body','Body','build',['build','tail']],['face','Face','face',['head','ears','muzzle','face','eyes','brows','nose','cheeks','beard']],['fur','Fur','coat',['skin','coat','coat2','marks']],['hair','Hair','hair',['hair']],['wear','Wear','top',['top','bottom','shoes','hat','glasses','extra']],['looks','Looks','looks',['looks']]];
 const PAINT={top:'team'};for(const s of OPTIONS)if(s.for)PAINT[s.for]=s.slot;
 /** What goes along when somebody changes race; the rest is body and face, and every race remembers its own. */
 const WEAR=new Set(['hat','hatColor','glasses','top','bottom','bottomColor','shoes','shoeColor','extra']);
@@ -194,7 +194,7 @@ class Panel{
   const row=(label,g,val,step,cls)=>{const v=h('span.cz-val'),L=h('i.cz-ar',icon('left')),R=h('i.cz-ar',icon('right')),e=h('div.cz-row'+(cls||''),{role:'group','aria-label':label},glyph(g),h('span.cz-lab',label),L,v,R),c=this.cell(e,{label,draw:()=>v.replaceChildren(...[].concat(val())),step:d=>{replay(v,d>0?'nr':'nl');bus.emit('ui',{name:'tick'});step(d)}});
    c.pick=()=>c.step(1);L.addEventListener('click',e=>{if(e.seat&&e.seat!==this.seat)return;e.stopPropagation();c.step(-1)});c.draw();this.rows.push({cells:[c]});to.append(e)},ball=c=>h('i.cz-ball',{style:{'--c':hex(c)}});
   box.append(h('div.cz-top',h('i.cz-tag','P'+(s.i+1)),this.name=h('b',s.name)),this.cap=h('div.cz-cap'));
-  row('Race','race',()=>raceName(this.look.race),d=>this.species(turn(RACE_IDS,this.look.race,d)));
+  row('Species','race',()=>raceName(this.look.race),d=>this.species(turn(RACE_IDS,this.look.race,d)));
   const team=()=>row('Colour','coat',()=>[ball(s.team),title(TEAMS.find(t=>t.c===near(s.team)).name)],d=>{let v=near(s.team);for(let i=0;i<TEAMS.length;i++){v=turn(TEAMS.map(t=>t.c),v,d);if(!this.taken(v))break}this.colour(v)});team();
   const D=GROUPS.filter(g=>g[0]!=='race'),g=D.find(q=>q[0]===this.group);row('Drawer',g[2],()=>this.word(g),d=>this.section(turn(D,g,d)[0]),'.sec');to=more;box.append(more);
   for(const k of this.slots(g[0])){if(k==='looks'){const L=[...saved,...MIXED],i=()=>L.findIndex(l=>l.name===this.look.name);row('Look','looks',()=>i()<0?'My own':this.look.name,d=>{const n=L[(Math.max(i(),d>0?-1:0)+d+L.length)%L.length];this.wear(n,'random',n.name)});row('Name','face',()=>this.look.name,d=>{this.rename(turn(NAMES,this.look.name,d),true);this.mark()});continue}

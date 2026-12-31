@@ -153,7 +153,7 @@ bus.on('finalko',()=>{hush();busy=now()+1.2;play('say.final');duck(.2,1.6)});
 let led=null;bus.on('lead',e=>{const was=led,solo=!many();led=e?.a||null;if(mine(led)){if(was!==led&&(!solo||!mine(was)))say('say.lead',.6,{delay:.35,seat:seatOf(led)})}else if(solo&&(mine(was)||(G.me?.kos>0&&G.me.kos===led?.kos-1)))say('say.lost',.6,{delay:.35})});   // together, one trumpet for the new leader is enough
 bus.on('streak',e=>{if(mine(e?.a)&&e.n>(people()>2?2:1))say('say.streak',.7,{arg:e,delay:.24,seat:seatOf(e.a)})});
 bus.on('matchend',e=>{hush();led=null;const w=e?.winner,won=mine(w?.actor||w)||(w?.id!=null&&seats.some(s=>s.actor?.id===w.id));busy=now()+3;play(won?'say.win':'say.lose');duck(.15,2.8)});
-const SAID=/^(Bank shot|Rampage|Goal!|Hat trick!|Too late|Slalom!)/;           // these already have a sound of their own
+const SAID=/^(Bank shot|On a roll|Goal!|Hat trick!|Too late|Slalom!)/;           // these already have a sound of their own
 bus.on('notice',e=>{if(now()>busy&&!SAID.test(e?.text||''))play('ui.notice',{seat:many()?seatOf(e?.a):null})});
 bus.on('menu',()=>{hush();led=null});bus.on('levelready',()=>{led=null;cool.clear()});
 bus.on('heal',e=>{const a=e?.a,n=e?.amount||0,pos=mine(a)?undefined:a?.pos,seat=seatOf(a);if(e?.tin||n>=25)play('heal.tin',{pos,seat,vol:pos?.6:1});else if(n>=2&&!pos)play('heal.sip',{seat})});

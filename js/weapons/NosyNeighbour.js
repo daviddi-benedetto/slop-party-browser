@@ -1,8 +1,8 @@
-// Longshot: a big-game rifle as a toy. Walnut stock, fluted steel barrel, racing-green scope with amber glass, and a brass bolt that cycles after
+// Nosy Neighbour: a big-game rifle as a toy. Walnut stock, fluted steel barrel, racing-green scope with amber glass, and a brass bolt that cycles after
 // every shot. The bolt sits on the left so its owner can watch it work; the spare rounds in the leather loops are the ammo count.
-import {G} from '../game/state.js';
+import {G} from '../game/state.js';import {act,track,hump,ring,throwOut,bringIn,seg as part01} from '../game/reload.js';
 let walnut=null;
-function wood(k){if(walnut)return walnut;let s=7;const R=()=>(s=(s*16807)%2147483647)/2147483647;                  // seeded: every Longshot is cut from the same tree
+function wood(k){if(walnut)return walnut;let s=7;const R=()=>(s=(s*16807)%2147483647)/2147483647;                  // seeded: every Nosy Neighbour is cut from the same tree
  const map=k.canvasTex(512,256,(g,w,h)=>{g.fillStyle='#96532a';g.fillRect(0,0,w,h);
   for(let i=0;i<9;i++){const y=R()*h,b=g.createLinearGradient(0,y-34,0,y+34),c=i%2?'60,26,10':'205,128,66';b.addColorStop(0,`rgba(${c},0)`);b.addColorStop(.5,`rgba(${c},.38)`);b.addColorStop(1,`rgba(${c},0)`);g.fillStyle=b;g.fillRect(0,y-34,w,68)}
   for(let i=0;i<46;i++){const y=R()*h,a=3+R()*9,p=R()*6;g.strokeStyle=R()<.7?`rgba(58,24,9,${.2+R()*.4})`:`rgba(232,164,96,${.15+R()*.25})`;g.lineWidth=.8+R()*2.6;g.beginPath();for(let x=0;x<=w;x+=16){const v=y+Math.sin(x/w*Math.PI*2+p)*a+Math.sin(x/w*Math.PI*4+p*2)*a*.35;x?g.lineTo(x,v):g.moveTo(x,v)}g.stroke()}},{repeat:[2.6,5.2]});
@@ -14,7 +14,15 @@ function eyeglass(k){if(eye)return eye;const map=k.canvasTex(256,256,(g,w)=>{con
  eye=new k.THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.5,roughness:.08});return eye}
 const seg=(t,a,b)=>Math.min(1,Math.max(0,(t-a)/(b-a))),ease=t=>t*t*(3-2*t);
 const CYCLE=.86,SY=.128,BY=.045;                                                                                     // bolt cycle s, scope and bore height
-export default {id:'Longshot',name:'Longshot',desc:'One body shot is enough\nbullet flies right through',tier:2,cls:'sniper',
+// the reload: a butler. Heels together, bolt open, the spent case shown out. Five fresh rounds file in, the same neat arc each. Bolt home. Then it leans over to have its eye wiped: a breath, two rubs, gleaming. Chin up, at your service.
+const FILE=i=>.225+i*.045,LEAD=.095,
+ MOVE={x:[[0,0],[.09,.02,'snap'],[.2,.055],[.5,.05],[.575,-.01,'back'],[.825,-.005],[.9,.02],[1,0,'in']],y:[[0,0],[.04,-.035,'out'],[.09,.135,'snap'],[.17,.11],[.5,.1],[.575,.135,'back'],[.825,.14],[.9,.16,'out'],[.94,.16],[1,0,'hard']],
+  z:[[0,0],[.09,-.05,'out'],[.5,-.05],[.575,.05,'back'],[.825,.06],[.9,-.04],[1,0]],
+  rx:[[0,0],[.04,-.06],[.09,.1,'snap'],[.17,.09],[.22,.03],[.5,.02],[.575,-.1,'back'],[.825,-.06],[.9,.38,'back'],[.94,.37],[1,-.02,'hard']],
+  ry:[[0,0],[.09,.12,'snap'],[.17,.14],[.21,.54,'back'],[.5,.5],[.575,-.14,'back'],[.825,-.1],[.9,.16,'back'],[1,0]],rz:[[0,0],[.09,.03],[.17,0],[.21,-.24,'back'],[.5,-.2],[.575,.12,'back'],[.825,.08],[.9,0],[1,0]]},
+ LIFT=[[0,0],[.1,0],[.13,1,'back'],[.485,1],[.515,0,'hard'],[1,0]],PULL=[[0,0],[.135,0],[.165,1,'snap'],[.435,1],[.47,0,'hard'],[1,0]],
+ WIPEX=[[.58,.32],[.62,-.024,'out'],[.65,.026],[.68,-.026],[.71,.026],[.725,0],[.775,.32,'in']],WIPEY=[[.58,-.1],[.62,.016,'out'],[.635,-.018],[.665,.018],[.695,-.018],[.72,.014],[.775,.26,'in']],CASE=[.2,.3,.02, 2.5,0,-6,.42],DISH=[.05,.13,.02, .5,0,.8,0];
+export default {id:'NosyNeighbour',name:'Nosy Neighbour',desc:'One body shot is enough\nbullet flies right through',tier:2,cls:'sniper',
  auto:false,aim:'scope',recoil:[4.4,.5],rpm:60,damage:165,head:2,mag:5,reload:1.7,equip:.42,spread:14,pellets:1,knock:2,range:200,adsSpread:.04,limb:.62,move:.98,falloff:[90,200,.9],
  proj:{kind:'hitscan',color:0xffd98c,pierce:1,radius:.05,length:3,trail:{color:0xffe9bd,width:.05,life:.35}},
  hip:[.17,-.183,-.375],hipRot:[.02,.05,0],adsDist:.17,zoom:.28,kick:2.8,
@@ -66,23 +74,46 @@ export default {id:'Longshot',name:'Longshot',desc:'One body shot is enough\nbul
   bolt.position.set(0,.052,.012);g.add(bolt);
   // --- spare rounds in the loops (drawn 5 to 0), and the one the bolt picks up
   const shell=()=>lathe([[0,-.024],[.0078,-.024],[.0085,-.0225],[.0085,-.0205],[.0074,-.019],[.0076,.008],[.0052,.0135],[.0052,.017],[.0042,.024],[.0018,.03],[0,.031]],12);
-  const R=new THREE.Group();for(let i=0;i<5;i++)R.add(mesh(shell(),brass,-.0435,.041,-.1772+i*.0208));const rounds=bake(R);g.add(rounds);
+  const rounds=new THREE.InstancedMesh(shell(),brass,5);rounds.castShadow=true;g.add(rounds);
   const next=mesh(shell().rotateX(-P/2),brass,.018,.066,-.1);next.visible=false;g.add(next);
-  Object.assign(g.userData,{muzzle:V(0,BY,-.655),sight:V(0,SY,.03),bolt,barrel,hot,next,rounds:rounds.children[0],since:9,last:0,gap:9});return g},
+  // --- the reload only: a linen napkin held up by its middle, and the gleam on a clean lens
+  const nap=new THREE.BoxGeometry(.116,.116,.004,24,24,1),np=nap.attributes.position,nc=new Float32Array(np.count*3),lin=new THREE.Color(0xfff6e6),hem=new THREE.Color(0x1c6a50);
+  for(let i=0;i<np.count;i++){const x=np.getX(i),y=np.getY(i),r=Math.hypot(x,y),a=Math.atan2(y,x),q=r/.058,e=Math.max(Math.abs(x),Math.abs(y));(e>.04&&e<.052?hem:lin).toArray(nc,i*3);np.setZ(i,np.getZ(i)+.034*Math.exp(-r*r/.0005)+.0065*Math.min(1,q)*Math.sin(a*6+.6)-.016*q*q)}
+  nap.setAttribute('color',new THREE.BufferAttribute(nc,3));nap.computeVertexNormals();const linen=mat(0xffffff,{rough:.8,vc:1});linen.vertexColors=true;
+  const cloth=mesh(nap,linen,0,SY,.064);cloth.visible=cloth.receiveShadow=false;const gleam=mesh(extrude(k.star(.034,.0065,4),.002,.001,1),glow(0xfff0b8,2.2),-.02,SY+.02,.05);gleam.visible=gleam.castShadow=false;g.add(cloth,gleam);
+  Object.assign(g.userData,{muzzle:V(0,BY,-.655),sight:V(0,SY,.03),bolt,barrel,hot,next,rounds,cloth,gleam,o:new THREE.Object3D(),since:9,last:0,gap:9});for(let i=0;i<5;i++)loop(g.userData,i,1);rounds.computeBoundingSphere();return g},
  anim(g,s,dt){const u=g.userData;if(!u.bolt)return;u.since+=dt;
   if(s.fire>u.last+.2){u.gap=u.since;u.since=0}u.last=s.fire;
-  const len=Math.min(CYCLE,Math.max(.25,u.gap*.8)),r=s.reload;let t=seg(u.since,.2*len,1.05*len);if(r>=.7)t=seg(r,.7,.96);                       // after the shot, and once to finish a reload
+  const len=Math.min(CYCLE,Math.max(.25,u.gap*.8)),r=s.reload;const t=r>=0?1:seg(u.since,.2*len,1.05*len);                       // after the shot; in a reload the act works it
   const up=ease(seg(t,0,.2))-ease(seg(t,.8,1)),back=ease(seg(t,.2,.42))-seg(t,.58,.8)**2;
-  u.bolt.rotation.z=-1.15*up;u.bolt.position.z=.012+.085*back;u.next.visible=back>.25&&(s.ammo>0||r>=0);u.next.position.y=.05+.016*back;
+  u.bolt.rotation.z=-1.15*up;u.bolt.position.z=.012+.085*back;u.next.visible=back>.25&&s.ammo>0;u.next.position.y=.05+.016*back;
   u.barrel.position.z=.042*s.fire*s.fire;const h=1-seg(u.since,.05,.8);u.hot.visible=h>.01;u.hot.scale.set(.8+.2*h,.8+.2*h,1);u.hot.position.z=-.558+u.barrel.position.z;
-  const n=Math.ceil((r>=0?Math.max(s.ammo,seg(r,.15,.65)):s.ammo)*5-.01),q=u.rounds.geometry,c=q.attributes.position.count/5;q.setDrawRange(0,Math.max(0,n)*c);
+  const n=Math.ceil(s.ammo*5-.01);if(n!==u.n||r>=0){u.n=r>=0?-1:n;for(let i=0;i<5;i++)loop(u,i,i<n?1:0);u.rounds.instanceMatrix.needsUpdate=true}
   let vm=u.vm;if(vm===undefined||g.parent!==u.par){vm=false;for(let p=g.parent;p;p=p.parent)if(p.name==='viewmodel')vm=true;u.vm=vm;u.par=g.parent}
   const hide=vm&&(G.me?.ads||0)>.8;if(hide!==u.hid){u.hid=hide;g.traverse(o=>{if(o.isMesh)o.layers[hide?'disable':'enable'](0)})}},     // through the scope you see the scope picture, not the gun
+ beats:[[.04,'lift',.6],[.09,'heel',.7],[.125,'tick',.8],[.165,'rack',.8],...[0,1,2,3,4].map(i=>[.225+i*.045,'in',.3]),[.47,'rack',1.05],[.515,'tick',1],[.585,'hiss',.5,'steam','sight'],[.625,'wipe',.3],[.68,'wipe',.35],[.785,'gleam',.25],[1,'slam',1.15,'dust']],
+ reload3d(t,o,u,x){act(o,t,MOVE);const have=Math.round(x.had*5),up=track(t,LIFT),back=track(t,PULL);
+  u.bolt.rotation.z-=1.15*up;u.bolt.position.z+=.085*back;
+  if(t<.36){if(u.next.visible=t>.15){u.next.position.y+=.02;throwOut(u.next,t,.15,.34,CASE);u.next.scale.setScalar(1.35)}}else if(t<.47){bringIn(u.next,t,.38,.43,DISH);u.next.position.z-=.05*(1-back)}
+  // one after the other, upright, the same neat arc, the same small nod
+  for(let i=have;i<5;i++){const c=FILE(i-have),h=part01(t,c-LEAD,c);if(h<1)loop(u,i,h?1:0,1-h,h);else loop(u,i,1);const n=hump(t,c,c+.042);o.y-=.008*n;o.rx-=.035*n}u.rounds.instanceMatrix.needsUpdate=true;
+  // the eye: breath, napkin (the head follows every rub), gleam
+  if(u.cloth.visible=t>.58&&t<.775){const wx=track(t,WIPEX),wy=track(t,WIPEY),on=t<.725?part01(t,.6,.62):0;u.cloth.position.x+=wx;u.cloth.position.y+=wy;u.cloth.position.z+=.06*hump(t,.58,.62)+.05*part01(t,.725,.775);u.cloth.rotation.set(-wy*3,wx*2,.2-wx*4);o.rz+=wx*2.4*on;o.y+=wy*.5*on;o.x+=wx*.35*on}
+  const s=hump(t,.755,.85);u.gleam.visible=s>0;u.gleam.scale.setScalar(Math.max(.001,2.1*s));u.gleam.rotation.z=(t-.755)*9;
+  o.z+=.035*hump(t,.15,.2)-.03*hump(t,.465,.51);o.rz+=.12*ring(t,.47,5)+.05*hump(t,.51,.555);o.s+=.09*hump(t,.05,.12)-.1*hump(t,.465,.51)+.07*hump(t,.77,.83)+.08*hump(t,.85,.93)},
+ // heels, five rounds like glasses on a tray (rising), squeak, squeak, ting
+ click:{heel(v,d){for(const q of[0,.03])v.noise({f:1700,q:2.6,t:.024,g:.5,delay:d+q}).tone({type:'square',f:290,f2:180,t:.03,g:.16,lp:1600,delay:d+q})},
+  in(v,d,w,n){const f=1050*1.122**[0,2,4,5,7][Math.min(4,Math.max(0,n-4))];v.tone({type:'triangle',f,f2:f*.985,t:.16,g:.17,delay:d}).tone({f:f*2.76,t:.06,g:.05,delay:d}).noise({f:3300,q:3,t:.016,g:.3,delay:d}).thump(.16,230,.04,d)},
+  wipe(v,d,w,n){const f=n&1?1:1.16;v.tone({f:880*f,f2:1560*f,t:.075,g:.13,a:.015,delay:d,fm:{f:58,d:70}}).tone({f:1500*f,f2:930*f,t:.07,g:.11,a:.015,delay:d+.085,fm:{f:58,d:70}}).noise({f:3000,q:1.2,t:.14,g:.1,a:.03,delay:d})},
+  gleam(v,d){v.tone({f:2637,t:.4,g:.13,delay:d}).tone({f:3951,t:.3,g:.08,delay:d+.03}).tone({f:5274,t:.22,g:.045,delay:d+.06})},
+  rack(v,d,w){v.noise({f:1500,f2:2300,q:1.6,t:.05,g:.2,delay:d}).noise({f:1300,f2:800,q:3,t:.035,g:.6,delay:d+.01}).tone({type:'square',f:520,f2:300,t:.035,g:.16,lp:2600,delay:d+.01}).thump(.3+.2*w,165,.08,d+.01)}},
  fire(v){v.noise({type:'highpass',f:5200,f2:2600,t:.035,g:.75}).noise({type:'bandpass',f:2100,f2:240,q:.6,t:.17,g:.8})                           // the crack
    .tone({type:'sawtooth',f:620,f2:48,t:.2,g:.42,drive:.6,lp:2400}).tone({type:'triangle',f:210,f2:38,t:.3,g:.5}).thump(1.1,105,.34)              // the slug leaving
    .noise({type:'lowpass',f:1500,f2:140,t:.75,g:.34,delay:.05,a:.03}).noise({type:'bandpass',f:900,f2:260,q:.9,t:.4,g:.13,delay:.21,a:.03});       // it rolls off the hills
-  bolt(v,.17,.73)},
- reloadSound(v){v.noise({type:'bandpass',f:900,q:2,t:.05,g:.3,delay:.1}).thump(.25,190,.07,.1);for(let i=0;i<5;i++)v.tone({type:'triangle',f:1650+i*130,f2:1200+i*110,t:.05,g:.13,delay:.36+i*.2}).noise({f:3600,q:3,t:.022,g:.2,delay:.36+i*.2});bolt(v,1.54,.62)}};
+  bolt(v,.17,.73)}};
 /** Four clacks of the bolt: up, back, home, locked. d = when it starts, l = how long it takes. */
 function bolt(v,d,l){const c=(t,f,g)=>v.noise({type:'bandpass',f,f2:f*.6,q:3.2,t:.035,g,delay:d+l*t}).tone({type:'square',f:f*.42,f2:f*.25,t:.03,g:g*.22,delay:d+l*t,lp:2600});
  c(.04,2600,.3);v.noise({type:'bandpass',f:1400,f2:2300,q:1.6,t:l*.2,g:.1,delay:d+l*.2,a:.02});c(.42,1500,.42);v.noise({type:'bandpass',f:2300,f2:1300,q:1.6,t:l*.18,g:.1,delay:d+l*.6,a:.02});c(.8,1150,.5);v.thump(.22,160,.07,d+l*.8);c(.98,3000,.3)}
+
+/** Round i in its leather loop: size n (0 = not there); on its way in: k = how far away still, h = 0..1 of the arc. */
+function loop(u,i,n,k=0,h=0){const d=u.o;d.position.set(-.0435-.05*k,.041-.24*k*k+.13*4*h*k,-.1772+i*.0208+.02*k);d.rotation.set(0,0,.35*k);d.scale.setScalar(n*(1+.75*Math.min(1,k*2.2)));d.updateMatrix();u.rounds.setMatrixAt(i,d.matrix)}

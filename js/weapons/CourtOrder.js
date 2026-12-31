@@ -1,4 +1,4 @@
-// War Hammer: a hand-forged iron maul with fat brass bands, a wooden shaft and a stitched leather grip. Three brass arrows on its cheeks light up
+// Court Order: a hand-forged iron maul with fat brass bands, a wooden shaft and a stitched leather grip. Three brass arrows on its cheeks light up
 // one by one as you heave it up; when it lands they flare, and the striking plate is rammed back into the head on its brass plunger and springs out again.
 import {bus} from '../util.js';import {playFn} from '../audio.js';
 const TAU=Math.PI*2,H=Math.PI/2,ZH=-.335,OUT=.017,sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};   // ZH = where the head sits on the shaft, OUT = how far the plate stands off
@@ -27,9 +27,9 @@ function finish(THREE,P,U,K,I,W){const g=new THREE.BufferGeometry(),F=(n,a,s)=>g
 let rang=0;
 const bonk=v=>v.thump(1,92,.3).noise({type:'lowpass',f:2600,f2:240,t:.11,g:.6}).tone({type:'square',f:236,f2:148,t:.13,g:.32,lp:1300,drive:.4}).tone({type:'triangle',f:392,f2:372,t:.5,g:.24})
  .tone({f:1043,f2:1030,t:.75,g:.1}).tone({f:1716,t:.5,g:.06}).tone({f:2790,t:.26,g:.045}).noise({f:3800,f2:900,q:2,t:.05,g:.3,delay:.05}).noise({type:'lowpass',f:420,f2:90,t:.42,g:.3,delay:.04,a:.02});
-bus.on('explode',e=>{if(e.def?.id!=='WarHammer')return;const n=performance.now();if(n-rang<70)return;rang=n;playFn(bonk,{pos:e.a?.isMe?null:e.pos,vol:.85})});
+bus.on('explode',e=>{if(e.def?.id!=='CourtOrder')return;const n=performance.now();if(n-rang<70)return;rang=n;playFn(bonk,{pos:e.a?.isMe?null:e.pos,vol:.85})});
 
-export default {id:'WarHammer',name:'War Hammer',desc:'Massive overhead BONK\naim to block and bat shots back',tier:3,cls:'melee',
+export default {id:'CourtOrder',name:'Court Order',desc:'Massive overhead BONK\naim to block and bat shots back',tier:2,cls:'melee',
  auto:false,aim:'zoom',recoil:[0,0],rpm:75,damage:150,head:1,mag:1,reload:1,equip:.3,spread:0,pellets:1,knock:3,range:2.5,move:.86,
  proj:{kind:'melee',color:0xffb52e,explode:2.4},melee:{reach:2.5,arc:80,time:.8,style:'slam'},
  hip:[.4,-.315,-.45],hipRot:[.82,.2,-.86],adsDist:.4,zoom:.86,kick:2.6,

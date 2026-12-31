@@ -1,5 +1,6 @@
-// Flame Staff: three fat burnt roots twisted like rope, brass talons, and a ruby on fire. The embers in the grooves are the ammo: the glow
+// S'more Trouble: three fat burnt roots twisted like rope, brass talons, and a ruby on fire. The embers in the grooves are the ammo: the glow
 // creeps up towards the head as you shoot. Every fireball steals the flame off the stone, and it leaps back up. The fire leans when you run.
+import {act,part,track,hump,hold,rattle,ring,seg,EASE} from '../game/reload.js';
 const TAU=Math.PI*2,HZ=-.655,CZ=-.515,SHOT=0xff7a1c;                              // HZ = centre of the ruby, CZ = where the talons are hinged
 const cl=x=>x<0?0:x>1?1:x,sm=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
 /** The shaft: one swept skin with three lobes that wind round each other. aS = how deep in a groove, how far up (0 grip .. 1 head), place across the root, which root. */
@@ -29,7 +30,19 @@ function hot(m,U,uC,key,body,vhead='',vbody='',fhead=''){m.onBeforeCompile=s=>{O
   s.fragmentShader=GLSL_F+fhead+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+body)};m.customProgramCacheKey=()=>'flamestaff-'+key;return m}
 const LIT='{vec3 d=uC-vG;float l=length(d),k=max(0.,1.-l/.2);totalEmissiveRadiance+=vec3(1.,.3,.045)*k*k*(.25+1.1*max(0.,dot(normalize(vGn),d/l)))*uHeat;}';   // metal is lit by the fire it holds, on the side that faces it
 
-export default {id:'FlameStaff',name:'Flame Staff',desc:'Lobs fireballs that burst\nand leave a burn',tier:4,cls:'staff',
+// the reload: pfft. It has gone out, in front of everybody. It hangs its head, coughs a little smoke, looks away. A box of giant matches hops up beside it; the first scratch only makes a spark. So it winds up properly, tears its own ruby down the box, and WHOOMP: claws shut round the fire, embers race down the wood, very much on fire again.
+const OUT=.09,TRY=.4,LIGHT=.655,CLAP=.84,
+ MOVE={x:[[0,0],[.09,-.01],[.2,-.005],[.32,.012],[.38,.0],[.46,.01],[.6,.03],[.66,-.01,'hard'],[.78,.02],[1,0]],
+  y:[[0,0],[.05,.03,'out'],[.1,.02,'in'],[.2,.035],[.29,.03],[.37,.01],[.415,.05,'hard'],[.47,.03],[.6,.04],[.625,.035],[.665,.125,'hard'],[.72,.075],[.86,.085],[.92,.11,'out'],[1,0,'hard']],
+  z:[[0,0],[.1,.02],[.3,.03],[.6,.075],[.665,-.07,'hard'],[.8,-.03],[1,0]],
+  rx:[[0,0],[.05,.1,'out'],[.11,-.12,'in'],[.2,-.27],[.3,-.24],[.38,-.12],[.42,.05,'hard'],[.48,-.05],[.6,-.17],[.625,-.19],[.67,.36,'hard'],[.78,.2],[.9,.26],[.93,.34,'out'],[1,-.03,'hard']],
+  ry:[[0,0],[.12,0],[.2,-.2],[.29,-.17],[.35,-.03,'out'],[.6,.1],[.67,-.06],[.8,.14],[1,0]],
+  rz:[[0,0],[.12,.04],[.21,-.34],[.3,-.3],[.37,.02,'out'],[.6,.2],[.67,-.24,'hard'],[.8,.04],[1,0]],
+  s:[[0,0],[.05,.1],[.11,-.14,'in'],[.2,-.08],[.36,0],[.415,.1,'hard'],[.47,0],[.6,-.19],[.665,.24,'hard'],[.73,-.06],[.8,0],[.93,.07],[1,-.06,'in']]},
+ // the box, beside the ruby: hops in, is scratched, waits for the wind-up, is torn past, and tumbles away
+ BOX={x:[[0,.55],[.27,.55],[.35,.106,'out'],[.6,.106],[.66,.106],[.8,.95,'lin']],y:[[0,-.5],[.27,-.5],[.35,.03,'back'],[.6,.03],[.66,.03],[.72,.2,'out'],[.8,-.1,'in']],z:[[0,-.05],[.35,-.05],[.385,-.12],[.42,.05,'hard'],[.5,-.03],[.6,-.2],[.625,-.21],[.668,.22,'hard'],[.8,.3]],
+  rx:[[0,1.2],[.27,1.2],[.36,0,'back'],[.66,0],[.8,-4,'lin']],rz:[[0,-3],[.27,-3],[.36,-.5,'back'],[.66,-.5],[.8,-5,'lin']]},PEEK={z:[[0,0],[.12,0],[.22,-.05,'back'],[.8,-.05],[CLAP,0,'in']]};
+export default {id:'FlameStaff',name:"S'more Trouble",desc:'Lobs fireballs that burst\nand leave a burn',tier:4,cls:'staff',
  auto:false,aim:'zoom',recoil:[2.6,.4],rpm:52,damage:88,head:1.3,mag:6,reload:1.8,equip:.4,spread:1.4,pellets:1,knock:.35,range:35,move:1,
  proj:{kind:'ball',color:SHOT,speed:52,gravity:5,radius:.15,life:2.4,explode:2.6,burn:8,trail:{color:SHOT,width:.13,life:.28},
   build(k){const {THREE,mesh,ball,glow,mat,group,bake}=k,g=group(),r=.15,heart=glow(0xffd766,2.6),fl=glow(0xff4a06,1.15),deep=glow(0xc81c04,.8),char=mat(0x33201c,{rough:.85});   // a white-hot heart in a shell of swirling tongues and crust
@@ -63,6 +76,11 @@ export default {id:'FlameStaff',name:'Flame Staff',desc:'Lobs fireballs that bur
   const local=new V(0,-.047,HZ-CZ),bl=hot(std(0xf0a93a,.27,.78),U,local,'lit',LIT),nl=hot(std(0x7d4218,.38,.6),U,local,'lit',LIT),path=[[-.004,-.012,.0135],[.02,.012,.0165],[.043,.046,.0155],[.051,.09,.0165],[.04,.132,.0145]],nail=[[.0435,.122,.0162],[.0335,.146,.015],[.014,.17,.0115],[-.008,.183,.0065]];
   const fg=bake(group(mesh(finger(THREE,path),bl),mesh(ball(.0195,14),bl,0,.0505,-.082,0,0,0,[1.02,.9,1]),mesh(torus(.0165,.004,18),bl,0,.0425,-.124,.32,0,0,[1.1,1,1]),mesh(ball(.0175,12),bl,0,0,0),mesh(finger(THREE,nail,16),nl)));
   const u=g.userData;u.claws=fg.children.map(m=>{const i=new THREE.InstancedMesh(m.geometry,m.material,4);i.frustumCulled=false;i.castShadow=i.receiveShadow=true;g.add(i);return i});
+  // a box of giant matches for the reload, parked in the cup and out of sight
+  const BX=group(mesh(rbox(.062,.13,.21,.012,3),leather),mesh(rbox(.05,.112,.222,.008,2),mat(0xf4e3c0)),mesh(rbox(.066,.096,.19,.004,2),mat(0x3a2622)),mesh(rbox(.05,.136,.12,.006,2),mat(0xf4e3c0)));
+  for(const[h,w,m]of[[.075,.03,mat(0xf0a93a)],[.045,.017,leather]])BX.add(mesh(tongue(THREE,h,w,0).rotateX(-H),m,0,.069,h*.5-.002,0,0,0,[1,.28,1]));
+  for(let i=0;i<4;i++)BX.add(mesh(ball(.011,10),leather,(i-1.5)*.0115,.03-.02*(i%2),.113));
+  u.box=bake(BX);u.box.visible=false;u.box.position.z=HZ;g.add(u.box);
   // the burning ruby, its fire, and sparks
   const gm=new THREE.MeshPhysicalMaterial({color:0x96031a,roughness:.16,clearcoat:1,clearcoatRoughness:.06,flatShading:true});
   hot(gm,U,new V(),'gem',`{vec3 n=normalize(normal),v=normalize(vViewPosition);float f=max(0.,dot(n,v)),w=sin(vG.x*62.+uT*2.1)*sin(vG.y*55.-uT*2.6)*sin(vG.z*48.+uT*1.7+n.x*3.),q=smoothstep(.35,1.,f+w*.35);
@@ -79,19 +97,19 @@ export default {id:'FlameStaff',name:'Flame Staff',desc:'Lobs fireballs that bur
   u.muzzle=new V(0,0,HZ-.12);u.sight=new V(0,.2,0);return g},
  anim(g,s,dt){const u=g.userData,U=u.U;if(!U)return;const R=s.reload,on=R>=0,gap=s.t-u.last;u.last=s.t;dt=Math.min(dt||.016,.05);
   // the fire: a shot tears it off the stone and it springs back before the next one. Out of ammo or reloading it dies down
-  const out=on?sm(0,.14,R)*(1-sm(.84,.9,R)):0,want=on?1-out:s.ammo<=0?.12:.8+.2*s.ammo+.12*s.spin;
-  if(s.fire>u.f0+.2){u.size=.22;u.vs=0}u.f0=s.fire;u.vs+=((want-u.size)*190-u.vs*15)*dt;u.size=Math.min(1.35,Math.max(.02,u.size+u.vs*dt));if(gap>1||gap<0){u.size=want;u.vs=0}
+  const flick=on?(R<LIGHT?(1-sm(0,OUT,R))*(.7+.3*Math.sin(R*150)):1+.75*Math.exp(-(R-LIGHT)*11)):0,lit=!on||R>=LIGHT?1:0,out=on?1-Math.min(1,flick):0,want=on?flick:s.ammo<=0?.12:.8+.2*s.ammo+.12*s.spin;
+  if(on&&R>=LIGHT&&u.lit===0){u.size=.9;u.vs=9}u.lit=lit;if(s.fire>u.f0+.2){u.size=.22;u.vs=0}u.f0=s.fire;u.vs+=((want-u.size)*190-u.vs*15)*dt;u.size=Math.min(on?1.75:1.35,Math.max(.02,u.size+u.vs*dt));if(gap>1||gap<0){u.size=want;u.vs=0}
   // it burns straight up in the world, whatever the staff does, and streams behind you when you move
   g.updateWorldMatrix(true,false);u.p.set(0,0,HZ).applyMatrix4(g.matrixWorld);if(gap>.3||gap<0||u.p.distanceToSquared(u.was)>9)u.was.copy(u.p);
   u.e.subVectors(u.p,u.was).multiplyScalar(-.05/dt).clampLength(0,.75);u.was.copy(u.p);u.lean.lerp(u.e,1-Math.exp(-dt*7));g.getWorldQuaternion(u.q).invert();u.d.copy(u.up).add(u.lean).normalize().applyQuaternion(u.q);
   u.fire.quaternion.setFromUnitVectors(u.up,u.d);const z=u.size,F=s.fire;u.fire.scale.set(.45+.55*z+.25*F,z,.45+.55*z+.25*F);u.fire.visible=z>.05;u.fire.position.set(0,0,HZ).addScaledVector(u.d,.024);
-  // embers in the grooves: the ammo. On a reload they climb from the grip to the head and light it
-  U.uT.value=s.t%500;U.uHeat.value=(.35+.5*z)*(.92+.08*Math.sin(s.t*13)*Math.sin(s.t*7.7))+2*F;U.uGem.value=(on?.12+.88*(1-out):.35+.65*cl(s.ammo*9))*(1+.12*Math.sin(s.t*5))+2.6*F+(on?sm(.8,.88,R)*(1-sm(.88,1,R))*2.4:0);
-  if(on&&R>.16){U.uA.value=-.4;U.uB.value=-.1+1.35*sm(.2,.86,R)}else{U.uA.value=on?.25+.95*sm(0,.16,R):1.12-.87*s.ammo-(s.ammo>=1?.6:0);U.uB.value=1.3}
+  // embers in the grooves: the ammo
+  U.uT.value=s.t%500;U.uHeat.value=(.35+.5*z)*(.92+.08*Math.sin(s.t*13)*Math.sin(s.t*7.7))+2*F;U.uGem.value=(on?.12+.88*(1-out):.35+.65*cl(s.ammo*9))*(1+.12*Math.sin(s.t*5))+2.6*F+(on?.5*hump(R,TRY,TRY+.07)+(R>=LIGHT?3.2*Math.exp(-(R-LIGHT)*12):0):0);
+  U.uA.value=on?(R<LIGHT?1.12-.87*s.ammo+(.1+.87*s.ammo)*sm(0,OUT,R):1.22-1.57*sm(LIGHT,.93,R)):1.12-.87*s.ammo-(s.ammo>=1?.6:0);U.uB.value=1.3;   // out: dark wood. Alight again: the fire eats its way down from the head
   // talons: breathe, jerk open with a shot, bloom wide on a reload and snap shut round the stone
-  const op=(on?.62*sm(.06,.24,R)*(1-sm(.76,.83,R)):0)+.3*F+.018*Math.sin(s.t*2.1),o=u.o;
+  const op=(on?1.12*hold(R,.1,.24,CLAP-.035,CLAP,EASE.spring)+.22*hump(R,LIGHT,.78)-.06*ring(R,CLAP,6):0)+.3*F+.018*Math.sin(s.t*2.1),o=u.o;
   for(let i=0;i<4;i++){const a=i*TAU/4+TAU/8;o.position.set(-Math.sin(a)*.047,Math.cos(a)*.047,CZ);o.rotation.set(0,0,a);o.rotateX(op);o.scale.setScalar(1);o.updateMatrix();for(const c of u.claws)c.setMatrixAt(i,o.matrix)}for(const c of u.claws)c.instanceMatrix.needsUpdate=true;
-  const lift=on?sm(.12,.3,R)*(1-sm(.7,.8,R)):0;u.ruby.position.z=HZ-.05*lift+.012*F;u.ruby.rotation.z=on?sm(.12,.8,R)*TAU:Math.sin(s.t*.7)*.12;
+  u.ruby.position.z=HZ+.012*F;u.ruby.rotation.z=Math.sin(s.t*.7)*.12;
   for(let i=0;i<6;i++){const q=(s.t*(.75+i*.07)+i*.37)%1,r=.03+.016*Math.sin(i*2.6);o.position.set(Math.sin(i*2.4+q*3)*r,.05+q*.2,Math.cos(i*2.4+q*3)*r).applyQuaternion(u.fire.quaternion);o.position.z+=HZ;o.rotation.set(q*9,i,0);o.scale.setScalar(Math.max(.001,Math.sin(q*Math.PI)*(z>.3?1:0)*(.7+.12*i)));o.updateMatrix();u.sparks.setMatrixAt(i,o.matrix)}u.sparks.instanceMatrix.needsUpdate=true},
  // "FWOOMPH": air sucked in, a fat burning roar that flutters like cloth in wind, a crackle after it and a small ring of brass
  fire(v){const j=.94+Math.random()*.12;
@@ -99,6 +117,15 @@ export default {id:'FlameStaff',name:'Flame Staff',desc:'Lobs fireballs that bur
    .tone({type:'sawtooth',f:150*j,f2:52,t:.34,g:.34,a:.008,fm:{f:27,d:38},lp:620,drive:.5}).tone({type:'triangle',f:330*j,f2:96,t:.2,g:.3,fm:{f:19,d:40}}).thump(1,125,.22)
    .tone({f:1960,t:.3,g:.035,delay:.03}).tone({f:2940,t:.2,g:.02,delay:.035});
   for(let i=0;i<5;i++)v.noise({type:'bandpass',f:2600+Math.random()*2600,q:3,t:.018,g:.26-.03*i,delay:.12+i*.055+Math.random()*.03})},
- reloadSound(v){v.noise({type:'highpass',f:5200,f2:1800,t:.36,g:.2,a:.02}).noise({f:900,f2:240,t:.25,g:.25}).tone({f:1240,f2:1180,t:.16,g:.12,delay:.2}).tone({f:1860,t:.12,g:.06,delay:.21});   // snuffed out, talons ring open
-  for(let i=0;i<11;i++)v.noise({f:1700+i*230,q:4,t:.02,g:.12+.014*i,delay:.45+i*.092+Math.random()*.03});v.tone({type:'triangle',f:90,f2:300,t:1,g:.13,delay:.5,a:.5,fm:{f:21,d:18}})                    // embers climb the wood
-   .tone({f:1480,t:.12,g:.16,delay:1.45}).thump(.5,190,.07,1.44).noise({type:'lowpass',f:380,f2:2600,q:1,t:.26,g:.6,delay:1.53,a:.03}).thump(.75,115,.2,1.54)}};
+ beats:[[OUT,'hiss',.8,'smoke','ruby'],[.235,'shake',.6,'smoke','ruby'],[.35,'pop',.6,null,'box'],[TRY,'tick',1,'spark','ruby'],[.625,'lift',.5],[LIGHT,'slam',1.3,'ember','ruby'],[.7,'out',.5,'spark','box'],[CLAP,'in',.9,'spark','ruby'],[1,'home',1.2,'ember','ruby']],
+ reload3d(t,o,u,x){act(o,t,MOVE);const cough=hump(t,.225,.275)+.7*hump(t,.275,.315),fume=rattle(t,.5,.64,5,x.T);
+  o.y+=.022*cough;o.rx+=.17*cough;o.s+=.1*cough;o.rz+=.05*fume;o.x+=.005*fume;o.rz+=.1*ring(t,CLAP,4);
+  part(u.ruby,t,PEEK);u.fire.position.z+=track(t,PEEK.z);if(t>.27&&t<.8){u.box.visible=true;part(u.box,t,BOX)}},
+ // snuffed out, an ashamed little cough, a cork, one dry scratch, a long one, and the whole kitchen goes up
+ click:{hiss(v,d){v.noise({type:'highpass',f:5600,f2:1700,t:.3,g:.3,a:.01,delay:d}).tone({type:'triangle',f:520,f2:130,t:.3,g:.22,delay:d+.03,fm:{f:11,d:40}})},
+  shake(v,d){for(let i=0;i<2;i++)v.noise({type:'lowpass',f:1100-250*i,f2:420,t:.07,g:.5-.14*i,delay:d+i*.1}).tone({type:'sawtooth',f:210-26*i,f2:120,t:.06,g:.16,lp:800,delay:d+i*.1})},
+  tick(v,d){v.noise({f:2300,f2:4300,q:1.6,t:.075,g:.5,delay:d}).noise({type:'highpass',f:6000,t:.02,g:.3,delay:d+.05}).tone({type:'triangle',f:300,f2:200,t:.05,g:.14,delay:d+.1})},
+  lift(v,d){v.noise({f:1500,f2:5200,q:1.3,t:.075,g:.6,a:.012,delay:d})},
+  slam(v,d){v.noise({type:'highpass',f:5200,f2:2400,t:.05,g:.5,delay:d}).noise({type:'lowpass',f:380,f2:2700,q:1,t:.2,g:.8,a:.012,delay:d+.01}).noise({f:1400,f2:240,q:.7,t:.55,g:.5,a:.03,delay:d+.05}).tone({type:'sawtooth',f:120,f2:56,t:.4,g:.3,lp:640,drive:.5,delay:d,fm:{f:27,d:34}}).thump(1.05,112,.22,d)},
+  in(v,d){v.tone({f:1480,t:.16,g:.16,delay:d}).tone({f:2220,t:.12,g:.09,delay:d+.004}).noise({f:2400,q:2,t:.026,g:.5,delay:d}).thump(.5,185,.08,d)},
+  home(v,d){v.thump(1,104,.18,d).noise({type:'lowpass',f:500,f2:1900,t:.2,g:.45,a:.02,delay:d}).noise({f:1500,q:1.2,t:.03,g:.5,delay:d}).tone({f:1480,t:.2,g:.07,delay:d}).sample('reload',{g:.6,rate:.85,delay:d});for(let i=0;i<4;i++)v.noise({f:2600+i*420,q:4,t:.016,g:.2-.03*i,delay:d+.07+i*.05})}}};

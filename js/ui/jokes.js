@@ -1,5 +1,5 @@
 // Rude jokes and doubtful tips for every loading picture. `JOKES` is the list, `pick()` deals them like a shuffled deck: all of them once before one comes back.
-// Rules for new ones: our own lines, rude about you, the toys and the guns, never about who somebody is; no brands; 125 characters at most (three lines on the card).
+// Rules for new ones: our own lines, rude about you, the toys and the guns, never about who somebody is; no brands; 125 characters at most. `fill()` writes one so big that it fills its box.
 export const JOKES=[
  // you
  'Your aim is a weather forecast: thirty percent chance of hitting something.',
@@ -49,12 +49,12 @@ export const JOKES=[
  'The Gumball Cannon: big round balls, terrible manners.',
  'Never look into the Vortex. Never lend it money either.',
  'The Flamethrower has two settings: off, and "oh god, the curtains".',
- 'The Longshot is for people who like their arguments from another postcode.',
+ 'The Nosy Neighbour is for people who like their arguments from another postcode.',
  'The Boom Cannon drops three fat balls, then needs a lie-down. Relatable.',
  'Hold the Minigun with both hands. That is what they are both for.',
- 'The War Hammer has no safety. It has no danger either. It is a hammer. Swing it.',
- 'The Ray Gun came from space. It wants to go back since it met you.',
- 'The Zapper tickles. Then it does not. Then you are a smell.',
+ 'The Court Order has no safety. It has no danger either. It is a hammer. Swing it.',
+ 'The Smoothie counts as one of your five a day. Getting hit by it does not.',
+ 'Static Cling tickles. Then it does not. Then you are a smell.',
  'Throwing Knives: for when you want to lose your weapon and the fight.',
  'Shawty the shotgun solves arguments at exactly the distance where you should be hugging.',
  'Rockets go where you point them. This has been a problem for you before.',
@@ -64,7 +64,7 @@ export const JOKES=[
  'If the gun is too big for the screen, it is almost big enough.',
  'Guns do not have feelings. The Magnum has one, and it is contempt.',
  // cards
- 'Take Glass Cannon. What is the worst that could happen? Yes. That. In four seconds.',
+ 'Take Teacup Cannon. What is the worst that could happen? Yes. That. In four seconds.',
  'You get a card for losing. At this rate you will need a bigger table.',
  'Vampire: it sucks, you live. Finally a skill that suits you.',
  'Jetpack: strap a fire to your arse and call it mobility.',
@@ -73,7 +73,7 @@ export const JOKES=[
  'Tiny: harder to hit, easier to step on, funnier to watch.',
  'Giant: more of you to love. More of you to shoot, mostly.',
  'Buddy Drone: a friend who follows you around. You paid for it with your life.',
- 'Second Wind is a card. The first wind was that burrito.',
+ 'Snooze Button is a card. Death rang. You turned over.',
  'Thorns: hurts whoever touches you. Like your personality, but useful.',
  'Regeneration: sit in a corner until you feel better. Also works on Sundays.',
  'Read the cards. We wrote words on them. It took a whole afternoon.',
@@ -85,7 +85,7 @@ export const JOKES=[
  'Neon Yard: if the floor is sticky, keep your shoes on and ask nothing.',
  'Toybox Stadium: the crowd is on your side. The crowd is stuffed.',
  'Playground: no score, no death, no excuses. You will still find one.',
- 'Rounds: lose, take a card, lose with style.',
+ 'Worse Luck: lose, take a card, lose with style.',
  'Zombies only want you for your brain. Enjoy it. Nobody else has offered.',
  'Zombies are slow, smelly and keep coming back. So, a normal family dinner.',
  'Zombie rule one: you do not have to be fast. You have to be faster than Dave.',
@@ -131,3 +131,20 @@ let deck=[],last=-1;
 export function pick(){if(!deck.length){deck=JOKES.map((_,i)=>i);for(let i=deck.length-1;i>0;i--){const k=Math.random()*(i+1)|0;[deck[i],deck[k]]=[deck[k],deck[i]]}if(deck.at(-1)===last)deck.reverse()}return JOKES[last=deck.pop()]}
 /** These were already on screen (the boot screen's first ten): deal them last. */
 export function seen(list){pick();deck.push(last);const s=new Set(list);deck.sort((a,b)=>s.has(JOKES[b])-s.has(JOKES[a]))}
+
+/** Write a joke into its box (the parent of p, any size) so that it fills it: the lines come out even, a sentence that ends likes to end its line, and the letters are the biggest that fit. The size p has in the style sheet is the smallest it ever gets.
+ *  Letters are measured once per joke, on a canvas; nothing is measured per picture. tools/boot/build.mjs copies this very function into the page, so it uses nothing from outside. */
+export function fill(p,text){
+ text=p._joke=text||p._joke||p.textContent;p.style.fontSize=p.style.lineHeight='';const s=getComputedStyle(p),W=p.parentNode.clientWidth,H=p.parentNode.clientHeight,min=parseFloat(s.fontSize);if(!W||!H)return;
+ const g=(self.__pen||=document.createElement('canvas').getContext('2d'));g.font=s.fontWeight+' 100px '+s.fontFamily;const w=text.split(' '),n=w.length,at=[0];for(let i=0;i<n;i++)at.push(at[i]+g.measureText(w[i]+' ').width);
+ const sp=g.measureText(' ').width,len=(a,b)=>at[b]-at[a]-sp;let best=null;
+ for(let k=1;k<=Math.min(n,8);k++){
+  // the narrowest these words get on k lines
+  let m=at.map((_,i)=>i?len(0,i):0);for(let l=2;l<=k;l++)m=m.map((_,i)=>{let v=1e9;for(let j=l-1;j<i;j++)v=Math.min(v,Math.max(m[j],len(j,i)));return v});
+  const size=x=>Math.min(W/x,H/k/1.06*.01),f=size(m[n]);
+  // of all ways that stay about as narrow, the most even one; ends of sentences and commas are good places to breathe
+  const wide=Math.max(m[n]*1.03,Math.min(W/f,m[n]*1.12));let c=at.map((_,i)=>i?1e9:0);const from=[];
+  for(let l=1;l<=k;l++){const was=c,b=from[l]=[];c=at.map((_,i)=>{let v=1e9;for(let j=l-1;j<i;j++){const x=len(j,i);if(x>wide||was[j]>1e8)continue;const e=w[i-1],q=was[j]+(1-x/wide)**2-(i<n?/[.?!:]$/.test(e)?.1:/,$/.test(e)?.04:0:0);if(q<v){v=q;b[i]=j}}return v})}
+  if(c[n]>1e8)continue;const L=[];for(let l=k,i=n;l>0;l--){const j=from[l][i];L.unshift([j,i]);i=j}
+  const x=Math.max(...L.map(([a,b])=>len(a,b))),real=size(x),bare=Math.max(W-x*real,H-Math.min(1.24*real*100*k,H)),good=real*(1-.6*bare/W);if(!best||good>best.good)best={f:real,k,L,good}}   // big letters, but not at the price of an empty strip beside them
+ const px=Math.max(min,best.f*100*.985);p.textContent=best.L.map(([a,b])=>w.slice(a,b).join(' ')).join('\n');p.style.fontSize=px.toFixed(1)+'px';p.style.lineHeight=Math.min(1.24,H/best.k/px).toFixed(3)}

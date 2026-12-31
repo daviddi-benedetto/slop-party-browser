@@ -4,7 +4,7 @@ import {Vector3} from 'three';
 import {bus,clamp,damp,lerp,smooth,wrapPi,load,save} from './util.js';import {G} from './game/state.js';import {seats,seatOf,join,leave,free,sitIn,MAX} from './game/seats.js';
 
 /** Defaults for everything read from G.settings (js/ui/settings.js may leave any of them out). A person may have their own: seat.prefs={invertY:true}. */
-const DEF={sens:1,aimSens:1,padSens:1,touchSens:1,invertY:false,toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,aimAssist:1,rumble:true,rawMouse:true,fov:85,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false};
+const DEF={sens:1,aimSens:1,padSens:1,touchSens:1,invertY:false,toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,aimAssist:1,rumble:true,rawMouse:true,fov:90,pauseKey:'KeyP',touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false};
 const opt=(n,s)=>s?.prefs?.[n]??G.settings?.[n]??DEF[n];
 // physical keys (KeyboardEvent.code), so WASD stays in place on AZERTY and Dvorak
 const KEYS={KeyW:'fwd',ArrowUp:'fwd',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',ShiftLeft:'sprint',ShiftRight:'sprint',
@@ -76,7 +76,7 @@ export class Hands{
  press(a){this.down[a]=performance.now();if(!this.active)return;const L=this.latch,dev=this.device,soft=dev!=='keyboard',s=this.seat;
   if(a==='next'||a==='prev')return this.cycle(a==='next'?1:-1);
   if(a==='use'&&G.mode!=='zombies'&&!this.near)a='shield';                                                 // F: the shield, as ever; in Zombies it buys, opens and helps, and E is the shield
-  if(a==='shield'&&this.near&&dev!=='touch')a='use';                                                                     // standing at a mystery box: the shield key takes the toy
+  if(a==='shield'&&this.near&&!this.near.weaker&&dev!=='touch')a='use';                                                                     // standing at a mystery box: the shield key takes the toy
   if(a==='reload'&&soft&&this.near)a='use';
   if(a==='reload'&&dev==='pad'&&G.mode==='zombies'){this.x=this.offer?1:2;this.xT=0;this.used=false;if(this.x===1)return}      // x: 1 = reload or use? wish() and release() decide; 2 = it was a reload
   if(a==='crouch'&&(soft||opt('toggleCrouch',s)))L.crouch=!L.crouch;
@@ -171,6 +171,7 @@ export class Input{
   this.rawOk=null;this.raw=false;this.again=0;this.askT=-1e4;         // rawOk: does this browser hand over the bare mouse (null: not known yet, true: it moved the view); raw: the mouse we hold is bare; again: a second try is on its way
   this.soft=false;this.noes=0;this.swap=false;this.swaps=0;this.lockT=0;this.moves=this.empty=this.clicks=this.keys=this.byPen=0;this.viaPointer=false;this.last='';   // soft: free for now, every click asks again; noes: clicks that did not bring the mouse; moves, empty: what the mouse we hold has told us; last: the same in words, for the settings page
   this.mx=this.my=0;this.edge=0;this.wheel=0;this.wheelT=0;this.lostAt=-1e4;this.avg=0;
+  this.escAt=-1e4;this.gave=false;this.escOurs=false;                 // when Escape was last pressed; gave: we let go of the mouse ourselves, so we may take it back without a click; escOurs: in this full screen (or the last one) Escape comes to us
   this.pads=[];this.padI=-1;this.kind='xbox';this.layout=null;this.touchAt=-1e4;                          // padI: the gamepad of somebody playing alone
   this.deskAt=this.padAt=-1e6;this.t={x:0,z:0,m:0,lx:0,ly:0,v:0,eye:false};this.waiting=[];                                                         // touch stick; seats whose gamepad is gone
   for(let i=0;i<4;i++)this.pads.push(new Pad(i));
@@ -192,7 +193,7 @@ export class Input{
  /** Give the mouse back to a screen. Does not pause. With a seat and several people: only that person gets a panel, the others play on. */
  unlock(seat){if(seat&&seats.length>1&&!this.menu&&FIRSTPERSON()){seat.busy=true;if(this.deskHands?.seat===seat)this.letGo();return}
   this.menu=true;this.clear();this.letGo()}
- letGo(){this.want=false;clearTimeout(this.again);this.again=0;this.canvas.style.cursor='';if(document.pointerLockElement)document.exitPointerLock?.()}
+ letGo(){this.want=false;clearTimeout(this.again);this.again=0;this.canvas.style.cursor='';if(document.pointerLockElement){this.gave=!(SAFARI&&performance.now()-this.escAt<700);document.exitPointerLock?.()}}   // Safari lets go at every Escape by itself, and then wants a click
  clear(){this.touch?.dropAll();for(const s of seats)this.of(s).clear();this.edge=0;this.mx=this.my=0}
  /** The click on PLAY takes the mouse at once and it stays ours while the arena is built. Safari hands it over only within about a second of a click, so asking when the arena stands (2 to 40 seconds later) came too late.
   *  Must be called straight from the click or key press. */
@@ -218,7 +219,7 @@ export class Input{
   if(this.locked){this.raw=!!this.wasRaw;this.free=this.soft=false;this.noes=0;this.lockT=performance.now();this.moves=this.empty=this.clicks=this.keys=this.byPen=0;clearTimeout(this.again);this.again=0;this.mx=this.my=this.edge=0;if(!this.want)document.exitPointerLock();return}
   this.last=`${this.raw?'raw':'ordinary'}, ${this.moves} moves, ${this.empty} empty, ${Math.round((performance.now()-this.lockT)/1000)} s`;
   if(this.swap){this.swap=false;if(this.want&&!this.free)this.grab();return}
-  this.lostAt=performance.now();if(this.want&&!this.menu)this.pause(true,this.deskHands?.seat)}              // the player pressed Esc or left the window
+  this.lostAt=performance.now();if(this.want)this.gave=false;if(this.want&&!this.menu)this.pause(true,this.deskHands?.seat)}              // the player pressed Esc or left the window
  setFree(soft=false){if(this.free)return;this.free=true;this.soft=soft;if(soft)bus.emit('notice',{text:'Your browser keeps the mouse',sub:'You can still turn with it. Each click asks again',color:'#ffb52e'});else bus.emit('notice',{text:'This window can\'t hold your mouse',sub:'Open the game in its own tab for full control. Here, the edge of the picture keeps turning',color:'#ffb52e'})}
  pause(on=true,seat=null){if(on===!!G.paused||(on&&!FIRSTPERSON()))return;bus.emit('pause',{on,seat})}
  setDevice(d,kind){if(d!=='pad')this.desk=d;if(seats[0].device.kind!=='any'&&!this.menu&&!G.paused)return;             // several people play on several devices: nothing on screen should flip back and forth
@@ -231,7 +232,7 @@ export class Input{
 
  // ---------------------------------------------------------------- presses
  /** An action goes down on this person's device (no person given: mouse, keys, touch). */
- press(a,h=this.deskHands){const seat=h?.seat||null;if(a==='pause')return setTimeout(()=>this.pause(!G.paused,seat));    // after this event, so the same Esc cannot also close the menu
+ press(a,h=this.deskHands){const seat=h?.seat||null;if(a==='pause')return setTimeout(()=>this.pause(true,seat));    // after this event, so the same Esc cannot also close the menu. Never a switch: Safari takes the mouse away at the same Escape, and that pauses too
   if(a==='playground'){if(FIRSTPERSON()&&!G.paused&&!seat?.busy)bus.emit('playground',{seat,book:G.mode!=='practice'});return}   // book: look things up, take nothing
   h?.press(a)}
  release(a,h=this.deskHands){h?.release(a)}
@@ -239,11 +240,13 @@ export class Input{
  // ---------------------------------------------------------------- browser events
  listen(){const on=(t,e,f,o)=>t.addEventListener(e,f,o),c=this.canvas,ours=e=>e.target===c||e.target===document.body||e.target===document.documentElement||e.target===document||this.touch?.el.contains(e.target);
   const ghost=()=>performance.now()-this.touchAt<900,live=()=>!!this.deskHands?.active;                   // ghost: mouse events a browser makes up after a tap
-  on(window,'keydown',e=>{if(!e.pad&&e.isTrusted){this.deskAt=performance.now();this.setDevice('keyboard')}},true);                         // screens swallow keys, so notice the device first
+  on(window,'keydown',e=>{if(!e.pad&&e.isTrusted){this.deskAt=performance.now();if(e.code==='Escape'){this.escAt=this.deskAt;e.preventDefault()}this.setDevice('keyboard')}},true);   // screens swallow keys, so notice the device first. An Escape nobody cancels also ends the full screen in Safari
   on(window,'keydown',e=>{if(e.pad||typing(e.target))return;const a=KEYS[e.code],on=live();
-   if(e.code==='Escape'){if(!e.repeat&&!this.menu&&!G.paused&&FIRSTPERSON()&&!(G.draft&&seats.length<2)&&!this.deskHands?.seat.busy)this.press('pause');return}
+   const stop=()=>{if(!e.repeat&&!this.menu&&!G.paused&&FIRSTPERSON()&&!(G.draft&&seats.length<2)&&!this.deskHands?.seat.busy)this.press('pause')};
+   if(e.code==='Escape')return stop();
    if(e.code==='Tab'&&FIRSTPERSON()&&!G.paused&&!this.menu){e.preventDefault();if(!e.repeat)this.press('playground');return}
    if(e.metaKey||e.altKey&&!a)return;
+   if(e.code===opt('pauseKey')){if(FIRSTPERSON())e.preventDefault();return stop()}                            // the key that pauses in every browser and never leaves full screen. Ctrl (slide) + P must not print
    if(on&&(a||e.code==='Slash'||e.code==='Quote'))e.preventDefault();                                     // no page scroll, no quick find
    if(e.repeat)return;
    if(on&&/^(Digit|Numpad)\d$/.test(e.code)){this.deskHands.pickSlot((+e.code.slice(-1)+9)%10);return}
@@ -275,7 +278,8 @@ export class Input{
   on(window,'blur',()=>{this.clear()});
   on(document,'visibilitychange',()=>{if(!document.hidden)return;this.touch.dropAll();if(this.touch.waits)this.touch.pauseMenu();else if(!this.menu)this.pause()});
   on(window,'beforeunload',e=>{if(FIRSTPERSON()&&this.deskHands?.down.crouch&&this.desk==='keyboard')e.preventDefault()});   // Ctrl (slide) + W would close the tab
-  on(document,'fullscreenchange',()=>{const k=navigator.keyboard;if(document.fullscreenElement)k?.lock?.(['KeyW','KeyA','KeyS','KeyD','KeyR','KeyE','KeyF','KeyQ','KeyC','KeyV','Tab']).catch(()=>{});else k?.unlock?.()});
+  on(document,'fullscreenchange',()=>{const k=navigator.keyboard;if(document.fullscreenElement){this.escOurs=false;k?.lock?.(['Escape','KeyW','KeyA','KeyS','KeyD','KeyR','KeyE','KeyF','KeyQ','KeyC','KeyV','KeyP','Tab']).then(()=>{this.escOurs=!!document.fullscreenElement},()=>{})}else k?.unlock?.()});
+  bus.on('fullout',()=>{const s=this.deskHands?.seat;if(!this.menu&&!G.paused&&!s?.busy&&!(G.draft&&seats.length<2)&&this.device==='keyboard')this.pause(true,s)});   // Escape left the full screen and told nobody else
   bus.on('pause',e=>{const o=!!e?.on;G.paused=o;if(o)this.unlock();else if(FIRSTPERSON())this.lock()});on(document,'fullscreenchange',()=>{if(this.want)this.grab()});
   bus.on('levelready',()=>{this.menu=false;for(const s of seats)s.busy=false;this.clear()});bus.on('menu',()=>{for(const s of seats){s.busy=false;if(s.standin)this.standIn(s,false)}this.unlock()});bus.on('matchend',()=>this.unlock());
   bus.on('draft',e=>{const s=e?.a?seatOf(e.a):seats[0],h=s&&this.of(s);if(h){h.queue={};h.latch.ads=h.latch.crouch=false;h.down.fire=0;h.hold=0}});

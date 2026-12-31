@@ -1,6 +1,6 @@
 // Card effects and the deck: what every power-up does to an actor's numbers, and which cards a knockout offers.
 // Order of play: baseStats(gun) -> each card in pick order -> clamps = actor.stats. Metres, seconds, degrees where said.
-import {G} from './state.js';import {bus,clamp} from '../util.js';import {playFn} from '../audio.js';import {WEAPONS,WEAPON_IDS,TIERS} from '../weapons/index.js';
+import {G} from './state.js';import {bus,clamp} from '../util.js';import {playFn} from '../audio.js';import {WEAPONS,WEAPON_IDS,TIERS} from '../weapons/index.js';import {RANK,LEAN,GUN_HAND,deckOf,rollGun} from './odds.js';
 
 /** Fresh numbers for a body holding `def` (null = empty hands), before any card. The comment says who reads each field. */
 export function baseStats(def){
@@ -44,7 +44,7 @@ export function baseStats(def){
   spinup:def?.spinup||0,  // seconds before the first shot
   pellets:Math.max(1,def?.pellets||1),
   spread:def?.spread||0,  // hip spread, degrees
-  adsSpread:def?.adsSpread??.3,   // spread multiplier while fully aimed (the Longshot: wild from the hip, dead straight through the scope)
+  adsSpread:def?.adsSpread??.3,   // spread multiplier while fully aimed (the Nosy Neighbour: wild from the hip, dead straight through the scope)
   zoom:def?.zoom||1,      // field-of-view multiplier while aimed (input, camera)
   redDot:false,           // viewmodel: put a red dot on the sight
   range:def?.range||60,   // m
@@ -122,7 +122,7 @@ export const CARDS=[
  card("HotBarrel","Hot Barrel",'bolt','common',"+30% fire rate",s=>{s.interval/=1.3},{max:6}),
  card("HighVelocity","High Velocity",'speed','common',"+50% bullet speed, +20% damage\n(+35% if your gun hits at once)",(s,g)=>{s.speed*=1.5;s.damage*=g.instant?1.35:1.2},{needs:'bullet'}),
  card("Marksman","Marksman",'target','common',"60% tighter spread\n+20% bullet speed",s=>{s.spread*=.4;s.speed*=1.2},{needs:'bullet',max:3}),
- card("Scavenger","Scavenger",'heart','common',"Heal 35 on every KO",s=>{s.killHeal+=35},{more:"Heal 35 more on every KO"}),
+ card("VictorySnack","Victory Snack",'heart','common',"Heal 35 on every KO",s=>{s.killHeal+=35},{more:"Heal 35 more on every KO"}),
  card("FeatherFall","Feather Fall",'jump','common',"30% lower gravity\n+10% jump power",s=>{s.gravity*=.7;s.jump*=1.1}),
  card("QuickGuard","Quick Guard",'shield','common',"Shield recharges 35% faster",s=>{s.blockCd*=.65},{max:4,fun:'shield'}),
  card("RedDotSight","Red Dot Sight",'target','common',"Aiming halves your spread\nand zooms in 1.3x",s=>{s.redDot=true;s.adsSpread*=.5;s.zoom=Math.min(s.zoom,Math.max(.3,s.zoom*.77))},{needs:'mag',max:2}),
@@ -137,14 +137,14 @@ export const CARDS=[
  card("HealingGuard","Healing Guard",'heart','rare',"Blocking a hit\nheals you for 25",s=>{s.blockHeal+=25},{fun:'shield',more:"Blocking a hit\nheals you for 25 more"}),
  card("ShockGuard","Shock Guard",'boom','rare',"Blocks send a shockwave out\nand a bolt at the shooter",s=>{s.blockWave+=22},{fun:'shield'}),
  card("Bouncy","Bouncy",'bounce','rare',"Bullets bounce 2 more times",s=>{s.bounces+=2},{needs:'bullet',more:"Another 2 bounces\nfor every bullet"}),
- card("Ricochet","Ricochet",'bounce','rare',"+1 bounce, and every bounce\nadds 40% damage",s=>{s.bounces+=1;s.bounceDmg+=.4},{needs:'bullet'}),
- card("Buckshot","Buckshot",'boom','rare',"+3 pellets per shot\n+35% damage in total",(s,g)=>{s.damage*=1.35;if(!g.bullet)return;const n=s.pellets;s.pellets+=3;s.damage*=n/(n+3);s.spread+=1.6},{needs:'bullet'}),
+ card("Pinball","Pinball",'bounce','rare',"+1 bounce, and every bounce\nadds 40% damage",s=>{s.bounces+=1;s.bounceDmg+=.4},{needs:'bullet'}),
+ card("LooseMarbles","Loose Marbles",'boom','rare',"+3 pellets per shot\n+35% damage in total",(s,g)=>{s.damage*=1.35;if(!g.bullet)return;const n=s.pellets;s.pellets+=3;s.damage*=n/(n+3);s.spread+=1.6},{needs:'bullet'}),
  card("Vampire","Vampire",'heart','rare',"Heal for 25% of the\ndamage you deal",s=>{s.lifesteal+=.25},{more:"Heal for another 25% of\nthe damage you deal"}),
  card("DoubleJump","Triple Jump",'jump','rare',"One more jump in mid-air",s=>{s.maxJumps+=1}),
  card("Regeneration","Regeneration",'heart','rare',"You heal 6 health\nevery second",s=>{s.regen+=6},{more:"Heal another 6 health\nevery second"}),
  card("ToxicRounds","Toxic Rounds",'drop','rare',"Hits poison for +40% damage\nover 3 seconds",s=>{s.poison+=.4}),
  card("FrostRounds","Frost Rounds",'drop','rare',"Hits slow enemies by 35%\nfor 2 seconds",s=>{s.frost=1-(1-s.frost)*.65},{max:3}),
- card("BigBullets","Big Bullets",'target','rare',"Huge bullets, +20% damage\n-15% bullet speed",s=>{s.size*=2;s.damage*=1.2;s.speed*=.85},{needs:'bullet'}),
+ card("ChunkyBullets","Chunky Bullets",'target','rare',"Huge bullets, +20% damage\n-15% bullet speed",s=>{s.size*=2;s.damage*=1.2;s.speed*=.85},{needs:'bullet'}),
  card("DashMaster","Dash Master",'speed','rare',"Dash recharges twice as fast",s=>{s.dashCd*=.5},{max:3,fun:'dash'}),
  card("GhostDash","Ghost Dash",'speed','rare',"Nothing hurts you in a dash\nand half a second after",s=>{s.dashInvuln=true;s.ghost+=s.ghost?.3:.5;s.dashCd*=.85},{max:3,fun:'dash',more:"You stay a ghost 0.3 s longer,\ndash recharges 15% faster"}),
  card("ThickSkin","Thick Skin",'shield','rare',"Take 20% less damage",s=>{s.taken*=.8},{max:4}),
@@ -155,7 +155,7 @@ export const CARDS=[
  card("LastRound","Last Round",'star','rare',"The last round in each\nmagazine deals +150% damage",s=>{s.overcharge+=1.5},{needs:'mag',more:"Your last round deals\nanother +150% damage"}),
  card("FreshMag","Fresh Mag",'ammo','rare',"Every KO instantly\nreloads your weapon",s=>{s.killReload=true},{needs:'mag',max:1}),
  card("GiantSlayer","Giant Slayer",'crown','rare',"+40% damage against\nwhoever is in the lead",s=>{s.giantSlayer+=.4}),
- card("Empower","Empower",'star','rare',"After you shield, your next\nshot deals +120% damage",s=>{s.blockEmpower+=1.2},{fun:'shield',more:"Your shot after a shield\ndeals another +120% damage"}),
+ card("Grudge","Grudge",'star','rare',"After you shield, your next\nshot deals +120% damage",s=>{s.blockEmpower+=1.2},{fun:'shield',more:"Your shot after a shield\ndeals another +120% damage"}),
  card("BlinkGuard","Blink Guard",'speed','rare',"Shielding teleports you\n8 m the way you move",s=>{s.blockBlink+=8},{fun:'shield',more:"Shielding teleports you\n8 m further"}),
  card("FrostGuard","Frost Guard",'drop','rare',"Shielding freezes every\nenemy within 7 m",s=>{s.blockFrost=s.blockFrost?s.blockFrost+2:7},{fun:'shield',more:n=>`Shielding freezes every\nenemy within ${7+2*n} m`}),
  card("VacuumGuard","Vacuum Guard",'target','rare',"Shielding yanks nearby\nenemies towards you",s=>{s.blockPull=s.blockPull?s.blockPull+3:11},{fun:'shield',more:n=>`Shielding yanks in enemies\nfrom ${11+3*n} m around you`}),
@@ -163,7 +163,7 @@ export const CARDS=[
  card("Shrapnel","Shrapnel",'boom','rare',"Bullets that hit a wall\nburst into 4 splinters",s=>{s.frags+=4},{needs:'bullet',more:n=>`Bullets that hit a wall\nburst into ${4+4*n} splinters`}),
  card("Tiny","Tiny",'speed','rare',"Shrink to 65% size: harder to hit\n+12% speed, -20% max health",s=>{s.scale*=.65;s.moveSpeed*=1.12;s.maxHp*=.8},{max:2}),
  card("Giant","Giant",'shield','rare',"Grow to 140% size\n+60 max health, +20% damage",s=>{s.scale*=1.4;s.maxHp+=60;s.damage*=1.2},{max:2,more:"No taller, but tougher:\n+60 max health, +20% damage"}),
- card("GoombaStomp","Head Stomp",'jump','rare',"Land on someone's head:\n70 damage and a big bounce",s=>{s.stomp+=70},{more:n=>`Land on someone's head:\n${70+70*n} damage and a big bounce`}),
+ card("HeadStomp","Head Stomp",'jump','rare',"Land on someone's head:\n70 damage and a big bounce",s=>{s.stomp+=70},{more:n=>`Land on someone's head:\n${70+70*n} damage and a big bounce`}),
  card("GroundSlam","Ground Slam",'boom','rare',"Crouch high in the air to dive:\nshockwave where you land",s=>{s.slam+=45},{fun:'slide',more:"Your dive lands with\n45 more damage"}),
  card("SpeedDemon","Speed Demon",'speed','rare',"Up to +60% damage\nthe faster you move",s=>{s.speedDmg+=.6}),
  card("SkyHunter","Sky Hunter",'jump','rare',"+50% damage while\nyou are in the air",s=>{s.airDmg+=.5}),
@@ -173,20 +173,20 @@ export const CARDS=[
  card("Bloodthirst","Bloodthirst",'heart','rare',"A melee KO heals you for 70\nand refills your magazine",s=>{s.meleeHeal+=70},{fun:'melee',more:"A melee KO heals you\nfor 70 more"}),
  // ---- epic ----
  card("Jetpack","Jetpack",'jump','epic',"Hold jump in the air to fly,\nrefuels on the ground",s=>{s.jetpack=s.jetpack?s.jetpack*1.4:1.8},{more:"40% more jetpack fuel"}),
- card("ExplosiveRounds","Explosive Rounds",'boom','epic',"Bullets explode on impact\n-20% fire rate",(s,g)=>{if(nth(s,'nBoom')>1){s.explode+=1.2;s.damage*=1.15}else{s.explode+=2.4;if(g.bullet)s.interval/=.8}},{needs:'bullet',max:3,more:"Explosions reach 1.2 m further\n+15% damage"}),
- card("Homing","Homing",'target','epic',"Bullets steer towards enemies\n-25% damage",(s,g)=>{s.homing+=2.4;if(g.bullet)s.damage*=nth(s,'nHome')>1?1/.75:.75},{needs:'bullet',max:2,more:"Bullets steer twice as hard\nand hit at full damage"}),
- card("GlassCannon","Glass Cannon",'skull','epic',"+70% damage\n-40% max health",s=>{s.damage*=1.7;s.maxHp*=.6},{max:3}),
- card("Juggernaut","Juggernaut",'shield','epic',"+60 max health\n-15% move speed",s=>{s.maxHp+=60;s.moveSpeed*=.85}),
+ card("Firecrackers","Firecrackers",'boom','epic',"Every bullet goes off\nwhere it lands\n-20% fire rate",(s,g)=>{if(nth(s,'nBoom')>1){s.explode+=1.2;s.damage*=1.15}else{s.explode+=2.4;if(g.bullet)s.interval/=.8}},{needs:'bullet',max:3,more:"Explosions reach 1.2 m further\n+15% damage"}),
+ card("NosyBullets","Nosy Bullets",'target','epic',"Bullets sniff out enemies\n-25% damage",(s,g)=>{s.homing+=2.4;if(g.bullet)s.damage*=nth(s,'nHome')>1?1/.75:.75},{needs:'bullet',max:2,more:"Bullets sniff twice as hard\nand hit at full damage"}),
+ card("TeacupCannon","Teacup Cannon",'skull','epic',"+70% damage\n-40% max health",s=>{s.damage*=1.7;s.maxHp*=.6},{max:3}),
+ card("CouchPotato","Couch Potato",'shield','epic',"+60 max health\n-15% move speed",s=>{s.maxHp+=60;s.moveSpeed*=.85}),
  card("Overdrive","Overdrive",'bolt','epic',"+35% fire rate, twice the\nmagazine, 30% faster reload",s=>{s.interval/=1.35;s.mag*=2;s.reload*=.7;s.spread+=.7}),
  card("Deadeye","Deadeye",'target','epic',"+100% damage, 2x bullet speed,\nno bullet drop, -30% fire rate",(s,g)=>{s.damage*=2;s.speed*=2;s.drop=0;s.interval/=.7},{needs:'bullet',max:2}),
- card("BubbleShield","Bubble Shield",'shield','epic',"A bubble blocks one hit\nand recharges in 12 seconds",s=>{s.bubble=s.bubble?s.bubble*.6:12},{max:3,more:n=>`Your bubble returns after\n${+(12*.6**n).toFixed(1)} s instead of ${+(12*.6**(n-1)).toFixed(1)}`}),
- card("SecondWind","Second Wind",'heart','epic',"Once per life, survive a\nlethal hit with 1 health",s=>{s.secondWinds+=1},{max:3,more:"Survive one more\nlethal hit per life"}),
- card("Rampage","Rampage",'skull','epic',"+25% damage per KO until\nyou are KO'd (max +100%)",s=>{s.rampage+=.25},{max:3,more:n=>`+${25*(n+1)}% damage per KO until\nyou are KO'd (max +${100*(n+1)}%)`}),
+ card("SoapBubble","Soap Bubble",'shield','epic',"A bubble blocks one hit\nand recharges in 12 seconds",s=>{s.bubble=s.bubble?s.bubble*.6:12},{max:3,more:n=>`Your bubble returns after\n${+(12*.6**n).toFixed(1)} s instead of ${+(12*.6**(n-1)).toFixed(1)}`}),
+ card("SnoozeButton","Snooze Button",'heart','epic',"Once per life, survive a\nlethal hit with 1 health",s=>{s.secondWinds+=1},{max:3,more:"Survive one more\nlethal hit per life"}),
+ card("OnARoll","On a Roll",'skull','epic',"+25% damage per KO until\nyou are KO'd (max +100%)",s=>{s.rampage+=.25},{max:3,more:n=>`+${25*(n+1)}% damage per KO until\nyou are KO'd (max +${100*(n+1)}%)`}),
  card("LuckyDraw","Lucky Draw",'star','epic',"Choose from one more card\nevery time you are KO'd",s=>{s.draw+=1},{max:2}),
- card("RadiantGuard","Radiant Guard",'boom','epic',"Shielding fires a ring\nof 12 of your bullets",s=>{s.blockBurst+=12},{needs:'bullet',max:3,fun:'shield',more:n=>`Shielding fires a ring\nof ${12+12*n} of your bullets`}),
- card("EchoGuard","Echo Guard",'shield','epic',"Every shield repeats itself\na moment later, for free",s=>{s.blockEcho=true},{max:1,fun:'shield'}),
+ card("Sunflower","Sunflower",'boom','epic',"Shielding fires a ring\nof 12 of your bullets",s=>{s.blockBurst+=12},{needs:'bullet',max:3,fun:'shield',more:n=>`Shielding fires a ring\nof ${12+12*n} of your bullets`}),
+ card("DoubleTake","Double Take",'shield','epic',"Every shield repeats itself\na moment later, for free",s=>{s.blockEcho=true},{max:1,fun:'shield'}),
  card("BuddyDrone","Buddy Drone",'target','epic',"A little drone follows you\nand shoots nearby enemies",s=>{s.drones+=1},{max:5,more:"One more drone\nshoots at your side"}),
- card("Martyr","Martyr",'skull','epic',"When you are KO'd you explode:\nup to 75 damage all around",s=>{s.martyr=s.martyr?s.martyr+1:5.5},{more:"Your last explosion\nreaches 1 m further"}),
+ card("PartyPooper","Party Pooper",'skull','epic',"When you are KO'd you explode:\nup to 75 damage all around",s=>{s.martyr=s.martyr?s.martyr+1:5.5},{more:"Your last explosion\nreaches 1 m further"}),
  card("ChainReaction","Chain Reaction",'skull','epic',"Enemies you KO explode\nand hurt their friends",s=>{s.corpseBomb=s.corpseBomb?s.corpseBomb+1:5},{more:"The explosions of your KOs\nreach 1 m further"}),
  card("StickyRounds","Sticky Rounds",'boom','epic',"Bullets stick, then explode\n-20% fire rate",(s,g)=>{s.sticky=s.sticky||.6;s.explode=Math.max(s.explode,2.2);if(g.bullet)s.interval/=.8},{needs:'bullet',max:1}),
  card("BullRush","Bull Rush",'speed','epic',"Melee lunges you 6 m forward\n+40% melee damage",s=>{s.meleeCharge+=6;s.meleeMult*=1.4},{fun:'melee',more:"Melee lunges you 6 m further\n+40% melee damage"}),
@@ -198,7 +198,7 @@ export const RARITY={common:{name:'Common',c:'#4ab276'},rare:{name:'Rare',c:'#3a
 const ICON={pistol:'star',smg:'bolt',rifle:'target',sniper:'target',shotgun:'boom',heavy:'boom',staff:'bolt',melee:'skull',thrown:'target'};
 const weaponCard=id=>{const w=WEAPONS[id];if(!w)return null;const tier=clamp(w.tier|0,0,4);
  return byId['Weapon_'+id]||=({id:'Weapon_'+id,name:w.name,icon:ICON[w.cls]||'bolt',rarity:'weapon',desc:w.desc,once:false,max:99,needs:null,apply:null,weapon:id,tier,color:TIERS[tier].c,label:TIERS[tier].name})};
-/** One card per loaded weapon: {…, rarity:'weapon', weapon:'RayGun', tier, color, label}. Picking one means giveWeapon(a, card.weapon). */
+/** One card per loaded weapon: {…, rarity:'weapon', weapon:'Smoothie', tier, color, label}. Picking one means giveWeapon(a, card.weapon). */
 export const weaponCards=()=>WEAPON_IDS.map(weaponCard).filter(Boolean);
 /** Any card by id, power-up or 'Weapon_<Id>'; null when unknown. */
 export const cardById=id=>byId[id]||(typeof id==='string'&&id.startsWith('Weapon_')?weaponCard(id.slice(7)):null);
@@ -255,7 +255,7 @@ export function damageMult(a,v,o){const s=a?.stats;if(!s)return 1;let m=1;
 export function isLeader(v){if(!v?.kos)return false;for(const o of G.actors)if(o.kos>v.kos)return false;return true}
 
 // ---- the deck ----
-const WEIGHT={common:60,rare:30,epic:12},WEAPON_WEIGHT=242;   // all weapon cards together: about one hand in four has one
+const RANKED=[[],[],[]];for(const c of CARDS)RANKED[RANK[c.rarity]].push(c);         // the deck by rarity: odds.js says how often each comes
 /** Catch-up: +1 for whoever is last, 0 in the middle or when all are level, -1 for the leader. */
 export function catchUp(a){let below=0,n=0;for(const o of G.actors)if(o!==a){n++;below+=o.kos<a.kos?1:o.kos===a.kos?.5:0}return n?1-2*below/n:0}
 /** Can this card still do something for this actor? (playground may use it to grey cards out) */
@@ -270,26 +270,22 @@ export function cardText(a,c){if(typeof c==='string')c=cardById(c);if(!c)return'
 /** For the row of cards in the HUD: {asleep: the gun in hand cannot use it, text: what it gives right now, '' when that never changes}. */
 export function cardNow(a,id){const c=byId[id],s=a?.stats,def=a?.weapon?.def;if(!c||!s)return{asleep:false,text:''};
  const asleep=c.needs==='mag'?!!def&&s.melee:c.needs==='bullet'&&!isBullet(def);
- return{asleep,text:asleep?'':id==='Rampage'?(a.streak?'+'+Math.round(100*s.rampage*Math.min(RAMPAGE,a.streak))+'%':''):id==='SecondWind'?''+(a.status?.winds||0):''}}
+ return{asleep,text:asleep?'':id==='OnARoll'?(a.streak?'+'+Math.round(100*s.rampage*Math.min(RAMPAGE,a.streak))+'%':''):id==='SnoozeButton'?''+(a.status?.winds||0):''}}
 /** Moves a person has done at least once since the page opened. The first two cards only speak about moves you know: see drawHand. */
 const tried=new WeakMap(),did=(a,k)=>{if(a?.isMe){let t=tried.get(a);if(!t)tried.set(a,t={});t[k]=true}};
 bus.on('shield',e=>e.on&&did(e.a,'shield'));bus.on('dash',e=>e.blink||did(e.a,'dash'));bus.on('swing',e=>did(e.a,'melee'));bus.on('slide',e=>e.on&&did(e.a,'slide'));bus.on('wallrun',e=>e.on&&did(e.a,'wallrun'));
 /**
- * Deal n different cards (default: the actor's own draw count). At most one weapon card, in a random place.
- * A person's first two hands leave out moves they have not made yet. Behind: about twice the epics and better guns; leading: the reverse. Cards from the last hand come up less often, so every draft feels new.
+ * Deal n different cards (default: the actor's own draw count). Rarity sets the odds (odds.js, the standard for guns and cards alike); everybody has a deck of their own that keeps them honest over a match, so what you saw lately comes less often.
+ * One hand in four brings a gun, rolled like in a mystery box; one you could not use (weaker than yours, or yours) leaves its place to a card. guns:false = cards only.
+ * Behind: more luck; leading: less. A person's first two hands leave out moves they have not made yet.
  */
-export function drawHand(a,n=a.stats?.draw||3){
- const cu=catchUp(a),pool=[],w=[],guns=weaponCards(),each=WEAPON_WEIGHT/Math.max(1,guns.length),hand=[];
+export function drawHand(a,n=a.stats?.draw||3,{guns=G.mode!=='zombies'}={}){
+ const luck=catchUp(a)*LEAN,hand=[],def=a.weapon?.def,deck=deckOf(a,'card',{slack:5});
  const fresh=a.isMe&&(a.cards?.length||0)<2?tried.get(a)||{}:null;                       // new here: a card about a move you never made comes up a tenth as often
- const add=(c,x)=>{if(cardUseful(a,c)){pool.push(c);w.push(x*(a.lastHand?.includes(c.id)?.25:1)*(fresh&&c.fun&&!fresh[c.fun]?.1:1))}};
- for(const c of CARDS)add(c,WEIGHT[c.rarity]*(c.rarity==='common'?1-.35*cu:c.rarity==='epic'?Math.max(.2,1+.9*cu):1));
- for(const c of guns)add(c,each*Math.exp(.45*cu*(c.tier-2)));
- while(hand.length<n){let total=0;for(const x of w)total+=x;if(total<=0)break;
-  let r=Math.random()*total,i=0;while(i<w.length-1&&(r-=w[i])>0)i++;
-  while(!w[i])i=(i+1)%w.length;   // rounding must never land on a spent card
-  hand.push(pool[i]);if(pool[i].weapon)for(let j=0;j<w.length;j++){if(pool[j].weapon)w[j]=0}else w[i]=0}
+ if(guns&&Math.random()<GUN_HAND){const c=weaponCard(rollGun(a,{luck,fit:id=>id===def?.id||a.slots?.includes(id)?0:1}));if(c&&cardUseful(a,c))hand.push(c)}
+ const fit=c=>hand.includes(c)||!cardUseful(a,c)?0:fresh&&c.fun&&!fresh[c.fun]?.1:1;
+ while(hand.length<n){const c=deck.draw(RANKED,{luck,fit});if(!c)break;hand.push(c)}
  for(let i=hand.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[hand[i],hand[j]]=[hand[j],hand[i]]}
- a.lastHand=hand.map(c=>c.id);
  return hand}
 
 // ---- the answer you see and hear when a quiet card pays off (all other cards are drawn by fx/auras, shots, muzzle and trails) ----
@@ -308,16 +304,16 @@ bus.on('hit',e=>{const{a,v,pos,dir}=e,s=a?.stats;if(!pos||!v)return;
  if(s.giantSlayer&&isLeader(v)){fx({pos,n:8,colors:[0xffc53a,0xfff1b8],kind:'star',size:.3,size2:.08,speed:5.5,spread:.9,life:.55,gravity:4,glow:.6});sound('slayer',a,pos,v=>v.tone({type:'triangle',f:1318,t:.09,g:.3}).tone({type:'triangle',f:1976,t:.12,g:.26,delay:.045}))}
  if(s.airDmg&&!a.onGround){fx({pos,n:4,colors:[0x7fd0ff,0xffffff],kind:'star',size:.16,size2:.05,speed:4,spread:.9,life:.45,drag:2,glow:.6});sound('sky',a,pos,v=>v.tone({f:700,f2:1500,t:.1,g:.22}),.6)}
  if(s.speedDmg&&dir){const k=clamp(Math.hypot(a.vel.x,a.vel.y,a.vel.z)/16,0,1);if(k>.55)fx({pos,n:3+k*6|0,colors:[0xff8a2b,0xffd257],kind:'spark',size:.1,size2:.02,speed:6+8*k,dir,spread:.35,life:.3,stretch:1.6,glow:2})}});
-/** Ricochet: every bounce that adds damage rings a step higher and throws a bigger spark. */
+/** Pinball: every bounce that adds damage rings a step higher and throws a bigger spark. */
 bus.on('bounce',e=>{const s=e.a?.stats;if(!s?.bounceDmg||!e.pos||e.def?.proj?.bounceDmg)return;const n=e.n||1;fx({pos:e.pos,n:Math.min(4+n*3,16),colors:[0xffb52e,0xfff1b8],kind:'spark',size:.08+.025*n,size2:.02,speed:4+n,dir:e.normal,spread:.6,life:.3,gravity:5,glow:2});
  fx({pos:e.pos,n:1,colors:[0xffb52e],kind:'ring',size:.15,size2:.5+.25*n,speed:0,life:.2,glow:1.4});sound('ric'+n,e.a,e.pos,v=>v.tone({type:'triangle',f:620*1.26**Math.min(n,7),t:.1,g:.3}),.6)});
 /** Where an effect on this body can be seen: in front of your own eyes, on the body for everybody else. With several views one spot must serve both: at arm's length. */
 const seen=(a,p)=>{if(!a?.isMe)return p;const k=G.seats?.length>1?1:1.7;return{x:a.pos.x-Math.sin(a.yaw)*k,y:a.pos.y+a.eye-.25,z:a.pos.z-Math.cos(a.yaw)*k}};
-/** Rampage: every knockout stokes the fire in front of your eyes and the growl climbs a step, until it is full. (match.js counts a.streak after this.) */
+/** On a Roll: every knockout stokes the fire in front of your eyes and the growl climbs a step, until it is full. (match.js counts a.streak after this.) */
 bus.on('ko',e=>{const a=e.a,s=a?.stats;if(!s?.rampage||a===e.v||!a.alive)return;const n=(a.streak||0)+1,k=Math.min(RAMPAGE,n);
  fx({pos:seen(a,{x:a.pos.x,y:a.pos.y+a.height*.6,z:a.pos.z}),inherit:a.vel,jitter:a.isMe?.8:.4,n:5+4*k,colors:[0xff5a2b,0xffa52e,0xffe08a],kind:'glow',size:.12+.04*k,size2:.03,speed:1.5+.4*k,spread:1,life:.5+.08*k,gravity:-5,glow:1.4});
  if(n<=RAMPAGE)sound('ramp',a,a.pos,v=>v.tone({type:'sawtooth',f:82*1.26**k,f2:82*1.5*1.26**k,t:.3,g:.2,lp:900}).noise({f:400+300*k,q:.7,t:.3,g:.3}),.7);
- if(n===RAMPAGE&&a.isMe)bus.emit('notice',{a,text:'Rampage',sub:'+'+Math.round(100*s.rampage*RAMPAGE)+'% damage until you go down',color:'#ff7a3d'})});
+ if(n===RAMPAGE&&a.isMe)bus.emit('notice',{a,text:'On a roll',sub:'+'+Math.round(100*s.rampage*RAMPAGE)+'% damage until you go down',color:'#ff7a3d'})});
 /** Ghost Dash: a hit goes through you like through mist. */
 bus.on('ghosted',e=>{fx({pos:seen(e.a,e.pos),jitter:e.a.isMe?.7:.1,inherit:e.a.vel,n:9,colors:[0xd8f3ff,0xa9dcff,0xffffff],kind:'puff',size:.16,size2:.45,speed:3,dir:e.dir,spread:.6,life:.4,drag:3,glow:.7});sound('ghost',e.a,e.pos,v=>v.noise({f:600,f2:2400,q:.8,t:.16,g:.45}).tone({f:880,f2:1320,t:.14,g:.16}))});
 bus.on('dash',e=>{const a=e.a;if(!a?.stats?.dashInvuln||e.blink)return;a.ghostT=G.time+Math.max(a.dash?.t||0,.16)+a.stats.ghost;fx({pos:seen(a,{x:a.pos.x,y:a.pos.y+a.height*.5,z:a.pos.z}),inherit:a.vel,n:16,colors:[0xd8f3ff,0xffffff],kind:'glow',size:.3,size2:.05,speed:2.2,spread:1,life:.15+a.stats.ghost,jitter:a.isMe?.9:.4,drag:2})});

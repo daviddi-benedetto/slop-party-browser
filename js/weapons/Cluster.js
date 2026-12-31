@@ -1,10 +1,21 @@
 // Cluster: a speckled enamel cooking pot turned into a mortar. Striped egg bombs ride on a belt around it: left of the top you count 3, 2, 1.
 // A brass mallet whacks the pot, the top egg is swallowed, the belt ratchets round and the next bomb plops up in the mouth.
+import {act,track,bringIn,hump,rattle,ring} from '../game/reload.js';
 const TY=.118,BZ=-.158,ORB=.127,ER=.041,STEP=Math.PI/3;                    // pot axis above the grip; belt position, egg orbit, egg radius; one notch
 const c01=x=>Math.max(0,Math.min(1,x)),seg=(t,a,b)=>c01((t-a)/(b-a)),back=t=>1+2.7*(t-1)**3+1.7*(t-1)**2,ease=t=>t*t*(3-2*t);
 const prof=(k,p,n=36)=>k.lathe(p,n).rotateX(-Math.PI/2);                 // lathe from [[radius, distance forward],…] along the barrel
 /** Same, but the texture runs at an even scale along the outline instead of bunching up at short steps. */
 const evenProf=(k,p,n)=>{const g=prof(k,p,n),uv=g.attributes.uv,L=[0];for(let i=1;i<p.length;i++)L[i]=L[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);for(let i=0;i<uv.count;i++)uv.setY(i,L[Math.round(uv.getY(i)*(p.length-1))]/L[p.length-1]);return g};
+// the reload: a cook who catches eggs. The pot tips up and scurries under every egg that drops from the sky: plop, plop, each gulp turns the belt a notch. The third one is too fat and sits in the mouth like a cork.
+// The pot looks at it. The mallet swings back as far as it goes, WHACK, down it goes, and the pot falls back into its cradle ringing like a bell.
+const CATCH=[.3,.45,.6],WHACK=.83,MOVE={x:[[0,0],[.12,-.02,'back'],[.18,-.02],[.27,.075,'back'],[.33,.075],[.43,-.03,'back'],[.48,-.03],[.57,.03,'back'],[.71,.085,'back'],[WHACK,.09],[.93,.02],[1,0]],
+  y:[[0,0],[.05,-.035,'out'],[.15,.05,'back'],[CATCH[0]-.02,.06],[CATCH[0]+.035,-.015,'snap'],[CATCH[1]-.02,.06,'io'],[CATCH[1]+.035,-.02,'snap'],[CATCH[2]-.02,.07,'io'],[CATCH[2]+.035,.0,'snap'],[.69,.1,'back'],[.79,.125],[WHACK,.13],[WHACK+.035,.03,'snap'],[.92,.12,'out'],[1,0,'hard']],
+  z:[[0,0],[.15,-.12],[.78,-.1],[WHACK+.03,-.04,'snap'],[1,0]],rx:[[0,0],[.05,-.14,'out'],[.15,.98,'back'],[.65,.9],[.71,.46,'back'],[.79,.4],[WHACK,.36],[WHACK+.03,.68,'snap'],[.92,.3,'io'],[1,-.03,'hard']],
+  ry:[[0,0],[.15,.22,'back'],[.62,.2],[.71,.64,'back'],[WHACK+.02,.68],[1,0,'in']],rz:[[0,0],[.15,.04],[.22,-.24],[.3,.02,'back'],[.38,.24],[.45,-.02,'back'],[.53,-.1],[.6,.0],[.7,.08],[.79,.12],[WHACK+.03,-.14,'snap'],[1,0]]},
+ // the bomb in the mouth: the old one ducks, the third egg sits on the rim, then is driven home (metres forward of its place)
+ CORK=[[.6,.125],[.625,.095,'out'],[.66,.12],[WHACK-.004,.112],[WHACK+.02,-.07,'snap'],[.9,.015,'io'],[.94,0]],
+ HAMMER=[[0,0],[.14,.12],[.6,.1],[.7,.3],[.79,1.02,'io'],[.805,1.06],[WHACK,-.72,'hard'],[WHACK+.02,-.5,'out'],[WHACK+.045,-.68],[.93,.25,'back'],[1,0]],
+ DROP=[[.03,.0,-.42,-3.6,0,1.2,0],[.03,.0,-.42,3.6,0,-1.4,0],[.0,.0,-.5,-4.4,0,.8,0]];
 let eggMat=null,enamel=null;
 /** One egg bomb, radius r, nose toward -Z. A single mesh: wick, brass cap and painted shell share one texture. */
 function egg(k,r,n=22){
@@ -15,7 +26,7 @@ function egg(k,r,n=22){
  const p=[[0,-1.56],[.13,-1.55],[.12,-1.3],[.33,-1.29],[.4,-1.23],[.4,-1.09]],N=20;for(let i=0;i<N;i++){const t=.115+.885*i/(N-1),z=-Math.cos(Math.PI*t)*1.22;p.push([Math.max(0,Math.sin(Math.PI*t))**.88*(1-.13*z/1.22),z])}
  return k.mesh(prof(k,p.map(a=>[a[0]*r,a[1]*r]),n),eggMat)}
 export default {id:'Cluster',name:'Cluster',desc:'Lobs one fat bomb\nthat throws six little ones',tier:2,cls:'heavy',
- auto:false,shells:true,aim:'zoom',recoil:[3.2,.6],rpm:58,damage:74,head:1,pellets:1,mag:3,reload:2.2,equip:.5,spread:.8,knock:2.6,range:90,move:.92,
+ auto:false,shells:[.66,.33,3],aim:'zoom',recoil:[3.2,.6],rpm:58,damage:74,head:1,pellets:1,mag:3,reload:2.2,equip:.5,spread:.8,knock:2.6,range:90,move:.92,
  proj:{kind:'ball',color:0xff6a1c,speed:36,gravity:7.6,radius:.15,life:4,explode:3,cluster:6,spin:7,trail:{color:0xfff1d6,width:.13,life:.4},
   build(k){const g=new k.THREE.Group(),brass=k.metal(k.C.gold);g.add(egg(k,.15,26),k.mesh(k.ball(.034,12),k.glow(0xffc04a,4),0,0,.245),k.mesh(k.torus(.151,.011,30),brass,0,0,.09));return k.bake(k.group(g))}},
  hip:[.262,-.352,-.46],hipRot:[.09,.17,0],adsDist:.6,zoom:.82,kick:2.7,
@@ -52,25 +63,37 @@ export default {id:'Cluster',name:'Cluster',desc:'Lobs one fat bomb\nthat throws
   const belt=k.bake(k.group(bl));belt.position.set(0,TY,BZ);g.add(belt);u.belt=belt;
   u.pairs=[0,1,2].map(i=>{const q=new THREE.Group();for(const s of[0,3]){const a=P/2+(i+s)*STEP;const e=egg(k,ER);e.position.set(Math.cos(a)*ORB,Math.sin(a)*ORB,-.002);q.add(e)}const o=k.bake(q);belt.add(o);return o});
   // --- the bomb in the mouth, the mallet, the trigger
-  const nose=egg(k,.072,28);nose.position.set(0,TY,-.262);g.add(nose);u.nose=nose;
+  const nose=egg(k,.072,28);nose.position.set(0,TY,-.262);g.add(nose);u.nose=nose;const fly=egg(k,.066,24);fly.position.set(0,TY,-.2);fly.visible=false;g.add(fly);u.fly=fly;                    // the one that drops from the sky; waits in the pot
   const mal=k.bake(k.group(mesh(rbox(.015,.014,.062,.005,2),brass,0,.007,-.026,.2),mesh(cyl(.0085,.0085,.046,14),brass,0,0,0,0,0,P/2),mesh(cyl(.0165,.0165,.036,22),brass,0,.015,-.066),mesh(cyl(.0205,.0205,.01,22),brass,0,.031,-.066),mesh(cyl(.0205,.0205,.01,22),brass,0,-.001,-.066)));mal.position.set(0,.106,.05);pg.add(mal);u.mal=mal;
   Object.assign(u,{muzzle:new THREE.Vector3(0,TY,-.38),sight:new THREE.Vector3(0,TY+.207,-.071),T:9,lf:0,on:[1,1,1],ang:0,av:0,re:-1,base:0});return g},
  anim(g,s,dt){const u=g.userData,re=s.reload,d=Math.min(dt||0,.033),empty=s.ammo<=.001;if(s.fire>u.lf+.3)u.T=0;u.lf=s.fire;u.T+=dt||0;const T=u.T;
-  const have=Math.round(s.ammo*3),n=re>=0?Math.max(have,Math.min(3,have+Math.floor((3-have)*seg(re,.3,.8)+.34))):have;
-  // belt: one notch per shot, a beat after the egg is gone; a refill spins it round (half a turn looks the same, the eggs sit in opposite pairs)
+  const have=Math.round(s.ammo*3),n=have;                                    // combat counts an egg the moment it is caught
+  // belt: one notch per shot, a beat after the egg is gone; a refill moves it on with every catch (half a turn looks the same, the eggs sit in opposite pairs)
   if(re>=0&&u.re<0)u.from=u.ang;if(re<0&&u.re>=0){u.ang=u.ang%Math.PI;if(u.ang<-Math.PI/2)u.ang+=Math.PI}u.re=re;
-  if(re>=0){u.ang=u.from+(-Math.PI*2-u.from)*ease(seg(re,.22,.86));u.av=0}else{const goal=-STEP*(3-have-(T<.24&&!empty?1:0));let e=goal-u.ang;e-=Math.PI*Math.round(e/Math.PI);u.av+=(e*620-u.av*30)*d;u.ang+=u.av*d;if(!d)u.ang+=e}
+  if(re>=0){u.ang=u.from+(-Math.PI*2-u.from)*(back(seg(re,CATCH[0],CATCH[0]+.08))+back(seg(re,CATCH[1],CATCH[1]+.08))+back(seg(re,WHACK,WHACK+.09)))/3;u.av=0}else{const goal=-STEP*(3-have-(T<.24&&!empty?1:0));let e=goal-u.ang;e-=Math.PI*Math.round(e/Math.PI);u.av+=(e*620-u.av*30)*d;u.ang+=u.av*d;if(!d)u.ang+=e}
   u.belt.rotation.z=u.ang;
   for(let i=0;i<3;i++){const want=i>=3-n?1:0;u.on[i]+=(want-u.on[i])*(d?Math.min(1,d*(re>=0?14:22)):1);const a=u.on[i],q=re>=0?1+.7*(1-a):.45+.55*a,p=u.pairs[i];p.visible=a>.04;p.scale.set(q,q,1)}   // shot: swallowed by the pot. refill: flies in from outside
   // pot kicks back in its cradle and gulps; the next bomb plops up in the mouth
   const kick=T<.03?T/.03:Math.exp(-(T-.03)*11)*Math.cos((T-.03)*20);u.pot.position.z=.036*kick;const w=1+.07*kick;u.pot.scale.set(w,w,1-.09*kick);
-  const up=re>=0?(empty?seg(re,.8,.93):1):empty?0:seg(T,.34,.52);u.nose.visible=up>0;u.nose.position.z=-.262+.12*(1-(up?back(up):0))+.036*kick;u.nose.rotation.z=(1-up)*1.5;
+  const up=re>=0?1:empty?0:seg(T,.34,.52);u.nose.visible=up>0;u.nose.position.z=-.262+.12*(1-(up?back(up):0))+.036*kick;u.nose.rotation.z=(1-up)*1.5;
   // mallet: whacks the cap, is thrown up by the kick, stays down when empty
-  const cock=.72+Math.sin(s.t*1.7)*.015;u.mal.rotation.x=re>=0?cock*(empty?back(seg(re,.86,.97)):1):T<.05?0:empty?0:cock*back(seg(T,.07,.32))},
+  const cock=.72+Math.sin(s.t*1.7)*.015;u.mal.rotation.x=re>=0?cock:T<.05?0:empty?0:cock*back(seg(T,.07,.32))},
  // mallet tick, a deep hollow THOONK out of a pot, the enamel ringing, then three ratchet clicks and the next bomb plopping in
  fire(v){v.noise({type:'highpass',f:3200,t:.018,g:.5}).thump(1.25,150,.3).tone({type:'triangle',f:330,f2:74,t:.26,g:.6,drive:.35,lp:900}).noise({f:290,f2:120,q:3.2,t:.3,g:1}).noise({type:'lowpass',f:1900,f2:240,t:.2,g:.5})
   .tone({f:618,f2:604,t:.42,g:.12}).tone({f:1007,f2:990,t:.26,g:.07}).sample('mod_boom',{g:.28,rate:.8,lp:1500}).noise({f:900,f2:300,q:.8,t:.5,g:.12,delay:.08,a:.06});
   for(let i=0;i<3;i++)v.noise({f:2300+i*300,q:6,t:.018,g:.32,delay:.25+i*.045}).tone({type:'square',f:900+i*90,f2:500,t:.016,g:.05,delay:.25+i*.045});v.tone({f:210,f2:430,t:.075,g:.3,delay:.43}).noise({f:700,q:2,t:.04,g:.2,delay:.46})},
- // belt whirrs round, three eggs clonk into their brass rings, mallet cocks
- reloadSound(v){for(let i=0;i<13;i++)v.noise({f:2100+i%3*250,q:6,t:.016,g:.16,delay:.55+i*.095});[.7,1.05,1.42].forEach((d,i)=>v.tone({f:300+i*55,f2:170+i*30,t:.09,g:.42,delay:d}).tone({f:1480+i*190,f2:1450+i*190,t:.16,g:.07,delay:d}).noise({f:1100,q:1.5,t:.03,g:.3,delay:d}));
-  v.tone({f:210,f2:430,t:.08,g:.3,delay:1.84}).noise({f:2600,f2:1500,q:2,t:.035,g:.42,delay:2}).thump(.3,170,.08,2)}};
+ beats:[[.05,'lift',.8],[CATCH[0],'in',1,'dust','muzzle'],[.38,'tick',.7],[CATCH[1],'in',1.1,'dust','muzzle'],[.53,'tick',.8],[CATCH[2],'out',1,'dust','muzzle'],[.67,'shake',.5],[.76,'lift',1],[WHACK,'slam',1.4,'spark','mal'],[.9,'tick',.9],[1,'slam',1.1,'dust']],
+ reload3d(t,o,u,x){act(o,t,MOVE);const N=u.nose,F=u.fly,w=rattle(t,.655,.79,4,x.T);let g=0;
+  // eggs one and two are swallowed, the third becomes the bomb in the mouth
+  for(let i=0;i<3;i++){const c=CATCH[i],D=DROP[i];if(t>c-.13&&t<c+.04&&(i<2||t<c)){F.position.z-=.1;bringIn(F,t,c-.13,c,D,'in');if(t>c)F.position.z+=.13*(t-c)/.04}g+=hump(t,c,c+.085)*(i<2?1:.5)}
+  if(t<CATCH[2]){N.visible=x.had>.001&&t<.24;N.position.z+=.17*c01((t-.12)/.12)}else{N.visible=true;N.position.z-=track(t,CORK);N.rotation.z+=.35*w;N.position.x+=.01*w}
+  // the pot gulps: wide and short, and rings after the whack
+  const k=hump(t,WHACK,WHACK+.07),r=ring(t,WHACK,7),p=u.pot,q=.13*g+.16*k+.05*r;p.scale.x*=1+q;p.scale.y*=1+q;p.scale.z*=1-.17*g-.22*k;p.position.z+=.02*g-.05*k;u.belt.scale.x*=1+q*.8;u.belt.scale.y*=1+q*.8;
+  u.mal.rotation.x+=track(t,HAMMER)-(x.had<=.001?.72*Math.max(0,1-t/.12):0);
+  o.rz+=.05*w+.07*r;o.s+=-.12*g+.1*hump(t,.7,WHACK)-.24*k-.08*hump(t,.94,1)},
+ // plop into the soup, a cork that sits, wood under strain, then the biggest pan in the kitchen
+ click:{in(v,d,w,n){const f=n<2?230:290;v.tone({f:f*1.5,f2:f*.62,t:.09,g:.5,delay:d}).tone({f:f*.8,f2:f*2.5,t:.09,g:.3,delay:d+.06,a:.01}).tone({f:618*(n<2?1:1.19),t:.2,g:.09,delay:d}).noise({type:'lowpass',f:1100,f2:260,t:.1,g:.45,delay:d}).thump(.45,140,.1,d)},
+  out(v,d){v.tone({type:'triangle',f:420,f2:640,t:.06,g:.42,delay:d}).noise({f:1300,q:2,t:.04,g:.5,delay:d}).tone({f:733,t:.16,g:.08,delay:d}).thump(.4,170,.07,d)},
+  shake(v,d){for(let i=0;i<3;i++)v.tone({type:'triangle',f:300+i%2*60,f2:270,t:.05,g:.2,delay:d+i*.055,fm:{f:26,d:40}}).noise({f:1500,q:4,t:.02,g:.2,delay:d+i*.055})},
+  lift(v,d,w,n){v.noise({f:420,f2:1700,q:1.4,t:.13,g:.3,a:.06,delay:d});if(n>3)v.tone({type:'sawtooth',f:170,f2:290,t:.13,g:.1,a:.04,lp:900,delay:d,fm:{f:33,d:40}})},
+  slam(v,d,w,n){if(n<9)v.tone({f:618,f2:600,t:.55,g:.3,delay:d}).tone({f:1007,f2:985,t:.4,g:.2,delay:d}).tone({f:1690,f2:1660,t:.22,g:.12,delay:d}).noise({type:'highpass',f:2600,t:.02,g:.6,delay:d}).tone({f:230,f2:90,t:.1,g:.5,delay:d+.02});v.thump(1.05,112,.2,d).noise({f:1300,f2:420,q:1,t:.06,g:.55,delay:d})}}};

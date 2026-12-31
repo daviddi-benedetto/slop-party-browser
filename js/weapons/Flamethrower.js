@@ -1,5 +1,6 @@
 // Flamethrower: a fat red fuel bottle strapped on a charcoal burner. The gauge on the bottle's cream cap faces the player and shows the fuel; the barrel
 // inside the perforated heat shield starts to glow the longer you hold the trigger; a pilot flame under the nozzle never goes out (except while you reload).
+import {act,track,throwOut,bringIn,hold,hump,rattle,ring} from '../game/reload.js';
 const AY=.014,TY=.108,TR=.061,ORANGE=0xff8a2b;                                     // height of the barrel line, height and radius of the bottle
 let tex=null,ignite=0;
 /** Paint shared by every Flamethrower: hazard stripes, gauge face, heat-tinted steel, enamel with worn edges. */
@@ -21,6 +22,11 @@ function perforated(THREE,r,th,z0,z1,nA,nZ){const P=[],N=[],U=[],S=12,L=(z0-z1)/
    const w=(p,k)=>put(p[0],p[1],k?r-th:r,[-p[2]*Math.cos(p[0]),p[2]*Math.sin(p[0]),p[3]]);w(C);w(D);w(C,1);w(D);w(D,1);w(C,1)}}   // wall of the hole
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));return g}
 const cl=x=>Math.max(0,Math.min(1,x)),ez=(x,a,b)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
+// the reload: a thirsty old dragon. It coughs, coughs harder and the empty bottle flies off; it throws its head back, catches a full one, tips it bottoms up and drinks it in three gulps (needle and hose follow), hiccups, clicks its tongue twice and FWOOMP, it burns again.
+const GULP=[.53,.61,.69],FW=.92,MOVE={x:[[0,0],[.09,.07,'back'],[.3,.08],[.38,.11],[.74,.1],[.88,.05],[FW+.03,.05],[1,0]],y:[[0,0],[.03,-.03,'out'],[.09,.05,'back'],[.15,.03],[.19,.075,'snap'],[.38,.02],[.44,.04],[.47,-.05,'hard'],[.53,.03,'out'],[.72,.04],[.75,.0],[.785,.11,'out'],[.83,.04,'in'],[FW-.02,.05],[1,0,'in']],
+  z:[[0,0],[.1,-.06],[.36,-.1],[.75,-.08],[.88,-.12],[FW,-.13],[FW+.025,.03,'out'],[1,0]],rx:[[0,0],[.03,-.08,'out'],[.09,.16,'back'],[.12,-.16,'hard'],[.155,.2,'out'],[.185,-.34,'hard'],[.24,-.12],[.37,.3,'back'],[.44,.34],[.47,.06,'hard'],[.53,.33,'out'],[.72,.36],[.75,-.05],[.785,.3,'out'],[.83,.0,'in'],[FW-.01,-.08],[FW+.03,.3,'snap'],[1,-.02,'in']],
+  ry:[[0,0],[.09,.42,'back'],[.36,.3],[.74,.34],[.84,.42],[FW,.36],[1,0,'in']],rz:[[0,0],[.09,-.1],[.36,.1],[.74,.05],[1,0]]},
+ OUT=[.2,.36,.06, 3.5,0,-6,.3],IN=[.0,.36,-.03, -.9,0,.5,0];
 export default {id:'Flamethrower',name:'Flamethrower',desc:'Hold the trigger for a sweeping jet\nshort range, steady burn damage',tier:1,cls:'heavy',
  auto:true,aim:'zoom',recoil:[.2,.2],rpm:540,damage:9.5,head:1,mag:60,reload:2,equip:.4,spread:7,pellets:1,knock:.18,range:11,falloff:[8,17,.35],move:.92,
  proj:{kind:'flame',color:0xff8a1c,speed:25,gravity:.6,radius:.3,life:.5,burn:12},   // the jet itself (rolling clay flames) is drawn by fx/shots.js in this colour
@@ -86,22 +92,20 @@ export default {id:'Flamethrower',name:'Flamethrower',desc:'Hold the trigger for
   const tongue=(cols,r,h)=>{const q=lathe([[0,0],[r*.62,h*.05],[r,h*.22],[r*.86,h*.42],[r*.5,h*.68],[r*.2,h*.88],[0,h]],14),p=q.attributes.position,c=new Float32Array(p.count*3),a=new THREE.Color(),b=new THREE.Color();for(let i=0;i<p.count;i++){const y=p.getY(i)/h*(cols.length-1),n=Math.min(cols.length-2,y|0);a.setHex(cols[n]).lerp(b.setHex(cols[n+1]),y-n).toArray(c,i*3)}q.setAttribute('color',new THREE.BufferAttribute(c,3));return q};
   const fm=new THREE.MeshBasicMaterial({vertexColors:true});fm.color.setScalar(1.7);const heart=tongue([0xfff6c8,0xfff0b0,0xffd050],.0095,.036);heart.translate(0,0,.0062);u.fa=k.bake(group(new THREE.Mesh(tongue([0x4a96ff,0xffa51e,0xff7410,0xe8330c],.0145,.066),fm),new THREE.Mesh(heart,fm)));u.fa.children[0].castShadow=false;
   u.pilot=new THREE.Group();u.pilot.add(u.fa);u.pilot.position.set(-.073,AY+.02,-.464);g.add(u.pilot);
+  u.roar=k.bake(group(new THREE.Mesh(tongue([0xfff6c8,0xffd050,0xffa51e,0xff7410,0xe8330c],.055,.17).rotateX(-PI/2),fm)));u.roar.children[0].castShadow=false;u.roar.position.set(0,AY,-.4);u.roar.visible=false;g.add(u.roar);   // the first breath after a drink; waits in the nozzle
   u.heat=0;u.nd=1;u.nv=0;u.ang=0;u.lit=1;u.muzzle=new V(0,AY,-.56);u.sight=new V(0,TY+TR+.026,0);return g},
  anim(g,s,dt){const u=g.userData,F=s.fire,R=s.reload,on=R>=0,d=Math.min(dt||0,.05),t=s.t,go=Math.max(F,s.spin*.6);
   u.heat+=((F>.02?1:0)-u.heat)*(1-Math.exp(-d*(F>.02?1.1:.55)));if(!u.woke){u.woke=1;u.heat=F>.02?.85:0;u.nd=s.ammo}          // steel heats in a second, cools in two
   u.hot.emissiveIntensity=u.heat*u.heat*3.4*(1+.12*Math.sin(t*31))+.5*F;
   const n=1+.05*F+.012*go*Math.sin(t*90);u.noz.scale.set(n,n,1);u.noz.position.z=.006*F;                                       // the bell swells and shudders
-  u.ang+=d*(go*10+(on?-14*ez(R,.62,.7)*(1-ez(R,.86,.95)):0));u.wheel.rotation.y=u.ang;                                         // hand wheel opens
-  // reload: the empty bottle pops its cradle and is thrown up and back, a full one slams down from the front
-  const out=on?ez(R,.12,.34):0,inn=on?ez(R,.44,.62):0,T=u.tank,fresh=on&&R>.4;T.visible=!(on&&R>.35&&R<.43);
-  if(on&&!fresh){T.position.set(-.05*out,TY+.3*out,.05*out);T.rotation.set(.9*out,0,1.6*out)}else if(on){const q=1-inn;T.position.set(0,TY+.24*q,-.1*q);T.rotation.set(-.5*q,0,-.5*q)}
-  else{T.position.set(0,TY+.0012*go*Math.sin(t*77),.004*F);T.rotation.set(0,0,.006*go*Math.sin(t*61))}
-  const b=1+.012*F+(on?.05*Math.sin(cl((R-.6)/.14)*Math.PI):0);T.scale.set(b,b,1);
-  const h=1+.06*go*Math.sin(t*44);u.hose.scale.set(h,1,1);u.hose.visible=!on||R<.13||R>.66;
+  u.ang+=d*(go*10+(on?-12*ez(R,.5,.54)*(1-ez(R,.7,.76)):0));u.wheel.rotation.y=u.ang;                                         // hand wheel opens
+  // the bottle rattles in its cradle while it burns (leaving and coming is reload3d's job)
+  const T=u.tank,q=on?0:go,b=1+.012*F;T.position.set(0,TY+.0012*q*Math.sin(t*77),.004*F);T.rotation.set(0,0,.006*q*Math.sin(t*61));T.scale.set(b,b,1);
+  const h=1+.06*q*Math.sin(t*44);u.hose.scale.set(h,1,1);u.hose.visible=!on||R<.18||R>.46;
   // fuel gauge: springy needle that trembles under pressure
-  const want=fresh?ez(R,.66,.92):on?s.ammo*(1-out):s.ammo;u.nv+=((want-u.nd)*220-u.nv*15+go*Math.sin(t*120)*5)*d;u.nd+=u.nv*d;if(!d||Math.abs(u.nd-.5)>1)u.nd=want,u.nv=0;u.needle.rotation.z=2.215-4.43*u.nd;const lv=Math.max(.02,Math.min(1,u.nd));u.fuel.scale.set(1,1,lv);u.fuel.visible=u.nd>.03;
+  const want=on?R<.4?s.ammo*(1-ez(R,.08,.18)):(ez(R,GULP[0],GULP[0]+.04)+ez(R,GULP[1],GULP[1]+.04)+ez(R,GULP[2],GULP[2]+.04))/3:s.ammo;u.nv+=((want-u.nd)*220-u.nv*15+go*Math.sin(t*120)*5)*d;u.nd+=u.nv*d;if(!d||Math.abs(u.nd-.5)>1)u.nd=want,u.nv=0;u.needle.rotation.z=2.215-4.43*u.nd;const lv=Math.max(.02,Math.min(1,u.nd));u.fuel.scale.set(1,1,lv);u.fuel.visible=u.nd>.03;
   // pilot flame: never still, leaps toward the jet, blown out by a reload and relit with a pop
-  const lit=on?(R<.14?1-R/.14:R>.86?1+1.4*Math.sin(cl((R-.86)/.14)*Math.PI):0):1,w=.5*Math.sin(t*11)+.3*Math.sin(t*23.7)+.2*Math.sin(t*41);u.pilot.visible=lit>.02;
+  const lit=on?(R<.18?R<.12?1-.5*R/.12:.5*(.18-R)/.06:R>FW?1+2.4*Math.sin(Math.PI*Math.min(1,.12+(R-FW)/(1-FW)*.88)):0):1,w=.5*Math.sin(t*11)+.3*Math.sin(t*23.7)+.2*Math.sin(t*41);u.pilot.visible=lit>.02;
   if(lit>.02){const L=lit*(1+.17*w+.55*F),W=Math.sqrt(lit)*(1-.07*w+.15*F);u.fa.scale.set(W,L,W);u.pilot.rotation.set(-.5-.75*F+.07*Math.sin(t*7.3),0,.12+.12*Math.sin(t*9.1)+.06*w)}},
  // a roaring gas burner: soft overlapping breaths that melt into one roar while held, crackle on top; the first shot after a pause is a deep "FWOOMP"
  fire(v){const n=performance.now(),first=n-ignite>280,j=.9+Math.random()*.2;ignite=n;
@@ -109,8 +113,21 @@ export default {id:'Flamethrower',name:'Flamethrower',desc:'Hold the trigger for
    .tone({type:'sawtooth',f:62*j,f2:48,t:.26,g:.12,a:.03,drive:.5,lp:260,fm:{f:27,d:14}});
   if(Math.random()<.55)v.noise({f:2400+Math.random()*2600,q:5,t:.018,g:.3,delay:Math.random()*.1});                           // spit and crackle
   if(first)v.noise({type:'highpass',f:5200,t:.02,g:.4}).noise({f:260,f2:1500,q:.8,t:.22,g:.7,a:.05,delay:.015}).tone({f:150,f2:52,t:.3,g:.7,a:.012}).thump(.85,105,.26,.02)},
- // hiss as the bottle unscrews, hollow tin knock, new bottle lands, valve squeaks round, spark clicks twice and the pilot catches
- reloadSound(v){v.noise({type:'highpass',f:3600,f2:6500,t:.32,g:.2,delay:.12}).tone({type:'triangle',f:420,f2:360,t:.14,g:.18,delay:.24}).noise({f:900,q:3,t:.05,g:.4,delay:.24})
-  .tone({type:'triangle',f:240,f2:205,t:.26,g:.34,delay:1.22}).tone({f:633,f2:600,t:.16,g:.1,delay:1.22}).noise({f:1300,q:1.5,t:.05,g:.5,delay:1.22}).thump(.7,125,.14,1.22);
-  for(let i=0;i<3;i++)v.tone({type:'triangle',f:1150+i*130,f2:1400+i*130,t:.06,g:.05,delay:1.38+i*.09});
-  for(const q of[1.66,1.75])v.noise({f:5200,q:4,t:.012,g:.5,delay:q});v.noise({f:380,f2:1300,q:.8,t:.2,g:.42,a:.03,delay:1.78}).thump(.35,120,.14,1.79)}};
+ beats:[[.04,'lift',.7],[.115,'shake',.7,'smoke','muzzle'],[.185,'pop',1.25,'smoke','tank'],[.38,'lift',.6],[.465,'slam',1.15,'dust','tank'],[GULP[0],'in',.7],[GULP[1],'in',.8],[GULP[2],'in',.9],[.785,'lift',1.2,'smoke','muzzle'],[.845,'tick',.6,'spark','pilot'],[.885,'tick',.8,'spark','pilot'],[FW,'hiss',2.4,'ember','muzzle'],[1,'slam',1.1]],
+ reload3d(t,o,u,x){act(o,t,MOVE);const T=u.tank;let g=0;
+  if(t<.4){T.rotation.z+=.12*rattle(t,.05,.185,4,x.T);throwOut(T,t,.185,.36,OUT)}else bringIn(T,t,.38,.465,IN,'in');
+  // three gulps: the bottle is squeezed, a lump runs down the hose, the head goes along
+  for(let i=0;i<3;i++){const a=GULP[i],h=hump(t,a-.035,a+.045);o.rz+=.08*(i-1)*h;o.z+=.03*h;g+=h;u.hose.scale.x+=.6*hump(t,a,a+.07)}
+  const tip=.5*hold(t,.485,.525,.725,.765)-.17*g*(t<.74?1:0);T.rotation.x-=tip;T.position.y+=.2*Math.sin(tip);T.position.z-=.2*(1-Math.cos(tip));      // bottoms up, about its own neck
+  T.scale.x*=1-.27*g+.2*hump(t,.46,.52);T.scale.y*=1-.27*g+.12*hump(t,.46,.52);T.scale.z*=1+.14*g-.18*hump(t,.46,.52);T.position.y-=.014*g;o.rx+=.13*g;o.y+=.03*g;
+  // coughs, hiccup and the big breath: throat and nozzle
+  const c=hump(t,.1,.15)+1.5*hump(t,.17,.24)+1.1*hump(t,.77,.83),f=t<FW?0:(t-FW)/(1-FW),n=.16*c+.32*Math.max(0,ring(t,FW,4))+.2*hump(t,FW,1);u.noz.scale.x+=n;u.noz.scale.y+=n;u.noz.position.z-=.02*c;
+  u.roar.visible=f>0&&f<.98;if(u.roar.visible){const s=Math.sin(Math.PI*Math.min(1,.18+f*.82)),w=1+.08*Math.sin(x.time*70);u.roar.position.z-=.09+.05*f;u.roar.rotation.x+=.35+.5*f;u.roar.scale.set(2*s*w,2*s/w,.5+1.6*s)}
+  o.s+=-.18*hump(t,.09,.13)-.2*hump(t,.16,.2)+.14*hump(t,.19,.26)-.16*hump(t,.46,.52)+.06*g+.16*hump(t,.765,.81)-.14*hump(t,.83,.915)+.12*hump(t,FW,.98)},
+ // cough, cork, glug glug glug, hic, tongue clicks, FWOOMP
+ click:{shake(v,d){v.noise({f:520,f2:300,q:1.3,t:.1,g:.65,delay:d}).tone({type:'sawtooth',f:118,f2:74,t:.1,g:.24,lp:700,drive:.5,delay:d}).noise({type:'highpass',f:2600,t:.05,g:.14,delay:d})},
+  pop(v,d){v.noise({f:640,f2:240,q:1.1,t:.17,g:.75,delay:d}).tone({type:'sawtooth',f:140,f2:62,t:.17,g:.3,lp:800,drive:.6,delay:d}).tone({f:240,f2:820,t:.06,g:.45,delay:d+.03}).tone({type:'triangle',f:633,f2:560,t:.3,g:.14,delay:d+.05,fm:{f:21,d:40}}).thump(.5,130,.1,d)},
+  in(v,d,w,n){const f=150+34*(n-5);for(const [q,a]of[[0,1],[.055,.7]])v.tone({f:f*(1+q*3),f2:f*2.3,t:.07,g:.42*a,a:.012,delay:d+q}).noise({f:f*4,f2:f*7,q:4,t:.06,g:.2*a,a:.01,delay:d+q});v.thump(.3,110,.07,d)},
+  lift(v,d,w,n){if(n>6)v.tone({f:330,f2:960,t:.075,g:.36,delay:d}).noise({f:1300,f2:2600,q:3,t:.05,g:.24,delay:d+.05});else v.noise({f:420,f2:1500,q:1.2,t:.16,g:.3,a:.06,delay:d})},
+  tick(v,d){v.noise({f:5200,q:4,t:.013,g:.6,delay:d}).tone({type:'square',f:2100,f2:1500,t:.012,g:.12,delay:d})},
+  hiss(v,d){v.noise({f:260,f2:1600,q:.8,t:.26,g:.8,a:.03,delay:d}).noise({type:'highpass',f:3800,f2:2400,t:.22,g:.24,delay:d}).tone({f:150,f2:50,t:.3,g:.7,a:.01,delay:d}).thump(.95,104,.24,d)}}};

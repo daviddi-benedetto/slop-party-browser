@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the Windows icon: the slime with the party hat. From 128 px up it is a photo of the 3D toy (img/icon/slime3d.js) with its Ray Gun, from 64 to 96 px the same toy without the gun, below that the drawings in js/ui/mark.js, which have fewer and thicker parts.
+"""Makes the Windows icon: the slime with the party hat. From 128 px up it is a photo of the 3D toy (img/icon/slime3d.js) with its Smoothie, from 64 to 96 px the same toy without the gun, below that the drawings in js/ui/mark.js, which have fewer and thicker parts.
 python3 desktop/icon.py            build icon.ico, icon.png and app/icon.png from img/icon/slime.png and mark.js
 python3 desktop/icon.py --photo    take a new photo first (img/icon/shoot.mjs, needs only node, about 20 s)
 python3 desktop/icon.py sheet.jpg  also paint a test sheet: every size on a dark and a light taskbar"""

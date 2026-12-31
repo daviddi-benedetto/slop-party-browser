@@ -1,6 +1,6 @@
 // The night director: when zombies come, how many, from where, and when it is quiet. Also the power-up cards between rounds.
 // A round = a few quiet seconds, then groups with a breath between them. The next group comes when the last one is mostly gone, or when the breath is over.
-// The director watches (like in Left 4 Dead): nobody hurt for a while → a bigger group from behind; somebody on the floor or badly bitten → smaller groups, longer breaths.
+// The director watches: nobody hurt for a while → a bigger group from behind; somebody on the floor or badly bitten → smaller groups, longer breaths.
 // Zombies that got lost come in again near the people. Whatever breaks elsewhere, a round always ends.
 // Also emits: z:ambush{a,n} (a group comes from behind this person) · z:cards{a,hand} (three cards lie there) · z:carded{a,id} · z:lost{v} (a lost one comes in again). A zombie with z.last===true is one of the last few.
 import {Z,G,bus,RULES,team,standing,reachable} from './state.js';import {KINDS,pickKind} from './kinds.js';import {spawn,relocate,api} from './brain.js';
@@ -116,7 +116,7 @@ bus.on('z:life',()=>{R.group=0;R.breathed=0;R.breath=R.gap=6;R.hurt=0});bus.on('
 export function clear(){Z.twist=null;for(const a of G.actors)drop(a);Object.assign(R,{wait:0,todo:0,bosses:0,group:0,rest:15,calm:0,hurt:0,quiet:0,over:false,cards:false,since:0,focus:null,sweep:0});heat.fill(0);spots=[]}
 
 // ---------------------------------------------------------------- cards between rounds: the same big hand as in Rounds (ui/draft.js) fills your own view in the first calm moment of the break. Nothing can hurt you while it lies there, the others walk on. After 8 s the clock takes the card in your hand
-const NOT=new Set(['GiantSlayer','LuckyDraw','Martyr','Parry']);                    // these need rivals who shoot, lead or knock you out
+const NOT=new Set(['GiantSlayer','LuckyDraw','PartyPooper','Parry']);                    // these need rivals who shoot, lead or knock you out
 function draw(a){const L=[];for(let i=0;i<8&&L.length<3;i++)for(const c of drawHand(a,3)||[])if(L.length<3&&!c.weapon&&!NOT.has(c.id)&&!L.includes(c.id))L.push(c.id);return L}
 /** Deals to everybody now (tests). */
 export function deal(){for(const a of team())a.offer={hand:null,left:BEAT.CARD,max:BEAT.CARD,t:0}}

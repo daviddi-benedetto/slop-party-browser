@@ -1,5 +1,6 @@
 // Popcorn SMG: a cinema popcorn cart you can fire. Striped cabinet, glass case whose popcorn is the ammo counter and jumps with every shot,
 // a swinging brass kettle, a rattling roof, a cart wheel that spins up, a brass spout, and a can of butter for a magazine.
+import {act,part,track,hump,ring,seg,throwOut,bringIn} from '../game/reload.js';
 const NK=40,KR=.0152,AY=.03,GX=.046,GL=.072,G0=.076,G1=.15,GZ=-.034;              // kernels: how many, radius; barrel line; glass: half width, half length, floor, ceiling, centre z
 const RED=0xd8241c,CREAM=0xfff0d2,INK=0x2a2c34,BUTTER=0xffc52e;
 let pile=null,kern=null,paneMat=null;
@@ -14,6 +15,15 @@ function kernel(THREE,n,m){const L=[[.5,.28,.1,.52],[-.42,.38,.2,.54],[.05,.5,-.
 function pour(){if(pile)return pile;let s=11;const rnd=()=>(s=s*16807%2147483647)/2147483647,P=[],X=GX-KR*.95,Z=GL-KR*.95;
  for(let n=0;n<NK;n++){let b=null;for(let c=0;c<60;c++){const x=(rnd()*2-1)*X,z=(rnd()*2-1)*Z;for(let y=G0+KR*.8;y<(b?b[1]:G1);y+=.002)if(P.every(p=>(p[0]-x)**2+(p[1]-y)**2+(p[2]-z)**2>KR*KR*2.9)){b=[x,y,z];break}}if(b)P.push(b)}
  return pile=P.sort((a,b)=>a[1]-b[1]).map(p=>[...p,rnd()*6.28,rnd()*6.28,.88+rnd()*.3,rnd()*2-1])}
+// the reload: a cook with a pan and no patience. The dry can is spat out, a full one is rammed in and the roof flies open like a mouth; then it rocks the pan, faster and faster, the heap swells and lifts the roof,
+// it tosses the whole lot in the air and catches every last one with a clap of the lid.
+const MOVE={x:[[0,0],[.16,.045],[.8,.05],[1,0,'in']],y:[[0,0],[.06,-.03,'out'],[.13,.115,'snap'],[.27,.085],[.325,.14,'hard'],[.4,.085],[.74,.075],[.785,.035,'io'],[.82,.105,'snap'],[.9,.1],[.93,.05,'hard'],[.96,.065,'out'],[1,0,'hard']],
+  z:[[0,0],[.14,-.2,'out'],[.88,-.19],[1,0,'io']],rx:[[0,0],[.06,-.1],[.14,.24,'back'],[.29,.1],[.34,.3,'snap'],[.44,-.12],[.76,-.2],[.79,-.34,'io'],[.83,.1,'snap'],[.9,.02],[.93,-.2,'hard'],[1,0,'in']],
+  ry:[[0,0],[.15,.74,'back'],[.38,.62],[.5,.4],[.9,.34],[1,0]],rz:[[0,0],[.15,.16],[.3,-.05],[.44,0],[1,0]]},
+ OUT=[.05,-.05,.1, 2.4,0,1.2, .42],IN=[.0,-.26,0, 0,0,0],SQ={s:[[.3,0],[.325,-.3,'hard'],[.37,0,'back']]},
+ ROOF=[[.31,0],[.35,-1.15,'snap'],[.43,-.12,'in'],[.76,-.34],[.79,-.2],[.83,-1.75,'snap'],[.885,-1.5],[.93,0,'hard']],TOSS=[[.795,0],[.86,1,'out'],[.928,0,'in']];
+/** Pan strokes, -1..1: slow at first, then faster. Ends where it began. */
+const rock=(t,T)=>{const k=seg(t,.4,.79);return k<=0||k>=1?0:Math.sin(Math.PI*2*Math.max(2,Math.min(5,Math.round(T*3)))*k**1.45)*Math.min(1,k*5)*Math.min(1,(1-k)*7)};
 export default {id:'PopcornSMG',name:'Popcorn SMG',desc:'Sprays hot buttered popcorn\nwild spread, brutal up close',tier:0,cls:'smg',
  auto:true,aim:'zoom',recoil:[.3,.9],rpm:960,damage:18,head:1.5,pellets:1,mag:50,reload:1.7,equip:.35,spread:3,knock:.25,range:50,falloff:[7,24,.35],move:1,
  proj:{kind:'ball',color:0xffe9b0,speed:75,gravity:4.5,radius:.07,life:1.4,spin:16,trail:{color:0xffdf9a,width:.035,life:.1},
@@ -83,33 +93,42 @@ export default {id:'PopcornSMG',name:'Popcorn SMG',desc:'Sprays hot buttered pop
   // --- glass: nearly clear, with painted diagonal reflections
   if(!paneMat){const t=canvasTex(256,128,(c,w,h)=>{c.clearRect(0,0,w,h);c.fillStyle='rgba(226,244,255,.07)';c.fillRect(0,0,w,h);for(const[x,q,a]of[[.13,20,.36],[.25,7,.3],[.8,10,.24]]){c.fillStyle=`rgba(255,255,255,${a})`;c.beginPath();c.moveTo(w*x+34,8);c.lineTo(w*x+34+q,8);c.lineTo(w*x+q-26,h-8);c.lineTo(w*x-26,h-8);c.fill()}});paneMat=new THREE.MeshStandardMaterial({map:t,roughness:.05,transparent:true,depthWrite:false})}
   const pane=mesh(new THREE.BoxGeometry(GX*2,G1-G0+.004,GL*2),paneMat,0,(G0+G1)/2,GZ);pane.castShadow=pane.receiveShadow=false;pane.renderOrder=2;g.add(pane);
-  Object.assign(u,{o:new THREE.Object3D(),off:new Float32Array(N),vel:new Float32Array(N),rot:new Float32Array(N),n:N,last:0,heat:0,ws:0,idle:.3,k:0,kv:0,l:0,lv:0,muzzle:new V(0,AY,-.345),sight:new V(0,G1+.0675,GZ)});return g},
+  Object.assign(u,{o:new THREE.Object3D(),off:new Float32Array(N),vel:new Float32Array(N),rot:new Float32Array(N),n:N,last:0,heat:0,ws:0,idle:.3,k:0,kv:0,l:0,lv:0,top:new V(0,G1-.01,GZ),muzzle:new V(0,AY,-.345),sight:new V(0,G1+.0675,GZ)});return g},
  anim(g,s,dt){const u=g.userData,o=u.o,f=s.fire,re=s.reload,on=re>=0,d=Math.min(dt||0,.033),N=u.P.length,shot=f>u.last+.15;u.last=f;
   if(shot){u.kv+=9+Math.random()*6;u.lv+=2.2+Math.random()*1.6;u.heat=Math.min(1,u.heat+.12)}
-  u.heat*=Math.exp(-1.1*d);if(on&&re>.42)u.heat=Math.min(1,u.heat+d*2.4);u.lamp.material.emissiveIntensity=.7+1.3*u.heat+.4*f+.12*Math.sin(s.t*13);
+  u.heat*=Math.exp(-1.1*d);if(on&&re>.34)u.heat=Math.min(1,u.heat+d*2.4);u.lamp.material.emissiveIntensity=.7+1.3*u.heat+.4*f+.12*Math.sin(s.t*13);
   // wheel coasts up and down, kettle swings on a spring, roof rattles like a pot lid
-  u.ws+=((s.spin>0||f>.3?26:on&&re>.4?14:0)-u.ws)*Math.min(1,d*(s.spin>0?9:2.2));u.wheel.rotation.z-=u.ws*d;
+  u.ws+=((s.spin>0||f>.3?26:on&&re>.33&&re<.93?20:0)-u.ws)*Math.min(1,d*(s.spin>0?9:2.2));u.wheel.rotation.z-=u.ws*d;
   u.kv+=(-u.k*190-u.kv*7)*d;u.k+=u.kv*d;u.kettle.rotation.x=Math.max(-.9,Math.min(.9,u.k));
   u.lv+=(-u.l*420-u.lv*16)*d;u.l+=u.lv*d;if(u.l<0){u.l=0;u.lv*=-.35}
-  const boil=on?smooth(re,.46,.6)*(1-smooth(re,.88,.97)):0;u.lid.rotation.x=-Math.min(.2,u.l)-boil*(.2+.09*Math.sin(s.t*41)*Math.sin(s.t*17));
+  const boil=on?smooth(re,.42,.52)*(1-smooth(re,.76,.8)):0;u.lid.rotation.x=on?0:-Math.min(.2,u.l);
   const q=1+.2*f;u.spout.position.z=-.212+.022*f;u.spout.scale.set(q,q,1-.16*f);
-  const out=on?smooth(re,.08,.2)*(1-smooth(re,.3,.42)):0;u.can.position.y=-.022-.24*out;u.can.rotation.x=.1+.9*out;u.can.scale.setScalar(on&&re>.2&&re<.3?.001:1);
   // popcorn: hidden above the ammo line; every shot makes some of it jump, and at rest one kernel still pops now and then
-  const have=Math.ceil(s.ammo*N),n=on?Math.round(have+(N-have)*smooth(re,.44,.9)):have;for(let i=u.n;i<n;i++){u.off[i]=0;u.vel[i]=.7+Math.random()*.5}u.n=n;
+  const have=Math.ceil(s.ammo*N),n=on?Math.round(have+(N-have)*smooth(re,.38,.74)):have;for(let i=u.n;i<n;i++){u.off[i]=0;u.vel[i]=.7+Math.random()*.5}u.n=n;
   if(shot)for(let i=0;i<n;i++)if(Math.random()<.15+.4*i/n)u.vel[i]=.35+Math.random()*.75;
   if((u.idle-=d)<0&&n&&d){u.idle=.12+Math.random()*.5;const i=Math.max(0,n-1-(Math.random()*14|0));u.vel[i]=.45+Math.random()*.45}
   if(boil>.3&&n)u.vel[Math.random()*n|0]=.6+Math.random()*.5;
   for(let i=0;i<N;i++){const p=u.P[i];if(u.off[i]>0||u.vel[i]>0){u.vel[i]-=5.5*d;u.off[i]+=u.vel[i]*d;u.rot[i]+=d*14*p[6];const top=G1-KR*.8-p[1];if(u.off[i]>top){u.off[i]=Math.max(0,top);u.vel[i]*=-.3}if(u.off[i]<=0){u.off[i]=0;u.vel[i]=u.vel[i]<-.45?-.35*u.vel[i]:0}}
-   const h=u.off[i],X=GX-KR,x=p[0]+h*p[6]*.5;o.position.set(Math.max(-X,Math.min(X,x)),p[1]+h,GZ+p[2]);o.rotation.set(p[3]+u.rot[i],p[4],u.rot[i]*.6);o.scale.setScalar(i<n?KR*1.16*p[5]*(1+Math.min(.18,h*6)):.0001);o.updateMatrix();u.pop.setMatrixAt(i,o.matrix)}
+   lay(u,i,i<n,u.off[i])}
   u.pop.instanceMatrix.needsUpdate=true},
+ beats:[[.06,'lift',.5],[.14,'out',.7,'crumb','can',0xffc52e],[.325,'slam',1,'steam','can'],[.45,'shake',.5],[.55,'shake',.65],[.635,'shake',.8],[.71,'shake',.95,'crumb','top',0xfff0c8],[.82,'pop',.8],[.93,'slam',1.2,'crumb','top',0xfff0c8],[1,'home',.8]],
+ reload3d(t,o,u,x){act(o,t,MOVE);const r=rock(t,x.T),a=Math.abs(r),up=track(t,TOSS);
+  o.x+=.034*r;o.rz-=.34*r;o.ry+=.12*r;o.y+=.018*a;o.s+=.05*a-.16*hump(t,.32,.4)+.12*hump(t,.79,.88)-.2*hump(t,.925,.985);o.rz+=.08*ring(t,.325,5)+.07*ring(t,.93,5);          // the pan
+  if(t<.25)throwOut(u.can,t,.12,.24,OUT);else bringIn(u.can,t,.25,.325,IN,'in');part(u.can,t,SQ);
+  u.lid.rotation.x+=track(t,ROOF)-.22*a-.1*ring(t,.93,6)*(t<.93?0:1);if(u.lid.rotation.x>0)u.lid.rotation.x=0;u.kettle.rotation.x+=.7*r;
+  if(t>.4&&t<.93){const h=hump(t,.42,.82);for(let i=0;i<u.n;i++)lay(u,i,true,Math.max(up?0:u.off[i],h*.022*i/u.n*(1+.5*a)),up)}},
+ // the can: tin on tin and a glug; the pan: a skillet full of peas, one step up each time; the toss: a slide whistle; the lid: a biscuit tin
+ click:{out(v,d,w){v.noise({f:2300,q:3,t:.03,g:.5,delay:d}).tone({type:'triangle',f:640,f2:300,t:.09,g:.22,delay:d,fm:{f:60,d:90}}).tone({f:1650,f2:1500,t:.12,g:.08,delay:d})},
+  shake(v,d,w,n){for(let i=0;i<4;i++){const f=330*1.13**n*(1+.3*(i%3));v.tone({f,f2:f*2.7,t:.028,g:.2*w,delay:d+i*.031}).noise({type:'highpass',f:3300,t:.014,g:.24*w,delay:d+i*.031})}v.noise({f:1500,f2:2600,q:1.5,t:.1,g:.22,a:.03,delay:d})},
+  pop(v,d,w){v.tone({f:340,f2:1500,t:.15,g:.26,a:.01,delay:d}).noise({f:1200,f2:3600,q:1.2,t:.14,g:.35,a:.02,delay:d}).tone({type:'triangle',f:1480,t:.06,g:.1,delay:d})},
+  slam(v,d,w,n){v.noise({f:2100,q:2,t:.045,g:.75,delay:d}).tone({type:'triangle',f:n>4?1180:760,f2:n>4?1090:640,t:.16,g:.2,delay:d,fm:{f:83,d:120}}).tone({type:'square',f:300,f2:140,t:.05,g:.22,lp:1700,delay:d}).thump(.75,150,.11,d);if(n<5)for(let i=0;i<3;i++)v.tone({f:190+i*45,f2:330+i*60,t:.055,g:.2,delay:d+.09+i*.06})}},
  // a kernel bursting in a tin pot: a crisp snap, a hollow "pop" that jumps upward in pitch, a ping of the kettle. Every pop is tuned differently
  fire(v){const j=.75+Math.random()*.6;
   v.noise({type:'highpass',f:3800,t:.014,g:.4}).noise({f:1500*j,f2:620,q:1.6,t:.045,g:.42}).tone({type:'sine',f:300*j,f2:920*j,t:.034,g:.5}).tone({type:'triangle',f:210*j,f2:95,t:.06,g:.36,drive:.2}).thump(.5,165,.075);
   if(Math.random()<.45)v.tone({f:2100+Math.random()*900,t:.05,g:.05,delay:.012});if(Math.random()<.3)v.tone({type:'sine',f:420*j,f2:1150*j,t:.024,g:.16,delay:.03})},
- // can unplugs, a new one clunks in, butter glugs, then popping swells until the lid clanks shut
- reloadSound(v){v.noise({f:1700,q:3,t:.04,g:.35,delay:.12}).tone({f:520,f2:240,t:.06,g:.22,delay:.12}).noise({f:1100,f2:500,t:.06,g:.45,delay:.66}).thump(.5,170,.09,.66);
-  for(let i=0;i<3;i++)v.tone({type:'sine',f:190+i*45,f2:330+i*60,t:.06,g:.2,delay:.76+i*.075});
-  for(let i=0;i<20;i++){const x=Math.sqrt(i/20),f=280+Math.random()*320,w=.84+x*.66+Math.random()*.03;v.tone({type:'sine',f,f2:f*2.8,t:.028,g:.08+.16*x*Math.random(),delay:w}).noise({type:'highpass',f:3500,t:.01,g:.1*x,delay:w})}
-  v.tone({f:1480,f2:1380,t:.1,g:.09,delay:1.58}).noise({f:2300,q:3,t:.04,g:.4,delay:1.58}).thump(.3,210,.07,1.58)}};
+};
+/** Kernel i in its heap, h higher; up = how far it is tossed out of the open roof (0..1). */
+function lay(u,i,on,h,up=0){const o=u.o,p=u.P[i],X=GX-KR,x=p[0]+h*p[6]*.5,q=up*(.6+.4*Math.abs(p[6]));o.position.set(Math.max(-X,Math.min(X,x))*(1+.55*q),p[1]+h+q*(.055+p[1]*1.05),GZ+p[2]*(1+.4*q));o.rotation.set(p[3]+u.rot[i]+up*5*p[6],p[4],u.rot[i]*.6+up*4);
+ o.scale.setScalar(on?KR*1.16*p[5]*(1+Math.min(.18,h*6)+.4*q):.0001);o.updateMatrix();u.pop.setMatrixAt(i,o.matrix)}
 /** Popcorn takes its colours from the kernel; a little warmth of its own, as if lit by the heat lamp. */
 function popMat(k){const m=k.mat(0xffffff,{rough:.72,emissive:0xffcf85,glow:.17,vc:1});m.vertexColors=true;return m}

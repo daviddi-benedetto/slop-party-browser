@@ -9,9 +9,9 @@ const {C}=kit,PI=Math.PI,H=PI/2,V3=THREE.Vector3;
 /** Damage per level, magazine, seconds in the machine and seconds to come and get it. */
 export const NUM={DMG:[1,2.6,4,5.5],MAG:1.5,COOK:4,TAKE:12,MAX:3};
 /** The new name of every gun. */
-export const SLOPPED={PewPistol:'Spew Pistol',BananaBlaster:'Rotten Banana',PopcornSMG:'Popgunk',Zapper:'Slopper',ThrowingKnives:'Butter Knives',PlasmaRifle:'Phlegm Rifle',GumballCannon:'Snotball Cannon',Flamethrower:'Chili Burp',Twins:'Drool Twins',Magnum:'Mucus Magnum',
- Tripler:'Dribbler',PumpShotgun:'Sloppy Joe',LaserKatana:'Slime Slicer',Longshot:'Long Slurp',Minigun:'Maxi Mess',Sticky:'Booger Lobber',Ripper:'Burp Ripper',Spear:'Pickle Fork',Cluster:'Clusterflop',AssaultRifle:'Gargler',
- PirateCannon:'Belly Boomer',WarHammer:'Jelly Hammer',RocketLauncher:'Gravy Rocket',RayGun:'Goo Ray',FrostStaff:'Brain Freeze',FlameStaff:'Hot Sauce Staff',StormStaff:'Thunder Gunk',Vortex:'The Big Flush'};
+export const SLOPPED={PewPistol:'Spew Pistol',BananaBlaster:'Rotten Banana',PopcornSMG:'Popgunk',StaticCling:'Slimy Sock',ThrowingKnives:'Butter Knives',PlasmaRifle:'Phlegm Rifle',GumballCannon:'Snotball Cannon',Flamethrower:'Chili Burp',Twins:'Drool Twins',Magnum:'Mucus Magnum',
+ Tripler:'Dribbler',PumpShotgun:'Sloppy Joe',SweetSlice:'Slime Slicer',NosyNeighbour:'Runny Nose',Minigun:'Maxi Mess',Sticky:'Booger Lobber',FlyingSaucers:'Soggy Saucers',Spear:'Pickle Fork',Cluster:'Clusterflop',AssaultRifle:'Gargler',
+ PirateCannon:'Belly Boomer',CourtOrder:'Jelly Justice',RocketLauncher:'Gravy Rocket',Smoothie:'Kale Smoothie',FrostStaff:'Brain Freeze',FlameStaff:'Melted Mallow',StormStaff:'Worse Weather',Vortex:'The Big Flush'};
 /** What the slop does. Another one every visit. */
 export const FX={goo:{color:0x8be021,sub:'Leaves puddles that slow them down'},zap:{color:0xffe14a,sub:'Hits jump to others nearby'},pop:{color:0xff9a35,sub:'Hits set off small blasts'},cold:{color:0x86ecff,sub:'Hits freeze them'}};
 const KINDS=Object.keys(FX),GOO=0x7ddc1f,T={value:0},burst=o=>G.fx?.particles?.burst?.(o);

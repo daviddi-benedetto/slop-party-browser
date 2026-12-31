@@ -1,4 +1,4 @@
-// Card pictures: Feather Fall, Bouncy, Thorns, Shrapnel, Explosive Rounds, Buddy Drone. One moulded toy each, facing +Z.
+// Card pictures: Feather Fall, Bouncy, Thorns, Shrapnel, Firecrackers, Buddy Drone. One moulded toy each, facing +Z.
 let paint;                                                   // glossy plastic that takes its colour from the vertices
 const P=Math.PI,lerp=(a,b,t)=>a+(b-a)*t,clamp=x=>Math.max(0,Math.min(1,x)),smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
 /** Moulded sheet: f(u,v) -> [x,y,z], hue(u,v) -> THREE.Color; u and v run 0..1. */
@@ -76,7 +76,7 @@ export default {
   return k.bake(g)}},
 
  // A brass cartridge with a cartoon bomb for a nose, fuse burning, and the blast already behind it.
- ExplosiveRounds:{rarity:'epic',build(k){const {C,THREE}=k,b=k.group(),brass=k.metal(C.gold);
+ Firecrackers:{rarity:'epic',build(k){const {C,THREE}=k,b=k.group(),brass=k.metal(C.gold);
   b.add(k.mesh(k.lathe([[0,-1.02],[.36,-1.02],[.41,-.99],[.41,-.9],[.36,-.87],[.32,-.84],[.32,-.8],[.375,-.75],[.375,-.12],[.34,-.02],[.34,.06],[.38,.09],[.38,.15],[.33,.18],[0,.18]],44),brass));
   for(const y of [-.62,-.24])b.add(k.mesh(k.cyl(.383,.383,y<-.5?.1:.06,44),k.plastic(C.red),0,y,0));
   b.add(k.mesh(k.ball(.47,44),k.mat(0x2b303c,{rough:.22,clear:1}),0,.48,0),k.mesh(k.lathe([[.0,.88],[.17,.88],[.19,.9],[.19,1],[.165,1.03],[.09,1.03],[.08,.98],[0,.98]],28),k.plastic(C.steel)));

@@ -1,4 +1,4 @@
-// Card pictures 08: Marksman, Healing Guard, Ghost Dash, Vacuum Guard, Bloodthirst, Radiant Guard. One moulded toy each.
+// Card pictures 08: Marksman, Healing Guard, Ghost Dash, Vacuum Guard, Bloodthirst, Sunflower. One moulded toy each.
 const {PI,sin,cos,max}=Math,TAU=PI*2;
 /** Indexed grid of rings -> smooth closed skin. rows = [[Vector3…],…], every row the same length and wrapping round. */
 function skin(k,rows){const {THREE}=k,n=rows[0].length,p=[],ix=[];for(const r of rows)for(const v of r)p.push(v.x,v.y,v.z);
@@ -89,7 +89,7 @@ export default {
   return k.bake(g)}},
 
  // A sun made of a shield and its twelve bullets, all leaving at once
- RadiantGuard:{rarity:'epic',build(k){const {mesh,plastic,torus,C}=k,g=k.group();const s=round(k,.52,C.red,C.cream);g.add(s,mesh(k.extrude(k.star(.27,.135),.07,.035,4),k.mat(C.gold,{rough:.28,metal:.55}),0,-.01,.2));
+ Sunflower:{rarity:'epic',build(k){const {mesh,plastic,torus,C}=k,g=k.group();const s=round(k,.52,C.red,C.cream);g.add(s,mesh(k.extrude(k.star(.27,.135),.07,.035,4),k.mat(C.gold,{rough:.28,metal:.55}),0,-.01,.2));
   g.add(mesh(torus(.63,.035,56),k.glow(C.amber,1.5),0,0,-.02));
   for(let i=0;i<12;i++){const a=i/12*TAU,b=bullet(k,0xe23a22);b.scale.set(.68,.56,.68);b.position.set(-sin(a)*.7,cos(a)*.7,0);b.rotation.z=a;g.add(b)}
   return k.bake(g)}},

@@ -2,7 +2,7 @@
 # Packs the Windows app on this Linux machine:  desktop/build.sh [where the zip goes]
 # Needs: node, npm, python3, unzip. Downloads Electron once (kept in $SLOP_CACHE) and checks it against two independent lists of checksums.
 set -euo pipefail
-HERE=$(cd "$(dirname "$0")" && pwd);WEB=$(dirname "$HERE");OUT=${1:-/mnt/project-files/slop-party-browser/SlopParty-win64.zip}
+HERE=$(cd "$(dirname "$0")" && pwd);WEB=$(dirname "$HERE");OUT=${1:-$HERE/dist/SlopParty-win64.zip}
 V=${ELECTRON_VERSION:-45.8.3};RESEDIT=3.1.1;FUSES=$(cat "$HERE/fuses.version" 2>/dev/null || echo latest);CACHE=${SLOP_CACHE:-$HOME/.cache/slop-party-desktop};WORK=$(mktemp -d);trap 'rm -rf "$WORK"' EXIT
 ZIP=electron-v$V-win32-x64.zip;URL=https://github.com/electron/electron/releases/download/v$V;mkdir -p "$CACHE/$V" "$CACHE/tools"
 get(){ [ -s "$2" ] || { echo "downloading $(basename "$2")";curl -fsSL --retry 3 -o "$2.part" "$1";mv "$2.part" "$2";}; }

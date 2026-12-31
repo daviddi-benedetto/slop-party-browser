@@ -212,7 +212,7 @@ function shieldUp(a){const f=kitOf(a);f.sOn=true;f.sT=0;f.sBreak=-1;const p=a.po
  if(!a.isMe)burst({pos:v1.set(p.x-sin(a.yaw)*.9,p.y+a.height*.6,p.z-cos(a.yaw)*.9),n:7,colors:[c,0xffffff],kind:'spark',size:.08,speed:3.5,spread:1,life:.22,glow:1.5});
  if(s.blockFrost||has(a,'FrostGuard')){const r=s.blockFrost||7;wave('frost',p,r,{life:.62,h:.7});frostRing(p,r)}
  if(s.blockPull||has(a,'VacuumGuard')){const r=s.blockPull||11;for(let i=0;i<3;i++)wave('vacuum',p,r*(1-i*.12),{life:.5,h:.55,delay:i*.13,a});for(let i=0;i<26;i++){const t=i/26*TAU,q=r*rand(.5,.95);burst({pos:v1.set(p.x+cos(t)*q,p.y+rand(.2,1.2),p.z+sin(t)*q),n:1,colors:[0xb9a4ff,0xffffff,0x7a5cf0],kind:'spark',size:.1,speed:q*2.4,dir:v2.set(-cos(t)*.92-sin(t)*.35,.06,-sin(t)*.92+cos(t)*.35),spread:.04,life:.4,stretch:1.4,glow:1.4})}}
- if(s.blockBurst||has(a,'RadiantGuard'))wave('ring',p,3.2,{life:.35,h:.4,a});
+ if(s.blockBurst||has(a,'Sunflower'))wave('ring',p,3.2,{life:.35,h:.4,a});
  if(s.blockReload||has(a,'ReloadGuard'))pop('bolt',0,a.height+.35,0,{a,life:.7,size:.8,spin:7,vy:.5})}
 function frostRing(p,r){for(let i=0,N=level()<1?20:30;i<N;i++){const t=i/N*TAU+rand(.15),far=i%3,q=r*(far===0?.93:far===1?.66:.4)*rand(.93,1.05),x=p.x+cos(t)*q,z=p.z+sin(t)*q,y=G.world?.ground?.(x,p.y+1,z)??p.y;if(abs(y-p.y)>1.6)continue;
   pop('crystal',x,y-.04,z,{life:rand(1.1,1.5),delay:q/r*.2,size:rand(.75,1.2)*(far?.72:1),yaw:-t+PI/2,tilt:.34,face:false})}
@@ -230,7 +230,7 @@ function cardBurst(a,id){const r=CARD?.(id)?.rarity,c=RAR[r]||RAR.rare,p=a.pos;w
 function healPlus(a,n){for(const r of sides(a)){const me=r.me&&a.alive,eye=r.eye;for(let i=0;i<n;i++){const big=rand(.7,1.1);if(me){const s=i%2?-1:1,y=a.yaw,sx=s*rand(.55,.95),fw=-1.5;v1.set(sx*cos(y)+fw*sin(y),a.eye+rand(-.75,-.5),-sx*sin(y)+fw*cos(y));pop('plus',v1.x,v1.y,v1.z,{a,eye,life:.8,delay:i*.07,size:big*.36,vy:.75,spin:rand(-1.5,1.5),roll:rand(-.2,.2)})}
   else{const t=rand(TAU),q=a.radius+.25;pop('plus',cos(t)*q,a.height*rand(.35,.8),sin(t)*q,{a,eye,life:rand(.8,1.05),delay:i*.08,size:big*.85,vy:1.15,spin:rand(-2,2),roll:rand(-.25,.25)})}}}}
 
-/** Second Wind: a lethal hit that did not kill. A gold ring, a spray of stars and one big plus. */
+/** Snooze Button: a lethal hit that did not kill. A gold ring, a spray of stars and one big plus. */
 function secondWind(a){wave('ring',a.pos,3.6,{life:.5,h:1,a});healPlus(a,3);for(const w of sides(a))if(w.me&&a.alive)myStars(a,w.eye,8,0xffc53a);else for(let i=0;i<8;i++){const t=i/8*TAU;pop('star',cos(t)*.6,a.height*.6,sin(t)*.6,{a,eye:w.eye,life:.7,size:.65,color:0xffc53a,vx:cos(t)*3,vz:sin(t)*3,vy:1.4,drag:3,spin:5})}}
 
 const steps={shield(a,f,dt){const m=f.shield,u=m.material.uniforms;if(f.sBreak>=0){f.sBreak+=dt;u.uB.value=f.sBreak;f.sOff.addScaledVector(f.sVel,dt);if(f.sBreak>(f.sIn&&G.seats.length<2?.2:.8)){f.sBreak=-1;m.visible=false}}
@@ -252,7 +252,7 @@ const steps={shield(a,f,dt){const m=f.shield,u=m.material.uniforms;if(f.sBreak>=
   T.position.copy(f.cPos);T.position.y+=lift*s;B.position.copy(f.cPos);if(!f.cOn)B.position.y-=f.cOpen*1.4;q1.setFromEuler(e1.set(0,a.yaw+tip*.4,-tip*.5));T.quaternion.copy(q1);T.scale.set(S0,S0*1.12,S0);for(const h of uT.uH.value)if(h.w>=0)h.w+=dt;for(const h of uB.uH.value)if(h.w>=0)h.w+=dt;B.scale.set(S0*(1+(f.cOn?0:f.cOpen*.7)),S0*1.12,S0*(1+(f.cOn?0:f.cOpen*.7)))},
  drones(a,f,dt){const n=a.alive?min(5,a.stats?.drones|0):0;while(f.drones.length<n)f.drones.push(makeDrone(a.team));while(f.drones.length>n){const d=f.drones.pop();S.remove(d.o);burst({pos:d.pos,n:10,colors:[a.team,k.C.cream,k.C.charcoal],kind:'chunk',size:.07,speed:4,spread:1,life:.9,gravity:9,bounce:true})}for(let i=0;i<n;i++)stepDrone(a,f,f.drones[i],i,n,dt)},
  // rampage: one toy flame per knockout circles your head; adrenaline: little lightning bolts race round your feet; empower: a charged star
- orbit(a,f,dt){if(!a.alive){f.fl=f.ad=f.emp=0;return}const st=a.stats||{},n=st.rampage||has(a,'Rampage')?min(5,a.streak||0):0,ad=(st.adrenaline>0||has(a,'Adrenaline'))&&a.hp<a.maxHp*.4;
+ orbit(a,f,dt){if(!a.alive){f.fl=f.ad=f.emp=0;return}const st=a.stats||{},n=st.rampage||has(a,'OnARoll')?min(5,a.streak||0):0,ad=(st.adrenaline>0||has(a,'Adrenaline'))&&a.hp<a.maxHp*.4;
   f.fl=damp(f.fl,n,7,dt);f.ad=damp(f.ad,ad?1:0,9,dt);f.emp=damp(f.emp,a.status?.empower?1:0,12,dt);if(f.fl<=.05&&f.ad<=.05&&f.emp<=.05)return;f.fe=(f.fe||0)-dt;f.ae=(f.ae||0)-dt;
   for(const r of sides(a)){const me=r.me,eye=r.eye;
    if(f.fl>.05){if(!me){const N=Math.ceil(f.fl-.04),ang=now*(1.5+.35*n);for(let i=0;i<N;i++){const g=min(1,f.fl-i),t=ang+i/N*TAU,b=1+.13*sin(now*17+i*2),w=1-.09*sin(now*17+i*2);

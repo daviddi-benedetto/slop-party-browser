@@ -1,4 +1,4 @@
-// Card pictures: Quick Guard, Ricochet, Heavy Hitter, Tiny, Homing, Martyr. One moulded toy each; small local helpers first.
+// Card pictures: Quick Guard, Pinball, Heavy Hitter, Tiny, Nosy Bullets, Party Pooper. One moulded toy each; small local helpers first.
 const TAU=Math.PI*2;
 /** Tube whose radius goes from r0 to r1 (r may also be a function of 0..1). */
 function taper(k,pts,r0,r1,n=36,rad=14){const c=new k.THREE.CatmullRomCurve3(pts.map(p=>new k.THREE.Vector3(...p))),g=new k.THREE.TubeGeometry(c,n,1,rad),P=g.attributes.position,v=new k.THREE.Vector3(),o=new k.THREE.Vector3();
@@ -33,7 +33,7 @@ export default {
   g.add(mesh(k.extrude([[.07,.3],[-.17,-.04],[-.03,-.04],[-.08,-.3],[.17,.06],[.03,.06]],.12,.025),k.plastic(C.amber),0,.05,.41));
   const r=k.bake(g);r.rotation.set(-.05,-.05,-.07);return k.group(r)}},
  // A round bouncing off a pinball bumper; small dashes on the way in, fat ones on the way out
- Ricochet:{rarity:'rare',build(k){const {C,mesh}=k,g=k.group(),b=k.group(),chrome=k.mat(0xe4eaf2,{rough:.15,metal:.5,clear:1}),P=Math.PI;
+ Pinball:{rarity:'rare',build(k){const {C,mesh}=k,g=k.group(),b=k.group(),chrome=k.mat(0xe4eaf2,{rough:.15,metal:.5,clear:1}),P=Math.PI;
   b.add(mesh(k.lathe([[0,0],[.6,0],[.64,.03],[.64,.09],[.6,.12],[0,.12]],48),k.plastic(C.charcoal)),mesh(k.lathe([[.58,.1],[.56,.15],[.4,.22],[.38,.3],[.38,.42],[0,.42]],48),k.plastic(C.teal)),
    mesh(k.torus(.5,.05,48),chrome,0,.3,0,P/2),mesh(k.lathe([[0,.4],[.58,.4],[.63,.43],[.63,.48],[.58,.54],[.42,.62],[.2,.665],[0,.675]],48),k.plastic(C.red)),mesh(k.torus(.615,.034,48),k.plastic(C.cream),0,.455,0,P/2));
   for(let i=0;i<3;i++){const a=i/3*TAU+.5;b.add(mesh(k.cyl(.035,.035,.3,12),chrome,Math.cos(a)*.5,.26,Math.sin(a)*.5))}
@@ -75,7 +75,7 @@ export default {
   const ye=k.plastic(C.amber);g.add(mesh(arrow(k,.46,.18,.22,.24,.13),ye,-.5,1.6,.1,0,0,-P/2-.62),mesh(arrow(k,.46,.18,.22,.24,.13),ye,.66,1.74,.1,0,0,P/2+.62));
   return k.bake(g)}},
  // A toy missile that has turned right round to find its target
- Homing:{rarity:'epic',build(k){const {C,mesh}=k,g=k.group(),P=Math.PI,T=k.group(),red=k.plastic(C.red),white=k.plastic(C.white),amber=k.plastic(C.amber);
+ NosyBullets:{rarity:'epic',build(k){const {C,mesh}=k,g=k.group(),P=Math.PI,T=k.group(),red=k.plastic(C.red),white=k.plastic(C.white),amber=k.plastic(C.amber);
   T.add(mesh(k.lathe([[0,-.1],[.44,-.1],[.5,-.06],[.51,0],[.49,.05],[.44,.065],[.38,.05],[0,.05]],56),red),mesh(k.lathe([[.385,.03],[.375,.07],[.27,.07],[.26,.03]],56),white),mesh(k.lathe([[.265,.03],[.255,.085],[.15,.085],[.14,.03]],56),red),mesh(k.lathe([[.145,.03],[.135,.1],[.07,.125],[0,.13]],40),k.plastic(C.yellow)));
   const t=k.group(T);T.rotation.x=P/2;t.position.set(.74,.6,-.12);t.rotation.set(-.1,-.42,0);g.add(t);
   const m=k.group(),body=k.plastic(C.cream);
@@ -89,7 +89,7 @@ export default {
   g.add(mesh(taper(k,way,t=>(.12-.1*t)*Math.min(1,.3+t*16),0,90,18),k.plastic(C.orange)),mesh(taper(k,way.slice(0,6).map(([x,y,z])=>[x,y+.015,z+.075]),t=>(.06-.05*t)*Math.min(1,.2+t*12),0,80,14),k.plastic(C.amber)));
   return k.bake(g)}},
  // A bomb that already has its halo and wings, and is about to go off anyway
- Martyr:{rarity:'epic',build(k){const {C,mesh}=k,g=k.group(),P=Math.PI,steel=k.mat(0xcfd7e2,{rough:.22,metal:.45,clear:.7}),body=k.mat(0x343a47,{rough:.25,clear:1}),hot=k.mat(0xff7a1c,{glow:.75,rough:.4});
+ PartyPooper:{rarity:'epic',build(k){const {C,mesh}=k,g=k.group(),P=Math.PI,steel=k.mat(0xcfd7e2,{rough:.22,metal:.45,clear:.7}),body=k.mat(0x343a47,{rough:.25,clear:1}),hot=k.mat(0xff7a1c,{glow:.75,rough:.4});
   g.add(mesh(k.ball(.52,56),body,0,-.22,0));const n=k.group(mesh(k.lathe([[.2,.46],[.21,.52],[.19,.56],[.17,.57],[.17,.64],[.14,.67],[.07,.67],[.05,.62],[0,.62]],36),steel),mesh(k.torus(.205,.03,36),k.plastic(C.red),0,.5,0,P/2));n.position.y=-.22;g.add(n);
   g.add(mesh(taper(k,[[0,.38,0],[.01,.55,.01],[.1,.68,.02],[.1,.82,.02],[.2,.93,.02]],.04,.036,40),k.matte(0xe9c48c)));
   g.add(mesh(burst(k,.25,.12,8,.05),k.plastic(C.orange),.22,.97,0,0,.2,.1),mesh(burst(k,.13,.06,8,.06),k.glow(C.amber,1),.22,.97,.05,0,.2,.5));

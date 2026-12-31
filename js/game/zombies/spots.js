@@ -3,7 +3,7 @@
 import {Matrix4} from 'three';import {G,V} from './state.js';import {rng} from '../../util.js';
 const {hypot,min,max,abs,sin,cos,atan2,PI}=Math,DIRS=16,EYE=1.2,FAR=45,APART=5;
 const DRINKS=['buddy','slick','zoom','double','tank'],LAST=['pocket','splash','eagle'];            // near the start -> far away; the sixth one differs from map to map
-const GUNS=[['Magnum',500],['PopcornSMG',750],['Zapper',1000],['PumpShotgun',1200],['PlasmaRifle',1500],['AssaultRifle',2000]];
+const GUNS=[['Magnum',500],['PopcornSMG',750],['StaticCling',1000],['PumpShotgun',1200],['PlasmaRifle',1500],['AssaultRifle',2000]];
 /** What each thing needs: w = flat wall this wide, lo..hi = between these heights, free = metres of clear floor in front of the wall, off = its middle from the wall, d = its own depth. */
 const NEED={gun:{w:1.5,lo:.95,hi:2.05,free:2,off:.08,d:0},drink:{w:1.5,lo:.35,hi:2.4,free:2.6,off:.7,d:1.1},box:{w:2.3,lo:.35,hi:1.5,free:3,off:1,d:1.2},slop:{w:2.8,lo:.35,hi:2.7,free:4.2,off:1.3,d:2}};
 /** Hand-made corrections, made after looking at pictures. not: [x,z,radius,'kind' or nothing for all] = nothing here · start:[x,z] = begin near here · put:{'gun0':{x,y,z,ry}} = exactly here. */

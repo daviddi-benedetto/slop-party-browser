@@ -1,11 +1,16 @@
 // Pew Pistol: the starter, a 1950s dream car you can shoot. Red-over-cream bodywork, brass trim, tail fins whose lights face the player,
 // a dashboard of 12 lamps (one per shot), a red-hot coil behind a jet-intake nose. The whole top half slams back with every shot.
+import {act,part,hold,hump,ring,throwOut,bringIn} from '../game/reload.js';
 const AY=.054,HOT=0xff3a22,BRASS=0xf0ad42,LEAN=.5;                                // AY = height of the barrel line above the grip
 // bodywork stations, rear to front: [forward, half width, bottom, top, squareness]
 const TOP=[[-.0865,.008,.043,.05,2],[-.085,.027,.031,.0565,2.6],[-.077,.036,.0235,.0625,3],[-.052,.0395,.021,.0815,3.2],[-.034,.0405,.02,.0895,3.3],[0,.041,.02,.0915,3.3],[.06,.0405,.02,.0905,3.3],[.11,.038,.022,.0865,3],[.134,.0345,.0265,.081,2.8],[.142,.026,.034,.073,2.4],[.1435,.006,.05,.057,2]];
 const LOW=[[-.071,.01,.006,.016,2],[-.068,.03,-.004,.025,2.8],[-.045,.036,-.011,.029,3],[.03,.0365,-.013,.03,3],[.1,.035,-.009,.03,3],[.146,.031,0,.031,2.8],[.16,.022,.009,.029,2.4],[.1615,.005,.017,.021,2]];
 let lampMat=null;                                                                 // shared by every Pew Pistol; each lamp's colour is per instance
 const c01=x=>x<0?0:x>1?1:x,ez=(x,a,b)=>{x=c01((x-a)/(b-a));return x*x*(3-2*x)};
+// the reload: it stands up in profile, spits its battery out of the grip like a toaster, a fresh one jumps up and the gun sits down on it. The lamps come on row by row, the slide snaps shut on the last beat.
+const MOVE={x:[[0,0],[.2,.06],[.5,.06],[.9,.02],[1,0,'in']],y:[[0,0],[.09,-.03,'out'],[.17,.125,'snap'],[.3,.105],[.43,.15,'out'],[.5,.045,'hard'],[.57,.075,'back'],[.84,.07],[.91,.085,'out'],[1,0,'hard']],z:[[0,0],[.2,-.17,'out'],[.5,-.17],[.86,-.05],[1,0,'in']],
+  rx:[[0,0],[.09,-.14,'out'],[.18,.42,'back'],[.43,.3],[.5,-.12,'hard'],[.6,.1,'back'],[.9,.2],[1,-.02,'hard']],ry:[[0,0],[.09,-.08],[.2,.98,'back'],[.55,.92],[.74,.3],[.9,.16],[1,0]],rz:[[0,0],[.2,.12],[.42,-.12],[.5,.06,'hard'],[.7,-.1],[1,0]]},
+ OUT=[.15,.3,.22, 7,0,2, .46],IN=[0,-.2,-.16, -5,0,0, .05],BIG={s:[[0,0],[.17,0],[.23,.7,'out'],[.33,.8],[.45,.7],[.5,0,'in']]};
 export default {id:'PewPistol',name:'Pew Pistol',desc:'Your trusty first love\nfast red laser bolts',tier:0,cls:'pistol',
  auto:false,aim:'sight',recoil:[1.6,.35],rpm:280,damage:40,head:2,mag:12,reload:1.2,equip:.25,spread:.9,pellets:1,knock:.6,range:180,
  proj:{kind:'bolt',color:HOT,speed:105,radius:.06,length:1,life:2,trail:{color:0xff5a30,width:.06,life:.13},
@@ -70,23 +75,26 @@ export default {id:'PewPistol',name:'Pew Pistol',desc:'Your trusty first love\nf
   u.trig=mesh(tube([[0,.006,0],[0,-.008,-.003],[0,-.018,-.001],[0,-.027,.005]],.0042,12),brass,0,-.012,-.046,0,0,0,[1.5,1,1]);g.add(u.trig);
   u.lens=lens;u.hot=hot;u.muzzle=new V(0,AY,-.292);u.sight=new V(0,.1142,0);return g},
  anim(g,s){const u=g.userData,F=s.fire,R=s.reload,on=R>=0,dry=!on&&s.ammo<=.001;
-  // slide: slams back, springs home; stays open when it is empty; a reload racks it and lets it go with a bang
-  const rack=on?ez(R,0,.1)*(1-ez(R,.6,.65)):dry?1:0;u.slide.position.z=.03*Math.max(F,rack)-(on&&R>.65?.006*Math.exp(-(R-.65)*22)*Math.sin((R-.65)*70):0);
+  // slide: slams back, springs home; stays open when it is empty
+  u.slide.position.z=.03*Math.max(F,dry?1:0);
   // the coil is squeezed by the slide and goes white-hot, then cools
-  u.coil.scale.set(1+.16*F,1+.16*F,1-.42*F);u.coil.rotation.z=F*2.4+s.t*.7;const E=on?Math.max(1-ez(R,0,.15),ez(R,.62,.95)):dry?.12:1;
+  u.coil.scale.set(1+.16*F,1+.16*F,1-.42*F);u.coil.rotation.z=F*2.4+s.t*.7;const E=on?Math.max(1-ez(R,0,.15),ez(R,.5,.8)):dry?.12:1;
   u.hot.emissiveIntensity=(1.35+.2*Math.sin(s.t*6))*E+5*F;u.lens.emissiveIntensity=(.85+.12*Math.sin(s.t*2.4))*(.35+.65*E)+1.7*F;
-  // one lamp goes out per shot (it flashes white first); a reload lights them again one by one
-  const n=on?(R<.6?Math.round(s.ammo*12*(1-ez(R,0,.2))):Math.floor(ez(R,.62,.95)*12.01)):Math.round(s.ammo*12),c=u.col;
+  // one lamp goes out per shot (it flashes white first); a reload lights them again row by row
+  const n=on?(R<.6?Math.round(s.ammo*12*(1-ez(R,0,.2))):Math.min(12,Math.max(0,Math.floor((R-.6)/.07+1.001))*3)):Math.round(s.ammo*12),c=u.col;
   for(let i=0;i<12;i++){if(i<n)c.setRGB(1.5,.4,.02);else if(dry){const b=.5+.5*Math.sin(s.t*11);c.setRGB(.2+1.1*b,.03,.02)}else c.setRGB(.16,.035,.025);if(i===n&&F>0)c.setRGB(.16+5*F,.04+4*F,.03+3*F);u.lamps.setColorAt(i,c)}u.lamps.instanceColor.needsUpdate=true;
-  // battery drops out of the grip, a fresh one clicks in
-  const out=on?ez(R,.1,.28)*(1-ez(R,.42,.56)):0;u.cell.position.y=-.1155-.16*out;u.cell.position.z=.0325+.05*out;u.cell.visible=!(on&&R>.29&&R<.41);
   u.trig.rotation.x=-Math.max(F,s.spin*.7)*.5},
+ beats:[[.08,'lift',.5],[.17,'pop',1,'spark','cell'],[.5,'slam',.85,'dust','cell'],[.6,'tick',.5],[.67,'tick',.55],[.74,'tick',.6],[.81,'tick',.7],[1,'rack',1.2]],
+ reload3d(t,o,u,x){act(o,t,MOVE);o.s+=-.12*hump(t,.03,.13)+.14*hump(t,.15,.27)-.2*hump(t,.485,.58)-.07*hump(t,.88,.97);o.rz+=.12*ring(t,.17,5)+.1*ring(t,.5,5);
+  u.slide.position.z+=.03*(x.had||x.full?hold(t,.03,.12,.94,1):1-hold(t,.94,1,1.1,1.2,k=>k*k));
+  if(t<.36)throwOut(u.cell,t,.17,.35,OUT);else bringIn(u.cell,t,.36,.5,IN,'out');part(u.cell,t,BIG)},
+ // battery: cork and spring. Lamps: four rising notes. Slide: the clack you wait for
+ click:{pop(v,d,w){v.tone({f:300,f2:1150,t:.055,g:.5,delay:d}).noise({f:2600,q:1.6,t:.028,g:.45,delay:d}).tone({type:'triangle',f:1850,f2:1650,t:.2,g:.13,delay:d+.012,fm:{f:38,d:90}}).tone({type:'triangle',f:620,f2:95,t:.2,g:.11,delay:d+.02})},
+  tick(v,d,w,n){const f=520*2**([0,4,7,12][Math.max(0,n-3)&3]/12);v.tone({type:'triangle',f,t:.075,g:.24,delay:d}).tone({f:f*2,t:.05,g:.1,delay:d}).noise({f:3300,q:5,t:.012,g:.25,delay:d})},
+  rack(v,d,w){v.noise({f:2900,q:2.6,t:.036,g:.7,delay:d}).tone({type:'triangle',f:980,f2:420,t:.06,g:.28,delay:d}).thump(.6,155,.1,d).noise({f:3600,q:4,t:.016,g:.3,delay:d+.05})}},
  // "p-YEW": a lick of a rising chirp, a clean bright fall of three octaves with a buzzy twin, a tight chest punch, then the slide clacking home
  fire(v){const j=.96+Math.random()*.08;
   v.noise({type:'highpass',f:4200,t:.018,g:.5}).tone({type:'triangle',f:1100*j,f2:2700*j,t:.014,g:.3})
    .tone({type:'triangle',f:2700*j,f2:210,t:.15,g:.46,delay:.01}).tone({type:'square',f:1350*j,f2:105,t:.13,g:.17,delay:.01,drive:.3,lp:3200}).tone({type:'sine',f:3900*j,f2:900,t:.05,g:.13,delay:.012})
    .noise({f:2600,f2:420,q:.9,t:.09,g:.42}).thump(.95,165,.13).thump(.35,78,.2,.01)
-   .noise({f:3100,q:5,t:.018,g:.2,delay:.085}).tone({type:'triangle',f:1050,f2:700,t:.03,g:.1,delay:.085})},
- reloadSound(v){v.noise({f:2300,q:4,t:.03,g:.4,delay:.06}).tone({type:'triangle',f:760,f2:480,t:.05,g:.16,delay:.06}).tone({type:'triangle',f:620,f2:95,t:.22,g:.14,delay:.1})   // slide racks open, power dies, battery drops
-  .noise({f:1300,q:2.5,t:.045,g:.5,delay:.65}).thump(.35,190,.07,.65).noise({f:2900,q:3,t:.035,g:.6,delay:.76}).tone({type:'triangle',f:980,f2:420,t:.06,g:.24,delay:.76}).thump(.55,150,.1,.76);   // clicks in, slide slams home
-  for(let i=0;i<6;i++)v.tone({type:'triangle',f:520*2**(i*2/12),t:.05,g:.09,delay:.8+i*.055})}};                                                                                     // lamps come on, note by note
+   .noise({f:3100,q:5,t:.018,g:.2,delay:.085}).tone({type:'triangle',f:1050,f2:700,t:.03,g:.1,delay:.085})}};

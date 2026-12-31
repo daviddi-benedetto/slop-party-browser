@@ -46,7 +46,7 @@ export default {
   return k.bake(g)}},
 
  // A red shell bursts open: steel shot as always, plus three golden extras.
- Buckshot:{rarity:'rare',build(k){const {C,mesh,plastic,metal,matte,lathe,cap,ball,rbox,group}=k,s=group();
+ LooseMarbles:{rarity:'rare',build(k){const {C,mesh,plastic,metal,matte,lathe,cap,ball,rbox,group}=k,s=group();
   s.add(mesh(lathe([[0,-.8],[.12,-.8],[.13,-.78],[.13,-.8],[.4,-.8],[.45,-.77],[.45,-.7],[.4,-.67],[.4,-.36],[.415,-.33],[.4,-.3],[.37,-.29],[0,-.29]],48),metal(C.gold)),mesh(lathe([[0,-.815],[.1,-.815],[.12,-.79]],24),metal(0xd98a4a)));
   s.add(mesh(lathe([[.36,-.3],[.375,-.26],[.375,.42],[.39,.46],[.36,.49],[.32,.46],[.31,.1],[0,.1]],48),plastic(C.red)),mesh(lathe([[.31,.42],[.3,.12],[0,.12]],32),matte(0x4a1512)));
   for(let i=0;i<20;i++){const a=i/20*2*P;s.add(mesh(cap(.022,.58,8),plastic(C.red),cos(a)*.375,.08,sin(a)*.375))}
@@ -79,7 +79,7 @@ export default {
   return k.bake(g)}},
 
  // A real toy field gun with a barrel of glass: a hot ball inside, a crack running through it.
- GlassCannon:{rarity:'epic',build(k){const {C,mesh,plastic,metal,matte,glow,mat,lathe,torus,ball,rbox,cyl,tube,extrude,group}=k,g=group(),b=group();
+ TeacupCannon:{rarity:'epic',build(k){const {C,mesh,plastic,metal,matte,glow,mat,lathe,torus,ball,rbox,cyl,tube,extrude,group}=k,g=group(),b=group();
   const ice=mat(0x2fbcff,{rough:.04,opacity:.42,clear:1}),rim=mat(0xa6ecff,{rough:.08,clear:1,opacity:.92}),white=mat(0xffffff,{rough:.3,glow:.55});
   const prof=y=>y<-.5?.36:y<.62?.36-(y+.5)*.1:.27;
   const gl=mesh(lathe([[0,-.66],[.2,-.65],[.32,-.58],[.36,-.48],[.35,-.3],[.3,.2],[.26,.62],[.29,.68],[.36,.76],[.37,.86],[.33,.92],[.24,.92],[.2,.86],[.19,-.36],[.12,-.44],[0,-.46]],56),ice);gl.castShadow=false;b.add(gl);

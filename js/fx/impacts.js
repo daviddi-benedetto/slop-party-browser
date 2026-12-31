@@ -211,7 +211,7 @@ const ANSWER={
  plastic(s,pos,N,p,n){decal({pos,normal:N,kind:'chip',size:.24*p,color:s.fresh,light:1.3,rough:.5});send(chips,pos,6*n,s.colors,p);send(ring,pos,1,s.dust,p*.7)}};
 spark.base=spark.colors;const HOT=[0xffe9a8];
 /** What a weapon leaves behind, whatever it hits: solid | burn | frost | goo | butter | arc | melt | cut | crater */
-const NAMED={PopcornSMG:'butter',GumballCannon:'gum',BananaBlaster:'goo',Sticky:'goo',Zapper:'arc',StormStaff:'arc',RayGun:'melt',PlasmaRifle:'melt',PewPistol:'melt',Twins:'melt',Vortex:'melt',LaserKatana:'sear',ThrowingKnives:'cut',Spear:'cut',Ripper:'saw',WarHammer:'crater',PirateCannon:'crater',FrostStaff:'frost',FlameStaff:'burn',Flamethrower:'burn'};
+const NAMED={PopcornSMG:'butter',GumballCannon:'gum',BananaBlaster:'goo',Sticky:'goo',StaticCling:'arc',StormStaff:'arc',Smoothie:'melt',PlasmaRifle:'melt',PewPistol:'melt',Twins:'melt',Vortex:'melt',SweetSlice:'sear',ThrowingKnives:'cut',Spear:'cut',FlyingSaucers:'saw',CourtOrder:'crater',PirateCannon:'crater',FrostStaff:'frost',FlameStaff:'burn',Flamethrower:'burn'};
 const GUM=[0xef4b3f,0x4db8ff,0xffd84a,0x9bd63c,0xff7fb6,0xff9130];
 const wk=new Map();
 function answerOf(d){let k=wk.get(d);if(k)return k;const p=d?.proj||{};k=NAMED[d?.id]||(p.frost?'frost':p.burn||p.kind==='flame'?'burn':p.kind==='chain'||p.chain?'arc':p.sticky?'goo':p.kind==='bolt'?'melt':p.kind==='disc'?'saw':d?.melee||p.kind==='melee'?(d?.melee?.style==='slam'?'crater':'cut'):'solid');if(d)wk.set(d,k);return k}

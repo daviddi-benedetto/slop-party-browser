@@ -1,6 +1,6 @@
 // Third-person toys: every plush player you see. Each animal is melted down once into a few skinned meshes (3 to 5 draw calls instead of 30+), then moved
 // entirely by code: the spring body in wobble.js (hips, belly, chest, head), aim-driven paws, a floppy tumbling rag doll after a knockout. Nothing is allocated per frame.
-let fadeDt=-1;import * as THREE from 'three';import * as kit from '../kit.js';import {bus,clamp,smooth,wrapPi,TAU} from '../util.js';import {G} from './state.js';import {WEAPONS} from '../weapons/index.js';import {Wobble} from './wobble.js';import {defSound,play} from '../audio.js';import {RACES,hexOf,sanitize,defaultOf} from '../characters/look.js';import {dress,show as standOut} from '../fx/standout.js';
+let fadeDt=-1;import * as THREE from 'three';import * as kit from '../kit.js';import {bus,clamp,smooth,wrapPi,TAU} from '../util.js';import {G} from './state.js';import {beatsOf} from './reload.js';import {WEAPONS} from '../weapons/index.js';import {Wobble} from './wobble.js';import {defSound,play} from '../audio.js';import {RACES,hexOf,sanitize,defaultOf} from '../characters/look.js';import {dress,show as standOut} from '../fx/standout.js';
 const {sin,cos,abs,min,max,sqrt,PI,exp,atan2,acos,random}=Math,hypot=(x,y)=>sqrt(x*x+y*y),mix=(a,b,t)=>a+(b-a)*t,
  // like damp() in util.js, but the powers for whole numbers are worked out once per picture, not once per toy and limb
  FADE=new Float64Array(32),damp=(a,b,k,dt)=>{if(dt!==fadeDt){fadeDt=dt;for(let i=0;i<32;i++)FADE[i]=exp(-i*dt)}return b+(a-b)*(k<32&&k===(k|0)?FADE[k]:exp(-k*dt))},
@@ -336,7 +336,8 @@ export class Puppet{
   qB.copy(r.quaternion).multiply(hp.quaternion).multiply(p.body.quaternion).multiply(p.chest.quaternion).invert();e.set(pitch,a.yaw+spin,0,'YXZ');qAim.setFromEuler(e);q.copy(qB).multiply(qAim);if(flip)q.slerp(q2.identity(),.7);const rl=a.weapon?.reload??-1,eq=clamp(a.weapon?.equip??1,0,1);
   let gx2=H.at[0],gy=H.at[1],gz2=H.at[2],up=H.up,gyaw=0,roll=0,la=H.sup;const sway=s1*.02*amp;gy+=(a.ads||0)*.06*(H.up?0:1)+abs(c1)*.03*amp+br*.006;gx2+=sway;gz2+=kz*.05*GUN-R.A.push;up+=kp*.055;
   if(a.sprint&&step>.8&&!H.up&&!(a.weapon?.fireT>0)){up-=.28;gyaw=.35;gx2-=.02}
-  if(rl>=0&&rl<=1){const u=clamp((rl-.12)/.7,0,1),k=sin(u*PI);gy+=k*.42;gz2-=k*.14;gx2+=k*.1;roll=smooth(u)*TAU;up+=k*.5-(rl<.12?rl*3:0)-(u>=1?(1-rl)*1.6:0)}
+  if(rl>=0&&rl<=1){const u=clamp((rl-.1)/.8,0,1),k=smooth(u/.25)*(1-smooth((u-.72)/.28));let j=0,n=1;if(def)for(const b of beatsOf(def).list){const q=(rl-b.t)/.13;if(q>=0&&q<1)j+=b.w*(1-q)*(1-q)*n;n=-n}   // held up to the chest and busy: it jolts on every beat of its own act (reload.js), left and right in turn
+   gy+=k*.36+abs(j)*.05;gz2-=k*.14;gx2+=k*.1;roll=k*.45+j*.3;gyaw+=k*.5+j*.12;up+=k*.42+abs(j)*.16-(rl<.1?rl*3:0)}
   if(dn>.02){up+=wv*1.25;gy+=wv*.42-dn*.05;gz2+=wv*.1;gyaw+=wv*sin(t*12)*.45;roll+=dn*.22*(1-wv)}
   if(slump&&!H.up){up-=.8;gy-=.06}
   if(eq<1){up-=(1-eq)*1.3;gy-=(1-eq)*.12}

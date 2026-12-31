@@ -1,8 +1,14 @@
 // Sticky: a goo launcher. A fat drum of six glass jars of glowing goo hangs under a wide brass mouth; each shot a plunger squeezes the top jar empty
 // and the drum clunks the next one into line, so the jars are the ammo counter. A pressure dial looks back at the player.
+import {act,track,hump,rattle,ring} from '../game/reload.js';
 const AX=.098,RR=.068,JR=.0315,BY=AX+RR,JF=-.207,JL=.15,OLIVE=0x66752f,GOO=0x62d21c;      // drum axis height, jar ring and jar radius, barrel axis; jar front z and length
 const c01=x=>Math.max(0,Math.min(1,x)),seg=(t,a,b)=>c01((t-a)/(b-a)),back=t=>1+2.4*(t-1)**3+1.4*(t-1)**2;
 const prof=(k,p,n=32)=>k.lathe(p,n).rotateX(-Math.PI/2);                                   // lathe from [[radius, distance forward],…] along the barrel
+// the reload: a slug with a bicycle pump. Nose up, the brass plunger pumps six times, each stroke fills a jar, turns the drum and blows the bubble at its mouth a size bigger. It holds its breath,
+// the bubble trembles, far too big, BANG: it slaps the gun down and hangs over its mouth like chewing gum. A wet shake, a slurp, and it drops back.
+const CLICK=[.28,.36,.44,.52,.6,.68],BANG=.81,PUMP=[[.12,0]],BLOW=[[.2,.0]],MOVE={x:[[0,0],[.12,.03,'back'],[.6,.04],[BANG-.01,.05],[BANG+.04,.085,'snap'],[1,0]],y:[[0,0],[.05,-.035,'out'],[.16,.03,'back'],[.68,.03],[BANG-.01,.065,'io'],[BANG+.035,-.09,'snap'],[.93,.05,'io'],[1,0,'hard']],z:[[0,0],[.16,-.05],[.68,-.06],[BANG,-.1],[BANG+.04,.05,'snap'],[1,0]],
+  rx:[[0,0],[.05,-.12,'out'],[.16,.42,'back'],[.68,.46],[BANG-.01,.6],[BANG+.04,-.2,'snap'],[.93,.18],[1,0,'hard']],ry:[[0,0],[.16,.26,'back'],[.7,.34],[BANG+.05,.42],[1,0,'in']],rz:[[0,0],[.16,.1],[.68,.02],[BANG+.04,-.16,'snap'],[.93,-.04],[1,0]]};
+CLICK.forEach((c,i)=>{PUMP.push([c-.035,.082,'out'],[c,-.036,'hard']);BLOW.push([c,.018*i+(i&&.012)],[c+.035,.03+.018*i+.012,'back'])});PUMP.push([.76,.0],[BANG,-.03],[BANG+.03,.1,'snap'],[.96,.085],[1,0,'hard']);BLOW.push([BANG-.03,.142,'io'],[BANG,.165,'in']);
 let gooMat=null,glassMat=null,dialMat=null;
 /** Goo: deep green at the bottom of every bubble, bright skins, a slow inner light. Shared by the jars, the mouth, the drips and the shot. */
 function goo(k){if(gooMat)return gooMat;let s=11;const rnd=()=>(s=s*16807%2147483647)/2147483647;
@@ -11,7 +17,7 @@ function goo(k){if(gooMat)return gooMat;let s=11;const rnd=()=>(s=s*16807%214748
   for(let i=0;i<26;i++)dot(rnd()*w,rnd()*h,4+rnd()*rnd()*17,(x,y,r)=>{g.fillStyle='rgba(150,240,50,.8)';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.fillStyle='rgba(46,150,12,.85)';g.beginPath();g.arc(x+r*.14,y+r*.16,r*.74,0,7);g.fill();g.fillStyle='rgba(226,255,170,.9)';g.beginPath();g.arc(x-r*.34,y-r*.36,r*.2,0,7);g.fill()})},{repeat:[1,1]});
  return gooMat=new k.THREE.MeshPhysicalMaterial({map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.8,roughness:.3,clearcoat:.6,clearcoatRoughness:.12})}
 export default {id:'Sticky',name:'Sticky',desc:'Goo bombs cling to anything\nthen go off a moment later',tier:2,cls:'heavy',
- auto:false,shells:true,aim:'zoom',recoil:[2.6,.4],rpm:80,damage:128,head:1,mag:5,reload:2,equip:.4,spread:.8,pellets:1,knock:2.2,range:90,move:.96,
+ auto:false,shells:[.56,.16,6],aim:'zoom',recoil:[2.6,.4],rpm:80,damage:128,head:1,mag:5,reload:2,equip:.4,spread:.8,pellets:1,knock:2.2,range:90,move:.96,
  proj:{kind:'ball',color:0x7be82a,speed:54,gravity:10,radius:.13,life:5,sticky:.65,explode:3.4,spin:7,trail:{color:0x8df03a,width:.13,life:.28},
   // a lumpy fistful of goo with a brass detonator button sunk in it
   build(k){const geo=k.ball(.13,26),p=geo.attributes.position,v=new k.THREE.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).normalize();const n=Math.sin(v.x*3.3+1)+Math.sin(v.y*3.9+2.2)+Math.sin(v.z*3.6+.5);v.multiplyScalar(.12*(1+.085*n));p.setXYZ(i,v.x,v.y,v.z)}geo.computeVertexNormals();
@@ -65,27 +71,42 @@ export default {id:'Sticky',name:'Sticky',desc:'Goo bombs cling to anything\nthe
   const nd=new THREE.Group();nd.position.copy(dg.position);nd.rotation.x=dg.rotation.x;const n1=bake(k.group(mesh(extrude([[-.004,-.007],[.004,-.007],[.0016,.024],[-.0016,.024]],.002,.0008,2),plastic(C.red)),mesh(ball(.0062,14),plastic(C.red),0,0,.001)));n1.position.z=.0105;nd.add(n1);g.add(nd);
   
   const gob=mesh(prof(k,[[.05,0],[.049,.014],[.041,.028],[.026,.037],[0,.04]],30),slime,0,BY,-.402);g.add(gob);
+  const bub=mesh(ball(.047,26),slime,0,BY,-.36);bub.visible=false;bub.castShadow=false;g.add(bub);      // the bubble: waits in the barrel
   const drop=(h,r)=>k.lathe([[0,-h-r],[r*.7,-h-r*.72],[r,-h],[r*.72,-h+r*.9],[r*.42,-h*.45],[r*.55,-h*.15],[r*1.3,.006],[0,.012]],16);
   const drips=bake(k.group(mesh(drop(.036,.012),slime,-.01,0,0),mesh(drop(.013,.0095),slime,.026,.005,0),mesh(new THREE.TorusGeometry(.0835,.0085,8,20,P*.38).rotateZ(-P*.69),slime,0,.0835,-.001)));drips.position.set(0,BY-.0835,-.452);g.add(drips);
-  Object.assign(u,{muzzle:new THREE.Vector3(0,BY,-.47),sight:new THREE.Vector3(0,SY,SZ),drum,jars,plunger:pl,needle:n1,gob,drips,lv:[1,1,1,1,1,1],shown:[-1,-1,-1,-1,-1,-1],n:0,ang:0,av:0,T:9,lf:0,na:0,nv:0,re:-1});
+  Object.assign(u,{muzzle:new THREE.Vector3(0,BY,-.47),sight:new THREE.Vector3(0,SY,SZ),drum,jars,plunger:pl,needle:n1,gob,bub,drips,lv:[1,1,1,1,1,1],shown:[-1,-1,-1,-1,-1,-1],n:0,ang:0,av:0,T:9,lf:0,na:0,nv:0,re:-1});
   fill(u);return g},
  anim(g,s,dt){const u=g.userData,d=Math.min(dt||0,.033),re=s.reload,P=Math.PI;if(s.fire>u.lf+.3){u.T=0;u.nv+=34}u.lf=s.fire;u.T+=d;const T=u.T;
   // goo left = ammo spread over six jars; the jar being squeezed is always the one on top
   const used=(1-s.ammo)*6,idx=Math.min(5,Math.floor(used+.001));
-  if(re>=0){if(u.re<0){u.n=Math.ceil(u.n/6)*6+6;u.from=used}}else if(T>.1){const q=(idx-u.n%6+6)%6;u.n+=q}u.re=re;
-  const loading=re>=0,K=loading?55:520,F=loading?13:26;for(let i=0;i<2;i++){u.av+=((u.n-u.ang)*K-u.av*F)*d/2;u.ang+=u.av*d/2}u.drum.rotation.z=-u.ang*P/3;
-  const left=loading?u.from*(1-seg(re,.3,.86)):used;for(let i=0;i<6;i++)u.lv[i]+=(c01(i+1-left)-u.lv[i])*Math.min(1,d*(loading?14:20));fill(u);
+  if(re>=0){if(u.re<0){u.n0=u.n;u.from=used}u.n=u.n0+Math.round((Math.ceil(u.n0/6)*6+6-u.n0)*done(re)/6)}else if(T>.1){const q=(idx-u.n%6+6)%6;u.n+=q}u.re=re;
+  const loading=re>=0,K=520,F=26;for(let i=0;i<2;i++){u.av+=((u.n-u.ang)*K-u.av*F)*d/2;u.ang+=u.av*d/2}u.drum.rotation.z=-u.ang*P/3;
+  const left=loading?u.from*(1-done(re)/6):used;for(let i=0;i<6;i++)u.lv[i]+=(c01(i+1-left)-u.lv[i])*Math.min(1,d*(loading?14:20));fill(u);
   // plunger: slams into the jar, eases back while the drum turns; pumps during a reload
-  const push=T<.05?T/.05:1-back(seg(T,.1,.34));u.plunger.position.z=-.034*(loading?.5-.5*Math.cos(re*P*8):Math.max(-.12,push));
-  const want=loading?.15+.75*seg(re,.3,.86):.25+.5*s.ammo;u.nv+=((want-u.na)*300-u.nv*11)*d;u.na+=u.nv*d;u.needle.rotation.z=2.3-Math.min(1.08,Math.max(-.02,u.na))*4.5+Math.sin(s.t*31)*.02;
+  const push=T<.05?T/.05:1-back(seg(T,.1,.34));u.plunger.position.z=loading?0:-.034*Math.max(-.12,push);
+  const want=loading?re>BANG?.75:.12+.155*done(re)+.12*seg(re,.7,BANG):.25+.5*s.ammo;u.nv+=((want-u.na)*300-u.nv*11)*d;u.na+=u.nv*d;u.needle.rotation.z=2.3-Math.min(1.08,Math.max(-.02,u.na))*4.5+Math.sin(s.t*31)*.02;
   // the mouth: spits its gob out, then the next one wells up; drips stretch and swing
-  const well=s.ammo<.01&&!loading?0:loading?seg(re,.7,.95):back(seg(T,.2,.46)),br=1+.05*Math.sin(s.t*3.1);u.gob.visible=well>.02;u.gob.scale.set(1,1,Math.max(.01,well*br));u.gob.position.z=-.402+.05*(1-well);
+  const well=s.ammo<.01&&!loading?0:loading?seg(re,BANG+.04,.95):back(seg(T,.2,.46)),br=1+.05*Math.sin(s.t*3.1);u.gob.visible=well>.02;u.gob.scale.set(1,1,Math.max(.01,well*br));u.gob.position.z=-.402+.05*(1-well);
   u.drips.scale.y=1+.14*Math.sin(s.t*2.3)+.9*Math.exp(-T*7)*Math.abs(Math.cos(T*22));u.drips.rotation.x=.35*Math.exp(-T*5)*Math.sin(T*24);gooMat.emissiveIntensity=.8+.07*Math.sin(s.t*2.1)},
  /** A wet "shloomp": the plunger smacks, the goo is sucked through the pipe and pops off the brass, then the drum clunks round and a drip lands. */
  fire(v){v.thump(1.1,118,.24).noise({type:'lowpass',f:900,f2:180,t:.13,g:.75}).tone({f:150,f2:560,t:.1,g:.6,a:.006,fm:{f:46,d:55}}).noise({f:520,f2:1900,q:3.5,t:.11,g:.5,a:.01}).tone({type:'triangle',f:720,f2:170,t:.09,g:.42,delay:.085}).noise({type:'highpass',f:2400,t:.022,g:.4,delay:.088})
   .noise({f:900,f2:360,q:5,t:.16,g:.26,delay:.13,a:.03}).tone({type:'square',f:210,f2:120,t:.05,g:.16,delay:.3,lp:900}).noise({f:1700,q:3,t:.03,g:.34,delay:.3}).tone({f:620,f2:1240,t:.05,g:.12,delay:.44})},
- /** The drum whirls, six jars glug full, rising in pitch, then the lock drops. */
- reloadSound(v){v.noise({f:1500,q:3,t:.05,g:.35}).noise({f:700,f2:1200,q:2,t:.5,g:.12,delay:.1,a:.1});for(let i=0;i<6;i++){const d=.6+i*.185,f=190+i*34;v.tone({f,f2:f*2.1,t:.1,g:.26,delay:d,a:.012,fm:{f:30,d:24}}).tone({f:f*1.5,f2:f*2.8,t:.06,g:.13,delay:d+.08}).noise({f:600+i*90,q:4,t:.09,g:.12,delay:d,a:.02})}v.noise({f:1900,f2:700,t:.05,g:.42,delay:1.76}).tone({f:180,f2:80,t:.13,g:.45,delay:1.76})}};
+ beats:[[.05,'lift',.8],...CLICK.map((c,i)=>[c,'in',.55+.07*i]),[.755,'shake',.7],[BANG,'pop',1.4,'goo','bub'],[BANG+.012,'hiss',1.3,'goo','muzzle'],[.88,'shake',.8,'goo','drips'],[.935,'out',.7],[1,'slam',1.2,'goo','drips']],
+ reload3d(t,o,u,x){act(o,t,MOVE);const B=u.bub,r=track(t,BLOW)/.047,tr=rattle(t,.7,BANG+.03,7,x.T),wet=rattle(t,.84,.95,4,x.T);let p=0;
+  u.plunger.position.z+=track(t,PUMP);for(let i=0;i<6;i++)p+=hump(t,CLICK[i]-.012,CLICK[i]+.05);
+  if(t>=BANG){const a=c01((t-BANG)/.025),z=1-c01((t-.9)/.06)**2;B.visible=z>.02;B.position.z=-.425-.05*(1-a)+.05*(1-z);B.position.y-=.016*a*z;B.rotation.z+=.5*wet;B.scale.set((3.5-.8*a+.25*Math.abs(wet))*z,(3.5-.55*a-.2*wet)*z,(1.9-.75*a)*z)}
+  else if(B.visible=t>CLICK[0]){const w=1+.05*Math.sin(x.time*13)+.08*tr,q=.14*p;B.position.z=-.425-r*.047*.86;B.scale.set(r*w*(1-q*.5),r/w*(1-q*.5),r*(1+q))}
+  // the lip: drips fly up with the bang, swing while it shakes itself
+  const b=t>BANG?Math.exp(-9*(t-BANG))*(1-c01((t-.9)/.1)):0;u.drips.scale.y*=1+1.3*b;u.drips.rotation.x+=1.1*b*Math.cos((t-BANG)*40);u.drips.rotation.z+=.6*wet;
+  o.rx-=.07*p;o.y-=.012*p;o.rz+=.03*tr+.24*wet;o.x+=.008*tr+.012*wet;o.s+=.07*p*(t<.7?-1:0)+.16*hump(t,.68,BANG+.01)-.26*hump(t,BANG,BANG+.08)+.05*wet-.08*hump(t,.94,1)},
+ // six wet strokes that climb, a squeak of rubber, a bang, a splat
+ click:{in(v,d,w,n){const f=170+30*n;v.noise({type:'lowpass',f:900,f2:260,t:.06,g:.5,delay:d}).tone({f,f2:f*2.3,t:.1,g:.4,a:.01,delay:d,fm:{f:30,d:24}}).tone({f:f*1.6,f2:f*3,t:.06,g:.16,delay:d+.06}).noise({f:600+n*110,q:4,t:.09,g:.2,delay:d,a:.02})},
+  shake(v,d,w,n){if(n<9)for(let i=0;i<3;i++)v.tone({type:'triangle',f:620+i*110,f2:760+i*130,t:.05,g:.15,a:.012,delay:d+i*.036,fm:{f:44,d:70}});else for(let i=0;i<3;i++)v.noise({f:800+i%2*500,f2:420,q:3,t:.04,g:.32,delay:d+i*.045})},
+  pop(v,d){v.noise({type:'highpass',f:1500,t:.03,g:.8,delay:d}).tone({f:620,f2:130,t:.07,g:.7,delay:d}).thump(1.05,150,.16,d).noise({type:'lowpass',f:2600,f2:300,t:.16,g:.6,delay:d})},
+  out(v,d){v.noise({f:500,f2:2300,q:3,t:.075,g:.4,a:.03,delay:d-.05>0?d-.05:d}).tone({f:230,f2:900,t:.07,g:.34,a:.02,delay:d}).tone({f:1200,f2:700,t:.03,g:.16,delay:d+.07})},
+  hiss(v,d){for(let i=0;i<4;i++)v.noise({f:1100-i*170,f2:380,q:3.5,t:.06,g:.36-.05*i,delay:d+.05+i*.06}).tone({f:300+i*60,f2:150,t:.04,g:.13,delay:d+.05+i*.06})}}};
+/** How many jars are full again. */
+const done=t=>{let n=0;for(const c of CLICK)if(t>=c)n++;return n};
 /** Clear in the middle, bright at the rim, with a painted window reflection down each jar. */
 function glassOf(k){if(glassMat)return glassMat;const map=k.canvasTex(256,128,(c,w,h)=>{c.clearRect(0,0,w,h);c.fillStyle='rgba(190,255,190,.03)';c.fillRect(0,0,w,h);c.fillStyle='rgba(255,255,255,.7)';for(const [x,q]of[[.2,9],[.27,4],[.7,8]])c.fillRect(w*x,h*.06,q,h*.5)});
  glassMat=new k.THREE.MeshStandardMaterial({map,roughness:.05,transparent:true,depthWrite:false});

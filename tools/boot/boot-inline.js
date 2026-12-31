@@ -2,6 +2,8 @@
 (()=>{const $=i=>document.getElementById(i),B=$('boot'),F=$('bt-fill'),W=$('bt-walk'),T=$('bt-step');let shown=0,main=0,n=0,got=0,all=0,said=0,moved=Date.now();const gone=new Map();   // files that did not come, and why
 // deal the ten jokes in a random order before the first picture
 const o=[...B.querySelectorAll('.bt-card p')].map((_,i)=>i).sort(()=>Math.random()-.5);B.querySelectorAll('.bt-card p').forEach((p,i)=>p.style.setProperty('--j',o[i]));
+/*FILL*/   // fill() of js/ui/jokes.js, put here by build.mjs: every joke as big as its box
+const big=()=>{if(B.isConnected)for(const p of B.querySelectorAll('.bt-card p'))fill(p)};big();addEventListener('resize',big);document.fonts?.load('600 20px BootText').then(big,()=>{});
 const set=(to,ms)=>{to=Math.min(1,to);if(to<=shown)return;shown=to;const t='translate3d('+(to-1)*100+'%,0,0)';for(const e of[F,W]){e.style.transition='transform '+ms+'ms cubic-bezier(.25,.7,.3,1)';e.style.transform=t}};
 const files=()=>all?Math.min(1,got/all):0,over=()=>self.__ready||!B.isConnected||B.classList.contains('bad'),mb=k=>(k/1e3).toFixed(1);
 self.__boot=(p,text)=>{moved=Date.now();calm();main=Math.max(main,+p||0);if(text&&!B.classList.contains('bad')){said=1;T.textContent=text}set(.25*Math.max(files(),main>.2?1:0)+.75*main,650)};

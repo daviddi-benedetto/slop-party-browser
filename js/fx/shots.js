@@ -149,7 +149,7 @@ function drawWake(w,life,width,c,style,rad=0,turn=0,ph=0,jag=0,al=1){let i0=0;wh
 const looks=new Map();   // every combination is made once, then shared
 function lookOf(p,o,d){const C=o?.cards,pr=d.proj||{};let b=(p?.poison>0?1:0)|(p?.frost>0?2:0)|(pr.chain>0?4:0)|(p?.bounces>0?8:0)|(pr.burn>0?16:0);if(C)for(let i=0;i<C.length;i++)b|=CARDBIT[C[i]]||0;
  let k=looks.get(b);if(!k)looks.set(b,k=makeLook(b));return k}
-const CARDBIT={ExplosiveRounds:32,StickyRounds:64,ToxicRounds:1,FrostRounds:2,Homing:128,ChainLightning:4,Bouncy:256,Ricochet:256,PiercingRounds:512,HeavyHitter:1024};
+const CARDBIT={Firecrackers:32,StickyRounds:64,ToxicRounds:1,FrostRounds:2,NosyBullets:128,ChainLightning:4,Bouncy:256,Pinball:256,PiercingRounds:512,HeavyHitter:1024};
 function makeLook(b){const k={boom:!!(b&32),sticky:!!(b&64),toxic:!!(b&1),frost:!!(b&2),homing:!!(b&128),chain:!!(b&4),bounce:(b&264)===264,pierce:!!(b&512),heavy:!!(b&1024),burn:!!(b&16)};
  k.list=['boom','homing','pierce','bounce','frost','heavy'].filter(x=>k[x]&&(x!=='pierce'||!k.boom));if(k.toxic||k.sticky)k.list.push('goo');return k}
 function wakeLook(w){const k=w.look,r=w.r;if(!k)return;const e=(w.n-1)*3;lod=1+(w.n?eyeDist(a.set(w.P[e],w.P[e+1],w.P[e+2])):0)/12*(level()<1?1.6:1);   // your own trails stay slim: you look straight down them

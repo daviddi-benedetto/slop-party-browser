@@ -37,7 +37,7 @@ const MAP={id:'SlopPalace',name:'Slop Palace',blurb:'The birthday party that nev
    kitchen:{low:2,a:S('tiles',0xe6edf2),b:S('plaster',0x9fd0c4),t:red,c:S('plaster',0xd2dbe0)},stage:{low:.9,a:conc,b:brick,t:dark,c:S('planks',0x4d4038)}};
   L.floor(0,-.02,0,150,130,S('asphalt',0x565b6b));
   const layer=(s,off,th,list,y,m,solid)=>{for(const[p,q,l,h]of list)s.x?L.box((p+q)/2,y+l,s.at+off,q-p,h-l,th,m,{r:0,collide:solid}):L.box(s.at+off,y+l,(p+q)/2,th,h-l,q-p,m,{r:0,collide:solid})};
-  const strip=(s,y,h,dep,m,a=s.a,b=s.b)=>{for(const[p,q,l,t]of cut(a,b,y,y+h,openings(s.x,s.at,s.a,s.b).map(o=>({...o,w:o.w+.5}))))if(t-l>h*.6){const o=s.at+s.d*(T+dep/2-.01);s.x?deco((p+q)/2,l,o,q-p,t-l,dep,m):deco(o,l,(p+q)/2,dep,t-l,q-p,m)}};
+  const strip=(s,y,h,dep,m,a=s.a+.1,b=s.b-.1)=>{for(const[p,q,l,t]of cut(a,b,y,y+h,openings(s.x,s.at,s.a,s.b).map(o=>({...o,w:o.w+.5}))))if(t-l>h*.6){const o=s.at+s.d*(T+dep/2-.01);s.x?deco((p+q)/2,l,o,q-p,t-l,dep,m):deco(o,l,(p+q)/2,dep,t-l,q-p,m)}};
   for(const q of HOUSE){const W=wear[q.id];for(const s of SIDES(q)){const ops=openings(s.x,s.at,s.a,s.b);
     layer(s,s.d*T/2,T,cut(s.a,s.b,0,W.low,ops),0,W.a,true);layer(s,s.d*T/2,T,cut(s.a,s.b,W.low,q.h,ops),0,W.b,true);
     strip(s,0,.26,.09,q.id==='kitchen'?navy:W.t);strip(s,W.low-.07,.15,.08,W.t);strip(s,q.h-.3,.3,.16,W.t);strip(s,q.h-.44,.16,.08,W.t);
@@ -46,8 +46,9 @@ const MAP={id:'SlopPalace',name:'Slop Palace',blurb:'The birthday party that nev
     for(const[a,b]of free){layer(s,-s.d*T/2,T,cut(a,b,0,q.h+.7,ops),0,brick,true);const e={...s,d:-s.d};strip(e,0,.5,.12,conc,a,b);strip(e,q.h-.2,.22,.14,cream,a,b);const m=(a+b)/2;s.x?deco(m,q.h+.7,s.at,b-a+.3,.18,.8,cream):deco(s.at,q.h+.7,m,.8,.18,b-a+.3,cream);
      s.x?L.block(m,q.h+.7,s.at,b-a,30,.6):L.block(s.at,q.h+.7,m,.6,30,b-a)}}}                                    // nobody climbs onto the roofs: zombies could not follow
   // casings: doors get fat posts, a lintel and a brass button, windows a frame and a deep sill
-  const frame=(o,sill)=>{const g=new THREE.Group(),w=sill?.17:.3,h=o.h,m=sill?ivory:cream,d=WALL+(sill?.16:.24);for(const s of[-1,1])g.add(mesh(rbox(w,h+(sill?.1:0),d,.04),m,s*(o.w/2+w/2),h/2,0),...(sill?[]:[mesh(rbox(w+.12,.34,d+.1,.05),navy,s*(o.w/2+w/2),.17,0)]));
-   g.add(mesh(rbox(o.w+w*2+(sill?.1:.36),sill?.2:.36,d+.08,.05),m,0,h+(sill?.1:.18),0));if(sill)g.add(mesh(rbox(o.w+.6,.12,WALL+.42,.05),m,0,-.05,0));else{g.add(mesh(rbox(o.w*.42,.5,d+.16,.08),navy,0,h+.24,0));for(const s of[-1,1])g.add(mesh(cyl(.15,.15,.05,16).rotateX(H),brass,0,h+.24,s*(d/2+.09)))}
+  // They reach 2 cm into the opening: the cut end of the wall lies inside them, never in one plane with them (that flashed). As solid boxes they let the packer throw those hidden ends away.
+  const slat=(a,b,c,r,...p)=>{const e=mesh(rbox(a,b,c,r),...p);e.userData.box=[a,b,c,r];return e},frame=(o,sill)=>{const g=new THREE.Group(),w=sill?.17:.3,h=o.h,m=sill?ivory:cream,d=WALL+(sill?.16:.24);for(const s of[-1,1])g.add(slat(w,h+(sill?.1:0),d,.04,m,s*(o.w/2+w/2-.02),h/2,0),...(sill?[]:[mesh(rbox(w+.12,.34,d+.1,.05),navy,s*(o.w/2+w/2-.02),.17,0)]));
+   g.add(slat(o.w+w*2+(sill?.1:.36),sill?.2:.36,d+.08,.05,m,0,h+(sill?.1:.18)-.02,0));if(sill)g.add(slat(o.w+.6,.12,WALL+.42,.05,m,0,-.04,0));else{g.add(mesh(rbox(o.w*.42,.51,d+.16,.08),navy,0,h+.22,0));for(const s of[-1,1])g.add(mesh(cyl(.15,.15,.05,16).rotateX(H),brass,0,h+.22,s*(d/2+.09)))}
    L.add(g,o.x,o.y,o.z,{ry:o.ry})};
   for(const d of PLAN.doors)frame(d);for(const w of PLAN.windows){frame(w,true);const a=Math.abs(Math.sin(w.ry))>.9;L.block(w.x,w.y,w.z,a?.3:w.w,w.h,a?w.w:.3,0,true)}           // shots fly through windows, people do not
 
@@ -90,12 +91,12 @@ const MAP={id:'SlopPalace',name:'Slop Palace',blurb:'The birthday party that nev
   lamp('stage',0,-25,4.4);lamp('stage',-10.5,-21.5,4.4,true);lamp('stage',10.5,-23,4.4,true);
 
   /* ---- small builders ---- */
-  const knob=new THREE.SphereGeometry(.12,7,4),rail=(x0,z0,x1,z1,y,o={})=>{const l=Math.hypot(x1-x0,z1-z0),az=Math.abs(z1-z0)>.1,cx=(x0+x1)/2,cz=(z0+z1)/2,n=Math.max(1,Math.round(l/1.9)),m=o.m||ivory,h=o.h||.92;L.block(cx,y,cz,az?.14:l,h,az?l:.14);deco(cx,y+h-.12,cz,az?.18:l,.12,az?l:.18,o.top||oak);
+  const knob=new THREE.SphereGeometry(.12,7,4),rail=(x0,z0,x1,z1,y,o={})=>{const l=Math.hypot(x1-x0,z1-z0),az=Math.abs(z1-z0)>.1,cx=(x0+x1)/2,cz=(z0+z1)/2,n=Math.max(1,Math.round(l/1.9)),m=o.m||ivory,h=o.h||.92;L.block(cx,y,cz,az?.14:l,h,az?l:.14);deco(cx,y+h-.12,cz,az?.2:l,.12,az?l:.2,o.top||oak);
    if(o.pipe)deco(cx,y+.42,cz,az?.07:l,.07,az?l:.07,m);else{deco(cx,y+.1,cz,az?.1:l,.09,az?l:.1,m);const k=Math.round(l/.36);for(let i=0;i<k;i++){const t=(i+.5)/k;put('baluster',x0+(x1-x0)*t,y+.18,z0+(z1-z0)*t)}}
    for(let i=0;i<=n;i++){const x=x0+(x1-x0)*i/n,z=z0+(z1-z0)*i/n;deco(x,y,z,.17,h+.08,.17,m);root.add(mesh(knob,o.cap||brass,x,y+h+.15,z))}};
   const steps=(x,z,w,run,h,m,ry,side,y=0)=>{L.stairs(x,y,z,w,run,h,m,{ry});L.ramp(x,y,z,w+.16,run-.02,h-.16,side,{ry,collide:false})};
-  const post=(x,z,h,m=beam,w=.32)=>{L.box(x,0,z,w,h,w,m,{r:.04});deco(x,0,z,w+.16,.3,w+.16,navy);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])bar([x+a*.1,h-.95,z+b*.1],[x+a*.85,h-.12,z+b*.85],.16,.18,m)};
-  const slab=(x0,x1,z0,z1,y,m,edge=ivory,t=.3)=>{L.box((x0+x1)/2,y-t,(z0+z1)/2,x1-x0,t,z1-z0,m,{r:0});for(const s of[-1,1]){deco((x0+x1)/2,y-t-.08,s>0?z1:z0,x1-x0+.1,t+.06,.1,edge);deco(s>0?x1:x0,y-t-.08,(z0+z1)/2,.1,t+.06,z1-z0+.1,edge)}};
+  const post=(x,z,h,m=beam,w=.32)=>{L.box(x,0,z,w,h,w,m,{r:.04});deco(x,0,z,w+.16,.3,w+.16,navy);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])bar([x+a*.1,h-.95,z+b*.1],[x+a*.85,h-.12,z+b*.85],b<0?.13:.16,.18,m)};
+  const slab=(x0,x1,z0,z1,y,m,edge=ivory,t=.3,on='')=>{L.box((x0+x1)/2,y-t,(z0+z1)/2,x1-x0,t,z1-z0,m,{r:0});const a=x0-.05,b=x1+(on==='x'?-.05:.05);for(const s of[-1,1]){if(on!=='z')deco((a+b)/2,y-t-.08,s>0?z1:z0,b-a,t+.06,.1,edge);if(s<0||on!=='x')deco(s>0?x1:x0,y-t-.08,(z0+z1)/2,.1,t+.06,z1-z0-.1,edge)}};      // edges meet end to face at the corners. on 'x' or 'z': the floor goes on there (at x1, or at both z ends) and the neighbour's edge serves both
   const spiral=(x,z,h,c)=>{const p=[];for(let i=0;i<=34;i++){const a=i/34*PI*5;p.push([x+Math.cos(a)*.37,.75+(h-1.5)*i/34,z+Math.sin(a)*.37])}root.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map(q=>new THREE.Vector3(...q))),36,.065,4),c))};
   const pillar=(x,z,h,m,ring)=>{L.cyl(x,0,z,.38,h,m,{n:18});deco(x,0,z,1.05,.3,1.05,navy,{r:.06});root.add(mesh(new THREE.TorusGeometry(.43,.11,5,16).rotateX(H),ring,x,.42,z),mesh(new THREE.TorusGeometry(.42,.09,5,16).rotateX(H),ring,x,h-.75,z));deco(x,h-.62,z,.95,.2,.95,m,{r:.05});deco(x,h-.44,z,1.2,.46,1.2,m,{r:.06})};
   const chevrons=(x,y,z,n,step,alongZ,dir,c)=>{const s=new THREE.Shape([[-.34,.42],[-.02,.42],[.36,0],[-.02,-.42],[-.34,-.42],[.04,0]].map(p=>new THREE.Vector2(...p)));for(let i=0;i<n;i++){const e=mesh(new THREE.ExtrudeGeometry(s,{depth:.02,bevelEnabled:false}),c,alongZ?x:x+i*step*dir,y,alongZ?z+i*step*dir:z,0,alongZ?(x<0?H:-H):0,0);if(alongZ?(x<0?dir>0:dir<0):dir<0)e.rotation.z=PI;e.castShadow=false;root.add(e)}};      // painted arrows: here you can run on the wall
@@ -112,7 +113,7 @@ const MAP={id:'SlopPalace',name:'Slop Palace',blurb:'The birthday party that nev
   const B=3.8;slab(-13.7,-1.7,9,11.7,B,oak);slab(1.7,13.7,9,11.7,B,oak);slab(11,13.7,-9,9,B,oak);
   for(const x of[-12.4,-9.6,-5.2,-2.4,2.4,5.2,8.9])post(x,9.2,3.42);for(const z of[6.6,3.9,-.1,-1.5,-6.5,-8.7])post(11.2,z,3.42);
   for(let i=0;i<14;i++)if(Math.abs(i-6.5)>1)deco(-13+i*2,3.28,10.35,.18,.24,2.6,beam);for(let i=0;i<9;i++)deco(12.35,3.28,-8.4+i*2,2.6,.24,.18,beam);
-  for(const s of[-1,1]){steps(s*7.4,3.6,2.2,5.4,B,oak,PI,S('woodboard',0xa8493f));for(const e of[-1,1])bar([s*7.4+e*1.12,.95,3.8],[s*7.4+e*1.12,B+.75,8.8],.12,.14,ivory),deco(s*7.4+e*1.12,0,3.7,.2,1.1,.2,ivory);
+  for(const s of[-1,1]){steps(s*7.4,3.6,2.2,5.4,B,oak,PI,S('woodboard',0xa8493f));for(const e of[-1,1])bar([s*7.4+e*1.12,.95,3.8],[s*7.4+e*1.12,B+.75,8.8],.12,.14,ivory),deco(s*7.4+e*1.12,0,3.68,.2,1.1,.2,ivory);
    for(let k=0;k<4;k++)deco(s*(1.55-r()*.25),B-.22-k*.05,9.4+k*.62,.75,.07,.3,board,{rz:s*(.3+r()*.5),ry:(r()-.5)*.4})}                                                        // the snapped middle, over the way in
   rail(-13.6,9.08,-8.6,9.08,B);rail(-6.2,9.08,-1.9,9.08,B);rail(1.9,9.08,6.2,9.08,B);rail(8.6,9.08,11.08,9.08,B);rail(11.08,9.08,11.08,2.4,B);rail(11.08,.2,11.08,-7,B);
   chevrons(-13.68,5.3,5.4,6,2.1,true,-1,S('plaster',0xf6efdc));
@@ -142,7 +143,7 @@ const MAP={id:'SlopPalace',name:'Slop Palace',blurb:'The birthday party that nev
   L.ramp(33.8,0,18,1.7,6.8,D,yel,{ry:H});for(const s of[-1,1]){bar([34.3,.28,18+s*.95],[27,D+.3,18+s*.95],.26,.62,yel);const e=new THREE.BoxGeometry(7.7,.6,.2);L._col(e,new THREE.Matrix4().makeRotationZ(-Math.atan2(D,6.8)).setPosition(30.4,D/2+.25,18+s*.95))}
   for(const[t,m]of[[.16,red],[.42,blue],[.68,mint]]){const e=mesh(new THREE.TorusGeometry(1.12,.13,8,18,PI),m,27+6.8*t,D*(1-t)+.2,18,0,H,0);root.add(e)}foam(34.9,0,18,1.9,.16,2.4,blue);
   slab(19,24,4.3,8.3,D,S('planks',0xd9b27a),blue);for(const[x,z]of[[19.2,8.1],[23.8,8.1],[23.8,4.5],[19.2,4.5]])L.cyl(x,0,z,.17,3.3,red,{n:12});
-  slab(23.1,24.5,8.3,16,D,S('planks',0xc79a62),ivory,.16);for(const x of[23.12,24.48]){L.block(x,D,12.2,.08,.85,7.6);const p=[];for(let i=0;i<=8;i++)p.push([x,D+.9-Math.sin(i/8*PI)*.14,8.3+i*.96]);root.add(mesh(tube(p,.05,16),ivory));for(let i=1;i<8;i++)deco(x,D,8.3+i*.96,.05,.8,.05,ivory,{r:0})}
+  slab(23.1,24.5,8.3,16,D,S('planks',0xc79a62),ivory,.16,'z');deco(24.3,D-.24,8.3,.5,.22,.1,ivory);for(const x of[23.12,24.48]){L.block(x,D,12.2,.08,.85,7.6);const p=[];for(let i=0;i<=8;i++)p.push([x,D+.9-Math.sin(i/8*PI)*.14,8.3+i*.96]);root.add(mesh(tube(p,.05,16),ivory));for(let i=1;i<8;i++)deco(x,D,8.3+i*.96,.05,.8,.05,ivory,{r:0})}
   {const o={pipe:true,m:blue,top:yel,cap:red};rail(19.1,4.6,19.1,8.2,D,o);rail(19.1,8.2,21.4,8.2,D,o);rail(24.6,16.1,26.9,16.1,D,o);rail(23.1,16.1,23.1,16.5,D,o);rail(26.9,16.1,26.9,17,D,o);rail(26.9,19,26.9,19.9,D,o);rail(23.1,19.9,24,19.9,D,o);rail(26,19.9,26.9,19.9,D,o)}
   // the ball pit: a padded ring with two ways in
   for(const[x,z,w,d,m]of[[33,8.8,7,.45,red],[33.9,13.8,5.2,.45,blue],[36.3,11.3,.45,4.6,yel],[29.7,10,.45,2.4,mint],[29.7,13.4,.45,1.2,red]])foam(x,0,z,w,.6,d,m);deco(33,0,11.3,6.4,.03,4.7,navy,{r:0});
@@ -158,7 +159,7 @@ const MAP={id:'SlopPalace',name:'Slop Palace',blurb:'The birthday party that nev
   for(const[x,z]of[[22,-7],[32.5,-7]])pillar(x,z,5,ivory,red);deco(27,4.5,-7,25.4,.45,.42,ivory);for(const x of[22,32.5])deco(x,4.5,-12.6,.42,.45,10.5,ivory);
   {const duct=(x0,z0,x1,z1,y=3.95)=>{const az=Math.abs(z1-z0)>.1,l=Math.hypot(x1-x0,z1-z0),n=Math.round(l/1.6);deco((x0+x1)/2,y,(z0+z1)/2,az?.6:l,.5,az?l:.6,steel,{r:.08});for(let i=0;i<=n;i++)deco(x0+(x1-x0)*i/n,y-.04,z0+(z1-z0)*i/n,az?.7:.09,.58,az?.09:.7,iron)};duct(16,-9.5,38.6,-9.5);duct(36.5,-9.5,36.5,2.6);
    const hood=lathe([[.45,.8],[.45,.55],[1.25,0],[1.3,-.12],[1.22,-.12]],24);for(const x of[18.6,27.2,33.8]){root.add(mesh(hood,steel,x,3.15,-9.5,0,0,0,[1,1,.7]))}}
-  for(let i=0;i<13;i++)deco(16.4+i*1.8,2.02,-17.62,.88,.3,.05,i%2?red:ivory);
+  for(let i=0;i<13;i++)if(i!==6)deco(16.4+i*1.8,2.02,-17.62,.88,.3,.05,i%2?red:ivory);                                                  // (the seventh would hang in the window)
 
   /* ---- backstage: catwalk, ropes, sandbags ---- */
   const Q=3.2;slab(-6,6,-19,-17,Q,grate,S('hazard',0xffffff),.14);for(const x of[-5.8,0,5.8])for(const z of[-18.85,-17.15])L.box(x,0,z,.16,Q-.14,.16,iron,{r:.02});steps(-10.6,-18,1.7,4.6,Q,grate,-H,iron);steps(10.6,-18,1.7,4.6,Q,grate,H,iron);
@@ -166,10 +167,10 @@ const MAP={id:'SlopPalace',name:'Slop Palace',blurb:'The birthday party that nev
   for(const z of[-26.5,-21.5,-15])deco(0,5.95,z,27.4,.5,.34,beam);for(const x of[-9,9])deco(x,6.1,-21,.3,.36,17.4,beam);
   for(const[x,z,y]of[[-8.4,-15,3.9],[-4.8,-15,4.5],[4,-15,4.1],[7.4,-21.5,3.7],[2.2,-21.5,4.6],[-7.6,-26.5,4.2],[5.6,-26.5,3.8]]){deco(x,y+.3,z,.045,6-y-.3,.045,matte(0xc9a468),{r:0});put('bag',x,y,z,r()*6)}
   // the back of the stage wall: bare timber, so you know where you are
-  for(let i=0;i<7;i++)if(![5,6].includes(i)&&i!==3)deco(-12.4+i*3.1,.9,-12.42,.2,5.4,.16,beam);for(const y of[2.7,5])deco(-4,y,-12.44,19,.18,.12,beam);
+  for(let i=0;i<7;i++)if(![5,6].includes(i)&&i!==3)deco(-12.4+i*3.1,.9,-12.42,.2,5.4,.16,beam);for(const y of[2.7,5])deco(-4,y,-12.42,19,.18,.12,beam);
 
   /* ---- outside: a tin roof along the loading side, two stairs up to it ---- */
-  slab(-16.8,-14.3,-11,3.7,B,tin,S('hazard',0xffffff),.2);slab(-32,-16.8,1.2,3.7,B,tin,S('hazard',0xffffff),.2);for(const[x,z]of[[-16.6,-10.8],[-16.6,-3],[-16.6,-.8],[-20.5,1.4],[-24.4,1.4],[-29.7,1.4],[-31.8,1.4]])L.box(x,0,z,.2,3.6,.2,iron,{r:.03}),deco(x,0,z,.42,.12,.42,conc),bar([x,2.9,z],[x+(z<1?.7:0),3.55,z+(z<1?0:.7)],.1,.12,iron);
+  slab(-16.8,-14.3,-11,3.7,B,tin,S('hazard',0xffffff),.2);slab(-32,-16.8,1.2,3.7,B,tin,S('hazard',0xffffff),.2,'x');for(const[x,z]of[[-16.6,-10.8],[-16.6,-3],[-16.6,-.8],[-20.5,1.4],[-24.4,1.4],[-29.7,1.4],[-31.8,1.4]])L.box(x,0,z,.2,3.6,.2,iron,{r:.03}),deco(x,0,z,.42,.12,.42,conc),bar([x,2.9,z],[x+(z<1?.7:0),3.55,z+(z<1?0:.7)],.1,.12,iron);
   steps(-15.6,-16.4,1.8,5.4,B,grate,PI,iron);steps(-37,2.5,1.8,5,B,grate,-H,iron);{const o={pipe:true,m:iron,top:steel,cap:amber};rail(-16.7,-10.9,-16.7,-6,B,o);rail(-16.7,-3.6,-16.7,1.2,B,o);rail(-19.6,1.3,-27,1.3,B,o);rail(-29.4,1.3,-31.9,1.3,B,o)}
   for(const[x,z]of[[-16.2,-8],[-28.5,1.9]])put('dome',x,3.25,z),bulbs[0].push([x,3.19,z,1]),L.lamps.push({x,y:3,z,color:0xffc67a,power:false,room:'yard'});
   L.block(-27,0,-30,26,30,.4);L.block(-40,0,-13,.4,30,34);                                                                                              // the edge of the car park; the fence you see is in yard.js

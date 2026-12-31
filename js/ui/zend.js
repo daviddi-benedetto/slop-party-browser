@@ -30,7 +30,7 @@ export const TIPS=[
  {id:'run',once:1,when:a=>standing(a)&&Z.round>3&&crowd(a,9)>5,say:()=>'Too many? Run in a big circle, then shoot'},
  // Rounds. The moves count wherever you learn them: who has dashed at zombies is not told how to dash here
  {in:'rounds',id:'keep',once:1,when:a=>G.time-of(a).card<9,say:()=>'Your card stays until the match is over'},
- {in:'rounds',id:'take',when:a=>a.weapon?.def?.id==='PewPistol'&&any(G.level?.shrines,a,10,p=>p.ready&&ahead(a,p)),say:()=>touch()?'A better gun. Step in and tap Take':'A better gun. Step in and press {use}'},
+ {in:'rounds',id:'take',when:a=>a.weapon?.def?.id==='PewPistol'&&any(G.level?.shrines,a,10,p=>p.ready&&ahead(a,p)),say:()=>touch()?'Step in and tap the yellow button for another gun':'Step in and press {use} for another gun'},
  {in:'rounds',id:'shield',when:a=>G.time-of(a).front<2&&!a.shield.on&&!(a.shield.cd>0),say:()=>'{shield} throws bullets back'},
  {in:'rounds',id:'dash',when:a=>G.time-(a.hurtT??-9)<2&&!(a.dash.cd>0),say:()=>'{dash} gets you out of there'},
  {in:'rounds',id:'stab',when:a=>a.weapon?.def?.cls!=='melee'&&G.actors.some(b=>b!==a&&b.alive&&!(b.protect>0)&&b.pos.distanceTo(a.pos)<2.5),say:()=>'This close, use {melee}. Two stabs do it'},
@@ -95,5 +95,5 @@ bus.on('card',e=>{if(e?.a?.isMe){of(e.a).card=G.time;hush(e.a,2.2)}});bus.on('ko
 
 /** view.html?kind=ui&file=zend&state=board|help|power|take|shield|ok|… (any id)[&players=4] */
 export async function preview(state){const {layout,join}=await import('../game/seats.js'),many=+(new URLSearchParams(location.search).get('players')||1),box=h('div',{id:'seats',style:{position:'absolute',inset:0}});root.append(box);for(let i=1;i<many;i++)join({kind:'pad',pad:-1});layout(box);
- seats.forEach((s,i)=>{s.actor={name:['Ada','Kofi','Noodle','Bea','Olaf','Zuri'][i],isMe:true,pos:{x:0,y:0,z:0}};if(many>1){s.el.style.outline='1px solid #fff8';s.el.style.background='#22304c'}});const L=many>1?byId[state]?.in?['take','shield','dash','air','slide','stab']:['board','help','power','knife','gun','drink']:[state==='ok'?'board':byId[state]?state:'board'];
- L.slice(0,many).forEach((id,i)=>{const s=seats[i],n={tip:byId[id],s,a:s.actor,text:byId[id].say(s.actor,{name:'Mochi'})};draw(n);if(state==='ok')tick(n)})}
+ seats.forEach((s,i)=>{s.actor={name:['Ada','Kofi','Noodle','Bea','Greta','Zuri'][i],isMe:true,pos:{x:0,y:0,z:0}};if(many>1){s.el.style.outline='1px solid #fff8';s.el.style.background='#22304c'}});const L=many>1?byId[state]?.in?['take','shield','dash','air','slide','stab']:['board','help','power','knife','gun','drink']:[state==='ok'?'board':byId[state]?state:'board'];
+ L.slice(0,many).forEach((id,i)=>{const s=seats[i],n={tip:byId[id],s,a:s.actor,text:byId[id].say(s.actor,{name:'Linda'})};draw(n);if(state==='ok')tick(n)})}

@@ -1,8 +1,17 @@
 // Tripler: a three-barrel burst rifle, navy and orange, built on triangles. Each round of a burst punches its own barrel back, then the whole
 // barrel cluster clacks round a third of a turn. Eight amber lamps on the slanted cheek are the ammo counter: one lamp = one burst.
+import {act,track,throwOut,bringIn,hump,ring} from '../game/reload.js';
 const Q=Math.PI/2,TAU=Math.PI*2,NV=0x1d428f,LT=0x4a7fd6,OR=0xff7a14,CR=0xfff0d2,DK=0x23262e,
  CY=.045,T=.031,SY=.156,LAMPS=8,KICK=.034,                                 // cluster axis height, barrel offset from it, scope height
  clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=(x,a,b)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
+// the reload: three brothers who do everything on the count of three. ONE two three, the empty tubes pop out and each lets its barrel shoot forward; they whirl round like a top; then every full tube
+// comes flying from another side and knocks the whole gun away: TAK (from the left), TAK (from the right), TOK (from below), and its barrel slams home. Three clacks of the drum, loaded.
+const OUTS=[.13,.185,.24],INS=[.5,.6,.7],MOVE={x:[[0,0],[.1,.07,'back'],[.27,.08],[.36,.12],[.46,.11],[INS[0],.08],[.54,.16,'snap'],[INS[1],.125,'in'],[.64,.03,'snap'],[INS[2],.085,'in'],[.88,.07],[1,0]],
+  y:[[0,0],[.04,-.03,'out'],[.11,.09,'back'],[.27,.1],[.36,.07],[INS[0],.08],[.54,.1,'out'],[INS[1],.08],[.64,.1,'out'],[.69,.03,'io'],[.74,.21,'snap'],[.83,.08,'in'],[.9,.1],[1,0,'hard']],z:[[0,0],[.12,-.01],[.85,-.01],[1,0]],
+  rx:[[0,0],[.04,-.1,'out'],[.11,.14,'back'],[.27,.18],[.36,.0],[.46,.1],[INS[2]-.01,.04],[.74,.46,'snap'],[.84,.06,'io'],[.91,.16,'out'],[1,-.02,'hard']],ry:[[0,0],[.11,.52,'back'],[.74,.55],[.88,.45],[1,0,'in']],
+  rz:[[0,0],[.11,.06],[INS[0],-.02],[.54,-.62,'snap'],[INS[1],-.24,'in'],[.64,.52,'snap'],[INS[2],.14,'in'],[.76,-.05],[1,0]]},
+ WHIRL=[[.27,0],[.33,.45,'out'],[.485,-TAU,'io'],[.75,-TAU],[.785,-TAU-.75,'hard'],[.8,-TAU-.7],[.83,-TAU-1.45,'hard'],[.845,-TAU-1.4],[.875,-TAU*4/3,'hard']],
+ FALL=[[-.1,-.36,.05,2.5,0,2,.28],[-.03,-.38,.1,3.4,0,-1.2,.28],[.08,-.36,.12,2.8,0,-2.6,.28]],FROM=[[-.36,-.1,.05,0,0,2.2,.05],[.36,-.14,.05,0,0,-2.2,.05],[0,-.42,.0,-1.2,0,0,0]],SHOOT=[[0,0],[1,1,'back']],CALM=[0,0,0],SHOVE=[0,0,0];
 let PAINT=null,lastT=-9,nth=0;
 /** One shiny paint for every colour (the colour sits in the vertices), brushed with soft patches and a few honest scratches. */
 function paint(k){if(PAINT)return PAINT;const map=k.canvasTex(256,256,(g,w,h)=>{g.fillStyle='#ececec';g.fillRect(0,0,w,h);
@@ -69,29 +78,37 @@ export default {id:'Tripler',name:'Tripler',desc:'Three shots a press\none in th
    BP=new THREE.Group();P(BP,cylZ(.0149,.0149,.004,20),0x08090c,0,0,-.432);P(BP,lathe([[.0218,0],[.0238,.002],[.0238,.01],[.0218,.012]],26).rotateX(-Q),DK,0,0,-.408);P(BP,lathe([[.0218,0],[.0245,.002],[.0245,.012],[.0218,.014]],26).rotateX(-Q),OR,0,0,-.3);
   const bm=new THREE.InstancedMesh(BM,steel,3),bp=new THREE.InstancedMesh(bake(BP).children[0].geometry,PM,3);for(const b of[bm,bp]){b.castShadow=b.receiveShadow=true;b.frustumCulled=false;cl.add(b)}
   // three tube magazines, one for each barrel
-  const G=new THREE.Group();for(let i=0;i<3;i++){const a=-Q+i*TAU/3,x=Math.cos(a)*.0175,z=-Math.sin(a)*.021;P(G,cyl(.0168,.0168,.1,20),NV,x,-.075,z);P(G,cyl(.0185,.017,.016,20),OR,x,-.128,z);P(G,ball(.0172,16),OR,x,-.135,z,0,0,0,[1,.5,1]);M(G,torus(.0168,.0026,20),steel,x,-.112,z,Q)}P(G,bx(.058,.012,.062,.005),DK,0,-.08,-.004);
-  const mag=bake(G);mag.position.set(0,0,-.104);mag.rotation.x=.1;
+  const mag=new THREE.Group(),tubes=[];mag.position.set(0,0,-.104);mag.rotation.x=.1;P(S,bx(.058,.012,.062,.005),DK,0,-.0795,-.112,.1);for(let i=0;i<3;i++){const G=new THREE.Group(),a=-Q+i*TAU/3,x=Math.cos(a)*.0175,z=-Math.sin(a)*.021;P(G,cyl(.0168,.0168,.1,20),NV,x,-.075,z);P(G,cyl(.0185,.017,.016,20),OR,x,-.128,z);P(G,ball(.0172,16),OR,x,-.135,z,0,0,0,[1,.5,1]);P(G,torus(.0168,.0026,20),0xc3ccd8,x,-.112,z,Q);const t=bake(G);tubes.push(t);mag.add(t)}
   const trig=new THREE.Group();P(trig,side([[-.005,.004],[.005,.004],[.004,-.012],[.012,-.027],[.004,-.028],[-.005,-.012]],.013,.003),OR);const tr=bake(trig);tr.position.set(0,-.012,-.034);
   const lamps=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,8),glow(0xff7a08,1.15),LAMPS*2),d=new THREE.Object3D();lamps.castShadow=false;
   for(let i=0;i<LAMPS;i++)for(const s of[-1,1]){d.position.set(s*(X(.076)+.0055),.0775,.026-i*.0208);d.rotation.set(0,0,s*lean);d.scale.set(.0032,.0062,.0074);d.updateMatrix();lamps.setMatrixAt(i*2+(s>0?1:0),d.matrix)}
   g.add(lens,mark,mag,tr,lamps);
-  Object.assign(g.userData,{muzzle:new V(0,CY,-.5),sight:new V(0,SY,.01),cl,bm,bp,mag,tr,lamps,d,r:[0,0,0],n:-1,T:9,last:0,turn:0,ang:0,av:0,wait:0});place(g.userData);return g},
+  Object.assign(g.userData,{muzzle:new V(0,CY,-.5),sight:new V(0,SY,.01),cl,bm,bp,mag,tubes,tr,lamps,d,r:[0,0,0],n:-1,T:9,last:0,turn:0,ang:0,av:0,wait:0});place(g.userData,CALM);return g},
  anim(g,s,dt){const u=g.userData,f=s.fire,re=s.reload,h=Math.min(dt||0,.025);u.T+=dt||0;
   for(let i=0;i<3;i++)u.r[i]*=Math.exp(-15*h);
   if(f>u.last+.04){u.n=u.T>.17?0:u.n+1;u.T=0;u.r[u.n%3]=1;if(u.n%3===2)u.wait=.07}u.last=f;         // a new shot: its own barrel slams back
   if(u.wait>0&&(u.wait-=dt)<=0)u.turn-=TAU/3;                                                       // burst done: clack, a third of a turn
   u.av+=((u.turn-u.ang)*620-u.av*29)*h;u.ang+=u.av*h;
-  u.cl.rotation.z=u.ang-(re>=0?TAU*2*ease(re,.3,.84):0);place(u);
-  const out=re>=0?ease(re,.08,.26)*(1-ease(re,.46,.6)):0,slam=re>.6?Math.max(0,1-(re-.6)/.06):0;u.mag.position.set(-out*.03,-out*.24+slam*.006-f*.002,-.104-out*.03);u.mag.rotation.set(.1+out*.5,0,out*.25);u.mag.visible=out<.98;
+  u.cl.rotation.z=u.ang;place(u,CALM);
+  u.mag.position.y=-.002*f;
   u.tr.rotation.x=-.34*Math.max(clamp(s.spin*2),f);
-  u.lamps.count=2*(re>=0?re<.12?Math.ceil(s.ammo*LAMPS-.01):Math.floor(clamp((re-.6)/.32)*LAMPS+.001):Math.ceil(s.ammo*LAMPS-.01))},
+  u.lamps.count=2*(re>=0?re<OUTS[0]?Math.ceil(s.ammo*LAMPS-.01):re<INS[0]?0:re<INS[1]?2:re<INS[2]?4:re<.785?6:re<.83?7:8:Math.ceil(s.ammo*LAMPS-.01))},
  // tak-tak-TOK: each round of the burst climbs a step, the last lands hardest and the barrels ratchet round behind it
  fire(v){nth=v.t-lastT<.13?(nth+1)%3:0;lastT=v.t;const p=[1,1.13,1.3][nth]*(.98+Math.random()*.04),end=nth===2;
   v.noise({type:'highpass',f:3400,t:.022,g:.5}).noise({f:1900*p,f2:480,q:.9,t:end?.13:.06,g:.6}).tone({type:'square',f:560*p,f2:120*p,t:.06,g:.24,drive:.4,lp:2600}).tone({type:'triangle',f:980*p,f2:610*p,t:.045,g:.22}).thump(end?1.05:.7,end?150:185,end?.17:.075);
   if(end)v.noise({f:2700,q:5,t:.018,g:.34,delay:.1}).noise({f:3300,q:5,t:.016,g:.28,delay:.135}).tone({type:'square',f:410,f2:230,t:.035,g:.13,delay:.17,lp:1700}).noise({f:1500,q:2.5,t:.03,g:.36,delay:.17})},
- // tubes out, barrels whirr round twice, tubes slam in, eight lamps tick on
- reloadSound(v){v.noise({f:1700,f2:800,q:2,t:.05,g:.4,delay:.14}).tone({type:'square',f:380,f2:190,t:.05,g:.15,delay:.14,lp:1500});for(let i=0;i<12;i++)v.noise({f:2300+i*60,q:6,t:.014,g:.1+.1*Math.sin(i/11*Math.PI),delay:.52+.8*(i/11)});
-  v.noise({f:1300,f2:420,t:.07,g:.6,delay:.95}).thump(.7,175,.1,.95).tone({type:'triangle',f:720,f2:430,t:.06,g:.2,delay:.95});for(let i=0;i<LAMPS;i++)v.tone({type:'triangle',f:900+i*85,t:.03,g:.08,delay:1.02+i*.064})}
+ beats:[[.04,'lift',.8],[OUTS[0],'out',.7,'smoke','mag'],[OUTS[1],'out',.8],[OUTS[2],'out',.9],[.31,'lift',.9],[INS[0],'in',1,'spark','mag'],[INS[1],'in',1.1,'spark','mag'],[INS[2],'slam',1.3,'dust','mag'],[.785,'tick',.8],[.83,'tick',.9],[.875,'tick',1],[1,'slam',1.1]],
+ reload3d(t,o,u,x){act(o,t,MOVE);let k=0;
+  for(let i=0;i<3;i++){const T=u.tubes[i],a=OUTS[i],b=INS[i],D=(t<.42?FALL:FROM)[i];if(t<.42)throwOut(T,t,a,a+.13,D);else bringIn(T,t,b-.12,b,D,'in');T.scale.multiplyScalar(1+.7*(t<.42?Math.min(1,Math.max(0,t-a)*12):Math.min(1,Math.max(0,b-t)*18)));
+   // its barrel: shoots out like a drawer, hums while it whirls, is knocked home and rings
+   SHOVE[i]=.125*(t<b?track((t-a)/.09,SHOOT):Math.max(0,1-(t-b)/.018))-.035*ring(t,b,5);k+=hump(t,b-.005,b+.06)}
+  place(u,SHOVE);u.cl.rotation.z+=track(t,WHIRL);
+  const w=hump(t,.32,.49);const c=hump(t,.775,.81)+hump(t,.82,.855)+hump(t,.865,.905);o.rz+=.09*w*Math.sin(t*x.T*46)-.09*c;o.y+=.016*w*Math.sin(t*x.T*46+1.5)-.012*c;o.s+=.14*w-.2*k-.06*c+.07*(hump(t,OUTS[0],OUTS[0]+.05)+hump(t,OUTS[1],OUTS[1]+.05)+hump(t,OUTS[2],OUTS[2]+.05))-.1*hump(t,.94,1)},
+ // one two three down, a whirr, TAK TAK TOK, and three clacks that climb
+ click:{out(v,d,w,n){const f=[620,520,430][(n-1)%3];v.tone({type:'square',f,f2:f*.5,t:.05,g:.2,lp:2200,delay:d}).noise({f:2400,f2:1200,q:2.5,t:.035,g:.5,delay:d}).noise({f:900,f2:2600,q:4,t:.09,g:.2,delay:d+.015})},
+  lift(v,d,w,n){if(n<1)v.noise({f:520,f2:1500,q:1.1,t:.1,g:.24,a:.03,delay:d});else{v.noise({f:500,f2:2300,q:2.4,t:.3,g:.34,a:.12,delay:d}).tone({type:'triangle',f:130,f2:420,t:.29,g:.16,a:.1,delay:d});for(let i=0;i<7;i++)v.noise({f:2600+i*110,q:6,t:.012,g:.2,delay:d+.03+i*.034})}},
+  in(v,d,w,n){const p=n===5?1:1.19;v.noise({f:1500*p,f2:500,q:1.3,t:.05,g:.65,delay:d}).tone({type:'triangle',f:760*p,f2:470*p,t:.09,g:.26,delay:d}).tone({type:'square',f:240*p,f2:120*p,t:.05,g:.22,lp:1700,delay:d}).thump(.55,165*p,.09,d)},
+  tick(v,d,w,n){const f=880*[1,1.26,1.5][(n-8)%3];v.tone({type:'triangle',f,f2:f*.96,t:.05,g:.2,delay:d}).noise({f:2900,q:4,t:.016,g:.42,delay:d}).tone({type:'square',f:330,f2:190,t:.028,g:.13,lp:1500,delay:d})}}
 };
-/** Put the three barrels in their clover seats, each pushed back by its own kick. */
-function place(u){const d=u.d;d.rotation.set(0,0,0);d.scale.setScalar(1);for(let i=0;i<3;i++){const a=Q-i*TAU/3;d.position.set(Math.cos(a)*T,Math.sin(a)*T,u.r[i]*KICK);d.updateMatrix();u.bm.setMatrixAt(i,d.matrix);u.bp.setMatrixAt(i,d.matrix)}u.bm.instanceMatrix.needsUpdate=u.bp.instanceMatrix.needsUpdate=true}
+/** Put the three barrels in their clover seats, each pushed back by its own kick; more = metres further forward, one for each barrel. */
+function place(u,more){const d=u.d;d.rotation.set(0,0,0);d.scale.setScalar(1);for(let i=0;i<3;i++){const a=Q-i*TAU/3;d.position.set(Math.cos(a)*T,Math.sin(a)*T,u.r[i]*KICK-more[i]);d.updateMatrix();u.bm.setMatrixAt(i,d.matrix);u.bp.setMatrixAt(i,d.matrix)}u.bm.instanceMatrix.needsUpdate=u.bp.instanceMatrix.needsUpdate=true}

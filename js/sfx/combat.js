@@ -6,7 +6,7 @@
 // Zombies (and other crowds) have their own channel with their own voice limit: see horde() at the end.
 import {bus,clamp,lerp,rand} from '../util.js';
 import {Voice,actx,defSound,duck,hear,people,earAt,seatPan,share,worldShare} from '../audio.js';
-import {G,mates} from '../game/state.js';import {projectiles} from '../game/combat.js';import {seatOf} from '../game/seats.js';
+import {G,mates} from '../game/state.js';import {projectiles} from '../game/combat.js';import {seatOf} from '../game/seats.js';import {beatSound,actSound} from './hands.js';
 const now=()=>actx()?.currentTime??0;
 // ---------------------------------------------------------------- mixer
 let mx=null;
@@ -118,9 +118,9 @@ const S={
  guardIce(v){for(let i=0;i<8;i++)v.noise({type:'highpass',f:rand(3000,5200),t:.014,g:.34-.02*i,delay:.02+i*.031});v.noise({type:'highpass',f:4200,t:.25,g:.12,a:.04}).tone({f:2350,f2:3100,t:.24,g:.12,delay:.03}).sample('glass',{g:.4,rate:1.5,delay:.05})},
  /** Vacuum Guard: a breath in, down to the bottom. */
  guardPull(v){v.noise({f:900,f2:120,q:1.6,t:.42,g:.95,a:.05}).tone({f:620,f2:85,t:.42,g:.3,a:.04,fm:{f:19,d:45}}).thump(.6,95,.16,.36)},
- /** Radiant Guard: five corks in a circle. */
+ /** Sunflower: five corks in a circle. */
  guardBurst(v){for(let i=0;i<5;i++)v.tone({f:330+70*i,f2:760+150*i,t:.045,g:.62,delay:i*.045}).noise({f:1900+260*i,t:.016,g:.6,delay:i*.045})},
- /** Empower: the next shot fills up and stays there, humming. */
+ /** Grudge: the next shot fills up and stays there, humming. */
  guardStar(v){v.tone({type:'sawtooth',f:110,f2:330,t:.42,g:.24,a:.08,lp:1300}).tone({f:440,f2:1320,t:.42,g:.16,a:.1}).tone({f:1760,t:.4,g:.13,delay:.36,a:.01}).tone({f:2637,t:.3,g:.07,delay:.38,a:.01})},
  /** One toy freezes stiff: one tick of ice. */
  frozen(v){const f=rand(2300,3000);v.noise({type:'highpass',f:4200,t:.018,g:.5}).tone({f,t:.09,g:.3}).tone({f:f*1.51,t:.06,g:.16}).tone({type:'triangle',f:520,f2:330,t:.04,g:.3})},
@@ -201,7 +201,7 @@ function impact({e,n}){const own=!!who(e.a),d=e.def,x=ear(e.pos);if(!own&&x.d>28
  const k=clamp(((d?.damage||20)*Math.sqrt(n))/75,.12,1);const shot=own&&!e.melee,at=own?0:x.d;     // your bullet's answer lands just after the bang, not under it; a stranger's that hits beside your head is a warning
  go('world',S.impact,{pos:e.pos,arg:{mat:e.mat||e.surface||surfaceAt(e.pos,e.normal)||'stone',k},vol:shot?1.9:own?1.05:at<4?.85:.5,fall:shot?.03:.11,delay:shot?.05+Math.min(x.d/340,.08):0,layers:own||at<4?9:3,p:rand(.94,1.06),life:.7,gap:own?['imp',.04]:['impO',.08]})}
 /** Volume per gun, from rendering all 28 and measuring them: light and fast ones were lost, the ship's cannon drowned everything. Measured again with the slower rates of 1.3. */
-const LEVEL={PirateCannon:.74,Cluster:.9,Magnum:1.02,Longshot:1.02,Flamethrower:.8,GumballCannon:.95,RocketLauncher:1.12,BananaBlaster:1.05,PopcornSMG:1.75,Zapper:1.45,ThrowingKnives:1.95,Twins:1.3,Tripler:1.4,Minigun:1.5,AssaultRifle:1.4,StormStaff:2.2,FrostStaff:1.65,WarHammer:1.6,Spear:1.6,LaserKatana:1.5};
+const LEVEL={PirateCannon:.74,Cluster:.9,Magnum:1.02,NosyNeighbour:1.02,Flamethrower:.8,GumballCannon:.95,RocketLauncher:1.12,BananaBlaster:1.05,PopcornSMG:1.75,StaticCling:1.45,ThrowingKnives:1.95,Twins:1.3,Tripler:1.4,Minigun:1.5,AssaultRifle:1.4,StormStaff:2.2,FrostStaff:1.65,CourtOrder:1.6,Spear:1.6,SweetSlice:1.5};
 // ---- What a gun does while you wait. T = seconds until it can fire again, w = weight. Every time below is a share of T, so upgrades that speed a gun up speed its hands up too.
 // The last click always falls at .88 T: after a few shots your finger knows it, and the wait has a rhythm instead of a hole.
 const clack=(v,d,f=1,g=1)=>v.noise({f:2500*f,q:2.4,t:.028,g:.4*g,delay:d}).tone({type:'square',f:290*f,f2:150*f,t:.045,g:.17*g,delay:d,lp:1700}).thump(.3*g,185*f,.07,d);      // two steel parts meet
@@ -226,7 +226,7 @@ const BREATH={
  /** Blades and hammers come back to the shoulder: cloth, a hand closing on the grip. w = weight. */
  grip(v,T,w){v.noise({f:900,f2:430,q:1,t:.13,g:.2*w+.05,delay:T*.64,a:.05}).thump(.2+.34*w,lerp(190,115,clamp(w,0,1)),.08,T*.86).noise({f:1200,q:1.4,t:.022,g:.24,delay:T*.86})}};
 /** Who answers how. Not listed = by class. Colour of a gem: fire low, ice high. */
-const ANSWER={Magnum:'cylinder',PumpShotgun:'pump',Longshot:'bolt',GumballCannon:'drum',Sticky:'drum',Cluster:'drum',Ripper:'drum',Vortex:'gem'},BYCLASS={pistol:'spring',sniper:'bolt',shotgun:'pump',heavy:'breech',staff:'gem',melee:'grip',rifle:'spring',thrown:'grip'},GEM={FlameStaff:.75,FrostStaff:1.5,StormStaff:1.12,Vortex:.5};
+const ANSWER={Magnum:'cylinder',PumpShotgun:'pump',NosyNeighbour:'bolt',GumballCannon:'drum',Sticky:'drum',Cluster:'drum',FlyingSaucers:'drum',Vortex:'gem'},BYCLASS={pistol:'spring',sniper:'bolt',shotgun:'pump',heavy:'breech',staff:'gem',melee:'grip',rifle:'spring',thrown:'grip'},GEM={FlameStaff:.75,FrostStaff:1.5,StormStaff:1.12,Vortex:.5};
 /** The long end of a slow shot: the bang rolls away and the ground keeps humming. Grows with the wait, so 60 a minute sounds twice as big as 300. */
 function tail(v,T,w){const t=clamp(T*.95,.2,1.15),g=clamp(T,.2,1)*(.45+.55*w);v.noise({type:'lowpass',f:1150,f2:110,t,g:.4*g,delay:.045,a:.03}).tone({f:lerp(96,58,clamp(w,0,1)),f2:33,t:t*.8,g:.42*g,delay:.03,a:.02})}
 const fired=new WeakMap(),foe=new WeakMap();                     // foe: when this one last hurt somebody here
@@ -269,10 +269,12 @@ bus.on('bounce',e=>{if(e.pos&&ear(e.pos).d<30)go('world',S.bounce,{pos:e.pos,arg
 bus.on('tracer',e=>{if(!e.from||!e.to||e.chain)return;const f=e.from,x=e.to.x-f.x,y=e.to.y-f.y,z=e.to.z-f.z,L=x*x+y*y+z*z;if(!L)return;let best=2.2,bp=null;
  for(let i=0;i<people();i++){const c=earAt(i);if(c.seat?c.seat.actor===e.a:who(e.a))continue;const t=((c.x-f.x)*x+(c.y-f.y)*y+(c.z-f.z)*z)/L;if(t<=.05||t>=.98)continue;const px=f.x+x*t,py=f.y+y*t,pz=f.z+z*t,d=Math.hypot(px-c.x,py-c.y,pz-c.z);if(d<best){best=d;bp={x:px,y:py,z:pz}}}
  if(bp)go('world',S.whizz,{pos:bp,vol:.8,p:rand(.85,1.2),life:.4,gap:['whz',.09]})});
-bus.on('reload',e=>{const d=e.a?.weapon?.def,t=e.time||d?.reload||1,w=weight(d),s=who(e.a);if(s){const m=of(s);quiet(m);m.toss=go('own',S.whoosh,{seat:s,arg:{t,w},vol:1.7,life:t+.4,must:1});if(d?.reloadSound)m.mech=go('own',d.reloadSound,{seat:s,vol:.8,life:t+1,must:1})}
- else if(e.a&&ear(e.a.pos).d<9)go('world',S.whoosh,{pos:chest(e.a),arg:{t,w},vol:.45,life:t+.4})});
+bus.on('reload',e=>{const d=e.a?.weapon?.def,t=e.time||d?.reload||1,w=weight(d),s=who(e.a);if(s){const m=of(s);quiet(m);if(!d?.reload3d&&d?.reloadSound)m.mech=go('own',d.reloadSound,{seat:s,vol:.8,life:t+1,must:1})}
+ else if(e.a&&ear(e.a.pos).d<9)go('world',actSound,{pos:chest(e.a),arg:d,x:t,y:w,vol:.5,layers:22,life:t+.6})});
+// your own gun: every beat of its act has its sound, played by viewmodel.js at the moment you see it (js/sfx/hands.js)
+bus.on('beat',e=>{const s=who(e.a);if(!s)return;const w=weight(e.def);go('own',beatSound,{seat:s,arg:e,x:w,vol:1,p:rand(.98,1.02),must:1,life:.9});if(e.kind==='home'&&!e.def?.reload3d)go('own',S.catch,{seat:s,arg:{w},vol:.85,must:1,life:.7})});
 bus.on('finalko',()=>{go('me',S.final,{vol:.75,send:.4,must:1,life:2.6});duck(.2,1.6)});
-bus.on('reloaded',e=>{const w=weight(e.a?.weapon?.def),s=who(e.a);if(s){quiet(of(s));go('own',S.catch,{seat:s,arg:{w},vol:e.instant?.6:.85,must:1,life:.7})}else if(e.a&&ear(e.a.pos).d<9)go('world',S.catch,{pos:chest(e.a),arg:{w},vol:.5,layers:4,life:.7})});
+bus.on('reloaded',e=>{const w=weight(e.a?.weapon?.def),s=who(e.a);if(s){quiet(of(s));if(e.instant)go('own',S.catch,{seat:s,arg:{w},vol:.6,must:1,life:.7})}else if(e.a&&ear(e.a.pos).d<9)go('world',S.catch,{pos:chest(e.a),arg:{w},vol:.5,layers:4,life:.7})});
 bus.on('dry',e=>{const s=who(e.a);if(s)go('own',S.dry,{seat:s,vol:1.2,must:1,life:.3,gap:['dry'+s.i,.16]})});
 bus.on('equip',e=>{const s=who(e.a);if(!s)return;quiet(of(s));if(G.phase==='play'||G.phase==='countdown')go('own',S.equip,{seat:s,arg:{cls:e.def?.cls,w:weight(e.def)},vol:.7,p:rand(.97,1.03),must:1,life:.8,gap:['eq'+s.i,.06]})});
 const up=new Map(),CARDS=[['blockFrost','guardIce'],['blockPull','guardPull'],['blockBurst','guardBurst'],['blockEmpower','guardStar']];

@@ -3,15 +3,16 @@
 import * as K from '../kit.js';
 import {surface} from '../surfaces.js';
 import {WEAPONS,TIERS} from '../weapons/index.js';
-import {fuse} from '../level.js';
+import {fuse} from '../level.js';import {rollGun} from './odds.js';
 import {G} from './state.js';import {worldGun} from './viewmodel.js';
 import {bus,clamp,damp,lerp,smooth,easeOutBack,rand,TAU,Spring} from '../util.js';
 const {THREE,C,mesh,group,rbox,cyl,ball,torus,lathe,extrude,tube,mat,plastic,matte,metal}=K;
 export const REFILL=12,HEAL_TIME=15,HEAL=50;
-const SWAP=1,REACH=1.45,RUNES=12,PIPS=15,WAKE=9;                 // WAKE: a person this near (m) wakes an empty circle: its clock runs 3 times as fast, 6 times while they stand in it. Not for the one who just emptied it, not while a rival stands in it
+const SWAP=1.8,SLOWER=1.3,SLOWEST=5,CALM=3,STAND=1,GRACE=.18,REACH=1.45,RUNES=12,PIPS=15,WAKE=9;                 // WAKE: a person this near (m) wakes an empty circle: its clock runs 3 times as fast, 6 times while they stand in it. Not for the one who just emptied it, not while a rival stands in it
+// SWAP: seconds a gun hangs there. Every gun you let pass hangs SLOWER times longer than the last (SLOWEST at most), so waiting for the best one costs more and more; back to normal once nobody has stood there for CALM seconds. STAND: a gun weaker than yours is only for somebody who stands there this long without shooting, never for a slip of the finger in a fight. GRACE: pressed just as it changed, you get the one you were looking at
 let give=null;import('./combat.js').then(m=>give=m.giveWeapon).catch(e=>console.warn('shrine: no combat',e.message));
 const M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),Q2=new THREE.Quaternion(),E=new THREE.Euler(),P=new THREE.Vector3(),S=new THREE.Vector3(),D=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),X=new THREE.Vector3(1,0,0),col=new THREE.Color(),B=new THREE.Vector3();
-const DARK=new THREE.Color(0x2a2622),AMBER=new THREE.Color(0xffa21f),MINT=new THREE.Color(0x35e07c),TIERC=TIERS.map(t=>new THREE.Color(t.c));
+const DARK=new THREE.Color(0x2a2622),AMBER=new THREE.Color(0xffa21f),MINT=new THREE.Color(0x35e07c),EMBER=new THREE.Color(0xc8431c),TIERC=TIERS.map(t=>new THREE.Color(t.c));
 TIERC[0].set(0xffc878);TIERC[1].set(0x1f86f0);TIERC[2].set(0x9a3fe0);TIERC[3].set(0xff6a10);TIERC[4].set(0xff3f94);
 const puff=o=>G.fx.particles?.burst?.(o);
 
@@ -57,10 +58,34 @@ function runeMat(){const u={uFill:{value:RUNES},uTime:{value:0},uCol:{value:new 
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uFill,uTime,uFlash;uniform vec3 uCol;varying float vI;')
    .replace('#include <color_fragment>','float lit=smoothstep(0.,.35,uFill-vI);float fresh=lit*exp(-3.*max(0.,uFill-vI-.35))*step(uFill,11.99);diffuseColor.rgb=mix(vec3(.07,.065,.06),uCol*.55,lit);')
    .replace('#include <emissivemap_fragment>','float wave=.72+.5*pow(.5+.5*sin(uTime*1.9-vI*.5236),3.);totalEmissiveRadiance+=mix(uCol,vec3(1.,.95,.85),clamp(fresh+uFlash,0.,1.)*.6)*lit*(1.05*wave+fresh*2.5+uFlash*3.);')};return m}
-/** Soft column of light. */
-function beamMat(){return new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{uCol:{value:new THREE.Color()},uTime:{value:0},uA:{value:1}},
- vertexShader:'varying vec2 vU;varying float vF;void main(){vU=uv;vec4 p=modelViewMatrix*vec4(position,1.);vF=abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));gl_Position=projectionMatrix*p;}',
- fragmentShader:'uniform vec3 uCol;uniform float uTime,uA;varying vec2 vU;varying float vF;void main(){float s=.75+.25*sin(vU.x*25.13+uTime*1.3)*sin(vU.x*43.98-uTime*.9);float a=pow(1.-vU.y,1.8)*smoothstep(0.,.06,vU.y)*pow(vF,1.6)*s*uA;gl_FragColor=vec4(uCol*a*.55,a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'})}
+/** All the light of a circle in one mesh and one draw: the soft column (aK 0), rings that run over the stones (aK 1, uv.y = metres from the middle) and the glow behind the gun (aK 2, always turned to whoever looks).
+ *  What it says, without a word: a ring that closes in = come and touch me · a glow on the gun when it arrives · a ring that bursts outward = taken, or a new gun is here · a dull ember rim = not now.
+ *  uR where the ring is (m), uP how strong it is, uIn somebody stands in reach, uGun glow of the gun, uOut the burst 0..1, uNo the ember. Rings darken the stone under them a little, so they read in bright sun too. */
+function lightMat(){return new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
+ uniforms:{uCol:{value:new THREE.Color()},uTime:{value:0},uA:{value:1},uFl:{value:0},uR:{value:9},uP:{value:0},uIn:{value:0},uGun:{value:0},uOut:{value:1},uNo:{value:0}},
+ vertexShader:`attribute float aK;uniform float uFl,uGun,uIn;varying vec2 vU;varying float vF,vK;void main(){vU=uv;vK=aK;vF=1.;vec4 p;if(aK>1.5){p=modelViewMatrix*vec4(0.,.05,0.,1.);float k=.8+.25*uGun+uIn*.6,b=.3+.25*uIn;p.xy+=position.xy*k;p.z-=b;vF=smoothstep(-1.02,-.3,.05+position.y*k*viewMatrix[1][1]-b*viewMatrix[1][2]);}
+  else{vec3 q=position;if(aK<.5)q.xz*=1.+uFl*.5;p=modelViewMatrix*vec4(q,1.);vF=abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));}gl_Position=projectionMatrix*p;}`,
+ fragmentShader:`uniform vec3 uCol;uniform float uTime,uA,uR,uP,uIn,uGun,uOut,uNo;varying vec2 vU;varying float vF,vK;
+  float line(float r,float at,float w){r=(r-at)/w;return exp(-r*r);}
+  void main(){vec3 c;float over=0.;const vec3 STAR=vec3(1.,.9,.7),GOLD=vec3(1.,.62,.24);
+  if(vK<.5){float s=.75+.25*sin(vU.x*25.13+uTime*1.3)*sin(vU.x*43.98-uTime*.9),a=pow(1.-vU.y,1.8)*smoothstep(0.,.06,vU.y)*pow(vF,1.6)*s*uA;c=mix(uCol,STAR,.35*uGun)*a*a*(.55+.5*uGun);}
+  else if(vK<1.5){float r=vU.y,edge=1.-smoothstep(2.2,2.48,r),head=line(r,uR,.055),tail=step(uR,r)*exp(-(r-uR)*2.8)*.5;
+   vec2 g=vec2(vU.x*96.,r*13.),f=fract(g)-.5;float h=fract(sin(dot(floor(g),vec2(12.99,78.23)))*43758.5),dust=step(.84,h)*exp(-dot(f,f)*46.)*(.5+.5*sin(uTime*5.+h*50.));
+   float rim=line(r,1.6,.045)*uIn*(.55+.45*uGun),o=line(r,mix(.3,2.4,1.-(1.-uOut)*(1.-uOut)),.09)*(1.-uOut),no=(line(r,1.6,.06)+.35*line(r,.95,.05))*uNo;
+   c=(mix(GOLD,STAR,head)*(head*2.+tail*.9)+STAR*dust*(tail*4.+head*2.))*uP+uCol*tail*uP*.5+mix(GOLD,STAR,.4)*rim*1.8+mix(mix(uCol,GOLD,.5),STAR,.4)*o*2.4+vec3(.9,.16,.03)*no*1.7;c*=edge;
+   over=clamp((head*.75+tail*.35)*uP+rim*.6+o*.6+no*.75,0.,.8)*edge;}
+  else{vec2 q=vU*2.-1.;float l=length(q),k=max(0.,1.-l),glow=k*k*k*.55,ray=(exp(-abs(q.x)*24.)*exp(-abs(q.y)*4.6)+exp(-abs(q.y)*24.)*exp(-abs(q.x)*4.6))*k;c=(mix(uCol,STAR,.6)*glow*(1.+uIn*1.6)+STAR*ray)*uGun*1.8*vF;over=glow*uGun*uIn*.5*vF;}
+  gl_FragColor=vec4(c,over);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`})}
+/** The three shapes of the light. The rings follow the stones: over the carved blocks, down the apron, out to the grass. Origin = 1.2 m above the floor. */
+function lightGeo(){const P=[],N=[],U=[],K=[],I=[],n=56,H=[[.05,.16],[.3,.155],[.4,.125],[.97,.12],[1.02,.128],[1.56,.128],[1.7,.1],[1.95,.082],[2.5,.075]],c=new THREE.CylinderGeometry(.62,.24,2.3,40,1,true),q=c.attributes;
+ for(let i=0;i<q.position.count;i++){P.push(q.position.getX(i),q.position.getY(i),q.position.getZ(i));N.push(q.normal.getX(i),q.normal.getY(i),q.normal.getZ(i));U.push(q.uv.getX(i),q.uv.getY(i));K.push(0)}I.push(...c.index.array);
+ let b=K.length;for(const[r,y]of H)for(let i=0;i<=n;i++){const a=i/n*TAU;P.push(Math.sin(a)*r,y-1.2,Math.cos(a)*r);N.push(0,1,0);U.push(i/n,r);K.push(1)}
+ for(let j=0;j<H.length-1;j++)for(let i=0;i<n;i++){const o=b+j*(n+1)+i;I.push(o,o+n+1,o+1,o+1,o+n+1,o+n+2)}
+ b=K.length;for(const[x,y]of[[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(x,y,0);N.push(0,0,1);U.push(x*.5+.5,y*.5+.5);K.push(2)}I.push(b,b+1,b+2,b,b+2,b+3);
+ const g=new THREE.BufferGeometry(),A=(k,a,s)=>g.setAttribute(k,new THREE.BufferAttribute(new Float32Array(a),s));A('position',P,3);A('normal',N,3);A('uv',U,2);A('aK',K,1);g.setIndex(I);g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),2.9);return g}
 /** UVs in metres from the flattest direction, so stone tiles at its real size. */
 function uvm(g){g=g.index?g.toNonIndexed():g;const p=g.attributes.position,n=g.attributes.normal,u=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){const a=Math.abs(n.getX(i)),b=Math.abs(n.getY(i)),c=Math.abs(n.getZ(i)),x=p.getX(i),y=p.getY(i),z=p.getZ(i);u[i*2]=b>=a&&b>=c?x:a>=c?z:x;u[i*2+1]=b>=a&&b>=c?z:y}g.setAttribute('uv',new THREE.BufferAttribute(u,2));return g}
 const tag=(g,i)=>{g=g.index?g.toNonIndexed():g;g.setAttribute('aIdx',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(i),1));return g};
@@ -89,17 +114,17 @@ function strokes(gl,th,h,box){const out=[],k=.062;for(let i=0;i<gl.length;i+=4){
 let protos=null;
 function buildProtos(){if(protos)return protos;
  const stone=surface('stone',0xd8c8ac),pale=surface('stone',0xf0e3c8),dark=surface('stone',0x9b8d78),slate=mat(0x34464d,{rough:.75}),pit=mat(0x2f2a26,{rough:1}),brass=mat(0xe2a63c,{rough:.28,metal:.9}),old=mat(0xa06a28,{rough:.45,metal:.8});
- // circle: apron, 12 carved blocks, dark well with brass inlay, four lamp posts
- const st=group(mesh(uvm(lathe([[0,0],[1.72,0],[1.72,.012],[1.66,.035],[1.5,.04],[0,.04]],64)),dark)),runes=[],runes2=[],R=1.24,step=TAU/RUNES;
+ // circle: apron, 12 carved blocks, dark well with brass inlay, four lamp posts. Everything flat lies higher than 6 cm: the thickest rug a circle stands on (Castle) ends there
+ const st=group(mesh(uvm(lathe([[0,0],[1.72,0],[1.72,.035],[1.66,.068],[1.5,.074],[0,.074]],64)),dark)),runes=[],runes2=[],R=1.24,step=TAU/RUNES;
  for(let i=0;i<RUNES;i++){const a=i*step,g=new THREE.Group();g.rotation.y=-a;const h=.085+(i*7%5)*.004;
   const w=mesh(uvm(wedge(.98,1.56,step*.965,h,.022)),i%2?stone:pale);w.rotation.y=Math.PI/2;g.add(w);
   g.add(mesh(rbox(.3,.012,.4,.05,2),slate,0,h-.001,-R-.03));for(const s of strokes(GLYPH[i],.06,.016))g.add(mesh(s,pit,0,h+.001,-R-.03));
   st.add(g);for(const box of[0,1])for(const s of strokes(GLYPH[i],.036,.03,box)){s.translate(0,h+.006,-R-.03);s.rotateY(-a);(box?runes2:runes).push(tag(s,i))}}
- st.add(mesh(cyl(.98,.98,.05,48),slate,0,.028),mesh(torus(.93,.028,64),brass,0,.055,0,Math.PI/2,0,0,[1,1,.55]),mesh(torus(.5,.02,48),brass,0,.055,0,Math.PI/2,0,0,[1,1,.6]));
- st.add(...around(12,.715,i=>mesh(rbox(i%3?.022:.05,.02,i%3?.3:.36,.008,2),brass,0,.056,0)));
- st.add(...around(6,.715,()=>mesh(ball(.036,12),old,0,.06,0),.5));
- st.add(mesh(lathe([[.0,.05],[.36,.05],[.38,.075],[.35,.105],[.3,.11],[.27,.085],[0,.085]],40),brass),...around(8,.325,()=>mesh(ball(.017,8),old,0,.108,0)));
- for(const g of [torus(.255,.016,40).rotateX(Math.PI/2).translate(0,.092,0),top([[0,.115],[.12,.108],[.2,.088],[.2,.08]],32)])runes.push(tag(g,0));runes2.push(tag(top([[0,.115],[.12,.108],[.26,.09],[.27,.08]],12),0));
+ st.add(mesh(cyl(.98,.98,.05,48),slate,0,.052),mesh(torus(.93,.028,64),brass,0,.079,0,Math.PI/2,0,0,[1,1,.55]),mesh(torus(.5,.02,48),brass,0,.079,0,Math.PI/2,0,0,[1,1,.6]));
+ st.add(...around(12,.715,i=>mesh(rbox(i%3?.022:.05,.02,i%3?.3:.36,.008,2),brass,0,.08,0)));
+ st.add(...around(6,.715,()=>mesh(ball(.036,12),old,0,.084,0),.5));
+ st.add(mesh(lathe([[.0,.05],[.36,.05],[.38,.099],[.35,.129],[.3,.134],[.27,.109],[0,.109]],40),brass),...around(8,.325,()=>mesh(ball(.017,8),old,0,.132,0)));
+ for(const g of [torus(.255,.016,40).rotateX(Math.PI/2).translate(0,.116,0),top([[0,.139],[.12,.132],[.2,.112],[.2,.104]],32)])runes.push(tag(g,0));runes2.push(tag(top([[0,.139],[.12,.132],[.26,.114],[.27,.104]],12),0));
  const orbs=[];
  for(let i=0;i<4;i++){const a=(i+.5)*TAU/4,p=group(
    mesh(uvm(rbox(.4,.12,.4,.035,2)),stone,0,.06),mesh(uvm(rbox(.3,.09,.3,.03,2)),pale,0,.16),
@@ -135,7 +160,7 @@ function buildProtos(){if(protos)return protos;
  const LD=group(mesh(rbox(.58,.12,.32,.05,4),grn,0,.05,.15),mesh(rbox(.59,.028,.33,.012,2),enam,0,.008,.15),mesh(rbox(.49,.012,.23,.006,1),pit,0,-.008,.15),mesh(extrude(plusShape(.075,.026),.014,.007,2),wht,-.0,.112,.15,-Math.PI/2),
   mesh(rbox(.09,.06,.03,.012,2),brass,0,.012,.318),mesh(ball(.016,10),old,0,.006,.335),...[-1,1].map(s=>mesh(cyl(.018,.018,.09,12),brass,s*.17,.0,-.008,0,0,Math.PI/2)),
   mesh(tube([[-.17,.09,.15],[-.165,.17,.15],[-.1,.205,.15],[.1,.205,.15],[.165,.17,.15],[.17,.09,.15]],.016,24),brass),mesh(cyl(.028,.028,.17,16),mat(C.wood,{rough:.5,clear:.4}),0,.205,.15,0,0,Math.PI/2),...[-1,1].map(s=>mesh(cyl(.036,.036,.02,16),brass,s*.17,.112,.15)));
- const b=K.bake,lv=shapesOf,small=(g,f)=>[g,f,f],far=(L,g)=>[L[0],L[1],g];return protos={st:lv(thrift(b(st),70,o=>o.material.metalness>.5),.024,.085),runes:[mergeRunes(runes),mergeRunes(runes2)],orbs,hoop:far(lv(thrift(b(hoop),36),.022,.05),group(mesh(new THREE.TorusGeometry(.8,.05,5,28),brass,0,0,0,Math.PI/2,0,0,[1,1,1.5]))),beads:small(dim(b(group(...beads))),b(group(...[0,1,2,3].map(i=>mesh(new THREE.OctahedronGeometry(.048,1),lamp,Math.sin(i*TAU/4)*.8,.055,Math.cos(i*TAU/4)*.8))))),orb:small(dim(b(group(mesh(ball(.105,20),lamp)))),group(mesh(new THREE.SphereGeometry(.105,10,7),lamp))),PB:lv(dim(b(PB)),.022,.07),SP:far(lv(dim(b(SP)),.024,.05),group(...around(8,.88,()=>mesh(new THREE.CylinderGeometry(.085,.085,.2,7,2,true),metal(0xaab2bd),0,.1,0)))),PT:lv(thrift(b(PT),26),.024,.085),chev:small(dim(b(chev)),dim(b(chev))),HB:lv(dim(b(HB)),.018,.06),pip:small(dim(b(pip)),group(mesh(new THREE.BoxGeometry(.05,.04,.085),lamp))),TN:lv(thrift(b(TN),16),.016,.045),LD:lv(thrift(b(LD),14),.016,.045),beam:new THREE.CylinderGeometry(.62,.24,2.3,40,1,true)}}
+ const b=K.bake,lv=shapesOf,small=(g,f)=>[g,f,f],far=(L,g)=>[L[0],L[1],g];return protos={st:lv(thrift(b(st),70,o=>o.material.metalness>.5),.024,.085),runes:[mergeRunes(runes),mergeRunes(runes2)],orbs,hoop:far(lv(thrift(b(hoop),36),.022,.05),group(mesh(new THREE.TorusGeometry(.8,.05,5,28),brass,0,0,0,Math.PI/2,0,0,[1,1,1.5]))),beads:small(dim(b(group(...beads))),b(group(...[0,1,2,3].map(i=>mesh(new THREE.OctahedronGeometry(.048,1),lamp,Math.sin(i*TAU/4)*.8,.055,Math.cos(i*TAU/4)*.8))))),orb:small(dim(b(group(mesh(ball(.105,20),lamp)))),group(mesh(new THREE.SphereGeometry(.105,10,7),lamp))),PB:lv(dim(b(PB)),.022,.07),SP:far(lv(dim(b(SP)),.024,.05),group(...around(8,.88,()=>mesh(new THREE.CylinderGeometry(.085,.085,.2,7,2,true),metal(0xaab2bd),0,.1,0)))),PT:lv(thrift(b(PT),26),.024,.085),chev:small(dim(b(chev)),dim(b(chev))),HB:lv(dim(b(HB)),.018,.06),pip:small(dim(b(pip)),group(mesh(new THREE.BoxGeometry(.05,.04,.085),lamp))),TN:lv(thrift(b(TN),16),.016,.045),LD:lv(thrift(b(LD),14),.016,.045),beam:lightGeo()}}
 function mergeRunes(list){let n=0;for(const g of list)n+=g.attributes.position.count;const o=new THREE.BufferGeometry();for(const [k,s] of [['position',3],['normal',3],['aIdx',1]]){const a=new Float32Array(n*s);let i=0;for(const g of list){a.set(g.attributes[k].array,i);i+=g.attributes[k].array.length}o.setAttribute(k,new THREE.BufferAttribute(a,s))}return o}
 
 // ---------- the weapons on show ----------
@@ -145,13 +170,15 @@ const triOf=g=>{let t=0;g.traverse(m=>{if(m.isMesh)t+=(m.geometry.index?.count??
 function castOf(g,k){g.updateMatrixWorld(true);const loose=[];g.traverse(o=>{if(o.isInstancedMesh||o.userData.keep)loose.push(o)});for(const o of loose)if(o.parent)o.visible=false;let f=null;for(let c=.034/k,i=0;i<3&&(!f||triOf(f)>5600);c*=1.35,i++){const o=new THREE.Group();g.traverse(m=>{if(!m.isMesh||m.isInstancedMesh)return;let on=true;for(let p=m;p&&p!==g;p=p.parent)on&&=p.visible;if(on){const n=new THREE.Mesh(m.geometry,m.material);n.matrixAutoUpdate=false;n.matrix.copy(m.matrixWorld);o.add(n)}});f=fuse(o,{cell:c})}f.traverse(m=>{m.castShadow=false});return f}
 /** One display copy per weapon (a twin of the one gun viewmodel.js built), centred, about a metre long. Made once, lent to one circle at a time. */
 function show(id){if(id in shows)return shows[id];const d=WEAPONS[id];let o=null;try{const g=worldGun(d),h=new THREE.Group();box.setFromObject(g);const s=box.getSize(new THREE.Vector3()),k=Math.min(1.15/Math.max(s.x,s.y,s.z),3);box.getCenter(g.position).multiplyScalar(-1);const sh=shadowBody(g),far=castOf(worldGun(d),k);h.add(new Pick(g,far));far.position.copy(g.position);if(sh){sh.position.copy(g.position);h.add(sh)}h.scale.setScalar(k);const w=new THREE.Group();w.add(h);w.userData={g,d,used:null};w.visible=false;o=w}catch(e){console.warn('shrine show '+id,e.message)}return shows[id]=o}
-/** For view.html?kind=obj&file=game/shrine.js&fn=onShow&arg=RayGun: the gun as a circle shows it. */
+/** For view.html?kind=obj&file=game/shrine.js&fn=onShow&arg=Smoothie: the gun as a circle shows it. */
 export const onShow=id=>{const o=show(id);if(o)o.visible=true;return o};
-const held=a=>a?.weapon?.def?.tier??0,WT=[0,5,4.5,2.5,1.5];
-/** Next weapon to show: rarer tiers less often, never below minTier, not what the taker holds, not shown elsewhere or lately. */
-function nextId(s,a){const min=a?held(a):0,mine=a?.weapon?.def?.id;let list=Object.keys(WEAPONS).filter(id=>{const d=WEAPONS[id];return d.tier>=Math.max(1,min)&&id!==mine&&!s.last.includes(id)&&!shrines.some(o=>o!==s&&o.id===id)});
- if(!list.length)list=Object.keys(WEAPONS).filter(id=>WEAPONS[id].tier>=min&&id!==s.id&&!shrines.some(o=>o!==s&&o.id===id));
- let t=0;for(const id of list)t+=WT[WEAPONS[id].tier]||.5;t*=Math.random();for(const id of list)if((t-=WT[WEAPONS[id].tier]||.5)<=0)return id;return list[0]||null}
+const held=a=>a?.weapon?.def?.tier??0,own=a=>a?.weapon?.def?.id;
+/** The deck of this match (odds.js): all circles deal from it, for everybody alike, whatever you hold. */
+let bag={};
+/** Next weapon to show: rarity sets the odds. Not the one that hung here, not what the person in front of it holds already; never the same one in two circles at once (there is one model of each gun), and hardly ever here again after a short while. */
+const nextId=(s,a)=>{const mine=a?.person?own(a):null;return rollGun(bag,{fit:id=>id===s.id||id===mine||shrines.some(o=>o!==s&&o.id===id)?0:s.last.includes(id)?.04:1})||Object.keys(WEAPONS)[0]||null};
+/** What a rival takes: a better gun at once, one as good when its own has got old, a slightly weaker one when it has had the same for very long. So the guns you meet stay mixed. */
+const tempts=(b,d)=>{if(!b||!d||d.id===own(b))return false;const up=d.tier-held(b),had=G.time-(b.bot?.gunT??G.time);return up>0||up===0&&had>15||up===-1&&had>45};
 
 // ---------- state ----------
 const NONE=new THREE.BufferGeometry(),BARE={runes:[NONE,NONE],beam:NONE,orbs:[45,135,225,315].map(a=>[Math.sin(a*TAU/360)*1.78,.935,Math.cos(a*TAU/360)*1.78])};class NoInst{set(){}color(){}view(){}whole(){}dispose(){}}
@@ -162,10 +189,10 @@ export function buildSpots(L,bare){for(const k in I)I[k]?.dispose();for(const s 
  const nS=L.shrines.length,nP=L.pads.length,nH=L.healths.length;
  if(nS){if(!bare)for(const id of Object.keys(WEAPONS))show(id);
   I.st=new Inst(p.st,nS,ring,{still:true});I.hoop=new Inst(p.hoop,nS,ring);I.beads=new Inst(p.beads,nS,ring,{tint:true});I.orb=new Inst(p.orb,nS*4,ring,{per:4,tint:true});
-  L.shrines.forEach((d,i)=>{const rm=runeMat(),bm=beamMat(),r=new THREE.Mesh(p.runes[0],rm),b=new THREE.Mesh(p.beam,bm),pos=new THREE.Vector3(d.x,d.y,d.z);r.position.copy(pos);r.rotation.y=d.yaw||0;r.receiveShadow=true;b.position.set(d.x,d.y+1.2,d.z);b.renderOrder=3;const hold=new THREE.Group();hold.position.set(d.x,d.y+1.25,d.z);ring.add(r,b,hold);
+  L.shrines.forEach((d,i)=>{const rm=runeMat(),bm=lightMat(),r=new THREE.Mesh(p.runes[0],rm),b=new THREE.Mesh(p.beam,bm),pos=new THREE.Vector3(d.x,d.y,d.z);r.position.copy(pos);r.rotation.y=d.yaw||0;r.receiveShadow=true;b.position.set(d.x,d.y+1.2,d.z);b.renderOrder=3;const hold=new THREE.Group();hold.position.set(d.x,d.y+1.25,d.z);ring.add(r,b,hold);
    I.st.set(i,M4.makeRotationY(d.yaw||0).setPosition(pos));
    const cy=Math.cos(d.yaw||0),sy=Math.sin(d.yaw||0);
-   const s={i,d,pos,mid:pos.clone().setY(d.y+1.1),runes:r,rm,bm,hold,beam:b,by:null,rate:1,posts:p.orbs.map(o=>[d.x+o[0]*cy+o[2]*sy,d.y+o[1],d.z-o[0]*sy+o[2]*cy]),id:null,prev:null,obj:null,last:[],left:0,t:i*.37,pop:1,yaw:i,fly:null,hy:1.25,hv:0,tilt:0,spin:0,spinV:1,flash:0,fill:RUNES,col:new THREE.Color(1,.8,.5),lit:-1};
+   const s={i,d,pos,mid:pos.clone().setY(d.y+1.1),runes:r,rm,bm,hold,beam:b,by:null,rate:1,posts:p.orbs.map(o=>[d.x+o[0]*cy+o[2]*sy,d.y+o[1],d.z-o[0]*sy+o[2]*cy]),id:null,prev:null,obj:null,last:[],left:0,t:i*.37,wait:SWAP,idle:9,no:0,inv:0,inn:0,ph:i*.31%1,out:1,trod:false,lean:0,pop:1,yaw:i,fly:null,hy:1.25,hv:0,tilt:0,spin:0,spinV:1,flash:0,fill:RUNES,col:new THREE.Color(1,.8,.5),lit:-1};
    s.posts.forEach((q,j)=>I.orb.set(i*4+j,M4.makeTranslation(q[0],q[1],q[2])));shrines.push(s)});root.kind(shrines,2.5,[I.st,I.hoop,I.beads,I.orb])}
  if(nP){I.pb=new Inst(p.PB,nP,root,{still:true});I.sp=new Inst(p.SP,nP,root);I.pt=new Inst(p.PT,nP,root);I.ch=new Inst(p.chev,nP*6,root,{per:6,tint:true});
   L.pads.forEach((d,i)=>{const [dx,dz]=d.push||[0,0],h=Math.hypot(dx,dz),aim=new THREE.Vector3(dx,Math.sqrt(2*15.7*(d.h||6)),dz).normalize(),s={i,d,pos:new THREE.Vector3(d.x,d.y,d.z),dir:h>.5,yaw:h>.5?Math.atan2(-dx,-dz):Math.PI/8,aim,sp:new Spring(330,8),t:i*1.7,near:0};s.mid=s.pos.clone().addScaledVector(aim,.9);
@@ -178,13 +205,16 @@ export function buildSpots(L,bare){for(const k in I)I[k]?.dispose();for(const s 
 export function prepare(){buildProtos();for(const id of Object.keys(WEAPONS))show(id)}
 /** Every gun that can appear in a circle, for the warm-up behind the loading picture. */
 export function showcase(){const g=new THREE.Group();if(shrines.length)for(const id in shows){const o=shows[id];if(o&&!o.parent)g.add(o)}return g}
-function reset(){for(const s of shrines){s.left=0;s.by=null;s.rate=1;s.last.length=0;s.fly=null;swap(s,nextId(s,null),true)}for(const s of tins){s.left=0;s.show=1;s.open=0}}
-function swap(s,id,quiet){if(!id)return;if(s.obj){s.obj.visible=false;s.obj.removeFromParent()}s.prev=s.id;s.id=id;s.last.push(id);if(s.last.length>5)s.last.shift();s.obj=naked?null:show(id);s.pop=0;s.t=0;if(s.obj){s.hold.add(s.obj);s.obj.visible=true}if(!quiet)bus.emit('shrine',{pos:s.pos,def:WEAPONS[id],taken:false})}
+function reset(){bag={};for(const s of shrines){s.id=null;s.wait=SWAP;s.idle=9;s.no=0;s.left=0;s.by=null;s.rate=1;s.last.length=0;s.fly=null;swap(s,nextId(s,null),true)}for(const s of tins){s.left=0;s.show=1;s.open=0}}
+// One model per gun: a circle that gets it takes it away from any other (a guest of an online match, whose own first guns give way to the host's), so that one's next change cannot hide it.
+function swap(s,id,quiet){if(!id)return;if(s.obj){s.obj.visible=false;s.obj.removeFromParent()}s.prev=s.id;s.id=id;s.last.push(id);if(s.last.length>3)s.last.shift();s.obj=naked?null:show(id);s.pop=0;s.t=0;if(s.obj){for(const q of shrines)if(q!==s&&q.obj===s.obj)q.obj=null;s.hold.add(s.obj);s.obj.visible=true}if(!quiet)bus.emit('shrine',{pos:s.pos,def:WEAPONS[id],taken:false})}
 // Online (js/net/sync.js) the host turns the circles; whoever takes a gun or a tin has it at once, and the others hear of it.
 const host=()=>!G.net||G.net.host,tellAll=m=>{if(G.net?.running)G.net.send(m)};
-function turn(s,id){swap(s,id);if(G.net?.host)tellAll(['w',s.i,[id]])}
+function turn(s,id){s.wait=s.idle<CALM?Math.min(SLOWEST,s.wait*SLOWER):SWAP;swap(s,id);if(G.net?.host)tellAll(['w',s.i,[id]])}
 /** The runes are full again: a new gun jumps up. */
-function rise(s){s.left=0;s.by=null;s.rate=1;s.flash=1;s.hv=5;s.fly=null;P.copy(s.pos).y+=1.1;puff({pos:P.clone(),n:16,colors:[s.col.getHex(),0xfff1d6],kind:'star',size:.13,size2:.02,speed:4,spread:1,life:.6,gravity:5,drag:2,glow:1.5})}
+function rise(s){s.out=0;s.left=0;s.by=null;s.rate=1;s.wait=SWAP;s.flash=1;s.hv=5;s.fly=null;P.copy(s.pos).y+=1.1;puff({pos:P.clone(),n:16,colors:[s.col.getHex(),0xfff1d6],kind:'star',size:.13,size2:.02,speed:4,spread:1,life:.6,gravity:5,drag:2,glow:1.5})}
+/** For pictures and tests: the circles with everything they think of. */
+export const __shrines=()=>shrines;
 /** What every circle offers, and how long it still rests: [[id, seconds]]. */
 export const shown=()=>shrines.map(s=>[s.id,Math.round(s.left*10)/10]);
 /** The host says what circle i offers now. */
@@ -195,45 +225,53 @@ export function taken(i,a,id){const s=shrines[i];if(!s||!a||!WEAPONS[id])return;
 export function tinTaken(i,a){const s=tins[i];if(s&&a)eaten(s)}
 function eaten(s){s.left=HEAL_TIME;s.got=.3;s.shown=-1;P.copy(s.pos).y+=.6;puff({pos:P.clone(),n:14,colors:[0xffffff,0xfff1d6,0x35c874],kind:'puff',size:.16,size2:.03,speed:3.5,dir:UP,spread:.8,life:.55,gravity:4,drag:2})}
 function take(s,a){
- // pressed just as it changed: you get the one you were looking at
- if(s.t<.14&&s.prev&&WEAPONS[s.prev]?.tier>=held(a)&&s.prev!==a.weapon?.def?.id&&!shrines.some(o=>o!==s&&o.id===s.prev))swap(s,s.prev,true);
- const def=WEAPONS[s.id];if(!def)return;if(give)give(a,s.id);else a.weapon.def=def;tellAll(['t',s.i,a.nid,s.id]);gone(s,a,def)}
-function gone(s,a,def){s.left=REFILL;s.by=a;s.fly={a,t:0};s.flash=1;s.hv=2.2;bus.emit('shrine',{pos:s.pos,def,taken:true,a});
+ let id=s.id;const d=WEAPONS[s.prev];if(s.t<GRACE&&d&&s.prev!==own(a)&&(d.tier>=held(a)||(a._stood||0)>STAND)){id=s.prev;if(!shrines.some(o=>o!==s&&o.id===id))swap(s,id,true)}
+ const def=WEAPONS[id];if(!def)return;if(give)give(a,id);else a.weapon.def=def;tellAll(['t',s.i,a.nid,id]);gone(s,a,def)}
+function gone(s,a,def){s.out=0;s.trod=true;s.left=REFILL;s.by=a;s.fly={a,t:0};s.flash=1;s.hv=2.2;bus.emit('shrine',{pos:s.pos,def,taken:true,a});
  const c=TIERC[def.tier].getHex(),q=P.copy(s.pos);q.y+=1.2;puff({pos:q.clone(),n:26,colors:[c,0xffe6b0,0xffffff],kind:'spark',size:.09,size2:.01,speed:6,spread:1,life:.5,gravity:6,drag:2,stretch:.6,glow:2});q.y=s.pos.y+.15;puff({pos:q.clone(),n:14,colors:[0xe8d8bc,0xcdbb9c],kind:'puff',size:.3,size2:.7,speed:3,dir:UP,spread:1,life:.7,gravity:-.3,drag:3,jitter:.7})}
 
 // ---------- every frame ----------
 export const ticks={n:0};                                             // how often the spots moved on (the Node tests look at it, so they never step them twice)
 export function stepSpots(dt){ticks.n++;if(!level||!root)return;time+=dt;const t=time,rounds=G.mode==='rounds';
  if(G.match!==lastMatch){lastMatch=G.match;reset()}
- ring.visible=rounds;for(const q of G.seats)q.near=null;G.near=null;if(rounds)for(const s of shrines)stepShrine(s,dt,t);
+ ring.visible=rounds;for(const q of G.seats){q.near=null;const a=q.actor;if(a&&rounds)a._stood=a.alive&&!(a.weapon.fireT>0)&&G.time-(a._m?.hitT??-9)>2&&shrines.some(s=>far(a,s)<REACH*REACH&&Math.abs(a.pos.y-s.pos.y)<1.6)?(a._stood||0)+dt:0}G.near=null;if(rounds)for(const s of shrines)stepShrine(s,dt,t);
  for(const s of pads)stepPad(s,dt,t);for(const s of tins)stepTin(s,dt,t);G.near=G.seats[0].near}
+/** May this person take what hangs there? Anything but their own gun; a weaker one only when they stand there calmly. */
+const fits=(a,s)=>{const d=WEAPONS[s.id];return !!d&&s.id!==own(a)&&(d.tier>=held(a)||(a._stood||0)>STAND)};
 const inside=[],far=(a,s)=>(a.pos.x-s.pos.x)**2+(a.pos.z-s.pos.z)**2;
 /** The eyes nearest to a spot: arrows turn to them. */
 function eyesAt(p){let c=null,b=1e18;for(const q of G.seats){const e=q.camera.position,d=(e.x-p.x)**2+(e.z-p.z)**2;if(d<b){b=d;c=e}}return c}
-function stepShrine(s,dt,t){if(s.off)return;let who=null,best=1e9,meIn=false,guest=false,botIn=null,wake=1,held1=false;inside.length=0;
- for(const a of G.actors){if(!a.alive)continue;const dx=a.pos.x-s.pos.x,dz=a.pos.z-s.pos.z,d=dx*dx+dz*dz,dy=a.pos.y-s.pos.y;if(a.person&&a!==s.by&&d<WAKE*WAKE&&dy>-2&&dy<4)wake=Math.max(wake,d<REACH*REACH?6:3);if(d>16||dy<-1||dy>2.2)continue;if(!a.person&&d<REACH*REACH)held1=true;const r=a.person?d-3:d;if(r<best){best=r;who=a}if(d<REACH*REACH&&dy<1.6){if(a.isMe){meIn=true;inside.push(a)}else if(a.person)guest=true;else if(!a.remote)botIn||=a}
+function stepShrine(s,dt,t){if(s.off)return;let who=null,best=1e9,meIn=false,guest=false,botIn=null,wake=1,held1=false,mine=99;inside.length=0;
+ for(const a of G.actors){if(!a.alive)continue;const dx=a.pos.x-s.pos.x,dz=a.pos.z-s.pos.z,d=dx*dx+dz*dz,dy=a.pos.y-s.pos.y;if(a.isMe&&dy>-2&&dy<4&&d<mine)mine=d;if(a.person&&a!==s.by&&d<WAKE*WAKE&&dy>-2&&dy<4)wake=Math.max(wake,d<REACH*REACH?6:3);if(d>16||dy<-1||dy>2.2)continue;if(!a.person&&d<REACH*REACH)held1=true;const r=a.person?d-3:d;if(r<best){best=r;who=a}if(d<REACH*REACH&&dy<1.6){if(a.isMe){meIn=true;inside.push(a)}else if(a.person)guest=true;else if(!a.remote)botIn||=a}
   // the posts are solid enough to slide around
   if(dy<1&&d>1)for(const q of s.posts){const px=a.pos.x-q[0],pz=a.pos.z-q[2],l=Math.hypot(px,pz),m=.13+(a.radius||.4);if(l<m&&l>.001){a.pos.x+=px/l*(m-l);a.pos.z+=pz/l*(m-l)}}}
  s.t+=dt;if(s.left<=0||held1)wake=1;if(wake>s.rate){s.flash=Math.max(s.flash,.5);if(!s.fly)s.hv+=1.2}s.rate=wake;
  if(s.left>0){s.left-=dt*wake;if(s.left<=0){if(host()){turn(s,nextId(s,who));rise(s)}else s.left=.01}}      // a guest waits for the host's word
 
- else{const cur=WEAPONS[s.id];if(!host());else if(who&&cur&&(cur.tier<held(who)||s.id===who.weapon?.def?.id))turn(s,nextId(s,who));else if(s.t>=SWAP)turn(s,nextId(s,who));
-  const now=WEAPONS[s.id],fits=a=>a&&now&&now.tier>=held(a)&&s.id!==a.weapon?.def?.id;
-  if(G.phase==='play'){let got=null;for(const a of inside)if(a.intent.use&&fits(a)&&(!got||far(a,s)<far(got,s)))got=a;if(got)take(s,got);else if(s.t>(meIn||guest?.7:.25)&&fits(botIn))take(s,botIn)}}   // two people press at once: the nearer hand wins. // a bot is polite for a moment while you choose
+ else{if(host()&&(s.t>=s.wait||who?.person&&s.id===own(who)))turn(s,nextId(s,who));      // your own gun is no offer: the next one comes at once
+  if(G.phase==='play'){let got=null;for(const a of inside)if(a.intent.use&&fits(a,s)&&(!got||far(a,s)<far(got,s)))got=a;if(got)take(s,got);else if(s.t>(meIn||guest?.7:.25)&&tempts(botIn,WEAPONS[s.id]))take(s,botIn)}}   // two people press at once: the nearer hand wins. A bot is polite for a moment while you choose
+ s.idle=meIn||guest?0:s.idle+dt;
  const ready=s.left<=0,def=ready?WEAPONS[s.id]:null;s.d.ready=ready;s.d.left=s.left;s.d.def=def;
- if(meIn){const n=s.near||={};n.def=def;n.ready=ready;n.left=s.left/s.rate;for(const q of G.seats)if(q.actor&&inside.includes(q.actor))q.near=n}
+ // near = there is something here you can take now (the button, the hint and the shield key listen to it). An empty circle offers nothing: its light says so, and the shield stays a shield
+ if(ready)for(const q of G.seats)if(q.actor&&inside.includes(q.actor)&&fits(q.actor,s)){const n=s.near||={ready:true,left:0};n.def=def;n.weaker=def.tier<held(q.actor);q.near=n}
+ if(ready||!meIn)s.trod=false;else for(const a of inside)if(!s.trod||a!==s.by&&(a.intent.use||a.intent.shield)){s.trod=true;s.no=1;s.hv+=1.1}
  // look: light follows the rarity on show
- const k=ready?1:1-s.left/REFILL,tier=WEAPONS[s.id]?.tier||0;s.col.lerp(ready?TIERC[tier]:AMBER,1-Math.exp(-9*dt));s.flash=Math.max(0,s.flash-dt*3);s.fill=ready?RUNES+1:k*RUNES;
- const u=s.rm.userData.u;u.uFill.value=s.fill;u.uTime.value=t;u.uCol.value.copy(s.col);u.uFlash.value=s.flash*s.flash+(ready&&s.t<.2?(.2-s.t)*1.6:0);
- const bu=s.bm.uniforms;bu.uTime.value=t+s.i*3;bu.uCol.value.copy(s.col);bu.uA.value=damp(bu.uA.value,ready?1:.12+k*.2+(s.rate>1?.15:0),8,dt);s.beam.scale.set(1+s.flash*.5,1,1+s.flash*.5);
- for(let j=0;j<4;j++){const l=clamp((k*4-j)*4,0,1)*(ready?.86+.14*Math.sin(t*2.4+j*1.57):.85);I.orb.color(s.i*4+j,col.lerpColors(DARK,s.col,l))}
+ const k=ready?1:1-s.left/REFILL,tier=WEAPONS[s.id]?.tier||0;s.col.lerp(ready?TIERC[tier]:AMBER,1-Math.exp(-9*dt));s.flash=Math.max(0,s.flash-dt*3);
+ // the invitation: a ring of light closes in from the rim to the middle, lamps, runes and beads light up as it passes, and when it arrives the gun glows. Calm from far away, stronger within 5 m, quick when you could reach out
+ const nigh=Math.sqrt(mine);s.inv=damp(s.inv,ready?1-smooth(clamp((nigh-4)/2.5,0,1)):0,5,dt);s.inn=damp(s.inn,ready&&meIn?1:0,9,dt);s.ph=(s.ph+dt/lerp(lerp(3.2,1.7,s.inv),1.05,s.inn))%1;s.out=Math.min(1,s.out+dt*2.2);s.no=Math.max(0,s.no-dt*1.5);
+ const go=clamp(s.ph/.7,0,1),R=lerp(2.45,.1,go**1.4),on=ready?.55+.45*s.inv:0,soft=smooth(clamp(s.ph*7,0,1))*(1-smooth(clamp((s.ph-.62)*11,0,1))),by=r=>Math.exp(-(((R-r)/.24)**2))*soft*on,gun=ready?Math.exp(-(((s.ph-.75)/.1)**2))*on:0,ember=s.no*(.6+.4*Math.cos((1-s.no)*17));
+ s.fill=ready?RUNES+1:k*RUNES;
+ const u=s.rm.userData.u;u.uFill.value=s.fill;u.uTime.value=t;u.uCol.value.copy(s.col);u.uFlash.value=s.flash*s.flash+(ready&&s.t<.2?(.2-s.t)*1.6:0)+by(1.27)*.34;
+ const bu=s.bm.uniforms;bu.uTime.value=t+s.i*3;bu.uCol.value.copy(s.col);bu.uA.value=damp(bu.uA.value,ready?1:.12+k*.2+(s.rate>1?.15:0),8,dt);bu.uFl.value=s.flash;bu.uR.value=R;bu.uP.value=soft*on;bu.uIn.value=s.inn;bu.uGun.value=Math.max(gun,s.inn*(.35+.65*gun),s.flash*(ready?.8:0));bu.uOut.value=s.out;bu.uNo.value=ember;
+ for(let j=0;j<4;j++){const l=clamp((k*4-j)*4,0,1)*(ready?.86+.14*Math.sin(t*2.4+j*1.57):.85);I.orb.color(s.i*4+j,s.no>0?col.lerpColors(DARK,EMBER,ember):col.lerpColors(DARK,s.col,l).multiplyScalar(1+by(1.78)*1.5))}
  // hoop: hovers round the gun, falls when it is taken, climbs back with the runes
  const goal=ready?1.25+Math.sin(t*1.3+s.i)*.05:.13+k*k*.75;if(!ready&&s.fly){s.hv-=22*dt;s.hy+=s.hv*dt;if(s.hy<.13){s.hy=.13;if(s.hv<-1.5){s.hv*=-.38;P.copy(s.pos).y+=.12;if(s.hv>1)puff({pos:P.clone(),n:8,colors:[0xe8d8bc],kind:'puff',size:.2,size2:.5,speed:2.5,spread:1,life:.5,drag:3,jitter:.75})}else{s.hv=0;s.landed=1}}if(s.landed&&s.left<REFILL-1.6){s.fly=null;s.landed=0}}
  else{s.hv+=((goal-s.hy)*90-s.hv*9)*dt;s.hy+=s.hv*dt}
  s.spinV=damp(s.spinV,ready?.7:.15+k*2.2+(s.rate-1)*.8,3,dt);s.spin+=s.spinV*dt;s.tilt=damp(s.tilt,ready?.3:k*.16,4,dt);
- Q.setFromAxisAngle(D.set(Math.cos(t*.8+s.i),0,Math.sin(t*.8+s.i)),s.tilt);Q.multiply(Q2.setFromAxisAngle(UP,s.spin));M4.compose(P.set(s.pos.x,s.pos.y+s.hy,s.pos.z),Q,S.set(1,1,1));I.hoop.set(s.i,M4);I.beads.set(s.i,M4);I.beads.color(s.i,col.lerpColors(DARK,s.col,ready?1:k*.8));
+ Q.setFromAxisAngle(D.set(Math.cos(t*.8+s.i),0,Math.sin(t*.8+s.i)),s.tilt+Math.sin(s.no*26)*s.no*.22);Q.multiply(Q2.setFromAxisAngle(UP,s.spin));M4.compose(P.set(s.pos.x,s.pos.y+s.hy,s.pos.z),Q,S.set(1,1,1));I.hoop.set(s.i,M4);I.beads.set(s.i,M4);I.beads.color(s.i,col.lerpColors(DARK,s.col,ready?1:k*.8).multiplyScalar(1+by(.8)*1.6+s.inn*gun*.8));
  // the gun on show
- const o=s.obj;if(o){s.pop=Math.min(1,s.pop+dt*5);s.yaw+=dt*(1.1+(1-s.pop)*14);if(ready){s.hold.position.set(s.pos.x,s.pos.y+1.25+Math.sin(t*2+s.i)*.05,s.pos.z);const e=easeOutBack(s.pop);o.visible=true;o.scale.set(e,.4*e+.6*e*e,e)}
+ const o=s.obj;if(o){s.pop=Math.min(1,s.pop+dt*5);s.yaw+=dt*(1.1-.6*s.inn+(1-s.pop)*14);if(ready){const y=eyesAt(s.pos),dx=y?y.x-s.pos.x:0,dz=y?y.z-s.pos.z:0,h=Math.hypot(dx,dz),w=h>.3?s.inn*(.08+.06*gun)/h:0;      // in reach the gun leans over to you
+   s.hold.position.set(s.pos.x+dx*w,s.pos.y+1.25+Math.sin(t*2+s.i)*.05,s.pos.z+dz*w);const e=easeOutBack(s.pop)*(1+gun*.07);o.visible=true;o.scale.set(e,.4*e+.6*e*e,e)}
   else if(s.fly&&s.fly.t<.2){const f=s.fly;f.t+=dt;const q=clamp(f.t/.2,0,1),z=q*q;s.hold.position.set(lerp(s.pos.x,f.a.pos.x,z),lerp(s.pos.y+1.25,f.a.pos.y+1,z),lerp(s.pos.z,f.a.pos.z,z));o.scale.setScalar(Math.max(.01,1-z))}else o.visible=false;
   if(o.visible){E.set(.2,s.yaw,0,'YXZ');s.hold.quaternion.setFromEuler(E);const d=o.userData,e=eyesAt(s.pos);if(d.d.anim&&(!e||(e.x-s.pos.x)**2+(e.z-s.pos.z)**2<(GUNFAR+6)**2))try{d.d.anim(d.g,ANIM(t),dt)}catch{d.d=Object.create(d.d,{anim:{value:null}})}}}}
 const as={t:0,fire:0,spin:0,reload:-1,ammo:1,charge:0},ANIM=t=>(as.t=t,as);

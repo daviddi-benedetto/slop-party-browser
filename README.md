@@ -4,7 +4,7 @@ A first-person party shooter for 1 to 6 people on one screen, or for up to 8 onl
 
 **[Play it in your browser](https://daviddi-benedetto.github.io/slop-party-browser/)**, no account and no download. Best in Chrome or Edge on a computer with a graphics card. A first start takes a moment.
 
-**Modes:** Rounds (every knockout deals the loser a power-up card), Zombies (everybody together against endless nights) and Playground (any gun, any card, no score).
+**Modes:** Worse Luck (every knockout deals the loser a power-up card), Zombies (everybody together against endless nights) and Playground (any gun, any card, no score).
 **Maps:** Castle, Suburb, Neon Yard, Frost Line, Stadium, and Slop Palace for Zombies.
 
 **Online:** Play online in the menu opens a room; friends come in with its link or its five letters. The browsers talk directly to each other (WebRTC). Public message services (MQTT and Nostr) only pass on the encrypted introduction. There is no relay server for the game itself, so a few strict networks will not connect. The code is in `js/net`.
@@ -33,15 +33,15 @@ Then go to `http://localhost:8000` in Chrome or Edge. A graphics card is needed.
 | `js/net` | online rooms: finding each other, the line, the room, keeping the match the same everywhere |
 | `js/characters` | the animals and the customizable people |
 | `js/fx`, `js/sfx`, `js/music` | effects, camera blur, sound, music |
+| `js/ui` | menu, HUD, cards on screen, settings |
 | `desktop` | the Windows app and the speed tests for a real PC |
-| `tools` | tests, camera and job scripts of the agent swarm |
-| `swarm` | how it was made: every job, review note, fix report and post |
+| `tools` | tests, the camera for pictures, and the script that builds `index.html` |
 
 [CONTRACT.md](CONTRACT.md) explains how the parts fit together and the rules for everyone who changes something. [docs/BALANCE.md](docs/BALANCE.md) has the numbers of the guns.
 
 ## Tests
 
-`node tools/tests/zombies.mjs --smoke` plays the rules on all maps without a browser. The tests with pictures need Playwright and `node tools/shotd.mjs`.
+`node tools/tests/zombies.mjs --smoke` plays the rules on all maps without a browser. The tests with pictures need Playwright and `node tools/shotd.mjs`. `node tools/tests/private.mjs` makes sure that nothing private is in this public folder.
 
 ## Credits and licences
 

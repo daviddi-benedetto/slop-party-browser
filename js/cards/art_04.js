@@ -1,4 +1,4 @@
-// Card pictures: Beefy, Brass Knuckles, Toxic Rounds, Giant Slayer, Sky Hunter, Bubble Shield. One moulded toy object each.
+// Card pictures: Beefy, Brass Knuckles, Toxic Rounds, Giant Slayer, Sky Hunter, Soap Bubble. One moulded toy object each.
 import {toCreasedNormals} from '../../vendor/addons/BufferGeometryUtils.js';
 const TAU=Math.PI*2;
 /** Extruded shapes with smooth, rubbed edges instead of facets. */
@@ -90,7 +90,7 @@ export default {
   const c=k.group(),cl=k.mat(0xffffff,{rough:.75,emissive:0xcfe6ff,glow:.12});for(const[x,y,z,r]of[[-.42,0,0,.19],[-.17,.07,.05,.25],[.13,.05,0,.23],[.38,0,.04,.17],[.0,-.06,.14,.2],[-.26,-.07,.12,.17],[.24,-.07,.13,.16]])c.add(k.mesh(k.ball(r,26),cl,x,y,z,0,0,0,[1.08,.88,1]));c.position.set(.12,-.74,.1);
   return k.bake(k.group(b,c))}},
  // Blocks one hit, recharges in 9 s: a shield in a soap bubble stopping a bullet; the stand has nine charge lamps
- BubbleShield:{rarity:'epic',build(k){const {C,THREE}=k,g=k.group(),gold=k.mat(0xffc02e,{rough:.22,metal:.5,clear:.8}),R=.8,dir=new THREE.Vector3(.68,.52,.5).normalize(),v=new THREE.Vector3();
+ SoapBubble:{rarity:'epic',build(k){const {C,THREE}=k,g=k.group(),gold=k.mat(0xffc02e,{rough:.22,metal:.5,clear:.8}),R=.8,dir=new THREE.Vector3(.68,.52,.5).normalize(),v=new THREE.Vector3();
   const heater=s=>{const h=new THREE.Shape();h.moveTo(0,.5*s);h.bezierCurveTo(.15*s,.42*s,.3*s,.4*s,.42*s,.42*s);h.bezierCurveTo(.46*s,.05*s,.36*s,-.3*s,0,-.54*s);h.bezierCurveTo(-.36*s,-.3*s,-.46*s,.05*s,-.42*s,.42*s);h.bezierCurveTo(-.3*s,.4*s,-.15*s,.42*s,0,.5*s);return h};
   const sh=k.group(k.mesh(soft(k,heater(1),.1,.06),gold),k.mesh(soft(k,heater(.84),.08,.05),k.plastic(0x0aa595),0,0,.06),k.mesh(soft(k,k.star(.21,.105),.05,.03),k.plastic(C.cream),0,.03,.16));for(const[x,y]of[[-.34,.34],[.34,.34],[0,-.44]])sh.add(k.mesh(k.ball(.035,16),k.plastic(C.cream),x,y,.12));sh.position.set(-.03,.0,0);sh.rotation.set(-.05,.22,.04);g.add(sh);
   const dent=(a,o=0)=>R+o-.17*Math.exp(-((a/.3)**2))+.045*Math.exp(-(((a-.52)/.15)**2)),bg=new THREE.SphereGeometry(1,112,72),p=bg.attributes.position;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).normalize();v.multiplyScalar(dent(v.angleTo(dir)));p.setXYZ(i,v.x,v.y,v.z)}bg.computeVertexNormals();

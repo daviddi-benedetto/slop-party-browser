@@ -1,5 +1,5 @@
 // Card pictures 05: Spring Legs (boot on a spring), Quick Jab (glove with a stopwatch), Frost Rounds (ice-tipped bullet),
-// Empower (shield firing a super bullet), Backstab (dagger in a dummy's back), Second Wind (toy heart zapper).
+// Grudge (shield firing a super bullet), Backstab (dagger in a dummy's back), Snooze Button (toy heart zapper).
 import {THREE,C,mat,plastic,matte,metal,glow,mesh,rbox,cyl,ball,cap,torus,cone,lathe,extrude,tube,star,group,bake} from '../kit.js';
 import {toCreasedNormals} from '../../vendor/addons/BufferGeometryUtils.js';
 const PI=Math.PI,{sin,cos}=Math;
@@ -67,7 +67,7 @@ FrostRounds:{rarity:'rare',build(){const ice=mat(0xc4f1ff,{rough:.1,clear:1,flat
  const fl=group();for(let i=0;i<6;i++){const a=group(mesh(rbox(.075,.34,.075,.03),snow,0,.17,0),mesh(rbox(.06,.15,.07,.025),snow,.05,.24,0,0,0,-.85),mesh(rbox(.06,.15,.07,.025),snow,-.05,.24,0,0,0,.85));a.rotation.z=i*PI/3;fl.add(a)}
  fl.add(mesh(cyl(.09,.09,.09,6),ice,0,0,.02,PI/2));put(fl,-.52,.42,.1,0,0,.2,.95);g.add(fl);return bake(g)}},
 
-Empower:{rarity:'rare',build(){const red=mat(C.red,{rough:.3,clear:.8}),cream=plastic(C.cream),g=group(),s=group();
+Grudge:{rarity:'rare',build(){const red=mat(C.red,{rough:.3,clear:.8}),cream=plastic(C.cream),g=group(),s=group();
  s.add(mesh(soft(HEATER(1.05),.14,.07,6),brass()),mesh(soft(HEATER(.93),.1,.04,5),red,0,0,.085));
  const half=shape(q=>{q.moveTo(0,.6);q.quadraticCurveTo(.24,.47,.5,.45);q.bezierCurveTo(.55,-.1,.32,-.44,0,-.66);q.closePath()});s.add(mesh(soft(half,.03,.012,3),cream,0,0,.16));    // two-tone enamel
  for(const [x,y] of [[-.55,.47],[.55,.47],[-.5,-.05],[.5,-.05],[0,-.71],[0,.65]])s.add(mesh(ball(.05,16),chrome(),x,y,.14));
@@ -91,7 +91,7 @@ Backstab:{rarity:'rare',build(){const cloth=matte(0xf0d6a4),dark=matte(0x8a5a34)
  d.add(mesh(lathe([[0,.73],[.075,.74],[.095,.87],[.085,.99],[.095,1.11],[.07,1.16],[0,1.17]],28),plastic(C.navy)));for(let i=0;i<4;i++)d.add(mesh(torus(.088,.016,24),brass(),0,.8+i*.095,0,PI/2));d.add(mesh(ball(.115,24),plastic(C.red),0,1.22,0),mesh(torus(.085,.022,24),brass(),0,1.155,0,PI/2));
  aim(d,.68,.5,.5);d.rotateY(.7);d.position.set(.0,.1,.3);d.scale.setScalar(1.12);g.add(d);return bake(g)}},
 
-SecondWind:{rarity:'epic',build(){const cream=plastic(C.cream),red=mat(C.red,{rough:.3,clear:.8}),dark=plastic(C.charcoal),g=group();
+SnoozeButton:{rarity:'epic',build(){const cream=plastic(C.cream),red=mat(C.red,{rough:.3,clear:.8}),dark=plastic(C.charcoal),g=group();
  g.add(mesh(rbox(1.3,.78,.5,.13,6),cream,0,-.45,0),mesh(rbox(1.36,.16,.56,.07,5),red,0,-.78,0),mesh(rbox(1.36,.12,.56,.06,5),red,0,-.12,0));
  g.add(mesh(soft(HEART(.72),.08,.05,6),red,-.3,-.45,.27));
  g.add(mesh(rbox(.56,.42,.06,.05,4),dark,.33,-.45,.25),mesh(tube([[.1,-.47,.29],[.19,-.47,.29],[.24,-.4,.29],[.3,-.6,.29],[.37,-.31,.29],[.43,-.52,.29],[.47,-.47,.29],[.56,-.47,.29]],.017,60),glow(C.lime,1.8)));

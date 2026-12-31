@@ -1,0 +1,16 @@
+// node tools/tests/private.mjs   Everything in this repository is served to the whole world. Finds what a stranger should not read (names, mail addresses, private paths and links, keys, work logs, data hidden in pictures)
+// and modules that ask for a file which is not there any more. Ends with 1 if it found something. Run it before every release; it needs nothing but git and takes a second.
+import {execFileSync} from 'child_process';import fs from 'fs';import path from 'path';
+const W=path.resolve(import.meta.dirname,'../..')+'/',git=a=>execFileSync('git',a,{cwd:W,encoding:'utf8',maxBuffer:1e8}).split('\n').filter(Boolean);
+const F=[...new Set([...git(['ls-files']),...git(['ls-files','-o','--exclude-standard'])])].filter(f=>fs.existsSync(W+f)),bad=[],say=(f,why,s='')=>bad.push(`${f}: ${why}${s?'   '+s.replace(/\s+/g,' ').slice(0,140):''}`);
+// names of real people and words of our own workshop stand in a file that is never published (.swarm/ is ignored); without it only the general rules are checked
+const OWN='.swarm/private.json',own=fs.existsSync(W+OWN)?JSON.parse(fs.readFileSync(W+OWN,'utf8')):{};if(!own.names)console.log('no '+OWN+': real names are not checked');const NAMES=new Set(own.names||[]);
+const HOME=/https:\/\/[\w-]+\.github\.io\/slop-party-browser\//g;   // the public address of the game itself: everybody who reads this is already there
+const RULES=[['a mail address',/[\w.+-]+@(?!2x)[a-z\d-]+\.(?:com|net|org|io|de|it|ai|app|dev)\b/i],['a private path',/\/(?:home|root|Users|mnt)\/[\w.-]+/],['a private link',/claude\.ai\/(?:code|chat|artifact|project|share)|docs\.google\.com|drive\.google\.com|discord\.gg/i],['a session or project number',/\b(?:session|cse|cmsg|pjfs|proj)_[0-9A-Za-z]{8,}/],
+ ['a key',/\bgh[pousr]_\w{20,}|\bsk-[\w-]{20,}|AKIA[0-9A-Z]{16}|xox[abp]-|-----BEGIN [A-Z ]*PRIVATE|\b(?:api[_-]?key|passwor[dt]|client[_-]?secret)\s*[:=]\s*['"][^'"]{6,}/i],['an address in a home network',/\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/],['a note from the workshop',/\.swarm\/(?!\s*$|private\.json)/i],...(own.words?[['a word from the workshop',new RegExp(own.words,'i')]]:[])];
+for(const f of F){if(own.files&&new RegExp(own.files,'i').test(f)||/\.(jsonl|log|env|pem|key)$/.test(f))say(f,'a file that does not belong here');const b=fs.readFileSync(W+f);
+ if(/\.(jpe?g|png|webp)$/i.test(f)){const s=b.subarray(0,65536).toString('latin1');if(/Exif\0\0|GPSLatitude|<x:xmpmeta/.test(s))say(f,'a picture with camera data in it');continue}
+ if(b.subarray(0,4000).includes(0))continue;const t=b.toString('utf8').replace(HOME,'');
+ if(!f.startsWith('vendor/')){for(const[why,r]of RULES){const m=r.exec(t);if(m&&f!=='.gitignore'&&!(f==='tools/tests/private.mjs'&&why.endsWith('workshop')))say(f,why,t.slice(Math.max(0,m.index-40),m.index+80))}for(const w of new Set(t.match(/[A-Za-z]+/g)||[]))if(NAMES.has(w.toLowerCase()))say(f,'a real name')}
+ if(/^js\/.*\.js$/.test(f))for(const m of t.matchAll(/(?:(?:^|[;}])\s*(?:import|export)\b[^'"();]*?|\bimport\s*\(\s*)['"](\.\.?\/[^'"\n$]+\.js)['"]/gm)){const g=path.join(path.dirname(f),m[1]);if(!fs.existsSync(W+g))say(f,'asks for a file that is not there',g)}}
+console.log(bad.length?bad.join('\n')+`\n${bad.length} to look at`:`nothing private in ${F.length} files`);process.exit(bad.length?1:0);

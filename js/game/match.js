@@ -2,7 +2,7 @@
 // Two rules worth knowing: the gun in your hand is yours, also after a knockout; and a mode with its own file (modes.js) gets a `ctx` (contextOf below) and makes its own rules.
 // What one person should read goes out as notice{a:that person,…}; a notice without `a` is for the whole room and never says "you" when several people sit here.
 import {Vector3} from 'three';
-import {bus,clamp,rand,pick,TAU,wrapPi} from '../util.js';import {G,makeActor} from './state.js';import {seatOf,home} from './seats.js';import {modeOf,targetFor} from './modes.js';import {WEAPONS,WEAPON_IDS} from '../weapons/index.js';import {PRESETS,RACE_IDS,randomLook,sanitize,lookKey,charOf,hexOf} from '../characters/look.js';
+import {bus,clamp,rand,pick,TAU,wrapPi} from '../util.js';import {G,makeActor} from './state.js';import {seatOf,home} from './seats.js';import {modeOf,targetFor} from './modes.js';import {WEAPONS,WEAPON_IDS} from '../weapons/index.js';import {rollGun} from './odds.js';import {PRESETS,RACE_IDS,randomLook,sanitize,lookKey,charOf,hexOf} from '../characters/look.js';
 export {targetFor};
 const M={};                                                          // the other game modules, loaded softly: a broken one must not stop the match
 const FILES={stats:'./stats.js',combat:'./combat.js',bot:'./bot.js',puppet:'./puppet.js',fair:'./fair.js'};
@@ -17,14 +17,14 @@ const once=(name,here)=>{const L=here.map(a=>String(a.name).toLowerCase());let n
 export function stranger(here,team,wild,teams=here.map(a=>a.team)){const L=here.map(a=>a.look).filter(Boolean),names=new Set(here.map(a=>a.name)),keys=new Set(L.map(lookKey)),free=RACE_IDS.filter(r=>r!=='human'&&!L.some(l=>l.race===r)),race=wild?pick(free.length?free:RACE_IDS.filter(r=>r!=='human')):'human',known=Math.random()<.5?1.5:0;let best=null,low=1e9;
  for(const l of[...PRESETS.filter(p=>p.race===race),...Array.from({length:6},()=>randomLook(undefined,race))]){if(names.has(l.name)||keys.has(lookKey(l)))continue;let w=Math.random()*2.5-(PRESETS.includes(l)?known:0);for(const q of L)w+=alike(l,q);if(wild){const c=hexOf(l,'coat');if(gap(c,team)<130)w+=2;/* a red fox in a red shirt is one red blob from far away */for(const t of teams)if(t!==team&&gap(c,t)<100){w+=4;break}/* and a green frog in a red shirt looks like the green one */}if(w<low){low=w;best=l}}
  best||=randomLook(undefined,race);return{name:once(best.name,here),char:G.chars?.Person?'Person':charOf(best),look:best}}
-const NAMES={Bear:'Bruno',Cat:'Mochi',Bunny:'Clover',Fox:'Ziggy',Panda:'Dumpling',Frog:'Gus',Duck:'Admiral',Croc:'Chomps'};
-const START='PewPistol',SILLY=new Set(['BananaBlaster','PopcornSMG','GumballCannon','PirateCannon','Sticky','Ripper']);
-const PRACTICE=['PewPistol','AssaultRifle','PumpShotgun','RocketLauncher','Longshot','Minigun','RayGun','Vortex','WarHammer'];   // keys 1-9; the wheel reaches the rest
+const NAMES={Bear:'Kenneth',Cat:'Linda',Bunny:'Trevor',Fox:'Denise',Panda:'Howard',Frog:'Barbara',Duck:'Soggy Doug',Croc:'Keith',Dog:'Geoff'};
+const START='PewPistol',SILLY=new Set(['BananaBlaster','PopcornSMG','GumballCannon','PirateCannon','Sticky','FlyingSaucers']);
+const PRACTICE=['PewPistol','AssaultRifle','PumpShotgun','RocketLauncher','NosyNeighbour','Minigun','Smoothie','Vortex','CourtOrder'];   // keys 1-9; the wheel reaches the rest
 // Seconds. BEAT = one countdown number, DRAFT_IN = knocked out to cards (HUMAN_IN for a person: first the laugh, then the cards), SOONEST = shortest time down, AFTER_PICK = card taken to playing, END_WAIT = winning KO to podium (END_LOOK when a rival wins: the camera shows you how). QUIET = the least time between two lines for the room, STALE = older news is no news.
 const T={BEAT:.8,LEAD:.6,RESPAWN:3,PRACTICE:.8,DRAFT_IN:.7,HUMAN_IN:1.3,AUTO:12,SOONEST:2.2,AFTER_PICK:.45,PROTECT:1.5,END_WAIT:2,END_LOOK:2.8,QUIET:1.6,STALE:5,CREDIT:5,CHAIN:4};
 // Each animal has a taste in cards, so a rival's build has a character you can learn.
-const TASTE={Bear:['Giant','Beefy','Juggernaut','BrassKnuckles','Haymaker','Thorns'],Cat:['Backstab','GhostDash','DashMaster','QuickJab','Parry','Bloodthirst'],Bunny:['SpringLegs','DoubleJump','FeatherFall','GoombaStomp','SkyHunter','Tiny'],Fox:['WallRunner','SpeedDemon','SlideBoost','FastFeet','LuckyDraw','Homing'],
- Panda:['BubbleShield','LongGuard','HealingGuard','EchoGuard','VacuumGuard','ThickSkin'],Frog:['Bouncy','Ricochet','ToxicRounds','GroundSlam','Jetpack','DoubleJump'],Duck:['BuddyDrone','ExplosiveRounds','Deadeye','RadiantGuard','Marksman','ChainLightning'],Croc:['Rampage','Vampire','GlassCannon','Overdrive','BigBullets','HeavyHitter'],Dog:['Scavenger','BullRush','SecondWind','Adrenaline','FastFeet','FreshMag']};
+const TASTE={Bear:['Giant','Beefy','CouchPotato','BrassKnuckles','Haymaker','Thorns'],Cat:['Backstab','GhostDash','DashMaster','QuickJab','Parry','Bloodthirst'],Bunny:['SpringLegs','DoubleJump','FeatherFall','HeadStomp','SkyHunter','Tiny'],Fox:['WallRunner','SpeedDemon','SlideBoost','FastFeet','LuckyDraw','NosyBullets'],
+ Panda:['SoapBubble','LongGuard','HealingGuard','DoubleTake','VacuumGuard','ThickSkin'],Frog:['Bouncy','Pinball','ToxicRounds','GroundSlam','Jetpack','DoubleJump'],Duck:['BuddyDrone','Firecrackers','Deadeye','Sunflower','Marksman','ChainLightning'],Croc:['OnARoll','Vampire','TeacupCannon','Overdrive','ChunkyBullets','HeavyHitter'],Dog:['VictorySnack','BullRush','SnoozeButton','Adrenaline','FastFeet','FreshMag']};
 const v1=new Vector3(),v2=new Vector3(),v3=new Vector3();
 const gap=(a,b)=>Math.abs((a>>16)-(b>>16))+Math.abs((a>>8&255)-(b>>8&255))+Math.abs((a&255)-(b&255));
 const rounds=()=>G.mode==='rounds',solo=()=>G.seats.length<2,race=()=>rounds()||G.match?.target>0;      // race: there is something to win, so lead changes are news
@@ -118,7 +118,7 @@ const contextOf=mt=>({match:mt,mods:M,seatOf,
  /** Put a gun in its hands; it stays its gun after a knockout. */
  arm(a,id){a.gun=id;try{M.combat?.giveWeapon?.(a,id)}catch(e){console.error('giveWeapon',e)}},
  /** One more toy with a brain: {name,char,look,team,at,gun,difficulty, bot:false for one you steer yourself}. */
- add(o={}){const c=o.char||'Bear',look=M.puppet?.dressed?.(c,o.look)||o.look,a=makeActor({name:once(o.name||look?.name||NAMES[c]||'Bruno',G.actors),char:look&&G.chars?.Person?'Person':c,look,team:o.team??TEAMS[0].c,teamName:near(o.team??TEAMS[0].c).name});if(o.gun)a.gun=o.gun;enlist(a);a._armed=1;G.actors.push(a);sew(a);if(o.bot!==false)a.bot=brain(a,o.difficulty);if(G.phase==='countdown')hold(a);this.revive(a,{at:o.at});return a},
+ add(o={}){const c=o.char||'Bear',look=M.puppet?.dressed?.(c,o.look)||o.look,a=makeActor({name:once(o.name||look?.name||NAMES[c]||'Kenneth',G.actors),char:look&&G.chars?.Person?'Person':c,look,team:o.team??TEAMS[0].c,teamName:near(o.team??TEAMS[0].c).name});if(o.gun)a.gun=o.gun;enlist(a);a._armed=1;G.actors.push(a);sew(a);if(o.bot!==false)a.bot=brain(a,o.difficulty);if(G.phase==='countdown')hold(a);this.revive(a,{at:o.at});return a},
  remove:dismiss,
  bot:brain,
  /** The end: {winner, wait:s before the podium}. Standings, photo and results follow as in every mode. */
@@ -198,8 +198,8 @@ function addCard(a,id){const g=gunOf(id);if(g&&WEAPONS[g]){a.gun=g;if(a.alive)ar
 
 /** Which card a bot takes: rarity first, then its own taste, then what fits its state. */
 export function taste(a,hand){const like=TASTE[a.look?charOf(a.look):a.char]||[],held=WEAPONS[a.gun]?.tier||0,low=a.maxHp<90;let best=hand[0],top=-1;
- for(const id of hand){const c=M.stats?.cardById?.(id)||{},g=gunOf(id);let w=g?(((WEAPONS[g]?.tier||0)-held)*1.6+(held===0?2:.4)):({common:1.6,rare:2.6,epic:3.6}[c.rarity]||1.5);
-  if(like.includes(id))w+=2.4;if(low&&(id==='GlassCannon'||id==='Tiny'))w-=2.5;
+ for(const id of hand){const c=M.stats?.cardById?.(id)||{},g=gunOf(id);const up=g?(WEAPONS[g]?.tier||0)-held:0;let w=g?(up>0?up*1.6+(held===0?2:.4):.5):({common:1.6,rare:2.6,epic:3.6}[c.rarity]||1.5);   // a gun of the same rarity is no reason to pass up a card
+  if(like.includes(id))w+=2.4;if(low&&(id==='TeacupCannon'||id==='Tiny'))w-=2.5;
   if(id==='Giant'&&a.cards.includes('Tiny')||id==='Tiny'&&a.cards.includes('Giant'))w-=3;
   if(id==='LuckyDraw'&&G.match?.target>0&&G.match.target-a.kos<=2)w-=2;                // no time left to enjoy it
   if(c.once&&a.cards.includes(id))w-=9;
@@ -217,7 +217,7 @@ function tune(a,full){try{const f=full?M.stats?.resetLife:M.stats?.refreshStats;
 function arm(a){let id=a.gun,slots;
  if(G.mode==='practice'){const all=WEAPON_IDS.filter(w=>WEAPONS[w]);
   if(a.isMe){const nine=PRACTICE.filter(w=>WEAPONS[w]);slots=[...nine,...all.filter(w=>!nine.includes(w))];id=a.gun=slots.includes(a.weapon.def?.id)?a.weapon.def.id:slots[0]}
-  else if(!a._armed){a._armed=1;const free=all.filter(w=>!G.actors.some(b=>b!==a&&b.gun===w));id=a.gun=pick(free.length?free:all)||START}}
+  else if(!a._armed){a._armed=1;const free=all.filter(w=>!G.actors.some(b=>b!==a&&b.gun===w));id=a.gun=rollGun(G.match,{fit:w=>free.includes(w)?1:0})||pick(all)||START}}
  a.slots=slots?slots.slice():[id];const def=WEAPONS[id]||null;
  try{M.combat?.giveWeapon?.(a,id)}catch(e){console.error('giveWeapon',e)}
  if(slots&&a.slots.length<slots.length)a.slots=slots.slice();
@@ -385,7 +385,7 @@ const AWARDS=[
  ['heads','Headhunter',3,f=>f.heads,n=>`${n} knockouts right between the ears`],
  ['wall','Wallflower',12,f=>f.wallrun,n=>`Ran ${m0(n)} m along one wall. Floors are for losers`],
  ['air','Frequent flyer',2.4,f=>f.air,n=>`${n.toFixed(1)} s in the air in one go`],
- ['bounce','Pinball wizard',40,f=>f.bounces,n=>`${n} bounces, some of them on purpose`],
+ ['bounce','Bank robber',40,f=>f.bounces,n=>`${n} bounces, some of them on purpose`],
  ['jumps','Kangaroo',40,f=>f.jumps,n=>`${n} jumps. Has never met a floor it liked`],
  ['pads','Trampoline kid',4,f=>f.pads,n=>`${s1(n,'ride')} on the jump pads`],
  ['aim','Spray and pray',1,f=>f.shots>=60&&f.hits/f.shots<.085?.085/Math.max(.02,f.hits/f.shots):0,(n,f)=>`Hit ${m0(100*f.hits/f.shots)}% of ${f.shots} shots. The wall is very dead`],

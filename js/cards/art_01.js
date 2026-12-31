@@ -1,4 +1,4 @@
-// Card pictures 01: Quick Hands, Slide Boost, Vampire, Adrenaline, Head Stomp, Juggernaut, Sticky Rounds. One toy each.
+// Card pictures 01: Quick Hands, Slide Boost, Vampire, Adrenaline, Head Stomp, Couch Potato, Sticky Rounds. One toy each.
 import {toCreasedNormals} from '../../vendor/addons/BufferGeometryUtils.js';
 const PI=Math.PI,RED=0xf02216,ORG=0xff7a0a;
 /** Extrude with smooth rounded bevels (big bevel = puffy, like blow-moulded plastic). */
@@ -103,7 +103,7 @@ export default {
   return done(k,g)}},
 
  // A big boot with a coil spring under the sole, flattening a toy helmet
- GoombaStomp:{rarity:'rare',build(k){const {C,mesh,rbox,plastic,metal,matte}=k,g=k.group(),b=k.group(),red=plastic(RED),cream=k.mat(C.cream,{rough:.75}),dark=plastic(C.charcoal),yel=plastic(C.amber),gold=metal(C.gold),lime=plastic(C.lime);
+ HeadStomp:{rarity:'rare',build(k){const {C,mesh,rbox,plastic,metal,matte}=k,g=k.group(),b=k.group(),red=plastic(RED),cream=k.mat(C.cream,{rough:.75}),dark=plastic(C.charcoal),yel=plastic(C.amber),gold=metal(C.gold),lime=plastic(C.lime);
   b.add(mesh(puff(k,[[.36,.95],[.4,.5],[.42,.16],[.36,.12],[-.52,.12],[-.62,.2],[-.6,.32],[-.45,.42],[-.2,.5],[-.06,.64],[-.05,.95]],.2,.15,8),red),
    mesh(k.ball(.36,32),yel,-.5,.26,0,0,0,.1,[.95,.93,1]),mesh(rbox(.86,.26,.66,.13,6),cream,.16,1.1,0),
    mesh(rbox(.2,.5,.56,.09,5),dark,.5,.34,0));
@@ -124,7 +124,7 @@ export default {
   g.rotation.set(0,.42,0);return done(k,g)}},
 
  // A heart wearing riveted steel armour, chained to an iron ball
- Juggernaut:{rarity:'epic',build(k){const {C,mesh,rbox,plastic,metal,matte}=k,g=k.group(),steel=k.mat(0xc3cdd9,{rough:.32,metal:.7}),gold=metal(C.gold),iron=k.mat(0x3a4150,{rough:.35,metal:.35,clear:.6}),red=k.mat(0xf5141c,{rough:.14,clear:1});
+ CouchPotato:{rarity:'epic',build(k){const {C,mesh,rbox,plastic,metal,matte}=k,g=k.group(),steel=k.mat(0xc3cdd9,{rough:.32,metal:.7}),gold=metal(C.gold),iron=k.mat(0x3a4150,{rough:.35,metal:.35,clear:.6}),red=k.mat(0xf5141c,{rough:.14,clear:1});
   const h=k.group();h.add(mesh(puff(k,heart(.74),.2,.24,10),red),mesh(slice(k,puff(k,heart(.74),.22,.285,10),-9,.02),steel),mesh(slice(k,puff(k,heart(.74),.24,.325,10),-.07,.07),gold));
   // front centre plate, plus badge, rivets, plate seams
   h.add(mesh(puff(k,[[-.2,.04],[-.2,-.42],[0,-.62],[.2,-.42],[.2,.04]],.05,.04),steel,0,-.02,.4),mesh(puff(k,plus(.27,.095),.06,.04),gold,0,.18,.47),mesh(puff(k,plus(.215,.05),.05,.025),k.mat(C.white,{rough:.3,clear:.6}),0,.18,.515));

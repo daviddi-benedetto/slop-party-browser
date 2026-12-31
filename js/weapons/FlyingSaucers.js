@@ -1,4 +1,4 @@
-// Ripper: a saw-disc launcher built like a red workshop power tool. A fork holds one big toothed disc flat out front; five spares stand in slots
+// Flying Saucers: a saw-disc launcher built like a red workshop power tool. A fork holds one big toothed disc flat out front; five spares stand in slots
 // on the back like toast and drop one by one (the ammo counter). The amber starter handle is yanked twice on reload and the motor catches.
 import {toCreasedNormals} from '../../vendor/addons/BufferGeometryUtils.js';
 const DY=.106,FY=.076,DZ=-.372,DR=.14,BR=.124,N=5,BY=.021,BZ=-.022,SINK=.046;                   // disc height, place, radius; spare blades: how many, centre, how far a used one drops
@@ -20,7 +20,7 @@ function disc(k,R=DR){const {THREE,extrude,mesh,lathe}=k,g=new THREE.Group(),st=
   mesh(paint(k,lathe([[.024,.006],[.025,.013],[.021,.017],[.013,.017],[.011,.021],[0,.0215]].map(p=>[p[0]*q,p[1]*q]),6),0xffc53a),st));
  for(let i=0;i<3;i++){const a=i*2.0944;g.add(mesh(paint(k,k.ball(.0066*q,8),0xe2281e),st,Math.cos(a)*.033*q,.009*q,Math.sin(a)*.033*q,0,0,0,[1,.6,1]))}
  return k.bake(g)}
-export default {id:'Ripper',name:'Ripper',desc:'Saw discs that bounce off walls\nand cut through three enemies',tier:2,cls:'heavy',
+export default {id:'FlyingSaucers',name:'Flying Saucers',desc:'Saw discs that bounce off walls\nand cut through three enemies',tier:2,cls:'heavy',
  auto:false,aim:'zoom',recoil:[2.3,.4],rpm:114,damage:72,head:1.4,pellets:1,mag:6,reload:1.8,equip:.4,spread:.8,knock:1.3,range:120,move:.96,
  proj:{kind:'disc',color:0xffc98a,speed:56,gravity:0,radius:.13,life:4,bounces:3,pierce:3,trail:{color:0xffd9a6,width:.1,life:.2},build:k=>disc(k,.17)},
  hip:[.2,-.265,-.42],hipRot:[.17,.14,.16],adsDist:.42,zoom:.82,kick:2.1,

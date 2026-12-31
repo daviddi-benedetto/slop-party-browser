@@ -1,4 +1,5 @@
 // Magnum: a fat blue-steel six-shooter. The cylinder turns one chamber per shot, the hammer slams and cocks itself again; when it is empty the hammer stays down.
+import {act,track,hump,ring,seg,EASE} from '../game/reload.js';
 const STEP=Math.PI/3,clamp01=x=>x<0?0:x>1?1:x,ease=(t,a,b)=>{t=clamp01((t-a)/(b-a));return t*t*(3-2*t)},back=t=>{t=clamp01(t)-1;return 1+2.9*t*t*t+1.9*t*t};
 const BLUE=0x34578f,DEEP=0x1f3357,CREAM=0xffe9c4,BRASS=0xf2b445;
 let engraved=null;
@@ -12,6 +13,14 @@ function engraving(k){if(engraved)return engraved;
   g.fillStyle=edge;for(const x of[0,w]){g.beginPath();g.ellipse(x,h*.5,w*.075,h*.2,0,0,7);g.fill()}};
  const o={repeat:[1,1]},map=k.canvasTex(256,256,draw('#3a5f9b','#ffc862','#16233f'),o),bump=k.canvasTex(256,256,draw('#808080','#ffffff','#101010'),{...o,linear:true});
  return engraved=new k.THREE.MeshStandardMaterial({map,bumpMap:bump,bumpScale:1.2,metalness:.55,roughness:.3})}
+// the reload: an old gunslinger who has done this a thousand times and only ever moves what he must. Tips his hat (the hammer), throws the drum out with one flick, lets six cases rain,
+// bows so six new ones can drop in, plink by plink, lifts his chin and lets the drum sing. He never spins the gun. One flick, shut, cocked.
+const MOVE={x:[[0,0],[.15,.05],[.6,.055],[.9,.03],[1,0,'in']],y:[[0,0],[.05,-.02,'out'],[.14,.065,'back'],[.24,.06],[.3,.15,'out'],[.37,.13],[.44,.065,'io'],[.62,.07],[.69,.1,'back'],[.86,.095],[.9,.05,'hard'],[.935,.08,'out'],[1,0,'hard']],z:[[0,0],[.15,-.12,'out'],[.22,-.12],[.3,-.28],[.38,-.26],[.46,-.08],[.62,-.08],[.7,-.12],[.9,-.12],[1,0]],
+  rx:[[0,0],[.05,-.08],[.14,.1,'back'],[.24,.06],[.3,1.02,'back'],[.375,.98],[.45,-.62,'back'],[.62,-.58],[.69,.34,'back'],[.86,.26],[.9,.02,'hard'],[.935,.17,'out'],[1,-.02,'hard']],ry:[[0,0],[.14,.5,'back'],[.3,.42],[.45,.2],[.62,.2],[.69,.62,'back'],[.9,.55],[1,0,'in']],
+  rz:[[0,0],[.14,-.12],[.19,-.28,'out'],[.225,.42,'snap'],[.3,.05],[.45,.12],[.62,.12],[.69,-.08],[.855,.3,'out'],[.9,-.34,'hard'],[1,0]]},
+ OPEN=[[.19,0],[.24,1,'back'],[.868,1],[.9,0,'hard']],HAT=[[0,0],[.06,0],[.1,.85,'snap'],[.16,0,'in'],[.915,0],[.94,1,'snap']],WHIRL=[[.63,0],[.665,-.12,'out'],[.868,2,'out']],F0=.425,FG=.034;   // F0, FG: first new round, gap between rounds
+/** Chamber i's cartridge: back = how far it is out behind the drum, dx dy = aside, spin = tumble, q = size. */
+function shell(m,i,back,dx,dy,spin,q){const o=m.o;o.position.set(Math.sin(i*STEP)*.024+dx,Math.cos(i*STEP)*.024+dy,back);o.rotation.set(spin,0,spin*.4);o.scale.setScalar(q);o.updateMatrix();m.rounds.setMatrixAt(i,o.matrix)}
 export default {id:'Magnum',name:'Magnum',desc:'Six slow, heavy shots\na headshot ends it',tier:1,cls:'pistol',
  auto:false,aim:'sight',recoil:[4.2,.5],rpm:160,damage:68,head:2.2,mag:6,reload:1.8,equip:.3,spread:.6,pellets:1,knock:2.6,range:90,falloff:[35,90,.6],
  proj:{kind:'hitscan',color:0xffb84a},
@@ -66,8 +75,7 @@ export default {id:'Magnum',name:'Magnum',desc:'Six slow, heavy shots\na headsho
   const band=new THREE.CylinderGeometry(R,R,.03,72,1,true);{const uv=band.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*6)}band.rotateX(-PI/2);
   drum.push(mesh(band,engraving(k),0,0,-(L0+.0165)),mesh(zl([[0,L0-.001],[.0368,L0-.001],[R,L0+.0015]],48),blue),mesh(torus(R-.0004,.0019,48),brass,0,0,-.0572),mesh(torus(R-.001,.0019,48),brass,0,0,-L0-.0012));
   drum.push(mesh(cylZ(.0045,.0045,.05,12),brass,0,0,-.125),mesh(cylZ(.0062,.0055,.012),brass,0,0,-.152));
-  const spin=bake(group(...drum)),shells=[];for(let i=0;i<6;i++){const x=Math.sin(i*STEP)*.024,y=Math.cos(i*STEP)*.024;shells.push(mesh(cylZ(.0074,.0074,.05,16),brass,x,y,-.045),mesh(cylZ(.0098,.0098,.0035,20),brass,x,y,-.0205))}
-  const rounds=bake(group(...shells));spin.add(rounds);
+  const spin=bake(group(...drum)),rounds=new THREE.InstancedMesh(zl([[0,.0187],[.0098,.0187],[.0098,.0224],[.0074,.0226],[.0074,.066],[.005,.0705],[0,.0712]],16),brass,6);rounds.frustumCulled=false;rounds.castShadow=true;spin.add(rounds);
   const PX=-.018,PY=-.001,crane=new THREE.Group();crane.position.set(PX,PY,0);spin.position.set(-PX,AX-PY,0);crane.add(spin,mesh(rbox(.011,.046,.007,.003),blue,.009,.021,-.1115,0,0,-.4));g.add(crane);
   // ---- hammer: pivots low in the frame, big thumb spur with ridges
   const ham=[mesh(side(spline([[.009,-.004],[.013,.016],[.014,.036],[.008,.045],[-.004,.047],[-.012,.044],[-.009,.03],[-.008,.014],[-.008,-.004]]),.006,.003,.002),bright),
@@ -77,21 +85,30 @@ export default {id:'Magnum',name:'Magnum',desc:'Six slow, heavy shots\na headsho
   const trig=mesh(tube([[0,.006,0],[0,-.008,-.0035],[0,-.02,-.001],[0,-.03,.006]],.0046,16),brass,0,-.01,-.052,0,0,0,[1.5,1,1]);g.add(trig);
   const gap=mesh(torus(.017,.006,24),glow(0xffb040,5),0,BORE,-.1115);gap.castShadow=false;gap.visible=false;g.add(gap);                                   // fire spits from the gap in front of the cylinder
   g.userData.muzzle=new THREE.Vector3(0,BORE,-.306);g.userData.sight=new THREE.Vector3(0,.1145,0);
-  g.userData.m={spin,crane,rounds,hammer,trig,gap,t:9,step:0,ang:0,vel:0,last:0};return g},
+  const m=g.userData.m={o:new THREE.Object3D(),spin,crane,rounds,hammer,trig,gap,moved:false,t:9,step:0,ang:0,vel:0,last:0};for(let i=0;i<6;i++)shell(m,i,0,0,0,0,1);g.userData.spin=spin;g.userData.crane=crane;return g},
  anim(g,s,dt){const m=g.userData.m,d=Math.min(dt||0,.033),r=s.reload??-1;
   if(s.fire>.6&&s.fire>m.last+.15){m.t=0;m.step++}m.last=s.fire;m.t+=d;
   // the turn: a stiff spring that clicks past the next chamber and settles
   const goal=(m.t>.09?m.step:Math.max(0,m.step-1))*STEP;m.vel+=((goal-m.ang)*1100-m.vel*32)*d;m.ang+=m.vel*d;
-  let open=0,turn=0,out=0,seen=true;
-  if(r>=0){open=back(clamp01((r-.04)/.12))*(1-ease(r,.76,.85));turn=(ease(r,.1,.5)*2+ease(r,.55,1)*3)*Math.PI*2;out=r<.5?ease(r,.17,.3):1-ease(r,.52,.68);seen=r<.3||r>.52}
-  m.crane.rotation.z=open*1.9;m.spin.rotation.z=-(m.ang+turn);m.rounds.position.z=out*.06;m.rounds.visible=seen;
-  const cock=r>=0?ease(r,.86,.95):s.ammo===0?0:back((m.t-.1)/.14);m.hammer.rotation.x=-.12+cock*.72;
+  m.crane.rotation.z=0;m.spin.rotation.z=-m.ang;if(r>=0||m.moved){m.moved=r>=0;for(let i=0;i<6;i++)shell(m,i,0,0,0,0,1);m.rounds.instanceMatrix.needsUpdate=true}
+  const cock=r>=0||s.ammo===0?0:back((m.t-.1)/.14);m.hammer.rotation.x=-.12+cock*.72;
   m.trig.rotation.x=-Math.max(s.fire,(s.spin||0)*.6)*.45;
   m.gap.visible=s.fire>.35;if(m.gap.visible)m.gap.scale.setScalar(.8+s.fire*.9)},
+ beats:[[.05,'lift',.5],[.1,'tick',.5],[.225,'rack',.8],[.29,'out',.9],...[0,1,2,3,4,5].map(i=>[F0+FG*i,'in',.4]),[.67,'hiss',.6],[.9,'slam',1.15,'spark','spin'],[.94,'tick',.9],[1,'home',1]],
+ reload3d(t,o,u,x){act(o,t,MOVE);const m=u.m,k=track(t,OPEN),had=x.had>0||x.full;
+  m.crane.rotation.z+=1.75*k-.12*ring(t,.24,5);m.hammer.rotation.x+=.72*Math.max(track(t,HAT),had?1-seg(t,0,.05):0);
+  let turn=track(t,WHIRL);for(let i=0;i<6;i++){const a=F0+FG*i;turn+=EASE.back(seg(t,a,a+FG*.9))/6;const n=hump(t,a,a+FG*1.6);o.y-=.008*n;o.rx-=.05*n;o.rz+=.03*n*(i&1?1:-1)}m.spin.rotation.z-=turn*Math.PI*2;                    // each round knocks the drum one chamber on
+  for(let i=0;i<6;i++){const a=.262+.008*(i*5%6),b=F0+FG*i,s=seg(t,a,a+.16),d=1-seg(t,b-.075,b);
+   if(t<b-.075)s>=1?shell(m,i,0,0,0,0,.0001):shell(m,i,.07*Math.min(1,s*3)+.36*s*s,(i%3-1)*.075*s,((i*2)%5-2)*.03*s,-s*(5+i),1+.7*Math.min(1,s*4));
+   else shell(m,i,.15*d*d+.02*d,-.02*d*d,.07*d,-1.6*d*d,1+.5*Math.min(1,d*2.5))}m.rounds.instanceMatrix.needsUpdate=true;
+  const hum=t>.66&&t<.87?Math.sin(x.time*120)*(1-seg(t,.66,.86)):0;o.rz+=.012*hum+.1*ring(t,.225,5)+.08*ring(t,.9,6);o.y+=.0012*hum;o.s+=.08*hump(t,.27,.36)-.1*hump(t,.895,.955)},
+ // spurs, coins and a card in the spokes: six plinks up the scale, the drum sings and slows, a safe door shuts
+ click:{rack(v,d,w){v.noise({f:2400,q:4,t:.03,g:.5,delay:d}).tone({type:'triangle',f:900,f2:560,t:.05,g:.2,delay:d}).noise({f:700,f2:1600,q:1.6,t:.08,g:.24,a:.02,delay:d}).thump(.3,190,.06,d)},
+  out(v,d,w){v.noise({f:1500,q:2,t:.04,g:.5,delay:d});for(let i=0;i<6;i++)v.tone({f:2600+(i*37%5)*340,t:.13,g:.09,delay:d+.05+i*.027+(i&1)*.012})},
+  in(v,d,w,n){const f=520*2**([0,2,4,7,9,12][Math.max(0,n-4)%6]/12);v.tone({type:'triangle',f,t:.09,g:.26,delay:d}).tone({f:f*3.01,t:.07,g:.08,delay:d}).noise({f:3000,q:4,t:.016,g:.34,delay:d}).thump(.18,210,.04,d)},
+  hiss(v,d,w){let q=0;for(let i=0;i<12;i++){v.noise({f:3300-i*90,q:6,t:.013,g:.42-.018*i,delay:d+q});q+=.014+i*.0045}v.tone({type:'triangle',f:560,f2:190,t:.4,g:.07,a:.02,delay:d})},
+  slam(v,d,w){v.noise({f:1700,q:2.4,t:.05,g:.8,delay:d}).tone({type:'triangle',f:620,f2:280,t:.08,g:.32,delay:d}).tone({type:'square',f:210,f2:98,t:.06,g:.28,lp:1400,delay:d}).thump(.9,120,.14,d)}},
  // a door kicked in: crack, bark, chest thump, long low roll, then the hammer clicking back
  fire(v){v.noise({type:'highpass',f:2600,t:.035,g:.85}).noise({f:1500,f2:260,q:.5,t:.16,g:.95}).tone({type:'sawtooth',f:410,f2:46,t:.17,g:.5,drive:.8,lp:1500}).tone({type:'square',f:190,f2:38,t:.24,g:.28,drive:.5,lp:600})
    .thump(1.25,112,.3).thump(.6,62,.46,.02).noise({type:'lowpass',f:900,f2:90,t:.62,g:.42,delay:.03}).noise({f:700,f2:300,q:.7,t:.14,g:.2,delay:.115})
-   .noise({f:3900,q:5,t:.02,g:.26,delay:.12}).tone({type:'triangle',f:1900,f2:1300,t:.025,g:.1,delay:.12}).noise({f:2500,q:6,t:.03,g:.34,delay:.19}).tone({type:'triangle',f:1150,f2:820,t:.04,g:.14,delay:.19})},
- reloadSound(v){v.noise({f:2400,q:5,t:.03,g:.35,delay:.09}).tone({type:'triangle',f:900,f2:640,t:.05,g:.15,delay:.09});
-  for(let i=0;i<6;i++)v.tone({type:'sine',f:2900+(i*37%5)*310,t:.11,g:.07,delay:.42+i*.045}).noise({f:3200,q:7,t:.014,g:.16,delay:.95+i*.045});
-  v.noise({f:1700,q:3,t:.05,g:.55,delay:1.5}).tone({type:'triangle',f:620,f2:300,t:.07,g:.26,delay:1.5}).thump(.4,170,.08,1.5)}};
+   .noise({f:3900,q:5,t:.02,g:.26,delay:.12}).tone({type:'triangle',f:1900,f2:1300,t:.025,g:.1,delay:.12}).noise({f:2500,q:6,t:.03,g:.34,delay:.19}).tone({type:'triangle',f:1150,f2:820,t:.04,g:.14,delay:.19})}};

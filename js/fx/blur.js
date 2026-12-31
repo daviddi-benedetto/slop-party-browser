@@ -80,9 +80,13 @@ export class Blur{
   this.fills={};for(const n of[2,3,4])this.fills[n]=pass(kernel('K',spiral(8,.4))+`uniform sampler2D tH;uniform vec2 uPx;uniform float uR0;varying vec2 u;void main(){vec4 c=texture2D(tH,u);if(c.a<.004){gl_FragColor=vec4(0.);return;}
     float r=max(.8,c.a*uR0*${(.78/(n+.5)).toFixed(4)});vec4 s=c;for(int i=0;i<8;i++)s+=texture2D(tH,u+K[i].xy*r*uPx);gl_FragColor=vec4(s.rgb/max(s.a,.0001)*c.a,c.a);}`,U);
   // 3b. bright spots of the picture: per cell where they are (middle of weight, from the cell's own middle) and how much light they hold (dots times strength). By day snow and white walls in the sun are no lamps, and neither are the bright rims of the clouds: up there only the sun counts
-  this.find=pass(`uniform sampler2D tH;uniform highp sampler2D tD;uniform float uBare;uniform vec2 uPx;uniform vec4 uCell;varying vec2 u;void main(){vec3 s=vec3(0.);vec2 t=1./uCell.xy;for(int i=0;i<256;i++){vec2 o=(vec2(i&15,i>>4)+.5)/8.-1.,p=u+o*t;vec4 h=textureLod(tH,p,uCell.z);if(h.a<.06)continue;
-    vec4 m=textureLod(tH,p,uCell.z+3.6);float l=max(h.r,max(h.g,h.b))/h.a,n=max(m.r,max(m.g,m.b))/max(m.a,.02),x=max(0.,l-max(mix(3.4,1.25,uBare),1.45*n));if(uBare<1.&&x>0.&&textureLod(tD,p,0.).r>=.999999)x=mix(max(0.,l-6.),x,uBare);s+=vec3(o,1.)*min(x,30.)*(1.-abs(o.x))*(1.-abs(o.y))*smoothstep(.06,.25,h.a);}
-    gl_FragColor=vec4(s*uCell.w,1.);}`,U);
+  //   Every spot of the 8 times finer grid belongs to four cells, so it is judged once (seek) and then added up along the rows (row) and the columns (find): the same sum as looking at 256 places per cell, for an eighth of the work.
+  this.seek=pass(`uniform sampler2D tH;uniform highp sampler2D tD;uniform float uBare;uniform vec4 uCell;varying vec2 u;void main(){float o=0.;vec4 h=textureLod(tH,u,uCell.z);if(h.a>=.06){
+    vec4 m=textureLod(tH,u,uCell.z+3.6);float l=max(h.r,max(h.g,h.b))/h.a,n=max(m.r,max(m.g,m.b))/max(m.a,.02),x=max(0.,l-max(mix(3.4,1.25,uBare),1.45*n));if(uBare<1.&&x>0.&&textureLod(tD,u,0.).r>=.999999)x=mix(max(0.,l-6.),x,uBare);o=min(x,30.)*smoothstep(.06,.25,h.a);}
+    gl_FragColor=vec4(o,0.,0.,1.);}`,U);
+  const add=(at,sum)=>pass(`uniform highp sampler2D tG;uniform vec4 uCell;void main(){ivec2 p=ivec2(gl_FragCoord.xy),n=textureSize(tG,0)-1;vec3 s=vec3(0.);for(int i=0;i<16;i++){float o=(float(i)+.5)/8.-1.,w=1.-abs(o);${at}}gl_FragColor=vec4(s${sum},1.);}`,U);
+  this.row=add('float v=texelFetch(tG,ivec2(clamp(p.x*8-4+i,0,n.x),p.y),0).r*w;s+=vec3(o*v,0.,v);','');
+  this.find=add('vec3 v=texelFetch(tG,ivec2(p.x,clamp(p.y*8-4+i,0,n.y)),0).rgb*w;s+=vec3(v.x,o*v.z,v.z);','*uCell.w');
   this.spot=new THREE.Mesh(new THREE.InstancedBufferGeometry(),coin(`uniform sampler2D tG,tH;uniform vec4 uCell;uniform float uCoin;${PUT}
    void main(){ivec2 n=ivec2(uCell.xy),i=ivec2(gl_InstanceID%n.x,gl_InstanceID/n.x);vec3 g=texelFetch(tG,i,0).rgb;if(g.z<.02){none();return;}vec2 at=(vec2(i)+.5+g.xy/g.z)/uCell.xy;vec4 h=textureLod(tH,at,uCell.z);float R=min(h.a*uR0,uCoin);if(R<3.){none();return;}
     float x=g.z*26./(R*R),b=x*x/(.02+x)/(1.+.62*x);if(b<.015){none();return;}vec3 k=h.rgb/max(max(h.r,max(h.g,h.b)),.0001);put(at,R,vec4(k*k*b,min(.45,b*.4)));}`,U));this.spot.frustumCulled=false;{const g=this.spot.geometry;g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));g.setIndex([0,1,2,0,2,3])}
@@ -111,7 +115,7 @@ export class Blur{
     gl_FragColor=vec4(c,1.);}`,U);
   this.copy=pass('uniform sampler2D tC;varying vec2 u;void main(){gl_FragColor=texture2D(tC,u);}',U);
   const o={type:THREE.HalfFloatType,depthBuffer:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.ClampToEdgeWrapping};
-  this.h0=new THREE.WebGLRenderTarget(4,4,{...o,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});this.h1=new THREE.WebGLRenderTarget(4,4,o);this.h2=new THREE.WebGLRenderTarget(4,4,o);this.n0=new THREE.WebGLRenderTarget(4,4,{...o,format:THREE.RedFormat});this.g0=new THREE.WebGLRenderTarget(4,4,{...o,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});this.coins=new THREE.Scene()}
+  this.h0=new THREE.WebGLRenderTarget(4,4,{...o,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});this.h1=new THREE.WebGLRenderTarget(4,4,o);this.h2=new THREE.WebGLRenderTarget(4,4,o);this.n0=new THREE.WebGLRenderTarget(4,4,{...o,format:THREE.RedFormat});{const t=(f=THREE.RGBAFormat)=>new THREE.WebGLRenderTarget(4,4,{...o,format:f,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});this.g0=t();this.g1=t(THREE.RedFormat);this.g2=t()}this.coins=new THREE.Scene()}
  /** A new map: draw its outline once. */
  setLevel(L,nav,area){this.map?.tex.dispose();this.map=null;try{this.map=bakeOutline(nav,L,area);this.u.tM.value=this.map.tex;this.u.uRect.value.copy(this.map.rect);
    const S=1/this.map.rect.z,far=distantLights(L.map?.id,L.night||!!L.sky?.night,this.map.rect.x+S/2,this.map.rect.y+S/2,S/2-PAD);this.bare=far.bare??1;this._lamps('far',far)}catch(e){console.error('blur outline',e)}}
@@ -127,17 +131,18 @@ export class Blur{
   const sk=G.vm?.shrink??1;U.uGun.value.set(w.gun*(1-smooth(Math.min(1,w.all*3)))*GUN*H/1080,.14*sk,.55*sk,.42);return w.edge+w.all+w.focus+w.lens+w.gun>0}
  _eye(cam){const U=this.u,e=cam.matrixWorld.elements,p=cam.projectionMatrix.elements;U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);U.uTime.value=performance.now()/1000%3600;U.uNF.value.set(cam.near,cam.far);U.uCam.value.setFromMatrixPosition(cam.matrixWorld);
   const R=U.uR.value.set(e[0],e[1],e[2]).multiplyScalar(1/p[0]),Y=U.uU.value.set(e[4],e[5],e[6]).multiplyScalar(1/p[5]);U.uF.value.set(-e[8],-e[9],-e[10]).addScaledVector(R,p[8]).addScaledVector(Y,p[9])}
- _draw(r,m,to){this.quad.material=m;r.setRenderTarget(to);r.render(this.scene,this.cam)}
+ /** One full picture. keep: the target already holds something that must stay (its depth); otherwise it is wiped first, which tells the graphics card that it need not fetch the old contents. */
+ _draw(r,m,to,keep=false){this.quad.material=m;r.autoClear=!keep;r.setRenderTarget(to);r.render(this.scene,this.cam);r.autoClear=false}
  /** Behind the loading picture: every pass once into its own small picture, so the shaders are ready before the first blurred moment. */
- warm(r,tier){const n=RINGS[tier],U=this.u,ac=r.autoClear;if(!n)return;for(const k of['tC','tD','tH','tN'])U[k].value=null;r.autoClear=false;for(const m of[this.down,this.gathers[n],this.fills[n],this.near,this.mix,this.copy,this.find])this._draw(r,m,this.h1);U.tG.value=null;U.uCell.value.set(1,1,0,0);this.spot.geometry.instanceCount=1;const l=this._warm||=lampMesh([[0,-1,0,0,0,0,0]],this.lampM);for(const m of[this.spot,l])this._coins(r,m,this.h1);r.autoClear=ac}
+ warm(r,tier){const n=RINGS[tier],U=this.u,ac=r.autoClear;if(!n)return;for(const k of['tC','tD','tH','tN'])U[k].value=null;r.autoClear=false;for(const m of[this.down,this.gathers[n],this.fills[n],this.near,this.mix,this.copy,this.seek,this.row,this.find])this._draw(r,m,this.h1);U.tG.value=null;U.uCell.value.set(1,1,0,0);this.spot.geometry.instanceCount=1;const l=this._warm||=lampMesh([[0,-1,0,0,0,0,0]],this.lampM);for(const m of[this.spot,l])this._coins(r,m,this.h1);r.autoClear=ac}
  _coins(r,m,to){this.coins.children.length=0;this.coins.children.push(m);r.setRenderTarget(to);r.render(this.coins,this.cam)}
  /** src (haze done) + depth -> out. */
  render(r,src,depth,out,tier,lamps=this.far){const W=src.width,H=src.height,w=Math.max(2,W>>1),h=Math.max(2,H>>1),U=this.u,ac=r.autoClear;if(this.h0.width!==w||this.h0.height!==h){for(const t of[this.h0,this.h1,this.h2])t.setSize(w,h);this.n0.setSize(Math.max(2,W>>2),Math.max(2,H>>2))}
   const n=RINGS[tier]||3;
   r.autoClear=false;U.tD.value=depth;U.tC.value=src.texture;U.uR0.value=MAX*W/2;const W4=U.uW.value,any=W4.x+W4.y+W4.z+W4.w>0;
   if(any){U.uPx.value.set(1/W,1/H);this._draw(r,this.down,this.h0);U.uPx.value.set(1/w,1/h);U.tH.value=this.h0.texture;this._draw(r,this.gathers[n],this.h1);U.tH.value=this.h1.texture;this._draw(r,this.fills[n],this.h2);
-   const X=GRID[tier]||96,Y=Math.max(2,Math.round(X*h/w));if(this.g0.width!==X||this.g0.height!==Y)this.g0.setSize(X,Y);U.uCoin.value=W4.x>0&&W4.y+W4.z<=.001?COIN*w:1e4;U.tH.value=this.h0.texture;const q=w/X/8;U.uCell.value.set(X,Y,Math.max(0,Math.log2(q)),q*q);
-   this._draw(r,this.find,this.g0);U.tG.value=this.g0.texture;this.spot.geometry.instanceCount=X*Y;this._coins(r,this.spot,this.h2);if(lamps)this._coins(r,lamps,this.h2);U.tH.value=this.h2.texture}
+   const X=GRID[tier]||96,Y=Math.max(2,Math.round(X*h/w));if(this.g0.width!==X||this.g0.height!==Y){this.g0.setSize(X,Y);this.g1.setSize(X*8,Y*8);this.g2.setSize(X,Y*8)}U.uCoin.value=W4.x>0&&W4.y+W4.z<=.001?COIN*w:1e4;U.tH.value=this.h0.texture;const q=w/X/8;U.uCell.value.set(X,Y,Math.max(0,Math.log2(q)),q*q);
+   this._draw(r,this.seek,this.g1);U.tG.value=this.g1.texture;this._draw(r,this.row,this.g2);U.tG.value=this.g2.texture;this._draw(r,this.find,this.g0);U.tG.value=this.g0.texture;this.spot.geometry.instanceCount=X*Y;this._coins(r,this.spot,this.h2);if(lamps)this._coins(r,lamps,this.h2);U.tH.value=this.h2.texture}
   U.uPx.value.set(1/W,1/H);if(U.uGun.value.x>0){this._draw(r,this.near,this.n0);U.tN.value=this.n0.texture}this._draw(r,this.mix,out);r.autoClear=ac}
  /** The menu's toy studio: everything but the toys and their stands (cam.userData.sharp={x,z,r}: where they stand, written by ui/stage.js). Works in place on the studio's own picture. */
  stage(r,rt,cam,tier){if(!RINGS[tier])return;const U=this.u,W=rt.width,H=rt.height;this._eye(cam);
@@ -145,5 +150,5 @@ export class Blur{
   if(!this.st||this.st.width!==W||this.st.height!==H){this.st?.dispose();this.st=new THREE.WebGLRenderTarget(W,H,{type:THREE.HalfFloatType,depthBuffer:false})}
   U.uBare.value=1;const L=cam.userData.lights;if(L!==this._own){this._own=L;this._lamps('own',L)}this.render(r,rt,rt.depthTexture,this.st,tier,this.own||null);this.over(r,this.st,rt)}
  /** Copy a picture onto another target, leaving its depth alone. */
- over(r,from,to){this.u.tC.value=from.texture;const ac=r.autoClear;r.autoClear=false;this._draw(r,this.copy,to);r.autoClear=ac}
+ over(r,from,to){this.u.tC.value=from.texture;const ac=r.autoClear;r.autoClear=false;this._draw(r,this.copy,to,true);r.autoClear=ac}
 }

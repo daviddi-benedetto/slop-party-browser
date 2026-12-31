@@ -1,5 +1,6 @@
 // Shawty: a sawn-off toy pump shotgun. Fat blue barrel, walnut pump and grip, brass trim, six red shells on its cheek that ARE the ammo counter.
 // After each shot the pump racks: bolt back, spent shell out (fx/muzzle.js throws it at .3 s), fresh shell up, slam shut.
+import {act,track,hump,ring} from '../game/reload.js';
 const HALF=Math.PI/2,MAG=6,SPENT=.3,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),seg=(t,a,b)=>clamp((t-a)/(b-a)),out=t=>1-(1-t)**3,inn=t=>t*t*t;
 let wood,paint;
 /** Oiled walnut: long flowing grain along v, with darker figure and a few pores. */
@@ -24,8 +25,12 @@ function skin(geo,su=6,sv=3,up){const g=soft(geo),p=g.attributes.position,N=g.at
  for(let i=0;i<n;i+=3){const nx=Math.abs(N.getX(i)+N.getX(i+1)+N.getX(i+2)),ny=Math.abs(N.getY(i)+N.getY(i+1)+N.getY(i+2)),nz=Math.abs(N.getZ(i)+N.getZ(i+1)+N.getZ(i+2));
   for(let j=i;j<i+3;j++){const x=p.getX(j),y=p.getY(j),z=p.getZ(j),lean=z+y*.45;a[j*2]=(up?(nx>nz?lean:x+.11):nx>ny&&nx>nz?y:x+.13)*su+.37;a[j*2+1]=(up?y:nx>ny&&nx>nz?z:z-y)*sv}}
  g.setAttribute('uv',new p.constructor(a,2));return g}
+// the reload: it shows its cheek and is fed like a pub hero with peanuts: shell after shell hops up from below, it nods at each. Then it throws its nose up, hauls its own pump back and slams it.
+const MOVE={x:[[0,0],[.12,.02],[.74,.01],[.86,.05,'back'],[1,0,'in']],y:[[0,0],[.05,-.025,'out'],[.115,.085,'snap'],[.72,.095],[.78,.06],[.86,.14,'out'],[.93,.135],[1,0,'hard']],z:[[0,0],[.12,-.06,'out'],[.74,-.06],[.86,.0,'back'],[1,0]],
+  rx:[[0,0],[.05,-.08],[.12,.2,'back'],[.72,.12],[.78,-.02],[.86,.62,'back'],[.93,.58],[1,-.03,'hard']],ry:[[0,0],[.12,.72,'back'],[.72,.66],[.86,.34],[1,0]],rz:[[0,0],[.12,-.34,'back'],[.74,-.3],[.86,.1],[1,0]]},
+ PUMP=[[0,0],[.79,0],[.85,1,'snap'],[.94,1],[1,0,'hard']],RISE=[[0,1],[.79,1],[.8,0],[.87,0],[.94,1,'back']],LEAD=.125;
 export default {id:'PumpShotgun',name:'Shawty',desc:'Nine roaring pellets a blast\nfor people who hug first',tier:2,cls:'shotgun',
- auto:false,shells:true,aim:'sight',recoil:[6,.9],rpm:92,damage:11.9,head:1.25,pellets:9,spread:4.4,mag:MAG,reload:1.9,equip:.4,knock:2,range:36,falloff:[8,34,.42],
+ auto:false,shells:[.24,.222,MAG],aim:'sight',recoil:[6,.9],rpm:92,damage:11.9,head:1.25,pellets:9,spread:4.4,mag:MAG,reload:1.9,equip:.4,knock:2,range:36,falloff:[8,34,.42],
  proj:{kind:'hitscan',color:0xffc659,radius:.035,length:1.2},
  hip:[.185,-.19,-.37],hipRot:[-.01,.19,.07],adsDist:.4,zoom:.88,kick:2.8,
  build(k){const {C,THREE,rbox,cylZ,cyl,ball,torus,lathe,extrude,tube,mesh,metal,mat,plastic,bake,group}=k,g=new THREE.Group(),S=new THREE.Group(),add=(...m)=>S.add(...m),bx=(w,h,d,r,s=1)=>rbox(w,h,d,r,s);
@@ -83,28 +88,38 @@ export default {id:'PumpShotgun',name:'Shawty',desc:'Nine roaring pellets a blas
   const hull=lathe([[0,-.032],[.006,-.032],[.0102,-.0295],[.0112,-.026],[.0112,.012],[0,.012]],14),head=lathe([[0,.011],[.0117,.011],[.0117,.024],[.0135,.0245],[.0135,.028],[.0125,.029],[.005,.029],[.0045,.0275],[0,.0275]],14);
   const hulls=new THREE.InstancedMesh(hull,plastic(0xe23a2c),MAG+1),heads=new THREE.InstancedMesh(head,brass,MAG+1);hulls.castShadow=heads.castShadow=true;
   g.add(pump,bolt,hammer,hulls,heads);
-  const u=g.userData;Object.assign(u,{pump,bolt,hammer,hulls,heads,T:9,last:0,at:0,out:new Float32Array(MAG).fill(0),d:new THREE.Object3D(),muzzle:new THREE.Vector3(0,Y,-.47),sight:new THREE.Vector3(0,Y+R+.034,0)});
+  const u=g.userData;Object.assign(u,{re:-1,pump,bolt,hammer,hulls,heads,T:9,last:0,at:0,out:new Float32Array(MAG).fill(0),d:new THREE.Object3D(),muzzle:new THREE.Vector3(0,Y,-.47),sight:new THREE.Vector3(0,Y+R+.034,0)});
   for(let i=0;i<MAG;i++)seat(u,i,0);ride(u,0,0);return g},
  anim(g,s,dt){const u=g.userData;if(s.fire>u.last+.2)u.T=0;else u.T+=dt;u.last=s.fire;const T=u.T,r=s.reload;
-  // k = how far the pump is back. Shot: kick, haul back, hang, slam. Reload: open while it flies, slammed shut as you catch it.
-  let k=T<.6?out(seg(T,.12,.25))*(1-inn(seg(T,.34,.45))):0;if(r>=0)k=out(seg(r,.06,.16))*(1-inn(seg(r,.9,.98)));
+  // k = how far the pump is back. Shot: kick, haul back, hang, slam
+  const k=r<0&&T<.6?out(seg(T,.12,.25))*(1-inn(seg(T,.34,.45))):0;
   u.at+=(k-u.at)*Math.min(1,dt*70);const a=u.at,over=T<.6?Math.sin(seg(T,.45,.58)*Math.PI)*.004:0;
   u.pump.position.z=-.245+a*.066-over;u.bolt.position.z=-.093+a*.052;
   u.hammer.rotation.x=-.85*(T<.6?seg(T,-.01,.02)*(1-out(seg(a,.1,.8)))*(T<.3?1:0):0);
   // breech shell: the spent one is dragged out until the effect throws it, then a fresh one rises and is pushed home
-  const spent=r<0&&T<SPENT,fresh=r>=0?seg(r,.8,.9):seg(T,.31,.37);ride(u,a,spent?1:fresh,spent);
-  // cheek shells: gone when fired, thumbed back in one after another during a reload
-  const full=r>=0?Math.max(s.ammo,(r-.12)/.7):s.ammo;for(let i=0;i<MAG;i++){const want=full*MAG>i+.01?0:1,o=u.out[i];if(o!==want){const n=want>o?Math.min(1,o+dt*7):Math.max(0,o-dt*9);u.out[i]=n;seat(u,i,n)}}
+  const spent=r<0&&T<SPENT,fresh=r>=0?1:seg(T,.31,.37);ride(u,a,spent?1:fresh,spent);
+  // cheek shells: gone when fired; a reload brings them back (reload3d). Broken off: a shell in the air goes straight to its loop
+  if(r<0&&u.re>=0)for(let i=0;i<MAG;i++)seat(u,i,u.out[i]);u.re=r;
+  for(let i=0;i<MAG;i++){const want=s.ammo*MAG>i+.01?0:1,o=u.out[i];if(o!==want){const n=r>=0?want:want>o?Math.min(1,o+dt*7):Math.max(0,o-dt*9);u.out[i]=n;seat(u,i,n)}}
   u.hulls.instanceMatrix.needsUpdate=u.heads.instanceMatrix.needsUpdate=true},
+ beats:[[.05,'lift',.7],...[0,1,2,3,4,5].map(i=>[(.24+.222*i)/1.9,'in',.42]),[.85,'rack',.9],[1,'slam',1.15,'dust']],
+ reload3d(t,o,u,x){act(o,t,MOVE);const have=Math.round(x.had*MAG),miss=MAG-have;
+  // click j brings shell have+j; when the cheek is full the ones already there hop in their loops, so every click has its shell
+  for(let i=0;i<MAG;i++){const j=i>=have?i-have:miss+i,c=x.click(j),h=(t-c+LEAD)/LEAD;if(i>=have)hop(u,i,h);else if(h>0&&h<1){seat(u,i,0);u.d.position.y+=.075*4*h*(1-h);u.d.rotation.x=h*Math.PI*2;put(u,i)}else seat(u,i,0)}
+  for(let j=0;j<MAG;j++){const c=x.click(j),n=hump(t,c,c+.075);o.y-=.017*n;o.rx+=.075*n;o.rz-=.07*n*(j&1?1:.4);o.ry-=.05*n;o.s-=.05*n}
+  const k=track(t,PUMP),n=track(t,RISE);u.pump.position.z+=.07*k;u.bolt.position.z+=.054*k;ride(u,k,n);u.hammer.rotation.x-=.7*hump(t,.8,.93);o.z+=.05*k;o.s+=.1*hump(t,.8,.9)-.1*hump(t,.95,1);o.rz+=.16*ring(t,.85,4)},
+ // six shells, each a step higher; the pump: shhk, and CHAK on the last beat
+ click:{in(v,d,w,n){const i=Math.max(0,n-1);v.tone({type:'triangle',f:300+i*36,f2:200+i*22,t:.055,g:.34,delay:d}).noise({f:2100+i*110,q:2.6,t:.026,g:.42,delay:d}).thump(.28,175+i*6,.06,d)},
+  rack(v,d,w){v.noise({f:900,f2:1900,q:1.8,t:.09,g:.42,delay:d}).noise({f:1500,q:2.5,t:.05,g:.5,delay:d+.012}).tone({type:'square',f:320,f2:180,t:.045,g:.2,delay:d,lp:1800}).thump(.3,170,.07,d)},
+  slam(v,d,w){v.noise({f:2500,q:2.2,t:.045,g:.8,delay:d}).tone({type:'square',f:250,f2:112,t:.065,g:.32,delay:d,lp:1500}).thump(.85,140,.13,d).tone({type:'triangle',f:1850,f2:1500,t:.05,g:.09,delay:d+.012}).noise({f:3400,q:4,t:.018,g:.26,delay:d+.055})}},
  fire(v){v.noise({type:'highpass',f:2600,t:.035,g:.75}).noise({type:'lowpass',f:2600,f2:170,q:.5,t:.34,g:1.1}).tone({type:'sawtooth',f:210,f2:42,t:.24,g:.42,drive:.7,lp:900}).thump(1.15,105,.32).noise({f:620,f2:160,q:.6,t:.6,g:.24,delay:.05})
   .noise({f:1500,q:2.5,t:.05,g:.34,delay:.15}).tone({type:'square',f:330,f2:190,t:.04,g:.13,delay:.15,lp:1800}).noise({f:900,f2:1700,q:2,t:.09,g:.13,delay:.16})                                          // chk
-  .noise({f:2500,q:2.2,t:.035,g:.5,delay:.42}).tone({type:'square',f:250,f2:120,t:.055,g:.22,delay:.42,lp:1500}).thump(.34,170,.07,.425).tone({type:'triangle',f:1850,f2:1500,t:.05,g:.06,delay:.43})},   // CHAK
- // rack open, six shells thumbed in, slam (times follow anim over the 1.9 s reload)
- reloadSound(v){v.noise({f:1500,q:2.5,t:.05,g:.4,delay:.16}).tone({type:'square',f:320,f2:180,t:.045,g:.16,delay:.16,lp:1800});for(let i=0;i<6;i++){const d=.24+i*.222;v.tone({type:'triangle',f:300+i*34,f2:200+i*20,t:.05,g:.24,delay:d}).noise({f:2100+i*90,q:3,t:.022,g:.26,delay:d+.012})}
-  v.noise({f:2500,q:2.2,t:.04,g:.6,delay:1.82}).tone({type:'square',f:250,f2:115,t:.06,g:.26,delay:1.82,lp:1500}).thump(.4,165,.08,1.825)}
+  .noise({f:2500,q:2.2,t:.035,g:.5,delay:.42}).tone({type:'square',f:250,f2:120,t:.055,g:.22,delay:.42,lp:1500}).thump(.34,170,.07,.425).tone({type:'triangle',f:1850,f2:1500,t:.05,g:.06,delay:.43})}   // CHAK
 };
 /** Shell i on the cheek; o = 0 seated, 1 gone (it hops up out of its loop and shrinks away). */
 function seat(u,i,o){const d=u.d;d.rotation.set(0,0,0);d.position.set(-.0575,.027+o*.045,-.152+i*.028);d.scale.setScalar(Math.max(.001,1-o*o));put(u,i)}
+/** Shell i on its way to its loop, h 0..1: up from below in an arc, spinning, a little too big so you see it. */
+function hop(u,i,h){if(h>=1){seat(u,i,0);return}const d=u.d,k=1-h;if(h<=0){d.scale.setScalar(.0001);put(u,i);return}d.rotation.set(-k*7,0,k*1.4);d.position.set(-.0575-.05*k,.027-.2*k*k+.13*4*h*k,-.152+i*.028+.07*k);d.scale.setScalar(1+.7*Math.min(1,k*2.5));put(u,i)}
 /** The breech shell. a = bolt travel, n = 0 below in the magazine .. 1 in line with the barrel. */
 function ride(u,a,n,spent){const d=u.d;d.rotation.set(HALF+(spent?a*-.35:(1-n)*.3),0,0);d.position.set(0,.05+.041*n+(spent?a*.008:0),-.15+(spent?a*.045:(1-n)*.02+a*.03));d.scale.setScalar(Math.max(.001,n*1.25));put(u,MAG)}
 function put(u,i){u.d.updateMatrix();u.hulls.setMatrixAt(i,u.d.matrix);u.heads.setMatrixAt(i,u.d.matrix)}

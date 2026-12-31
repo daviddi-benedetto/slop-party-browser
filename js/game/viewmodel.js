@@ -1,9 +1,9 @@
-// Your own weapon on screen: a floating toy that kicks, sways, bobs, gets tossed to reload and swings. No hands.
+// Your own weapon on screen: a floating toy that kicks, sways, bobs, acts out its reload (reload.js) and swings. No hands.
 // Everything is posed in camera space (metres, -Z forward) as if through a fixed gun lens, then the whole rig is shrunk toward the
 // eye (which looks identical) so it stays inside the player's own body and never pokes through walls.
 import * as THREE from 'three';import * as kit from '../kit.js';
-import {bus,clamp,lerp,damp,rand,smooth,easeOut,easeIn,easeOutBack,wrapPi,Spring,TAU,DEG} from '../util.js';
-import {G,eyePos} from './state.js';import {WEAPONS} from '../weapons/index.js';import {FRAME,holdOf,outline,fence,rest,narrow,THUMB} from './hold.js';
+import {bus,clamp,lerp,damp,rand,smooth,easeOut,easeOutBack,wrapPi,Spring,TAU,DEG} from '../util.js';
+import {G,eyePos} from './state.js';import {WEAPONS} from '../weapons/index.js';import {FRAME,holdOf,outline,fence,rest,narrow,THUMB} from './hold.js';import {beatsOf,clickAt,KICK,track,hump,rattle,seg as part01} from './reload.js';import {Puffs} from './puffs.js';
 const {C}=kit,V=THREE.Vector3,Q=THREE.Quaternion;
 const LENS_HIP=60,LENS_ADS=48,REACH=.38;                       // gun lens (vertical degrees) and how far from the eye anything is really drawn
 const SIZE={pistol:.55,smg:.75,rifle:1,sniper:1.15,shotgun:1.15,heavy:1.4,staff:1.1,melee:1,thrown:.45};
@@ -34,14 +34,16 @@ function swingPose(sw,u,a,b,p,q){let p0=a.p,q0=a.q,t0=0;
  for(const k of sw.k){if(u<=k.t){const e=k.e(seg(u,t0,k.t||1e-4));p.lerpVectors(p0,k.p,e);q.slerpQuaternions(q0,k.q,e);return}p0=k.p;q0=k.q;t0=k.t}
  const e=smooth(seg(u,t0,1));p.lerpVectors(p0,b.p,e);q.slerpQuaternions(q0,b.q,e)}
 
-// ---- the reload toss: crouch, snap up, barrel roll while it hangs, drop into the hand. The heavy catch itself is done by springs afterwards.
-const T={x:0,y:0,z:0,rx:0,rz:0,roll:0,st:0};
-function toss(u,time,S,big){const W=Math.min(.16/time,.2),N=W+Math.min(.22/time,.25),H=1-Math.min(.2/time,.22);   // wind-up, top reached, starts falling (fractions)
- const cr=.032*S+.012,h=(big?.185-.03*S:.09),turns=(S<.8&&big?2:1);
- T.y=u<W?-cr*out(u/W):u<N?lerp(-cr,h,snap(seg(u,W,N))):u<H?h+.022*bump(seg(u,N,H)):h*(1-easeIn(seg(u,H,1)));
- const air=smooth(seg(u,W,W+.08))*(1-smooth(seg(u,H,1))),wind=out(seg(u,0,W))*(1-smooth(seg(u,W,W+.06)));
- T.x=-.02*S*air;T.z=-(.05+.05*S)*air;T.rx=-.16*wind+.24*air;T.rz=.1*air;
- T.roll=.3*wind-TAU*turns*smooth(seg(u,W,H+(1-H)*.35));T.st=.1*easeIn(seg(u,H,1))+.08*bump(seg(u,W,N))-.05*wind}
+// ---- a gun without its own act (reload.js): it ducks, is shaken twice, gets a shove from below and comes up. Never a flip.
+const DUCK={x:[[0,0],[.16,.012],[.5,.03],[.8,.02],[1,0,'in']],y:[[0,0],[.1,.018,'out'],[.3,-.085,'in'],[.62,-.07],[.7,-.1],[.84,.02,'out'],[1,0,'in']],rx:[[0,0],[.1,-.1],[.3,.42,'back'],[.66,.34],[.84,.16,'out'],[1,0,'in']],ry:[[0,0],[.3,.4,'back'],[.7,.32],[1,0,'in']],rz:[[0,0],[.3,.34,'back'],[.7,.26],[1,0,'in']]};
+function duckReload(t,o,u,x){for(const k in DUCK)o[k]+=track(t,DUCK[k]);const r=rattle(t,.34,.6,2,x.T);o.y+=.012*r;o.rz+=.14*r;o.s-=.08*hump(t,.66,.76)}
+const DUCKBEATS=[[.1,'lift',.6],[.3,'out',.7],[.7,'in',1]];
+/** What a part looks like without its act, and putting it back: position, turn, size, seen. */
+const keep=(N,A)=>{for(let i=0,j=0;i<N.length;i++,j+=10){const o=N[i],p=o.position,r=o.rotation,s=o.scale;A[j]=p.x;A[j+1]=p.y;A[j+2]=p.z;A[j+3]=r.x;A[j+4]=r.y;A[j+5]=r.z;A[j+6]=s.x;A[j+7]=s.y;A[j+8]=s.z;A[j+9]=o.visible?1:0}};
+const put=(N,A)=>{for(let i=0,j=0;i<N.length;i++,j+=10){const o=N[i];o.position.set(A[j],A[j+1],A[j+2]);o.rotation.set(A[j+3],A[j+4],A[j+5]);o.scale.set(A[j+6],A[j+7],A[j+8]);o.visible=A[j+9]>0}};
+/** Between how the parts were when the act broke off (A) and how they are now, k 0..1. What was away grows back, what was on its way shrinks away. */
+function blend(N,A,k){for(let i=0,j=0;i<N.length;i++,j+=10){const o=N[i],was=A[j+9]>0;if(!was){if(o.visible)o.scale.multiplyScalar(Math.max(.001,k));continue}
+  const s=o.visible?1:Math.max(.001,1-k);o.position.set(lerp(A[j],o.position.x,k),lerp(A[j+1],o.position.y,k),lerp(A[j+2],o.position.z,k));_fq.copy(o.quaternion);o.rotation.set(A[j+3],A[j+4],A[j+5]);o.quaternion.slerp(_fq,k);o.scale.set(lerp(A[j+6],o.scale.x,k)*s,lerp(A[j+7],o.scale.y,k)*s,lerp(A[j+8],o.scale.z,k)*s);o.visible=true}}
 
 // ---- the two toys that are not weapons files
 function buildKnife(){const {mesh,extrude,rbox,cylZ,torus,ball,metal,plastic,matte,mat,group}=kit,g=new THREE.Group(),R=Math.PI/2;
@@ -91,8 +93,10 @@ export function twin(src){const M=new Map(),A=[],kept=[],own=m=>{if(M.has(m))ret
 const CAST=new Map();
 export function castGun(def){let r=CAST.get(def);if(r)return r;let g;try{g=def.build(kit)}catch(err){console.error('gun '+def.id,err);g=new THREE.Group()}try{def.anim?.(g,{t:0,fire:0,spin:0,reload:-1,ammo:1,charge:0,shots:0},.016)}catch{}   // in its resting shape before it is measured
  const cast=[];g.traverse(o=>{if(o.isMesh)cast.push(o.castShadow)});CAST.set(def,r={g,cast,used:false});return r}
+/** Before a gun is copied: no part may be in the middle of its act. */
+const atRest=def=>{for(const v of all){const e=v.guns.get(def);if(e?.on)put(e.nodes,e.base)}};
 /** A copy for somewhere in the world, with its shadows. */
-export function worldGun(def){const r=castGun(def),g=twin(r.g);let i=0;g.traverse(o=>{if(o.isMesh){o.castShadow=r.cast[i++];o.frustumCulled=true}});g.visible=true;return g}
+export function worldGun(def){const r=castGun(def);atRest(def);const g=twin(r.g);let i=0;g.traverse(o=>{if(o.isMesh){o.castShadow=r.cast[i++];o.frustumCulled=true}});g.visible=true;return g}
 /** The knife and the shields: carved once, then copied. */
 const CARVED=new Map(),shared=(id,make)=>{const f=CARVED.get(id);if(f)return twin(f);const o=make();CARVED.set(id,o);return o};
 
@@ -107,15 +111,15 @@ export class ViewModel{
   this.sy=S(150,17);this.sp=S(150,17);this.ix=S(120,14);this.iy=S(130,14);this.iz=S(130,15);this.ir=S(110,13);      // mouse sway, body inertia
   this.dy=S(190,14);this.dr=S(170,13);this.dz=S(170,14);this.sq=S(420,17);this.sb=S(220,14);                       // dips and thunks, squash, shield jolt
   this.springs=[this.kz,this.ky,this.krx,this.kry,this.krz,this.sy,this.sp,this.ix,this.iy,this.iz,this.ir,this.dy,this.dr,this.dz,this.sq,this.sb];
-  this.sprint=this.slide=this.wall=this.air=this.tuck=this.crouch=this.bobA=0;this.phase=0;this.fire=0;this.swing=null;this.combo=0;this.kcombo=0;this.reT=1;this.reU=-1;this.tossed={x:0,y:0,z:0,rx:0,rz:0,roll:0,st:0};
+  this.sprint=this.slide=this.wall=this.air=this.tuck=this.crouch=this.bobA=0;this.phase=0;this.fire=0;this.swing=null;this.combo=0;this.kcombo=0;this.reT=1;this.R={x:0,y:0,z:0,rx:0,ry:0,rz:0,roll:0,s:0};this.X={T:1,had:0,mag:1,dt:0,time:0,click:i=>clickAt(this.X.def,i),clicks:0,pair:false,def:null,full:false};this.clock={d:null,t:-1};this.done=false;this.wish=[];for(let i=0;i<6;i++)this.wish.push({on:false,kind:'',at:null,k:1,c:null});
   this.loose=0;this.throwT=9;this.throwD=.25;this.idle=0;this.fidget=-1;this.fidgetKind=0;this.nextFidget=5;this.lastShot=-1;this.yaw=0;this.pitch=0;this.ratio=1;this.shrink=1;
   this.s={t:0,fire:0,spin:0,reload:-1,ammo:1,charge:0};this.mz=new V(0,-.1,-.8);this.mz2=new V(0,-.1,-.8);this.ej=new V(.2,-.1,-.45);this.camOff=new V();this.stamp=-1;this.A={p:new V(),q:new Q()};this.B={p:new V(),q:new Q()};this.from={p:new V(),q:new Q()};this.last={p:new V(),q:new Q()};
-  this.makeSwoosh();this.listen();this.warm()}
+  this.puffs=new Puffs(this.root);this.makeSwoosh();this.listen();this.warm()}
  get me(){return this.seat.actor}
  /** Nothing on screen casts shadows (the shadow map is far too coarse for it) and nothing is culled. */
  dress(o){o.traverse(m=>{if(m.isMesh){m.castShadow=false;m.frustumCulled=false}});return o}
  get(def){let e=this.guns.get(def);if(e)return e;let f=FIRST.get(def),g;const r=castGun(def);
-  if(r.used)try{g=twin(r.g)}catch(err){console.error('viewmodel twin '+def.id,err)}
+  if(r.used)try{atRest(def);g=twin(r.g)}catch(err){console.error('viewmodel twin '+def.id,err)}
   g||=r.g;r.used=true;
   this.dress(g);
   if(!f){const b=new THREE.Box3().setFromObject(g);if(b.isEmpty())b.set(new V(-.03,-.05,-.3),new V(.03,.06,.1));const u=g.userData,h=holdOf(def),
@@ -130,7 +134,7 @@ export class ViewModel{
  /** Build guns behind the loading screen and let them be drawn once there, so no swap ever stutters. */
  warm(){const t0=performance.now(),want=[...(this.me?.slots||[]).map(i=>WEAPONS[i]),this.me?.weapon?.def,...Object.values(WEAPONS)];   // seat 0 sews them all, the others get twins, which takes a blink
   for(const d of want){if(!d)continue;if(!this.guns.has(d)){const twin=FIRST.has(d);this.get(d).g.visible=!twin&&!G.phone}if(performance.now()-t0>(G.phone?250:1600))break}if(G.phone){const g=this.guns.get(this.me?.weapon?.def);if(g)g.g.visible=true}   // phones: only the gun in your hand goes to the graphics card
-  if(this.me)this.shieldFor(this.me.team).visible=true;this.attach();this.root.visible=true;this.warming=true}   // the shield too: carving it when it is first raised took 25 ms
+  if(this.me)this.shieldFor(this.me.team).visible=true;this.puffs.mesh.visible=true;this.attach();this.root.visible=true;this.warming=true}   // the shield too: carving it when it is first raised took 25 ms
  attach(){const c=this.seat.camera;if(!c||this.cam===c)return;this.cam=c;c.add(this.root);if(!c.parent)G.scene?.add(c)}
  makeSwoosh(){const n=this.N=18,g=new THREE.BufferGeometry(),ix=[];this.sPos=new Float32Array(n*6);this.sCol=new Float32Array(n*8);
   for(let i=0;i<n-1;i++){const a=i*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}g.setIndex(ix);g.setAttribute('position',new THREE.BufferAttribute(this.sPos,3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('color',new THREE.BufferAttribute(this.sCol,4).setUsage(THREE.DynamicDrawUsage));
@@ -138,7 +142,8 @@ export class ViewModel{
  listen(){const me=f=>e=>{if(e&&e.a&&e.a===this.me)f(e)},on=(n,f)=>bus.on(n,me(f));
   on('shot',e=>this.shoot(e));
   on('swing',e=>this.strike(e));
-  on('reload',e=>{this.reT=e.time||e.a.weapon?.def?.reload||1.2;this.calm()});
+  on('reload',e=>{this.reT=e.time||e.a.weapon?.def?.reload||1.2;this.X.had=-1;this.clock.t=-1;this.done=false;this.calm()});
+  on('reloaded',e=>{if(e.instant){if(this.clock.t>=0)this.thunk(.45)}else{this.done=true;this.beat(this.hands(e.a.weapon?.def).home,9)}this.clock.t=-1});
   on('dry',()=>{this.krx.kick(-1.6);this.dy.kick(-.25);this.krz.kick(rand(-1,1))});
   on('early',()=>{this.krx.kick(-.8);this.dy.kick(-.15);this.sq.kick(-.5)});                                           // too soon: the trigger is felt, half of the empty click
   on('nodash',e=>{const x=this.local(e.a).x,s=Math.abs(x)>1?Math.sign(x):rand(-1,1)<0?-1:1;this.ix.kick(s*.22);this.ir.kick(s*1.6);this.dy.kick(-.22)});   // the body leans in, the legs do not come along
@@ -151,7 +156,7 @@ export class ViewModel{
   on('slam',()=>{this.dy.kick(-2.4);this.dr.kick(-7);this.sq.kick(-2)});on('pad',()=>{this.dy.kick(-1.7);this.dr.kick(4);this.sq.kick(-1.2)});
   on('slide',e=>{if(e.on){this.dy.kick(-.7);this.ir.kick(2.5)}});
   on('step',()=>{const d=wrapPi(2*(Math.PI/2-this.phase))/2;this.phase+=d*.5});                                        // lowest point of the bob falls on the footstep
-  on('spawn',()=>{this.ended=this.landed=false;this.goo=null;for(const s of this.springs)s.set(0);this.swing=null;this.reU=-1;this.swapT=.075;this.old=null;this.yaw=this.me.yaw;this.pitch=this.me.pitch});
+  on('spawn',()=>{this.ended=this.landed=false;this.goo=null;for(const s of this.springs)s.set(0);this.swing=null;this.clock.t=-1;this.puffs.clear();for(const e of this.guns.values())this.rest(e);this.swapT=.075;this.old=null;this.yaw=this.me.yaw;this.pitch=this.me.pitch});
   bus.on('hit',e=>{if(e.v&&e.v===this.me){const f=clamp((e.dmg||10)/40,.25,1.4),l=e.dir?this.local(this.me,e.dir):_v.set(0,0,1);this.ix.kick(clamp(l.x,-1,1)*f);this.dy.kick(-.6*f);this.krz.kick(rand(-5,5)*f);this.krx.kick(3*f)}
    else if(e.a&&e.a===this.me&&e.melee){if(this.swing)this.swing.met=1;this.sq.kick(-1.6);this.krz.kick(rand(-3,3));this.kz.kick(1.1);if(e.killed)this.kz.kick(.6)}});                    // the blade bites
   bus.on('block',e=>{if(e.a===this.me){this.sb.kick(2.6);this.dy.kick(-.4);this.kz.kick(.7);if(e.melee)this.krz.kick(rand(3,5))}
@@ -185,16 +190,52 @@ export class ViewModel{
  /** The heavy catch: a dip with overshoot, muzzle drop, squash. */
  thunk(w){this.dy.kick(-2.1*w);this.dr.kick(-7*w);this.krz.kick(2.6*w);this.sq.kick(-3.6*w);this.kz.kick(.6*w)}
 
- update(dt){const a=this.me,c=this.seat.camera;this.attach();if(!a||!c)return;
-  if(this.warming){this.warming=false;for(const e of this.guns.values())e.g.visible=false;if(this.shieldNow)this.shieldNow.visible=false;if(this.gun)this.gun.g.visible=true}
+ /** The act of a gun: its own, or the plain one. */
+ hands(d){return d?.reload3d?beatsOf(d):DUCK_B}
+ /** One beat: the springs, the eye, the sound (sfx/combat.js listens to 'beat'), a puff. n only picks the side it leans to. */
+ beat(b,n){const S=this.gun?.S||1,k=KICK[b.kind]||KICK.in,w=b.w*clamp(.55+.45*S,.7,1.15)*lerp(.5,1,clamp((this.reT-.3)/.7,0,1)),s=n&1?-1:1,r=this.seat.rig;
+  this.dy.kick(k[0]*w);this.dr.kick(k[1]*w);this.krz.kick(k[2]*w*s);this.sq.kick(k[3]*w);this.kz.kick(k[4]*w);if(k[5]&&r?.dip?.to)r.dip.to(k[5]*w*(r.motion?.()??1));
+  if(b.puff){const q=this.wish.find(notOn);if(q){q.on=true;q.kind=b.puff;q.at=b.at;q.k=b.w;q.c=b.col??null}}
+  bus.emit('beat',{a:this.me,def:this.me.weapon.def,kind:b.kind,w:b.w,n,t:b.t})}
+ /** Which beats has the reload passed since the last picture? Runs also while the gun is not in sight. A knife sets the reload back a little: then they come again. */
+ tick(wp){const q=this.clock,d=wp.def,t=wp.reload??-1;if(t<0||!d){q.t=-1;return}const L=this.hands(d).list;
+  if(q.d!==d||q.t<0){q.d=d;q.t=t<.34?-1e-9:t}else if(t<q.t)q.t=t;
+  for(let i=0;i<L.length;i++)if(L[i].t>q.t&&L[i].t<=t)this.beat(L[i],i);q.t=t}
+ /** Every part of a gun back where it belongs, now. */
+ rest(e){if(e?.on){put(e.nodes,e.base);e.on=0}}
+ /** The reload on stage. e.base always holds the gun as anim() alone would show it; the act is added on top each picture and taken off again before the next, so nothing can be left behind.
+  *  Returns true when anim() has already run. */
+ perform(e,def,wp,re,dt,dropping){const R=this.R,X=this.X,act=def?.reload3d||duckReload;
+  if(re>=0&&!dropping&&e===this.gun&&!e.melee){
+   if(!e.nodes){e.nodes=[];e.g.traverse(o=>{if(o!==e.g)e.nodes.push(o)});e.base=new Float32Array(e.nodes.length*10);e.from=new Float32Array(e.nodes.length*10)}
+   if(X.had<0){const m=this.me.stats?.mag||def.mag||1;X.full=(wp.ammo??0)>=m;X.had=X.full?0:clamp((wp.had??wp.ammo??0)/m,0,1);X.mag=m;X.def=def;X.pair=e.pair;X.clicks=def.shells?Array.isArray(def.shells)?def.shells[2]:def.mag:0}
+   X.T=this.reT;X.dt=dt;X.time=this.t;if(!e.on)keep(e.nodes,e.base);else put(e.nodes,e.base);e.on=1;
+   this.toy(e,def,wp,re,dt,false);keep(e.nodes,e.base);for(const k in R)R[k]=0;
+   try{act(re,R,e.g.userData,X)}catch(err){if(!e.bad3){e.bad3=1;console.error('reload3d '+def.id,err)}}return true}
+  if(X.had>=0){X.had=-1;R.roll=wrapPi(R.roll);R.rx=wrapPi(R.rx);R.ry=wrapPi(R.ry);R.rz=wrapPi(R.rz)}
+  const k=this.done?26:15;for(const i in R)R[i]=damp(R[i],0,k,dt);
+  if(!e.on||dropping)return false;
+  if(e.on===1){keep(e.nodes,e.from);e.on=2;e.back=0;e.backT=this.done?.05:.16}
+  put(e.nodes,e.base);this.toy(e,def,wp,re,dt,false);e.back+=dt;const u=e.back/e.backT;if(u>=1){e.on=0;return true}keep(e.nodes,e.base);blend(e.nodes,e.from,smooth(u));return true}
+ /** The toy's own moving parts (anim in its file). A gun that never runs dry (Playground) empties itself for the act and is filled again by it. */
+ toy(e,def,wp,re,dt,dropping){this.fire=Math.max(0,this.fire-dt/.15);const s=this.s,mag=this.me.stats?.mag||def.mag||1,X=this.X;s.t=this.t;s.fire=dropping?0:this.fire;s.spin=wp.spin||0;s.reload=re;s.shots=wp.shots||0;s.ammo=clamp((wp.ammo??mag)/mag,0,1);s.charge=wp.charge??s.spin;
+  if(re>=0&&X.had>=0&&X.full)s.ammo=X.clicks&&re>=clickAt(def,0)?Math.min(1,(Math.floor((re-clickAt(def,0))/(clickAt(def,1)-clickAt(def,0))+1e-6)+1)/X.clicks):1-part01(re,.02,.12);
+  try{(dropping?null:def)?.anim?.(e.g,s,dt)}catch(err){if(!e.bad){e.bad=1;console.error('anim '+def.id,err)}}}
+ /** Puffs that beats asked for: from the middle of the named part (userData), else from the breech. */
+ puff(e,K){for(const q of this.wish){if(!q.on)continue;q.on=false;const o=e.g.userData[q.at];if(o?.isObject3D){_w.set(0,0,0);for(let p=o;p&&p!==this.root;p=p.parent)_w.multiply(p.scale).applyQuaternion(p.quaternion).add(p.position)}
+   else{_w.copy(o?.isVector3?o:e.eject);if(!o)_w.x*=.3;_w.multiply(this.inner.scale).applyQuaternion(this.inner.quaternion).add(this.inner.position).multiplyScalar(K).applyQuaternion(this.pose.quaternion).add(this.pose.position)}
+   this.puffs.burst(q.kind,_w,q.k*K/e.h.scale,q.c)}}
+
+ update(dt){const a=this.me,c=this.seat.camera;this.attach();if(!a||!c)return;this.tick(a.weapon||{});
+  if(this.warming){this.warming=false;for(const e of this.guns.values())e.g.visible=false;if(this.shieldNow)this.shieldNow.visible=false;this.puffs.mesh.visible=!!this.puffs.live;if(this.gun)this.gun.g.visible=true}
   const show=a.alive&&!this.ended&&!this.seat.rig?.third&&G.phase!=='menu'&&eyePos(a,_eye).distanceToSquared(c.position)<.8;   // not while the camera is outside your head
-  const wp=a.weapon||{};this.root.visible=show&&!(a.ads>.8&&wp.def?.aim==='scope');if(!show){this.yaw=a.yaw;this.pitch=a.pitch;return}
+  const wp=a.weapon||{};this.root.visible=show&&!(a.ads>.8&&wp.def?.aim==='scope');if(!show){this.yaw=a.yaw;this.pitch=a.pitch;this.rest(this.gun);return}
   dt=Math.min(dt,.05);this.t+=dt;const t=this.t,def=wp.def;
   // --- which toy is up: the old one drops out, the new one swings in, all in under .3 s
-  if(def&&def!==this.def){const n=this.get(def);if(this.old)this.old.g.visible=false;this.old=this.gun;this.def=def;this.gun=n;this.swapT=this.old?0:.075;this.riseTime=clamp((def.equip||.25)-.06,.16,.215);
-   this.reU=-1;this.throwT=9;this.swing=null;this.fire=0;this.landed=false;for(const k in this.tossed)this.tossed[k]=0;this.calm()}
+  if(def&&def!==this.def){const n=this.get(def);if(this.old){this.old.g.visible=false;this.rest(this.old)}this.rest(n);this.old=this.gun;this.def=def;this.gun=n;this.swapT=this.old?0:.075;this.riseTime=clamp((def.equip||.25)-.06,.16,.215);
+   this.throwT=9;this.swing=null;this.fire=0;this.landed=false;this.X.had=-1;this.done=false;this.calm()}
   const g0=this.gun;if(!g0){this.pose.visible=false;return}this.pose.visible=true;
-  let dropping=false;if(this.swapT<9){this.swapT+=dt;dropping=this.old&&this.swapT<.075;if(!dropping&&this.old){this.old.g.visible=false;this.old=null}}
+  let dropping=false;if(this.swapT<9){this.swapT+=dt;dropping=this.old&&this.swapT<.075;if(!dropping&&this.old){this.old.g.visible=false;this.rest(this.old);this.old=null;for(const k in this.R)this.R[k]=0}}
   const e=dropping?this.old:g0,K0=e.at.k;if(!dropping&&this.old)this.old.g.visible=false;if(dropping)g0.g.visible=false;e.g.visible=true;
   const ads=smooth(a.ads||0),gunAds=e.melee||e.zoomAim?0:ads,calmer=Math.max(gunAds,ads*.7),free=1-gunAds*.93,S=e.S;
 
@@ -230,22 +271,19 @@ export class ViewModel{
 
   // --- changing weapon
   if(dropping){const u=inn(this.swapT/.075);y-=.34*u;rx-=.75*u;rz-=.3*u;x+=.05*u}
-  else if(this.swapT<9){const u=seg(this.swapT,.075,.075+this.riseTime),o=easeOutBack(u);y-=.36*(1-o);rx+=-.95*(1-o);x+=.06*(1-o);z+=.05*(1-u);if(!e.melee)roll+=(S<.8?-TAU:-1.5)*(1-out(u));else rz-=1.1*(1-o);
+  else if(this.swapT<9){const u=seg(this.swapT,.075,.075+this.riseTime),o=easeOutBack(u);y-=.36*(1-o);rx+=-.95*(1-o);x+=.06*(1-o);z+=.05*(1-u);if(!e.melee){rz+=(S<.8?.9:-.55)*(1-o);rY+=(S<.8?.7:.35)*(1-o)}else rz-=1.1*(1-o);                                // the small ones are flicked up from the left, the big ones heaved over the shoulder
    if(u>=1){this.swapT=9;if(!this.landed){this.landed=true;this.dy.kick(-.42*S);this.dr.kick(1.3);this.sq.kick(-1.2*S)}}}
 
-  // --- the reload toss, timed by the real reload so the catch and the full magazine are the same moment
-  const R=this.tossed,re=wp.reload??-1;
-  if(re>=0&&!dropping){const two=this.reT>1.75,cut=.4,first=two&&re<cut,u=first?re/cut:two?(re-cut)/(1-cut):re;if(two&&this.reU>=0&&this.reU<cut&&re>=cut)this.thunk(.5*S);
-   toss(u,this.reT*(first?cut:two?1-cut:1),S,!first);for(const i in R)R[i]=T[i];this.reU=re}
-  else{if(this.reU>.88)this.thunk(clamp(.55+.45*S,.7,1.15));this.reU=-1;R.roll=Math.abs(wrapPi(R.roll))<.6?wrapPi(R.roll):0;for(const i in R)R[i]=damp(R[i],0,24,dt)}
-  x+=R.x*K0;y+=R.y*(R.y>0?.6*K0:1);z+=R.z;rx+=R.rx;rz+=R.rz;str+=R.st;if(e.pair){rx+=R.roll;z-=.11*Math.sin(Math.PI*clamp(-R.roll/TAU%1,0,1))}else roll+=R.roll;   // a pair twirls round its trigger fingers, one left and one right of the ring; rolled as one it was a propeller across it
+  // --- the reload: the toy's own act, timed by the real reload so the last landing and the full magazine are the same moment. Metres on the screen, a little smaller in small views
+  const R=this.R,re=wp.reload??-1,acted=this.perform(e,def,wp,re,dt,dropping),rk=K0/e.h.scale*free;
+  x+=R.x*rk;y+=R.y*rk;z+=R.z*free;rx+=R.rx*free;rY+=R.ry*free;rz+=R.rz*free;roll+=R.roll*free;str+=R.s;
 
   // --- thrown weapons: flick it away, the next one comes up from below
   if(this.throwT<9){this.throwT+=dt;const u=this.throwT/this.throwD;if(u>=1)this.throwT=9;else if(u<.34){const f=out(u/.34);z-=.2*f;y+=.05*bump(f)-.03*f;rx-=.9*f;x-=.06*f;str+=.2*f}else{const f=1-easeOutBack(seg(u,.34,1));y-=.3*f;rx-=.7*f;rz-=.5*f}}
 
   // --- standing still: it gets bored and plays with itself
   if(this.fidget>=0){this.fidget+=dt/(this.fidgetKind===1?1.9:.85);const u=this.fidget;if(u>=1){this.fidget=-1;if(this.fidgetKind===0)this.thunk(.4*S)}
-   else if(this.fidgetKind===0&&!e.melee){toss(u,.85,S,false);x+=T.x;y+=T.y*.75;z+=T.z;rx+=T.rx;rz+=T.rz;str+=T.st;if(e.pair)rx+=T.roll;else roll+=T.roll}
+   else if(this.fidgetKind===0&&!e.melee){const h=u<.16?-.016*out(u/.16):u<.5?lerp(-.016,.062,out(seg(u,.16,.5))):.062*(1-inn(seg(u,.5,1))),w=bump(seg(u,.12,1));y+=h;z-=.02*w;rx+=.2*w-.08*bump(seg(u,0,.2));rz+=.16*w*Math.sin(u*9);str+=.07*bump(seg(u,.14,.34))}   // hopped once in the hand, to feel its weight
    else{const w=smooth(seg(u,0,.22))*(1-smooth(seg(u,.78,1))),w2=Math.sin(seg(u,.2,.8)*TAU);x-=.05*w;y+=.045*w;rY+=.55*w+.12*w2*w;rz+=.42*w-.3*w2*w;rx+=.12*w}}                 // hold it up and admire it
   else if(this.idle>this.nextFidget&&ads<.05){this.fidget=0;this.fidgetKind=1-this.fidgetKind;this.nextFidget=rand(6,11);this.idle=0}
 
@@ -269,14 +307,13 @@ export class ViewModel{
   _p.copy(pv).applyQuaternion(P.q).add(P.p);_p.x+=x;_p.y+=y;_p.z=Math.min(_p.z+z,-.12);_p.sub(_w.copy(pv).applyQuaternion(_q));
   str=clamp(str,-.2,.25);const I=this.inner,wd=1-str*.45,cr=Math.cos(roll),sr=Math.sin(roll),A=e.axis;I.scale.set(wd,wd,1+str);I.rotation.set(0,0,roll);I.position.set(A.x-(cr*A.x-sr*A.y)*wd,A.y-(sr*A.x+cr*A.y)*wd,0);
   // the fence: whatever the springs, the sprint and the toss do, the gun is led back into its corner; only a reload may look over it for a moment
-  const swinging=swU>=0&&!kn;this.loose=damp(this.loose,re>=0||this.fidget>=0?1:0,re>=0?16:9,dt);const hold=swinging||e.melee&&ads>0?0:.8*(1-Math.min(1,gunAds*2.5));
+  const swinging=swU>=0&&!kn;this.loose=damp(this.loose,re>=0?1:this.fidget>=0?.5:0,re>=0?16:9,dt);const hold=swinging||e.melee&&ads>0?0:.8*(1-Math.min(1,gunAds*2.5));
   if(hold>0){_fq.copy(_q).multiply(_w4.setFromAxisAngle(_Z,roll));_fp.copy(I.position).multiplyScalar(K).applyQuaternion(_q).add(_p);
-   fence(e.P,_fp,_fq,K,asp,e.pair?-9:lerp((this.edge?THUMB:FRAME.left)-.05*this.loose,0,low?ads:0),FRAME.top-.07*this.loose,_f);_p.x+=_f.x*hold;_p.y-=_f.y*hold}
+   fence(e.P,_fp,_fq,K,asp,e.pair?-9:lerp((this.edge?THUMB:FRAME.left)-.09*this.loose,0,low?ads:0),FRAME.top-.13*this.loose,_f);_p.x+=_f.x*hold;_p.y-=_f.y*hold}
   this.pose.position.copy(_p);this.pose.quaternion.copy(_q);this.pose.scale.setScalar(K);
 
-  // --- the toy's own moving parts
-  this.fire=Math.max(0,this.fire-dt/.15);const s=this.s,mag=a.stats?.mag||def.mag||1;s.t=t;s.fire=dropping?0:this.fire;s.spin=wp.spin||0;s.reload=re;s.shots=wp.shots||0;s.ammo=clamp((wp.ammo??mag)/mag,0,1);s.charge=wp.charge??s.spin;
-  try{(dropping?null:def)?.anim?.(e.g,s,dt)}catch(err){if(!e.bad){e.bad=1;console.error('anim '+def.id,err)}}
+  // --- the toy's own moving parts, and what flies out of it
+  if(!acted)this.toy(e,def,wp,re,dt,dropping);this.puff(e,K);this.puffs.update(dt);
 
   // --- knife, shield, blade trail
   this.knife.visible=!!kn&&swU>=0;if(this.knife.visible){const ks=sw.sw.k;if(sw.stop!=null)bounced(sw.sw,swU,sw.stop,ks[0],ks[0],_p,_q);else swingPose(sw.sw,swU,ks[0],ks[ks.length-1],_p,_q);this.knife.position.copy(_p);this.knife.position.z+=this.kz.x*.5;this.knife.quaternion.copy(_q);const f=bump(seg(swU,...sw.sw.hit));this.knife.scale.set(1.18,1.18,1.18*(1+.14*f))}
@@ -302,7 +339,7 @@ export class ViewModel{
    const r=i*8,L=this.sCol;L[r]=L[r+4]=this.sc.r;L[r+1]=L[r+5]=this.sc.g;L[r+2]=L[r+6]=this.sc.b;L[r+3]=al;L[r+7]=al*.12}
   m.geometry.attributes.position.needsUpdate=m.geometry.attributes.color.needsUpdate=true}
 }
-const _white=new THREE.Color(1,1,1),_m=new V();
+const _white=new THREE.Color(1,1,1),_m=new V(),notOn=q=>!q.on,DUCK_B=beatsOf({beats:DUCKBEATS});
 /** Most distant point of the gun along the view (its barrel tip or its butt). */
 function _minZ(pose,e){let z=_m.set(0,e.muzzle.y,-e.len).multiplyScalar(pose.scale.x).applyQuaternion(pose.quaternion).z;z=Math.min(z,_m.set(0,0,e.back).multiplyScalar(pose.scale.x).applyQuaternion(pose.quaternion).z);return z+pose.position.z}
 /** A point of the lens-corrected gun -> world, correct whether or not the camera has moved yet this frame; pulled in when a wall is closer. */

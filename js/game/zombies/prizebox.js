@@ -6,19 +6,20 @@ import * as K from '../../kit.js';
 import {Z,G,bus,RULES,HORDE,addUse,dropUse,reachable,standing,team,stat} from './state.js';
 import {WEAPONS} from '../../weapons/index.js';
 import {clamp,damp,lerp,smooth,easeOutBack,rand,pick,rng,TAU} from '../../util.js';
-import {giveWeapon,damage} from '../combat.js';import {defSound,play} from '../../audio.js';
+import {giveWeapon,damage} from '../combat.js';import {rollGun,shares,LEAN} from '../odds.js';import {defSound,play} from '../../audio.js';
 const {THREE,rbox,cyl,ball,torus,cone,lathe,extrude,tube,star}=K,PI=Math.PI,{sin,cos,abs,min,max,pow}=Math;
 let shake=null;import('../camera.js').then(m=>shake=m.shake).catch(()=>{});
 // ---------- rules (the price is RULES.BOX)
 export const SALE=10,RUN=4,TAKE=8,ALONE=5;                // tickets in a fire sale, seconds the claw works, seconds to take the gun, seconds that only the buyer may
 const USES=()=>4+(Math.random()*5|0),W=1.9,D=1.42,H=2.7;    // goes until the duck comes (4 to 8), the solid block people bump into
 export const price=()=>Z.drops.sale>0?SALE:RULES.BOX;
-/** Chances in per cent for Basic, Rare, Epic, Ultimate, Magical in round n: Epic is the best at first, Ultimate from round 5, Magical from 8. */
-export function odds(n){if(n<5)return[18,42,40,0,0];if(n<8)return[8,30,42,20,0];const k=clamp((n-8)/8,0,1);return[3-3*k,20-8*k,37-4*k,28+7*k,12+8*k]}
-const last=new Map();                                       // actor -> what they got lately: no gun twice in a row, and never two weak ones in a row
-function draw(a){const L=last.get(a)||[],mine=new Set([...(a.slots||[]),a.weapon?.def?.id,'PewPistol',...L.slice(-2)]),o=odds(max(1,Z.round)),weak=L.length&&(WEAPONS[L.at(-1)]?.tier??0)<2,by=[[],[],[],[],[]];
- for(const id in WEAPONS)if(!mine.has(id))by[WEAPONS[id].tier||0].push(id);const w=o.map((v,t)=>by[t].length&&!(weak&&t<2)?v:0);let r=Math.random()*w.reduce((p,q)=>p+q,0);
- for(let t=0;t<5;t++)if(w[t]&&(r-=w[t])<=0)return pick(by[t]);return pick(by[2])||pick(by[1])||'Magnum'}
+/** The game's one table of odds (../odds.js), leaned your way: you paid. A little luck in round 1, all the luck there is from round 9. */
+export const luck=n=>clamp(.12+(n-1)*.027,0,LEAN);
+/** Chances in per cent for Basic, Rare, Epic, Ultimate, Magical in round n. */
+export const odds=n=>shares('gun',luck(n));
+/** What the claw fishes out for this person: never a gun they carry or the pistol they came with, hardly ever one of their last two. Everybody has a deck of their own (slack 2): a Basic is nearly always followed by something better. */
+export function draw(a){const L=last.get(a)||[],mine=a.slots||[],hand=a.weapon?.def?.id;return rollGun(a,{luck:luck(max(1,Z.round||1)),fit:id=>id==='PewPistol'||id===hand||mine.includes(id)?0:L.includes(id)?.04:1},{slack:2})||'Magnum'}
+const last=new Map();                                       // actor -> the last two guns they got here
 const TIER=[0xffc878,0x2f96ff,0xa648f0,0xff7a18,0xff4fa0].map(c=>new THREE.Color(c)),AMBER=new THREE.Color(0xffab2e),RED=new THREE.Color(0xff3a26);
 const puff=o=>G.fx?.particles?.burst?.(o);
 
@@ -105,9 +106,9 @@ const paint=()=>{const u={uT:{value:0},uMode:{value:0},uCol:{value:AMBER.clone()
 let glassM=null,beamV=null;
 const glassMat=()=>{if(glassM)return glassM;const m=glassM=new THREE.MeshStandardMaterial({color:0xe6f6ff,roughness:.06,transparent:true,depthWrite:false,opacity:.2});m.name='prizebox glass';m.customProgramCacheKey=()=>'prizeglass';m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vK;').replace('#include <begin_vertex>','#include <begin_vertex>\nvK=uv;');
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vK;').replace('#include <opaque_fragment>','{float f=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.5),q=vK.x*.9+vK.y*.55,s=smoothstep(.62,.63,q)-smoothstep(.74,.75,q)+smoothstep(.79,.8,q)-smoothstep(.83,.84,q);outgoingLight+=vec3(.75,.9,1.)*s*.12;diffuseColor.a=mix(.1,.62,f)+s*.13;}\n#include <opaque_fragment>')};return m};
-const beamMat=()=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{uCol:{value:AMBER.clone()},uT:{value:0},uA:{value:0}},
+const beamMat=()=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{uCol:{value:AMBER.clone()},uT:{value:0},uA:{value:0},uR:{value:9},uP:{value:0},uO:{value:1}},
  vertexShader:'varying vec2 vU;varying float vF;void main(){vU=uv;vec4 p=modelViewMatrix*vec4(position,1.);vF=abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));gl_Position=projectionMatrix*p;}',
- fragmentShader:'uniform vec3 uCol;uniform float uT,uA;varying vec2 vU;varying float vF;void main(){float a;if(vU.y>1.5)a=pow(clamp(3.-vU.y,0.,1.),2.2)*.55;else{float s=.8+.2*sin(vU.x*25.13+uT*.9)*sin(vU.x*43.98-uT*.6);a=pow(1.-vU.y,1.4)*smoothstep(0.,.03,vU.y)*pow(vF,2.)*s*.8;}a*=uA;gl_FragColor=vec4(uCol*a*.6,a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
+ fragmentShader:'uniform vec3 uCol;uniform float uT,uA,uR,uP,uO;varying vec2 vU;varying float vF;float line(float r,float at,float w){r=(r-at)/w;return exp(-r*r);}void main(){float a;vec3 more=vec3(0.);if(vU.y>1.5){a=pow(clamp(3.-vU.y,0.,1.),2.2)*.55;float r=.3+(vU.y-2.)*2.2,edge=1.-smoothstep(2.2,2.48,r),head=line(r,uR,.055),tail=step(uR,r)*exp(-(r-uR)*2.8)*.5,o=line(r,mix(.8,2.4,1.-(1.-uO)*(1.-uO)),.09)*(1.-uO);more=(mix(vec3(1.,.62,.24),vec3(1.,.9,.7),head)*(head*1.8+tail*.7)*uP+mix(uCol,vec3(1.,.9,.7),.5)*o*2.)*edge;}else{float s=.8+.2*sin(vU.x*25.13+uT*.9)*sin(vU.x*43.98-uT*.6);a=pow(1.-vU.y,1.4)*smoothstep(0.,.03,vU.y)*pow(vF,2.)*s*.8;}a*=uA;gl_FragColor=vec4(uCol*a*a*.6+more*min(1.,uA),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
 
 // ---------- the guns: the ones the toys carry, already melted to one or two meshes by puppet.js and already on the graphics card's list
 const guns={};let lender=null;
@@ -121,7 +122,7 @@ const NONE=new THREE.BufferGeometry();NONE.setAttribute('position',new THREE.Buf
 // ---------- one machine at one place
 class Box{
  constructor(p,i){this.i=i;this.p=p;this.ry=p.ry||0;this.room=p.room;this.pos=new THREE.Vector3(p.x,p.y||0,p.z);this.fwd=new THREE.Vector3(-sin(this.ry),0,-cos(this.ry));this.state='off';this.t=0;this.k=0;this.id=this.gid=this.shown=this.who=null;this.fly=false;this.duckNow=false;this.cuts=[];this.cut=0;this.goes=0;
-  this.fold=1;this.up=0;this.show=0;this.size=0;this.pane=0;this.grip=.5;this.x=0;this.z=0;this.L=.36;this.spin=0;this.press=0;this.jig=0;this.squash=0;this.sv=0;this.col=AMBER.clone();this.lift=null;this.dk=0;this.hop=0;this.turn=i;this.rat=0;this.gate=null}
+  this.fold=1;this.up=0;this.show=0;this.size=0;this.pane=0;this.grip=.5;this.x=0;this.z=0;this.L=.36;this.spin=0;this.press=0;this.jig=0;this.squash=0;this.sv=0;this.col=AMBER.clone();this.lift=null;this.dk=0;this.hop=0;this.turn=i;this.rat=0;this.gate=null;this.inv=0;this.ph=i*.37%1;this.out=1}
  build(parent){const g=this.g=new THREE.Group(),B=this.b={},A=buildGeo();g.name='prizebox';g.position.copy(this.pos);g.rotation.y=this.ry;
   for(const n of BONE){const b=B[n]=new THREE.Bone();b.position.set(...REST[n])}for(const n of BONE)if(n!=='base')B[UNDER[n]||'base'].add(B[n]);for(let i=0;i<3;i++)B['p'+i].rotation.set(0,i*TAU/3+PI/2,0);g.add(B.base);
   this.m=paint();this.u=this.m.userData.u;const sk=new THREE.Skeleton(BONE.map(n=>B[n]),BONE.map(()=>new THREE.Matrix4())),I=new THREE.Matrix4(),far=new THREE.Sphere(new THREE.Vector3(0,2,0),2.9);
@@ -138,18 +139,19 @@ class Box{
    a.pos.addScaledVector(this.fwd,D/2+r+.05-f);a.vel.addScaledVector(this.fwd,5);a.vel.y=max(a.vel.y,2.5)}}
  come(fly){this.fly=fly;this.to('in');this.fold=1;this.up=fly?16:0;this.goes=USES();this.id=null;this.who=null;this.duckNow=false;this.wear(null);this.thud=false}
  go(fly){this.fly=fly;this.to('out');this.wear(null)}
- pay(a){this.who=a;this.paid=price();this.goes--;this.duckNow=this.goes<0&&!(Z.drops.sale>0)&&places.length>1;this.id=this.duckNow?null:draw(a);if(this.id){const l=last.get(a)||[];l.push(this.id);last.set(a,l.slice(-3))}
+ pay(a){this.who=a;this.paid=price();this.goes--;this.duckNow=this.goes<0&&!(Z.drops.sale>0)&&places.length>1;this.id=this.duckNow?null:draw(a);if(this.id){const l=last.get(a)||[];l.push(this.id);last.set(a,l.slice(-2))}this.out=0;
   const C=this.cuts;C.length=0;for(let t=.5;t<3.3;){C.push(t);const u=(t-.5)/2.8;t+=u<.4?lerp(.3,.085,u/.4):lerp(.085,.5,pow((u-.4)/.6,1.6))}C.push(3.4);this.cut=0;this.press=1;this.to('run');this.say('open',{cost:this.paid});bus.emit('z:buy',{a,what:'box',id:this.id,cost:this.paid});play('zbox.pop',{pos:this.pos});return true}
  may(a){return a===this.who||!this.who||!standing(this.who)||!G.actors.includes(this.who)||this.t>ALONE&&!a.bot}
  take(a){if(this.state!=='ready'||!this.id||!this.may(a))return false;const id=this.id,A=Z.parts?.armory;if(A?.give)A.give(a,id);else{if(a.reserve)delete a.reserve[id];giveWeapon(a,id)}
-  this.lift={a,t:0};v1.copy(this.pos).addScaledVector(this.fwd,.4).y+=1.6;puff({pos:v1.clone(),n:20,colors:[this.col.getHex(),0xffe6b0,0xffffff],kind:'spark',size:.09,size2:.01,speed:5,spread:1,life:.45,gravity:6,drag:2,stretch:.6,glow:1.6});this.who=a;this.say('taken');this.id=null;this.to('taken');return true}
+  this.lift={a,t:0};this.out=0;v1.copy(this.pos).addScaledVector(this.fwd,.4).y+=1.6;puff({pos:v1.clone(),n:20,colors:[this.col.getHex(),0xffe6b0,0xffffff],kind:'spark',size:.09,size2:.01,speed:5,spread:1,life:.45,gravity:6,drag:2,stretch:.6,glow:1.6});this.who=a;this.say('taken');this.id=null;this.to('taken');return true}
  // ---------- rules and clock
  step(dt,want){this.t+=dt;const t=this.t;switch(this.state){
   case'off':if(want)this.come(want==='fly');break;
   case'in':{const land=this.fly?1.5:.02;if(!this.thud&&t>=land){this.thud=true;this.solid(true);this.sv=-4.5;play('zbox.land',{pos:this.pos});if(this.fly)shakeNear(this.pos,.5);v1.copy(this.pos).y+=.15;puff({pos:v1.clone(),n:18,colors:[0xe8dcc6,0xc9bca6],kind:'puff',size:.35,size2:.9,speed:4,spread:1,life:.7,drag:3,jitter:.8});this.say('here')}
    if(this.fly&&!this.thud&&t%.4<dt)play('zbox.prop',{pos:this.pos});if(t>land+.7){this.to('open')}break}
   case'open':if(!want)this.go(false);break;
-  case'run':{const C=this.cuts;while(this.cut<C.length&&t>=C[this.cut]){const end=this.cut===C.length-1;let id=this.id;if(!end){const N=Object.keys(WEAPONS);do id=pick(N);while(id===this.gid||id===this.id)}this.wear(id);this.pop=0;this.cut++;this.jig=1;if(end&&this.duckNow){this.dk=.01;this.sv=3}play('zbox.tick',{pos:this.pos,arg:end?1:this.cut/C.length*.6});this.say('swap',{id,last:end})}
+  case'run':{const C=this.cuts;while(this.cut<C.length&&t>=C[this.cut]){const end=this.cut===C.length-1;const id=end?this.id:rollGun(this,{luck:luck(max(1,Z.round||1)),fit:x=>x===this.gid||x===this.id?0:1});      // what flashes by comes at the same odds: no false promises
+   this.wear(id);this.pop=0;this.cut++;this.jig=1;if(end&&this.duckNow){this.dk=.01;this.sv=3}play('zbox.tick',{pos:this.pos,arg:end?1:this.cut/C.length*.6});this.say('swap',{id,last:end})}
    if(t%.27<dt&&t<3.4)play('zbox.rattle',{pos:this.pos});
    if(t>=RUN){if(this.duckNow){this.to('duck');this.honk=0;this.refund();this.say('gone')}else{this.to('ready');this.sv=3.5;v1.copy(this.pos).addScaledVector(this.fwd,.5).y+=1.75;puff({pos:v1.clone(),n:22,colors:[TIER[WEAPONS[this.id].tier].getHex(),0xffe6b0],kind:'star',size:.15,size2:.02,speed:4.5,dir:this.fwd.clone(),spread:.8,life:.7,gravity:5,drag:2,glow:1.4});this.say('ready')}}break}
   case'ready':{const a=this.who;if(a?.bot&&!a.isMe&&standing(a)&&t>1.3&&a.pos.distanceTo(this.pos)<7&&this.take(a))break;if(t>=TAKE){this.say('shut');this.id=null;this.to('back')}break}
@@ -163,6 +165,10 @@ class Box{
  // ---------- how it moves
  pose(dt){const g=this.g;if(!g)return;const s=this.state,t=this.t,b=this.b,on=s!=='off';g.visible=on;const T=G.time||0;
   const bu=this.beam.material.uniforms,lit=on&&s!=='in'&&s!=='out';bu.uA.value=damp(bu.uA.value,lit?(s==='ready'?1.35:s==='run'?.8:1):0,6,dt);this.beam.visible=bu.uA.value>.01;bu.uT.value=T+this.i*7;
+  // the invitation, as at the circles of Rounds: a ring of light runs in over the floor and the big button swells when it arrives. Only for somebody near who can use it now: enough tickets, or the gun in the claw is theirs
+  let nigh=99;if(s==='open'||s==='ready')for(const q of G.seats){const a=q.actor;if(a&&standing(a)&&abs(a.pos.y-this.pos.y)<2&&(s==='open'?(a.tickets||0)>=price():this.may(a)))nigh=min(nigh,a.pos.distanceTo(this.pos))}
+  this.inv=damp(this.inv,1-smooth(clamp((nigh-4.2)/2.3,0,1)),5,dt);this.ph=(this.ph+dt/(nigh<2.3?1.05:1.7))%1;this.out=min(1,this.out+dt*2.2);const gone=clamp(this.ph/.7,0,1),beat=Math.exp(-(((this.ph-.75)/.11)**2))*this.inv;
+  bu.uR.value=lerp(2.5,.85,pow(gone,1.4));bu.uP.value=this.inv*smooth(clamp(this.ph*7,0,1))*(1-smooth(clamp((this.ph-.62)*11,0,1)));bu.uO.value=this.out;b.btn.scale.setScalar(1+.22*beat);
   if(!on)return;const run=s==='run',ready=s==='ready',duck=s==='duck'||run&&this.dk>0;
   // light
   const tier=this.shown?.tier??WEAPONS[this.gid]?.tier??0,c=duck?RED:run||ready?TIER[tier]:AMBER;this.col.lerp(c,1-Math.exp(-14*dt));const u=this.u;u.uT.value=T+this.i;u.uCol.value.copy(this.col);bu.uCol.value.copy(this.col);u.uMode.value=duck?3:run?1:ready&&t>.0?(t<1.2||t>TAKE-2.5?2:1.6):0;u.uGlow.value=damp(u.uGlow.value,ready?1.15+.2*sin(t*6):run?.75:.42,8,dt);
@@ -222,7 +228,7 @@ export function step(dt){if(!places.length)return;if(warm&&(warmT-=dt)<0){warm.r
  const sale=Z.drops.sale>0;wait=max(0,wait-dt);
  for(const b of places){const main=b.i===home&&wait<=0;b.step(dt,main&&!sale?'fly':main||sale?'pop':null);b.pose(dt)}boardsNow()}
 export function clear(){for(const b of places)b.free();places.length=0;last.clear();home=-1;wait=0;warm=null;mats?.dispose();boards?.dispose();mats?.material.dispose();mats=boards=null;root?.removeFromParent();root=null}
-/** For the viewer and the book: arg = open | run | ready | duck | fold | mat, or ready:RayGun. */
-export async function model(k,arg='open'){if(!Object.keys(WEAPONS).length)await(await import('../../weapons/index.js')).loadWeapons();const[s,id='RayGun']=String(arg).split(':'),out=new THREE.Group(),A=buildGeo();if(s==='mat'){out.add(new THREE.Mesh(A.mat,paint()),new THREE.Mesh(A.board,paint()));out.rotation.y=PI;return out}
+/** For the viewer and the book: arg = open | run | ready | duck | fold | mat, or ready:Smoothie. */
+export async function model(k,arg='open'){if(!Object.keys(WEAPONS).length)await(await import('../../weapons/index.js')).loadWeapons();const[s,id='Smoothie']=String(arg).split(':'),out=new THREE.Group(),A=buildGeo();if(s==='mat'){out.add(new THREE.Mesh(A.mat,paint()),new THREE.Mesh(A.board,paint()));out.rotation.y=PI;return out}
  const b=new Box({x:0,y:0,z:0,ry:PI},0).build(out);b.fold=0;const go=(q,f)=>{for(let i=0;i<q*60;i++){b.t+=1/60;f?.();b.pose(1/60)}};b.beam.removeFromParent();
  if(s==='run'){b.id=id;b.cuts=[.5];b.cut=1;b.to('run');b.wear(id);go(1.9)}else if(s==='ready'){b.id=id;b.to('ready');b.wear(id);go(1.6)}else if(s==='duck'){b.to('duck');go(.35);b.hop=.5;go(.1)}else if(s==='fold'){b.fly=true;b.to('out');go(1.15)}else{b.to('open');go(1)}return out}

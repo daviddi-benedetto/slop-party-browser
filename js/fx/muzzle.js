@@ -8,11 +8,11 @@ const V3=THREE.Vector3,POWDER=0xff7a16;
    shell: brass | red | corn | peel | cell, n per shot, wait = seconds after the shot (pump, bolt), scale. onReload = pops out when the reload starts. smoke = heat added per shot. */
 const STYLE={
  PewPistol:{flash:'pop',size:.12,onReload:{shell:'cell',n:1}},BananaBlaster:{flash:'pop',size:.15,shell:'peel',n:1},PopcornSMG:{flash:'star',size:.11,col:0xffb52e,shell:'corn',n:2,smoke:.5},
- Zapper:{flash:'pop',size:.11,onReload:{shell:'cell',n:1}},PlasmaRifle:{flash:'pop',size:.13,onReload:{shell:'cell',n:1}},RayGun:{flash:'pop',size:.19,onReload:{shell:'cell',n:2}},
+ StaticCling:{flash:'pop',size:.11,onReload:{shell:'cell',n:1}},PlasmaRifle:{flash:'pop',size:.13,onReload:{shell:'cell',n:1}},Smoothie:{flash:'pop',size:.19,onReload:{shell:'cell',n:2}},
  GumballCannon:{flash:'bloom',size:.2,smoke:2},Twins:{flash:'star',size:.13,shell:'brass',n:1,scale:.9},Magnum:{flash:'star',size:.2,smoke:4,onReload:{shell:'brass',n:6,scale:1.25}},
- Tripler:{flash:'star',size:.15,shell:'brass',n:1},PumpShotgun:{flash:'star',size:.225,shell:'red',n:1,wait:.3,smoke:5},Longshot:{flash:'star',size:.225,shell:'brass',n:1,wait:.38,scale:1.7,smoke:6},
+ Tripler:{flash:'star',size:.15,shell:'brass',n:1},PumpShotgun:{flash:'star',size:.225,shell:'red',n:1,wait:.3,smoke:5},NosyNeighbour:{flash:'star',size:.225,shell:'brass',n:1,wait:.38,scale:1.7,smoke:6},
  Minigun:{flash:'star',size:.12,shell:'brass',n:1,scale:1.1,smoke:.5},AssaultRifle:{flash:'star',size:.115,shell:'brass',n:1,smoke:.9},PirateCannon:{flash:'bloom',size:.26,smoke:6},RocketLauncher:{flash:'bloom',size:.22,smoke:5},
- Cluster:{flash:'bloom',size:.21,smoke:4},Sticky:{flash:'bloom',size:.15,smoke:1.5},Ripper:{flash:'pop',size:.13},Vortex:{flash:'magic',size:.24},Flamethrower:{flash:'lick',size:.09}};
+ Cluster:{flash:'bloom',size:.21,smoke:4},Sticky:{flash:'bloom',size:.15,smoke:1.5},FlyingSaucers:{flash:'pop',size:.13},Vortex:{flash:'magic',size:.24},Flamethrower:{flash:'lick',size:.09}};
 const styles=new Map();
 /** The look of a gun's flash; guns without an entry get one from their class and shot kind. */
 export function styleOf(d){let s=styles.get(d);if(s)return s;const p=d.proj||{},k=p.kind,c=d.cls,big=c==='heavy'||c==='shotgun'||c==='sniper';
@@ -155,7 +155,7 @@ export function init(scene){if(geo)return;
  const mats={brass:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.8}),toy:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.4,metalness:.1})};
  for(const n in SHAPES){const m=new THREE.InstancedMesh(SHAPES[n](),n==='brass'?mats.brass:mats.toy,CAP);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.count=0;m.visible=false;m.castShadow=m.receiveShadow=true;m.name='shell_'+n;if(n==='cell')m.setColorAt(0,WHITE);scene.add(m);
   shells[n]={mesh:m,list:pool(CAP,()=>({on:false,p:new V3,v:new V3,q:new THREE.Quaternion,w:new V3,wn:new V3,gz:0}))}}
- bus.on('shot',onShot);bus.on('tracer',onTracer);bus.on('reload',e=>{const a=e.a,d=a?.weapon?.def;if(!d)return;const r=styleOf(d).onReload;if(r)eject(a,r.shell,r.n,.08,r.scale||1,!!mine(a),eyeDist(a.pos))});
+ bus.on('shot',onShot);bus.on('tracer',onTracer);bus.on('reload',e=>{const a=e.a,d=a?.weapon?.def;if(!d)return;const r=styleOf(d).onReload;if(r&&!d.reload3d)eject(a,r.shell,r.n,.08,r.scale||1,!!mine(a),eyeDist(a.pos))});
  bus.on('levelready',clear);bus.on('menu',clear)}
 export function update(dt){if(!geo||!G.camera)return;count=who=0;const S=G.seats;for(const s of S)s.camera.updateMatrixWorld();
  wisps(dt);for(const s of smokes)if(s.on)drawSmoke(s,dt);for(const t of tracers)if(t.on)drawTracer(t,dt);who=0;

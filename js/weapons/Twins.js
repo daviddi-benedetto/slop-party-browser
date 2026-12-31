@@ -1,8 +1,18 @@
-// Twins: two fat little automatics fired in turns, right then left. Same pistol twice, told apart by colour and pips: orange has one, pink has two. Open-topped slides snap back over a glowing barrel; for a reload the pair hug, spin and part again.
+// Twins: two fat little automatics fired in turns, right then left. Same pistol twice, told apart by colour and pips: orange has one, pink has two. Open-topped slides snap back over a glowing barrel; for a reload they swap lunch boxes and bump hips.
+import * as THREE from 'three';import {track,hump,ring,seg,EASE} from '../game/reload.js';
 const clamp01=x=>x<0?0:x>1?1:x,ease=(t,a,b)=>{t=clamp01((t-a)/(b-a));return t*t*(3-2*t)};
 const TEAL=0x0d9c8e,DEEP=0x0c5f5b,CREAM=0xffe8c2,BRASS=0xf2b13e,INK=0x1b222b,ACCENT=[0xff5a08,0xff3f8c],GLOW=0x2dffd8;
 const AY=.056,GAP=.166,TOE=.125,LEAN=.1;                                            // barrel line above the grip; half the distance between the pistols; how far they turn in and lean out
 let paintMat=null,brassMat=null,voice=0;                                         // two painted finishes shared by every Twins: colours live in the vertices, so a pistol is a handful of meshes
+// the reload: they feed each other. Both lean out, spit their magazine at the other one and catch what comes back; then a run-up, and a hip bump in the middle that drives both home. Dizzy, the slides snap shut: one, two.
+// tracks for one pistol: X outward, UP, LEAN outward, TOE inward, NOSE up. The left one runs a little late until they meet.
+const X=[[0,0],[.07,.03,'out'],[.17,-.015,'back'],[.5,.0],[.655,.055,'io'],[.72,-.131,'hard'],[.745,-.127],[.82,.035,'out'],[.9,.01],[1,0]],UP=[[0,0],[.07,-.025,'out'],[.16,.105,'snap'],[.36,.085],[.52,.09],[.65,.075],[.72,.012,'in'],[.745,.01],[.81,.075,'out'],[.9,.055],[1,0,'hard']],BACK=[[0,0],[.16,-.12,'out'],[.6,-.12],[.72,-.07],[1,0]],
+ LEAN2=[[0,0],[.07,-.2],[.17,.85,'back'],[.5,.8],[.66,.42],[.72,-.13,'hard'],[.745,-.12],[.81,.4,'out'],[.9,.05],[1,0]],TOE2=[[0,0],[.17,.2],[.5,.2],[.72,-.125],[.8,.12],[1,0]],NOSE=[[0,0],[.07,-.12],[.17,.2,'back'],[.5,.1],[.66,.3],[.72,-.06,'hard'],[.8,.22,'out'],[1,0,'in']],BUMP=.72;
+const _p=new THREE.Vector3(),_b=new THREE.Vector3(),_q=new THREE.Quaternion(),_r=new THREE.Quaternion(),_Z=new THREE.Vector3(0,0,1);
+/** e's magazine on its way (s 0..1) into the grip of its twin o: out at the bottom, across in an arc h high with one turn, in at the bottom. */
+function pass(e,o,s,h){const A=e.gun,B=o.gun,a=.16*EASE.out(seg(s,0,.28)),b=.16*(1-EASE.in(seg(s,.74,1))),k=EASE.io(seg(s,.1,.86));A.updateMatrix();B.updateMatrix();
+ _p.set(0,-.06-a,.018+a*.2).applyMatrix4(A.matrix).lerp(_b.set(0,-.06-b,.018+b*.2).applyMatrix4(B.matrix),k);_p.y+=h*4*k*(1-k);_q.copy(A.quaternion).slerp(B.quaternion,k).premultiply(_r.setFromAxisAngle(_Z,e.side*Math.PI*2*k));
+ _p.sub(_b.set(0,-.06,.018).applyQuaternion(_q)).sub(A.position).applyQuaternion(_r.copy(A.quaternion).invert()).divide(A.scale);e.mag.position.copy(_p);e.mag.quaternion.copy(_r.multiply(_q))}
 export default {id:'Twins',name:'Twins',desc:'A pistol for each side\nquick shots, right then left',tier:1,cls:'pistol',
  auto:false,aim:'zoom',recoil:[1,.5],rpm:380,damage:37,head:1.7,mag:24,reload:1.3,equip:.3,spread:1.4,pellets:1,knock:.28,range:130,falloff:[20,60,.55],
  proj:{kind:'bolt',color:GLOW,speed:85,radius:.055,length:.7,life:1.6,trail:{color:GLOW,width:.05,life:.12},
@@ -54,25 +64,33 @@ export default {id:'Twins',name:'Twins',desc:'A pistol for each side\nquick shot
    const ham=bake(group(M(tor(.0068,.0034,18,6),0,.0165,.005,0,PI/2),M(rb(.0082,.016,.0075,.0026),0,.004,.001)));ham.position.set(0,.0355,.054);gun.add(ham);          // ring hammer
    const mag=bake(group(P(rb(.026,.09,.024,.006),0x8d99a8,0,-.048,.0155,-.2),P(rb(.047,.018,.06,.008,2),acc,0,-.111,.029,-.08),P(rb(.0482,.0045,.05,.002),INK,0,-.1085,.029,-.08)));gun.add(mag);
    root.add(gun);return{gun,slide,ham,mag,lit,glow,side:n?-1:1,t:9}});
-  root.userData.guns=guns;root.userData.turn=0;root.userData.last=0;root.userData.seen=undefined;
+  root.userData.guns=guns;root.userData.mid=new V(0,.075,-.05);root.userData.turn=0;root.userData.last=0;root.userData.seen=undefined;
   for(const e of guns)place(e,GAP,0,0);root.updateMatrixWorld(true);const tip=e=>new V(0,AY,-.243).applyMatrix4(e.gun.matrix);
   root.userData.muzzle=tip(guns[0]);root.userData.muzzle2=tip(guns[1]);root.userData.sight=new V(0,AY+.075,0);return root},
  anim(g,s,dt){const u=g.userData,d=Math.min(dt||0,.033),r=s.reload??-1,on=r>=0;
   // whose turn: follow the real shot count when the game gives it, else count the flashes. Odd shots are the right pistol
   if(s.fire>.6&&s.fire>u.last+.06){const n=s.shots!==undefined?(s.shots+1)%2:u.turn;u.guns[n].t=0;u.turn=1-n}u.last=s.fire;
-  const hug=on?ease(r,.04,.2)*(1-ease(r,.8,.97)):0;
   for(let i=0;i<2;i++){const e=u.guns[i],o=u.guns[1-i];e.t+=d;const t=e.t,back=t<.018?t/.018:1-ease(t,.035,.095),jolt=t<.02?t/.02:Math.exp(-(t-.02)*24)*Math.cos((t-.02)*26);
-   const lag=i*.07,open=on?1-ease(r,.84+lag,.88+lag):s.ammo<=0?1:0;                                                                                   // empty: both slides stay back until the reload lets them go, one, two
+   const open=!on&&s.ammo<=0?1:0;                                                                                   // empty: both slides stay back until the reload (reload3d) lets them go, one, two
    e.slide.position.z=.036*Math.max(back,open);e.ham.rotation.x=.1+.85*Math.max(clamp01(back*1.3),open);
-   const drop=on?(r<.5?ease(r,.08+lag,.26+lag)**2:1-ease(r,.6+lag,.7+lag)):0;e.mag.position.set(0,-.2*drop,.045*drop);e.mag.visible=drop<.97;
-   e.lit.emissiveIntensity=(on?.15+.7*ease(r,.7+lag,.86+lag):.25+.45*s.ammo)+3.5*Math.exp(-t*22)+.08*Math.sin(s.t*3+i*2.4);const q=1+.09*Math.exp(-t*26);e.glow.scale.set(q,1,1);
-   place(e,GAP-hug*.082,jolt,o.t<.12?Math.sin(o.t/.12*Math.PI):0,hug,s.t)}},
+   e.lit.emissiveIntensity=(on?.12+3*Math.max(0,1-Math.abs(r-BUMP-.02)*12)+.58*ease(r,.88+i*.07,.93+i*.07):.25+.45*s.ammo)+3.5*Math.exp(-t*22)+.08*Math.sin(s.t*3+i*2.4);const q=1+.09*Math.exp(-t*26);e.glow.scale.set(q,1,1);
+   place(e,GAP,jolt,o.t<.12?Math.sin(o.t/.12*Math.PI):0,0,s.t)}},
+ beats:[[.07,'lift',.6],[.15,'out',.7],[.2,'out',.7],[.43,'in',.75],[.485,'in',.85],[.72,'slam',1.25,'spark','mid'],[.93,'rack',.7],[1,'rack',1.1]],
+ reload3d(t,o,u,x){const run=1-seg(t,.55,.66),dry=x.had<=0&&!x.full;
+  for(let i=0;i<2;i++){const e=u.guns[i],g=e.gun,s=e.side,q=t-.05*i*run,n=.05*i,catchT=.43+.055*i,yum=hump(t,catchT,catchT+.1);                 // yum: it swallows
+   g.position.x+=s*track(q,X);g.position.y+=track(q,UP)+.02*yum;g.position.z+=track(q,BACK);g.rotation.z-=s*(track(q,LEAN2)-.22*yum+.5*ring(t,BUMP,4));g.rotation.y+=s*track(q,TOE2)+.1*s*ring(t,BUMP,3);g.rotation.x+=track(q,NOSE)+.16*yum;
+   const fat=1+.13*yum+.1*hump(t,.71,.8),thin=1-.1*hump(t,.71,.8);g.scale.set(thin,fat,1-.06*yum);
+   const k=(x.full?EASE.out(seg(t,.03,.1)):dry?1:EASE.snap(seg(t,BUMP-.01,BUMP+.02)))*(1-EASE.hard(seg(t,.9+.07*i,.93+.07*i)));e.slide.position.z+=.036*k;e.ham.rotation.x+=.85*k}
+  if(t>.14&&t<BUMP){const a=u.guns[0],b=u.guns[1];pass(a,b,seg(t,.15,.485),.15);if(t>.2)pass(b,a,seg(t,.2,.43),.09)}
+  o.y+=.02*hump(t,.74,.9)},
+ // the same things said twice, a third apart: ptoo, ptoo, gulp, gulp; then two hips and a frying pan
+ click:{out(v,d,w,n){const p=n===1?1.12:.9;v.noise({f:1900*p,q:3,t:.03,g:.4,delay:d}).tone({f:330*p,f2:820*p,t:.07,g:.36,delay:d}).noise({f:700,f2:1700,q:1.6,t:.13,g:.2,a:.04,delay:d+.02})},
+  in(v,d,w,n){const p=n===3?.9:1.12;v.noise({f:1300*p,q:2.2,t:.035,g:.55,delay:d}).tone({f:420*p,f2:190*p,t:.07,g:.36,delay:d}).tone({f:210*p,f2:340*p,t:.05,g:.2,delay:d+.07}).thump(.35,185*p,.07,d)},
+  slam(v,d,w){v.thump(1,118,.17,d).noise({f:1500,f2:500,q:1,t:.06,g:.8,delay:d}).tone({type:'triangle',f:690,f2:660,t:.3,g:.18,delay:d,fm:{f:151,d:190}}).tone({type:'square',f:260,f2:120,t:.05,g:.24,lp:1500,delay:d}).tone({f:1100,f2:1500,t:.22,g:.06,a:.03,delay:d+.06,fm:{f:11,d:160}})},
+  rack(v,d,w,n){const p=n>7?.9:1.12;v.noise({f:3000*p,q:3.4,t:.034,g:.65,delay:d}).tone({type:'triangle',f:1250*p,f2:760*p,t:.055,g:.26,delay:d}).thump(.45,175*p,.08,d)}},
  // two voices a third apart, taking turns: a dry snap, a short chirp, then the slide clacking home
  fire(v){const p=(voice^=1)?1.12:.9;
   v.noise({type:'highpass',f:4200,f2:2600,t:.022,g:.5}).noise({f:1500*p,f2:420,q:.8,t:.065,g:.55}).tone({type:'triangle',f:1080*p,f2:230*p,t:.075,g:.42}).tone({type:'square',f:520*p,f2:120*p,t:.055,g:.16,drive:.4,lp:2200})
-   .thump(.62,165*p,.1).noise({f:3300*p,q:6,t:.014,g:.26,delay:.052}).tone({type:'triangle',f:2100*p,f2:1500*p,t:.02,g:.09,delay:.052})},
- reloadSound(v){for(const[i,p]of[[0,1.12],[1,.9]]){const w=i*.09;                                                                                       // everything happens twice: mags out, mags in, slides home
-   v.noise({f:1900*p,q:4,t:.03,g:.3,delay:.12+w}).tone({type:'triangle',f:620*p,f2:380*p,t:.05,g:.13,delay:.12+w}).noise({f:1300*p,q:2.5,t:.04,g:.5,delay:.86+w}).thump(.4,190*p,.07,.86+w)
-    .noise({f:3000*p,q:4,t:.03,g:.5,delay:1.13+w}).tone({type:'triangle',f:1250*p,f2:760*p,t:.05,g:.2,delay:1.13+w})}}};
+   .thump(.62,165*p,.1).noise({f:3300*p,q:6,t:.014,g:.26,delay:.052}).tone({type:'triangle',f:2100*p,f2:1500*p,t:.02,g:.09,delay:.052})}};
 /** Puts one pistol in its place: x = distance from the middle, jolt = its own recoil, nod = it dips while its twin fires, hug = both pulled together. */
-function place(e,x,jolt,nod,hug=0,t=0){const g=e.gun,s=e.side,f=1-hug;g.position.set(s*x,.012*jolt-.004*nod+Math.sin(t*1.7+s*.8)*.0022,.03*jolt-.006*nod);g.rotation.set(.13*jolt-.025*nod,s*TOE*f+s*.03*jolt,-s*LEAN*f-s*.05*jolt+Math.sin(t*1.3+s)*.012*f);g.updateMatrix()}
+function place(e,x,jolt,nod,hug=0,t=0){const g=e.gun,s=e.side,f=1-hug;g.position.set(s*x,.012*jolt-.004*nod+Math.sin(t*1.7+s*.8)*.0022,.03*jolt-.006*nod);g.rotation.set(.13*jolt-.025*nod,s*TOE*f+s*.03*jolt,-s*LEAN*f-s*.05*jolt+Math.sin(t*1.3+s)*.012*f);g.scale.set(1,1,1);g.updateMatrix()}

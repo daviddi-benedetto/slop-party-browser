@@ -15,8 +15,10 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
   const N={},put=(k,x,y,z,ry=0,s=1)=>(N[k]||=[]).push([x,y,z,ry,s]);                       // instanced props, placed at the end
   // trim that is only seen, never touched: one bevel step, uvs in metres
   const deco=(x,y,z,w,h,d,m,o={})=>{const g=o.r===0?new THREE.BoxGeometry(w,h,d):rbox(w,h,d,o.r??.05,1),q=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv;for(let i=0;i<q.count;i++){const a=Math.abs(n.getX(i)),b=Math.abs(n.getY(i)),c=Math.abs(n.getZ(i));b>=a&&b>=c?u.setXY(i,q.getX(i)+x,q.getZ(i)+z):a>=c?u.setXY(i,q.getZ(i)+z,q.getY(i)+y):u.setXY(i,q.getX(i)+x,q.getY(i)+y)}const e=mesh(g,m,x,y+h/2,z,o.rx||0,o.ry||0,o.rz||0);L.group.add(e);return e};
+  // Two faces in one plane flash, so: what you see of a floor ends where the next one begins, and steps end a hair below the floor they lead to. What you stand on (L.block) keeps its full size.
+  const ground=(x0,x1,z0,z1,m)=>{const k=L.floor((x0+x1)/2,0,(z0+z1)/2,x1-x0,z1-z0,m,{collide:false}),u=k.geometry.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)+(x0+x1)/2,u.getY(i)+(z0+z1)/2)};   // one pattern across all pieces
   // stairs with a clean masonry side instead of a stack of blocks
-  const steps=(x,y,z,w,run,h,m,ry=0,side=stone)=>{L.stairs(x,y,z,w,run,h,m,{ry});L.ramp(x,y,z,w+.14,run-.01,h-.2,side,{ry,collide:false})};
+  const steps=(x,y,z,w,run,h,m,ry=0,side=stone)=>{L.stairs(x,y,z,w,run,h,m,{ry}).position.y-=.016;L.ramp(x,y,z,w+.14,run-.01,h-.2,side,{ry,collide:false})};
   // copies of one baked thing that move by themselves: two or three draw calls for all of them
   const moving=(g,n,room=1)=>{const I=bake(g).children.map(m=>{const i=new THREE.InstancedMesh(m.geometry,m.material,n);i.castShadow=i.receiveShadow=true;L.dynamic.add(i);return i});return{set(i,M){for(const q of I){q.setMatrixAt(i,M);q.instanceMatrix.needsUpdate=true}},done(){for(const q of I){q.computeBoundingSphere();q.boundingSphere.radius+=room}}}};
   // uneven stones along the seam between two grounds
@@ -56,31 +58,31 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
   holes.push(['x',Z,-2.6,2.6,0,4],['x',Z,-16.6,-11.4,0,4],['x',1,-5.2,-4.2,1.2,2.9],['x',1,4.2,5.2,1.2,2.9],['x',1,-5,-3.4,W+.6,W+2.8],['x',1,3.4,5,W+.6,W+2.8],['x',-11,-4.2,-2.6,W+.6,W+2.8],['x',-11,.8,2.4,W+.6,W+2.8],['x',-11,-1.4,1.4,0,3.2],['x',1,-1.6,1.6,0,3.4],['z',7,-6.4,-3.6,0,3.2],['z',-7,-9.9,-7.5,0,3],['z',7,-2.4,0,W,W+2.9],['z',-7,-10.1,-7.7,W,W+2.9],['z',-7,-5,-3.4,W+.6,W+2.8]);
 
   /* ---- ground ---- */
-  L.floor(0,0,0,OX*2,OZ*2,cobble);
+  ground(-X-.05,X+.05,-Z-.05,Z+.05,cobble);L.block(0,-.5,0,OX*2,.5,OZ*2);
   deco(0,-.02,8.8,4.2,.05,15.6,flag,{r:0});deco(0,-.02,-13.7,4.2,.05,5.4,flag,{r:0});deco(0,-.02,3.2,37.8,.045,3,flag,{r:0});
   const plaza=new THREE.CylinderGeometry(4.6,4.7,.07,40);{const q=plaza.attributes.position,u=plaza.attributes.uv;for(let i=0;i<q.count;i++)u.setXY(i,q.getX(i),q.getZ(i))}
   L.group.add(mesh(plaza,trim,0,0,8.8),mesh(new THREE.TorusGeometry(4.6,.09,6,48).rotateX(PI/2),trim,0,.03,8.8));
   for(const[x,z,a,b]of[[-13.5,-13,3.2,2],[13.2,-7.5,3.6,3.4],[-10,13.6,3.4,1.6],[9.5,13.8,2.6,1.4],[-12,-5,2.2,1.5]]){const g=new THREE.CylinderGeometry(1,1.04,.09,26),p=g.attributes.position;for(let i=0;i<p.count;i++){const k=1+.13*Math.sin(Math.atan2(p.getZ(i),p.getX(i))*5+x);p.setXYZ(i,p.getX(i)*a*k,p.getY(i),p.getZ(i)*b*k)}g.computeVertexNormals();const u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,p.getX(i),p.getZ(i));L.group.add(mesh(g,grass,x,.01,z));
-   for(let i=0;i<9;i++)put('tuft',x+(r()*2-1)*a*.8,.05,z+(r()*2-1)*b*.8,r()*6,.7+r()*.6)}
+   for(let i=0;i<9;i++){const u=r()*2-1,v=r()*2-1,k=.8/Math.max(1,Math.hypot(u,v));put('tuft',x+u*a*k,.05,z+v*b*k,r()*6,.7+r()*.6)}}
 
   /* ---- curtain wall and battlement walk ---- */
   for(const s of[-1,1]){
    if(s<0)L.box(0,-3,s*(Z+OZ)/2,OX*2,W+3,OZ-Z,stone,{r:0});L.box(s*(X+OX)/2,-3,0,OX-X,W+3,Z*2,stone,{r:0});
-   deco(0,W-.16,s*(Z+OZ-.12)/2,OX*2,.18,OZ-Z+.12,flag);deco(s*(X+OX-.12)/2,W-.16,0,OX-X+.12,.18,Z*2,flag);
+   for(const[a,b]of s<0?[[-OX-.03,OX+.03]]:[[-OX-.03,-15.97],[-12.03,OX+.03]])deco((a+b)/2,W-.16,s*(Z+OZ-.09)/2,b-a,.18,OZ-Z+.15,flag);deco(s*(X+OX-.09)/2,W-.16,0,OX-X+.15,.18,Z*2-.22,flag);
    if(s<0)deco(0,0,s*(Z-.05),X*2,.5,.2,stone2);deco(s*(X-.05),0,0,.2,.5,Z*2,stone2);
    bricks(-18,s*(Z-.02),18,s*(Z-.02),.6,3.7,0,34);bricks(s*(X-.02),-15,s*(X-.02),15,.6,3.7,PI/2,28);
    for(const v of s>0?[-10.9,-6.5,10.5,15]:[-15,-10.5,10.5,15])deco(v,0,s*(Z-.02),.9,.9,.3,trim);
   }
   // south side: the gate stands open at x = 0, a siege stone has broken a hole at x = -14 (planks carry the wall walk over it)
   for(const[a,b]of[[-OX,-16],[-12,-3],[3,OX]]){L.box((a+b)/2,-3,(Z+OZ)/2,b-a,W+3,OZ-Z,stone,{r:0});const c=Math.max(a,-X),d=Math.min(b,X);deco((c+d)/2,0,Z-.05,d-c,.5,.2,stone2)}
-  L.floor(0,0,(Z+OZ)/2,6,OZ-Z,cobble);L.floor(-14,0,(Z+OZ)/2,4,OZ-Z,cobble);L.box(0,-3,(Z+OZ)/2,6,2.5,OZ-Z,stone,{r:0});L.block(-14,-3,(Z+OZ)/2,4,2.5,OZ-Z);   // the wall goes on under the gate: from the moat you walked out of the world here
+  for(const[x,w]of[[0,6],[-14,4]]){ground(x-w/2,x+w/2,Z+.05,OZ,cobble);L.block(x,-.5,(Z+OZ)/2,w,.5,OZ-Z)}L.box(0,-3,(Z+OZ)/2,6,2.5,OZ-Z,stone,{r:0});L.block(-14,-3,(Z+OZ)/2,4,2.5,OZ-Z);   // the wall goes on under the gate: from the moat you walked out of the world here
   for(const e of[-1,1])L.block(-14+e*1.83,0,(Z+OZ)/2,.34,3.7,3);   // the broken edge of the breach stops bullets too
   arches(0,0,(Z+OZ)/2,6,W,OZ-Z,false,stone,[[0,3.9,3.4]]);
-  L.box(-14,W-.2,(Z+OZ)/2,4.7,.2,2.7,wood,{r:.03});for(const v of[17.15,19.35])deco(-14,W-.5,v,4.6,.3,.26,dark);
+  L.box(-14,W-.185,18.44,4.7,.2,3.1,wood,{r:.03,collide:false});L.block(-14,W-.2,(Z+OZ)/2,4.7,.2,2.7);for(const v of[17.15,19.35])deco(-14,W-.5,v,4.6,.3,.26,dark);
   for(const e of[-1,1])for(let i=0;i<9;i++){const y=.1+i*.43,w=.45+r()*.75;deco(-14+e*(2.1-w*.28),y,16.75+(i*1.37%1)*2.9,w,.42,.75+r()*.6,i%3?stone2:trim,{ry:(r()-.5)*.5,rz:(r()-.5)*.12})}
   for(const[x,z,w,h,a]of[[-15.6,21.2,.9,.5,.4],[-12.5,21.5,1.1,.7,1.1],[-16.2,16,.8,.5,.8],[-11.7,15.9,1,.6,.2],[-15.9,23.6,.7,.4,1.3],[-12.4,23.3,.6,.35,.5],[-16.6,22.2,.7,.6,.1]]){deco(x,-.08,z,w,h,w*.8,h>.55?trim:stone2,{ry:a,rz:.16});if(h>.55)L.block(x,0,z,w*.8,h-.1,w*.7,a)}
   // siege screen on the planks, with a slot to shoot through; at its east end you can still jump down
-  {const x=-14.65,z=19.85,q=(a,b,y,h)=>L.box(x+(a+b)/2,W+y,z,b-a,h,.22,wood,{r:.03});q(-1.65,-.15,0,2.6);q(.45,1.65,0,2.6);q(-.15,.45,0,1.2);q(-.15,.45,1.62,.98);for(const y of[.35,2.2])deco(x,W+y,z,3.4,.18,.32,dark);deco(x,W+2.56,z,3.5,.1,.4,iron);for(const e of[-1,1]){deco(x+e*1.6,W,z,.2,2.75,.34,dark);deco(x+e*1.2,W+.1,z-.52,.14,1.7,.14,dark,{rx:.5});L.group.add(mesh(cyl(.32,.32,.12,18),dark,x+e*1.78,W+.32,z,0,0,PI/2),mesh(cyl(.1,.1,.18,10),brass,x+e*1.8,W+.32,z,0,0,PI/2))}deco(x+.15,W+1.12,z,.8,.09,.3,iron);deco(x+.15,W+1.61,z,.8,.09,.3,iron)}
+  {const x=-14.65,z=19.85,q=(a,b,y,h)=>L.box(x+(a+b)/2,W+y,z,b-a,h,.22,wood,{r:.03});q(-1.65,-.15,0,2.6);q(.45,1.65,0,2.6);q(-.15,.45,0,1.2);q(-.15,.45,1.62,.98);for(const y of[.35,2.2])deco(x,W+y,z,3.36,.18,.3,dark);deco(x,W+2.56,z,3.5,.1,.4,iron);for(const e of[-1,1]){deco(x+e*1.6,W,z,.2,2.75,.34,dark);deco(x+e*1.2,W+.1,z-.52,.14,1.7,.14,dark,{rx:.5});L.group.add(mesh(cyl(.32,.32,.12,18),dark,x+e*1.78,W+.32,z,0,0,PI/2),mesh(cyl(.1,.1,.18,10),brass,x+e*1.8,W+.32,z,0,0,PI/2))}deco(x+.15,W+1.12,z,.8,.09,.3,iron);deco(x+.15,W+1.61,z,.8,.09,.3,iron)}
   // outer edge: parapet you can see, block you cannot pass (the two towers bulge out past it)
   const E=(x,z,w,d)=>L.block(x,-3,z,w,28,d);
   parapet(-17.9,OZ-.2,-16.3,OZ-.2,W);parapet(-11.7,OZ-.2,-4.9,OZ-.2,W);parapet(4.9,OZ-.2,12.3,OZ-.2,W);parapet(15.7,OZ-.2,18.9,OZ-.2,W);parapet(-18.9,.2-OZ,22.8,.2-OZ,W);parapet(OX-.2,.2-OZ,OX-.2,15.9,W);parapet(.2-OX,-15.9,.2-OX,OZ-.2,W);
@@ -88,7 +90,7 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
 
   /* ---- two roofed towers on corner bastions ---- */
   for(const s of[-1,1]){const cx=s*22,cz=s*19;
-   L.box(s*19.75,-3,s*16.75,6.5,W+3,6.5,stone,{r:.12});deco(s*19.7,W-.17,s*16.7,6.7,.19,6.7,flag);
+   L.box(s*19.7,-3,s*16.7,6.4,W+3,6.4,stone,{r:.12,collide:false});L.block(s*19.75,-3,s*16.75,6.5,W+3,6.5);deco(s*19.7,W-.17,s*16.7,6.7,.19,6.7,flag);
    L.cyl(cx,-3,cz,3.7,R+3,stone,{n:40});ring(cx,W+.02,cz,3.86,.42,stone2);ring(cx,R-.62,cz,3.86,.22);ring(cx,R-.18,cz,4,.19);
    for(let i=0;i<22;i++){const a=i/22*PI*2;put('corbel',cx+Math.cos(a)*3.78,R-.5,cz+Math.sin(a)*3.78,-a+PI/2)}
    steps(s*22.05,W,s*9.6,1.75,5.85,R-W,trim,s>0?PI:0);
@@ -103,7 +105,7 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
   L.box(0,W,20.4,4.6,2.9,1.1,stone,{r:.06});deco(0,W+2.8,20.4,4.9,.28,1.5,trim);corbels(-1.8,19.72,1.8,19.72,W+2.45,0);
   // the gate: a raised portcullis, and the drawbridge let down on its chains
   for(let i=-4;i<=4;i++){deco(i*.42,2.72,20.15,.1,1.3,.1,iron,{r:.02});L.group.add(mesh(cone(.09,.24,6),iron,i*.42,2.62,20.15,PI))}for(const y of[2.95,3.4])deco(0,y,20.15,3.8,.09,.12,iron,{r:.02});L.block(0,2.7,20.15,3.8,1.2,.2);
-  L.box(0,-.24,22.65,3.9,.24,5.5,wood,{r:.03});for(const e of[-1,1]){deco(e*1.98,-.3,22.65,.24,.4,5.5,dark);L.block(e*1.98,-.3,22.65,.24,.4,5.5);for(let i=0;i<13;i++){const k=(i+.5)/13;L.group.add(mesh(new THREE.TorusGeometry(.13,.042,4,6),iron,e*1.95,.25+k*4.5,24.9-k*4,-.73,i%2?PI/2:0,0,[.8,1.75,.8]))}}for(let i=0;i<3;i++)deco(0,0,20.9+i*1.7,3.7,.03,.22,iron,{r:.01});
+  L.box(0,-.24,22.44,3.9,.24,4.86,wood,{r:.03,collide:false});L.block(0,-.24,22.65,3.9,.24,5.5);for(const e of[-1,1]){deco(e*1.98,-.3,22.44,.24,.4,4.86,dark);L.block(e*1.98,-.3,22.65,.24,.4,5.5);for(let i=0;i<13;i++){const k=(i+.5)/13;L.group.add(mesh(new THREE.TorusGeometry(.13,.042,4,6),iron,e*1.95,.25+k*4.5,24.9-k*4,-.73,i%2?PI/2:0,0,[.8,1.75,.8]))}}for(let i=0;i<3;i++)deco(0,0,20.9+i*1.7,3.7,.03,.22,iron,{r:.01});
 
   /* ---- ground to walkway ---- */
   steps(-17.9,0,12,2.2,6,W,trim);L.box(-17.9,0,4.8,2.2,W,2.4,stone);deco(-17.9,W-.16,4.75,2.35,.18,2.5,flag);
@@ -115,11 +117,12 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
   arches(-kx+.3,0,kz,10.8,W,.6,true,stone,[[-8.7,2.4,2.9]]);arches(kx-.3,0,kz,10.8,W,.6,true,stone,[[-5,2.8,3.1]]);
   arches(0,W,k1-.3,14,R-W,.6,false,stone,[[0,2.4,2.8],[-4.2,1.5,2.7,.8],[4.2,1.5,2.7,.8]]);arches(0,W,k0+.3,14,R-W,.6,false,stone,[[-3.4,1.6,2.7,.8],[1.6,1.6,2.7,.8]]);
   arches(-kx+.3,W,kz,10.8,R-W,.6,true,stone,[[-8.9,2.4,2.8],[-4.2,1.5,2.7,.8]]);arches(kx-.3,W,kz,10.8,R-W,.6,true,stone,[[-1.2,2.3,2.8]]);
-  for(const s of[-1,1]){deco(0,W-.12,kz+s*6.02,14.2,.24,.2,trim);deco(s*7.02,W-.12,kz,.2,.24,12.2,trim);
+  for(const[a,b,x,z]of[[-7.12,-1.23,0,k1],[1.23,7.12,0,k1],[-7.12,7.12,0,k0],[-10.93,-10.13,-kx],[-7.67,.93,-kx],[-10.93,-2.38,kx],[-.02,.93,kx]])x?deco(x*1.003,W-.12,(a+b)/2,.2,.24,b-a,trim):deco((a+b)/2,W-.12,z+(z>0?.02:-.02),b-a,.24,.2,trim);   // it stops at the doors
+  for(const s of[-1,1]){
    for(const a of[-1,1]){deco(s*4.45,0,kz+a*6.05,5.1,.55,.22,stone2);for(let i=0;i<9;i++){const b=i%2;deco(s*(7.04-(b?.3:.45)),.55+i*.76-(i>4?-.1:0),kz+a*(6.04-(b?.45:.3)),b?.62:.92,.62,b?.92:.62,trim,{r:.06})}}
    bricks(-6.2,kz+s*6.01,-2.1,kz+s*6.01,.7,7,0,9);bricks(2.1,kz+s*6.01,6.2,kz+s*6.01,.7,7,0,9);bricks(s*7.01,-6.6,s*7.01,-2.6,.7,3.6,PI/2,8);bricks(s*7.01,-9.6,s*7.01,-2.8,7,7.3,PI/2,4)}
   // floors (holes over the stairs), inside stairs
-  const fl=(x0,x1,z0,z1,y,m)=>L.floor((x0+x1)/2,y,(z0+z1)/2,x1-x0,z1-z0,m,{t:.3});
+  const fl=(x0,x1,z0,z1,y,m)=>{L.floor((x0+x1)/2,y+.02,(z0+z1)/2,x1-x0,z1-z0,m,{t:.32,collide:false});L.block((x0+x1)/2,y-.3,(z0+z1)/2,x1-x0,.3,z1-z0)};
   fl(-4.2,6.45,-10.45,.45,W,wood);fl(-6.45,-4.2,-10.45,-7.2,W,wood);fl(-6.45,-4.2,-1,.45,W,wood);
   for(const[a,b,c,d]of[[-6.45,4.2,-10.45,.45],[4.2,6.45,-10.45,-9],[4.2,6.45,-3,.45]])deco((a+b)/2,R-.37,(c+d)/2,b-a,.06,d-c,wood,{r:0});    // boards under the stone roof
   fl(-6.45,4.2,-10.45,.45,R,flag);fl(4.2,6.45,-10.45,-9,R,flag);fl(4.2,6.45,-3,.45,R,flag);
@@ -142,8 +145,8 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
    for(const s of[-1,1]){deco(c,W-.02,z+s*1.5,x1-x0,.2,.24,trim)}put('lantern',c,W+.16,z-1.5);put('lantern',c,W+.16,z+1.5)};
   bridge(-X,-kx,-8.9);bridge(kx,X,-1.2);
   // plank slide from the keep roof down to the west walk
-  {const x0=-6.9,x1=-19.3,dy=R-W,l=Math.hypot(x0-x1,dy),a=Math.atan2(dy,x0-x1),cx=(x0+x1)/2,cy=(R+W)/2;L.box(cx,cy-.21,-2.5,l,.2,2.5,wood,{rz:a,r:.03});for(const s of[-1,1])deco(cx,cy-.28,-2.5+s*1.22,l,.32,.16,dark,{rz:a});
-   for(const k of[.3,.62]){const x=x0+(x1-x0)*k,y=R-dy*k-.2;for(const s of[-1,1])L.cyl(x,0,-2.5+s*1.05,.16,y,dark,{n:10});deco(x,y-.5,-2.5,.24,.24,2.6,dark);deco(x,y*.45,-2.5,.14,.2,2.9,dark,{rx:.75})}}
+  {const x0=-6.9,x1=-19.3,dy=R-W,l=Math.hypot(x0-x1,dy),a=Math.atan2(dy,x0-x1),cx=(x0+x1)/2,cy=(R+W)/2;L.box(cx,cy-.21,-2.5,l,.2,2.5,wood,{rz:a,r:.03});deco(-19.2,W-.05,-2.5,.3,.12,2.66,dark);for(const s of[-1,1])deco(cx,cy-.28,-2.5+s*1.22,l,.32,.16,dark,{rz:a});
+   for(const k of[.3,.62]){const x=x0+(x1-x0)*k,y=R-dy*k-.2;for(const s of[-1,1])L.cyl(x,0,-2.5+s*1.05,.16,y,dark,{n:10});deco(x,y-.5,-2.5,.24,.24,2.6,dark,{r:0});deco(x,y*.45,-2.5,.14,.2,2.9,dark,{rx:.75,r:0})}}
   // timber slide ramp from the east bridge to the market
   L.ramp(13,0,7.6,3,7.4,W-.02,stone);{const a=Math.atan2(W,7.4),l=Math.hypot(W,7.4);deco(13,W/2-.03,3.9,2.7,.1,l,wood,{rx:a});for(const s of[-1,1])deco(13+s*1.42,W/2-.03,3.9,.26,.2,l,trim,{rx:a})}
 
@@ -155,7 +158,7 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
   const sack=group(mesh(lathe([[0,0],[.34,.02],[.42,.22],[.36,.5],[.14,.66],[.1,.72],[.2,.84],[0,.8]],16),S('fabric',0xe6cd9c)),mesh(torus(.12,.035,14).rotateX(PI/2),red,0,.7,0));
   const pot=group(mesh(lathe([[0,0],[.26,0],[.36,.4],[.4,.42],[.4,.52],[.3,.52],[.28,.42],[0,.42]],18),matte(0xd2693c)),...[[0,.72,0,.3],[.2,.62,.12,.2],[-.18,.64,-.1,.22]].map(b=>mesh(ball(b[3],10),leaf,b[0],b[1],b[2])),...Array.from({length:7},(_,i)=>mesh(ball(.075,8),i%2?matte(C.pink):matte(C.yellow),Math.cos(i*2.4)*.25,.82+.1*Math.sin(i*3),Math.sin(i*2.4)*.25)));
   const stall=(m1)=>{const G=new THREE.Group();for(const s of[-1,1]){for(const z of[-.85,.85])G.add(mesh(cyl(.075,.09,z<0?2.55:2.15,10),dark,s*1.6,z<0?1.27:1.07,z));G.add(mesh(rbox(.1,.1,1.9,.03,1),dark,s*1.6,2.3,0,.21,0,0))}
-   G.add(mesh(rbox(3.3,.86,1.15,.05,1),wood,0,.45,.1),mesh(rbox(3.55,.12,1.4,.04,1),dark,0,.93,.1));for(let i=0;i<8;i++){const m=i%2?cream:m1,x=-1.75+i*.5;G.add(mesh(rbox(.5,.07,2.35,.03,1),m,x,2.42,.05,.2,0,0),mesh(new THREE.CylinderGeometry(.25,.25,.07,12,1,false).rotateX(PI/2),m,x,2.12,1.2),mesh(rbox(.5,.22,.07,.02,1),m,x,2.2,1.2))}
+   G.add(mesh(rbox(3.3,.86,1.15,.05,1),wood,0,.45,.1),mesh(rbox(3.55,.12,1.4,.04,1),dark,0,.93,.1));for(let i=0;i<8;i++){const m=i%2?cream:m1,x=-1.75+i*.5;G.add(mesh(rbox(.5,.07,2.35,.03,1),m,x,2.42,.05,.2,0,0),mesh(new THREE.CylinderGeometry(.25,.25,.07,12,1,false).rotateX(PI/2),m,x,2.12,1.2),mesh(rbox(.5,.22,.1,.02,1),m,x,2.2,1.2))}
    return G};
   const reds=matte(0xe8453c),oranges=matte(0xff9a2e),greens=matte(0x86c440),pump=matte(0xf5842a);
   const goods={fruit:g=>{[[-1.1,reds],[0,oranges],[1.1,greens]].forEach(([x,m])=>{g.add(mesh(rbox(.95,.22,.85,.03,1),wood,x,1.08,.15,.18,0,0));for(let i=0;i<14;i++)g.add(mesh(ball(.115,8),m,x-.34+(i%4)*.225+(i>9?.1:0),i>9?1.4:1.25,-.1+(i/4|0)*.21-(i>9?.4:0)))})},
@@ -173,7 +176,7 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
   // well: stone ring, little shingle roof, bucket that sways
   L.cyl(0,0,8.8,1.35,.95,stone,{n:24});ring(0,.86,8.8,1.5,.2);L.group.add(mesh(new THREE.CylinderGeometry(1.1,1.1,.02,24),mat(0x2f8fb8,{rough:.06}),0,1.075,8.8));for(let i=0;i<14;i++){const a=i/14*PI*2;deco(Math.cos(a)*1.32,.12+(i%2)*.4,8.8+Math.sin(a)*1.32,.42,.3,.2,i%3?stone2:trim,{ry:-a+PI/2})}
   for(const s of[-1,1])L.cyl(s*1.2,1,8.8,.11,2.1,dark,{n:10});L.group.add(mesh(cyl(.09,.09,2.7,10),wood,0,2.5,8.8,0,0,PI/2));
-  for(const s of[-1,1])for(let i=0;i<4;i++)L.group.add(mesh(rbox(3.1,.1,.52,.04,1),tile,0,3.72-i*.2,8.8+s*(.18+i*.33),s*.55,0,0));L.block(0,3,8.8,3,.7,2);
+  for(const s of[-1,1])for(let i=0;i<4;i++)L.group.add(mesh(rbox(3.1,.1,.52,.04,1),tile,0,3.72-i*.2+s*.012,8.8+s*(.18+i*.33),s*.47,0,0));L.block(0,3,8.8,3,.7,2);
   {const b=bake(group(mesh(cyl(.02,.02,.9,6),cream,0,-.45,0),mesh(lathe([[0,0],[.17,0],[.24,.36],[.2,.36],[.15,.06],[0,.06]],14),wood,0,-1.28,0),mesh(torus(.22,.026,14).rotateX(PI/2),cream,0,-1.02,0)));b.position.set(0,2.5,8.8);let sw=0,ck=0,dx=1,dz=0;
    L.live(b,t=>{const k=Math.sin(ck*5.2)*sw;b.rotation.set(Math.sin(t*1.3)*.09-dz*k,sw?0:t*.2,Math.sin(t*1.7)*.07+dx*k)});
    toys.push({hit(p,k,e){if(Math.hypot(p.x,p.z-8.8)>1.75+k||p.y>4.2+k)return;const v=e?.dir;if(sw<.1&&v){const l=Math.hypot(v.x,v.z)||1;dx=v.x/l;dz=v.z/l;ck=0}const loud=G.time-(this.t??-9)>.16;sw=Math.min(1.15,sw+(k?1.1:.75));if(!loud)return;this.t=G.time;sound({x:0,y:1.6,z:8.8},v=>v.thump(.45,170,.1).tone({type:'triangle',f:392,t:.35,g:.2}).tone({f:588,t:.5,g:.12,delay:.05}));bits('drop',{x:0,y:1.3,z:8.8},k?14:5,[0x9fe0ea,0xffffff],{speed:k?5:3,spread:.5,life:.6})},step(dt){ck+=dt;if(sw)sw=sw<.02?0:sw*Math.exp(-dt*.7)}})}
@@ -220,17 +223,17 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
   {straw.map.wrapS=straw.map.wrapT=THREE.RepeatWrapping;const sand=S('sand',0xf3dcae),blue=S('fabric',0x2f7fd0),pots=[C.pink,C.yellow,C.coral];
    L.box(0,-3,(Y0+Y1)/2,YX*2,3,Y1-Y0,grass,{r:0});L.box(-17.5,-3,22.5,11,3,5,grass,{r:0});L.box(20.2,-3,22.5,5.6,3,5,cobble,{r:0});
    // the moat: ankle-deep, a third way from the breach to the stables under both bridges
-   L.floor(2.75,-2.2,22.5,29.5,5,cobble,{t:.8});L.ramp(-7.5,-2.2,22.5,5,4.5,2.2,stone,{ry:PI/2});L.ramp(13,-2.2,22.5,5,4.4,2.2,stone,{ry:-PI/2});L.box(2.75,-2.9,25.2,29.5,2.98,.64,stone,{r:.03});deco(2.75,-.06,25.2,29.6,.2,.76,trim);deco(-9.75,-1.13,22.5,5.02,.07,5,cobble,{rz:-Math.atan2(2.2,4.5),r:0});deco(15.2,-1.13,22.5,4.93,.07,5,cobble,{rz:Math.atan2(2.2,4.4),r:0});
+   L.floor(2.75,-2.2,22.5,29.5,5,cobble,{t:.8});L.ramp(-7.5,-2.2,22.5,5,4.5,2.2,stone,{ry:PI/2});L.ramp(13,-2.2,22.5,5,4.4,2.2,stone,{ry:-PI/2});L.box(2.75,-2.9,25.2,29.5,2.98,.64,stone,{r:.03});for(const[a,b]of[[-12.05,-2.12],[2.12,17.55]])deco((a+b)/2,-.06,25.2,b-a,.2,.76,trim);deco(-9.75,-1.13,22.5,5.02,.07,5,cobble,{rz:-Math.atan2(2.2,4.5),r:0});deco(15.2,-1.13,22.5,4.93,.07,5,cobble,{rz:Math.atan2(2.2,4.4),r:0});
    for(const[x,z,w]of[[-5,24.3,.7],[-3.2,20.7,.55],[6.4,20.8,.8],[10.4,24.2,.6],[1.4,24.4,.5]]){const m=mesh(ball(w,8),stone2,x,-2.1,z,.3,x,.2);m.scale.y=.6;L.group.add(m);L.block(x,-2.2,z,w*1.4,.45,w*1.4)}
    // paths, sand of the lists
-   deco(0,-.02,26.6,4.4,.05,3.4,flag,{r:0});deco(-14,-.02,22.6,3.6,.05,5.6,flag,{r:0});deco(0,-.02,35.6,46,.05,6.4,sand,{r:0});deco(18.1,-.006,29.9,9.8,.05,8,cobble,{r:0});deco(-18.55,-.006,40,8.9,.05,7.4,cobble,{r:0});deco(17.5,-.02,41.9,11,.05,6.2,sand,{r:0});
+   deco(0,-.02,26.9,4.4,.05,2.8,flag,{r:0});deco(-14,-.02,22.6,3.6,.05,5.6,flag,{r:0});deco(0,-.02,35.6,46,.05,6.4,sand,{r:0});deco(18.1,-.006,29.9,9.8,.05,8,cobble,{r:0});deco(-18.55,-.006,40,8.9,.05,7.4,cobble,{r:0});deco(17.5,-.02,41.9,11,.05,6.2,sand,{r:0});
    kerb(12,38.8,12,44.9);kerb(13.2,25.9,13.2,33.9);kerb(13.4,25.85,22.9,25.85);kerb(13.4,33.9,22.9,33.9);kerb(-14.1,36.3,-14.1,43.7);kerb(-14.3,43.7,-22.9,43.7);kerb(-14.3,36.3,-22.9,36.3);kerb(-15.85,20.4,-15.85,25.3);kerb(-12.15,20.4,-12.15,25.3);for(const e of[-1,1]){kerb(e*6.7,32.4,e*10.3,32.4);kerb(e*20.2,32.4,e*22.9,32.4)}
-   for(const[x,z]of[[-13.6,26.2],[-12.7,27.2],[-11.2,27.6],[-10,28.4],[-9.3,29.5],[-8.4,30.3],[-7.2,30.1],[-5.9,30.2],[-4.95,30.5]])deco(x,-.04,z,.95+r()*.25,.09,.72+r()*.2,flag,{ry:r()*3,r:.03});
+   for(const[x,z]of[[-13.6,26.2],[-12.7,27.2],[-11.2,27.6],[-10,28.4],[-9.3,29.5],[-8.4,30.3],[-7.2,30.1],[-5.9,30.2],[-4.95,30.5]])deco(x,-.04-(z*10&1)*.013,z,.95+r()*.25,.09,.72+r()*.2,flag,{ry:r()*3,r:.03});
    {const g=new THREE.CylinderGeometry(4.3,4.4,.07,36),q=g.attributes.position,u=g.attributes.uv;for(let i=0;i<q.count;i++)u.setXY(i,q.getX(i),q.getZ(i));L.group.add(mesh(g,flag,0,.012,30.4),mesh(new THREE.TorusGeometry(4.3,.09,6,44).rotateX(PI/2),trim,0,.03,30.4))}
    for(const[z,a,b]of[[32.4,-20,-10.6],[32.4,-6.4,-3.9],[32.4,3.9,6.4],[32.4,10.6,13],[38.8,-14,-10.6],[38.8,-6.4,-4.4],[38.8,4.4,6.4],[38.8,10.6,12]])deco((a+b)/2,0,z,b-a,.16,.2,trim);
 
    // outer wall with its walk, and what closes the edge
-   for(const s of[-1,1]){L.box(s*(YX+YW/2),-3,(OZ+Y1+YW)/2,YW,W+3,Y1+YW-OZ,stone,{r:0});deco(s*(YX+YW/2-.06),W-.16,(OZ+Y1+YW)/2,YW+.12,.18,Y1+YW-OZ,flag);deco(s*(YX-.05),0,35,.2,.5,20,stone2);
+   for(const s of[-1,1]){L.box(s*(YX+YW/2),-3,(OZ+Y1+YW)/2,YW,W+3,Y1+YW-OZ,stone,{r:0});deco(s*(YX+YW/2-.06),W-.16,(OZ+Y1+YW)/2,YW+.12,.18,Y1+YW-OZ,flag);deco(s*(YX-.05),0,s>0?35:36.45,.2,.5,s>0?20:17.1,stone2);
     bricks(s*(YX-.02),25.6,s*(YX-.02),44.6,.6,3.7,PI/2,9);parapet(s*(YX+YW-.2),s>0?23:22,s*(YX+YW-.2),46.6,W);L.block(s*(YX+YW+.5),-3,34.5,1,28,29.6)}
    L.block(-24.9,-3,19.7,2.8,28,1);L.block(25.4,-3,20.4,1.6,28,3);L.box(0,-3,Y1+YW/2,YX*2,W+3,YW,stone,{r:0});deco(0,W-.16,Y1+YW/2-.06,YX*2,.18,YW+.12,flag);deco(0,0,Y1-.05,YX*2,.5,.2,stone2);bricks(-22,Y1-.02,-5,Y1-.02,.6,3.7,0,8);bricks(5,Y1-.02,22,Y1-.02,.6,3.7,0,8);
    parapet(-24.8,Y1+YW-.2,24.8,Y1+YW-.2,W);L.block(0,-3,Y1+YW+.5,56,28,1);
@@ -238,21 +241,21 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
    // north-west corner: stone bridge from the castle, bastion, stairs down
    L.box(-20.3,-3,26.5,5.6,W+3,3,stone,{r:0});deco(-20.3,W-.16,26.5,5.7,.18,3.1,flag);arches(-19.7,0,22.5,5,W-.2,2.9,true,stone,[[22.5,4,3.3]],{rise:.42});L.box(-19.7,W-.22,22.5,3.2,.22,5.1,flag,{r:.03});for(const s of[-1,1])L.box(-19.7+s*1.5,W,22.5,.24,.5,4.4,trim);
    put('lantern',-18.2,W+.4,20.4);put('lantern',-18.2,W+.4,24.6);steps(-21.85,0,34,2.2,6,W,trim);parapet(-17.7,25.4,-17.7,27.8,W);
-   for(const s of[-1,1])for(let k=0;k<6;k++)deco(-17.55,k*.6,26.5+s*(k%2?1.2:1.05),.2,.58,k%2?.6:.9,trim);
+   for(const s of[-1,1])for(let k=0;k<6;k++)deco(-17.55,k*.6,26.5+s*(k%2?1.23:1.08),.2,.58,k%2?.6:.9,trim);
 
    // royal stand: seats as big steps up to the wall, striped roof, two thrones
    for(let i=0;i<7;i++){const h=W*(i+1)/7,z=39.6+i*.8;deco(0,0,z,7.6,h,.82,i%2?stone:stone2,{r:.04});deco(0,h-.02,z,1.7,.06,.84,red,{r:0});deco(0,h-W/7,z-.42,1.7,W/7,.05,red,{r:0});for(const e of[-1,1]){deco(e*.88,h-.02,z,.09,.075,.86,brass,{r:0});if(i<6)for(let k=0;k<3;k++)deco(e*(1.45+k*.88),h-.03,z+.06,.76,.19,.54,[red,cream,blue][(k+i)%3],{r:.08})}}L.ramp(0,0,39.1,7.6,5.9,W,stone,{ry:PI}).visible=false;for(const s of[-1,1]){L.box(s*3.95,0,42.2,.35,1.1,5.7,trim);L.cyl(s*3.95,0,39.3,.34,1.5,stone,{n:16});L.group.add(mesh(ball(.34,12),brass,s*3.95,1.75,39.3));L.block(s*3.95,1.5,39.3,.5,.52,.5)}
-   for(const x of[-3.7,3.7])for(const z of[45.3,47.4])L.cyl(x,W,z,.11,z>46?3.3:2.8,dark,{n:10});for(let i=0;i<12;i++){const x=-3.96+i*.72,m=i%2?cream:red;deco(x,W+3.02,46.3,.72,.09,2.9,m,{rx:-.2,r:.03});L.group.add(mesh(new THREE.CylinderGeometry(.36,.36,.09,10,1,false).rotateX(PI/2),m,x,W+2.3,44.92));deco(x,W+2.3,44.92,.72,.6,.09,m,{r:.02})}L._col(new THREE.BoxGeometry(8.6,.12,2.9),new THREE.Matrix4().makeRotationX(-.2).setPosition(0,W+3.06,46.3));
+   for(const x of[-3.7,3.7])for(const z of[45.3,47.4])L.cyl(x,W,z,.11,z>46?3.3:2.8,dark,{n:10});for(let i=0;i<12;i++){const x=-3.96+i*.72,m=i%2?cream:red;deco(x,W+3.02,46.3,.72,.09,2.9,m,{rx:-.2,r:.03});L.group.add(mesh(new THREE.CylinderGeometry(.36,.36,.09,10,1,false).rotateX(PI/2),m,x,W+2.3,44.92));deco(x,W+2.3,44.92,.72,.6,.12,m,{r:.02})}L._col(new THREE.BoxGeometry(8.6,.12,2.9),new THREE.Matrix4().makeRotationX(-.2).setPosition(0,W+3.06,46.3));
    for(const x of[-.8,.8]){deco(x,W,47.1,1.05,.6,.8,red,{r:.1});deco(x,W+.5,47.42,1.1,1.5,.22,brass,{r:.1});deco(x,W+.62,47.29,.8,1.2,.1,red,{r:.05});for(const e of[-1,1]){deco(x+e*.5,W,47.1,.14,.95,.75,brass,{r:.05});L.group.add(mesh(ball(.12,10),brass,x+e*.5,W+2.05,47.42))}}L.block(0,W,47.35,2.8,2.95,1.2);
 
    // tilt barrier: painted boards you can vault, broken open in the middle
-   for(const s of[-1,1]){const c=s*6.1;L.block(c,0,35.6,8.4,1.15,.3);deco(c,1.06,35.6,8.5,.14,.36,brass);for(let i=0;i<12;i++){const x=c-3.85+i*.7;deco(x,.12,35.6,.68,.94,.16,i%2?cream:s>0?blue:red,{r:.03})}for(let i=0;i<4;i++){const x=c-4.1+i*2.73;deco(x,0,35.6,.26,1.22,.4,dark);L.group.add(mesh(ball(.12,10),brass,x,1.27,35.6))}
+   for(const s of[-1,1]){const c=s*6.1;L.block(c,0,35.6,8.4,1.15,.3);deco(c,1.06,35.6,8.58,.14,.36,brass);for(let i=0;i<12;i++){const x=c-3.85+i*.7;deco(x,.12,35.6,.68,.94,.16,i%2?cream:s>0?blue:red,{r:.03})}for(let i=0;i<4;i++){const x=c-4.1+i*2.73;deco(x,0,35.6,.26,1.22,.4,dark);L.group.add(mesh(ball(.12,10),brass,x,1.27,35.6))}
     // a painted board on each half: something to hide behind in the long open yard
     {const x=s*7.4;L.box(x,.1,35.6,5.2,2.8,.2,wood,{r:.03});L.block(x,0,35.6,5.4,3,.3);for(const y of[1.24,2.72])deco(x,y,35.6,5.5,.2,.3,dark);deco(x,2.98,35.6,5.7,.1,.46,trim);for(const e of[-1,1]){deco(x+e*2.7,0,35.6,.34,3.3,.44,dark);L.group.add(mesh(ball(.2,12),brass,x+e*2.7,3.46,35.6));L.block(x+e*2.7,0,35.6,.34,3.3,.44);for(const f of[-1,1])shield(x+e*1.65,2.03,35.6+f*.12,f>0?0:PI,e*f*s>0?C.coral:C.teal)}}
     for(let i=0;i<3;i++)deco(s*(1.6-i*.35),0,35.3+i*.3,.7,.1,.16,i%2?cream:s>0?blue:red,{ry:i*1.3+s,r:.02})}
 
    // fountain: three basins and a brass bear who spits
-   L.cyl(0,0,30.4,2.25,.72,stone,{n:32});ring(0,.66,30.4,2.4,.2);const wet=mat(0x4fb4d6,{rough:.07});L.group.add(mesh(new THREE.CylinderGeometry(1.95,1.95,.02,28),wet,0,.875,30.4),mesh(lathe([[.75,.7],[.5,.95],[.36,1.5],[.5,1.85],[1.15,2.1],[1.2,2.24],[1.02,2.24],[.3,2.14]],24),trim,0,0,30.4),mesh(new THREE.CylinderGeometry(1.03,1.03,.02,24),wet,0,2.2,30.4),mesh(lathe([[.3,2.1],[.24,2.5],[.42,2.62],[0,2.66]],16),stone2,0,0,30.4));L.block(0,.7,30.4,1.1,1.6,1.1);L.block(0,2.3,30.4,.8,1.6,.8);for(const a of[0,PI/4])L.block(0,1.9,30.4,1.75,.36,1.75,a);
+   L.cyl(0,0,30.4,2.25,.72,stone,{n:32});ring(0,.66,30.4,2.4,.2);const wet=mat(0x4fb4d6,{rough:.07});L.group.add(mesh(new THREE.CylinderGeometry(1.95,1.95,.02,28),wet,0,.875,30.4),mesh(lathe([[.75,.7],[.5,.95],[.36,1.5],[.5,1.85],[1.15,2.1],[1.2,2.24],[1.04,2.24],[.98,2.16],[.3,2.14]],24),trim,0,0,30.4),mesh(new THREE.CylinderGeometry(1.03,1.03,.02,24),wet,0,2.2,30.4),mesh(lathe([[.3,2.1],[.24,2.5],[.42,2.62],[0,2.66]],16),stone2,0,0,30.4));L.block(0,.7,30.4,1.1,1.6,1.1);L.block(0,2.3,30.4,.8,1.6,.8);for(const a of[0,PI/4])L.block(0,1.9,30.4,1.75,.36,1.75,a);
    {let spit=0,at=-9,nx=0;toys.push({hit(p,k){if(Math.hypot(p.x,p.z-30.4)>.85+k||p.y<2.35-k||p.y>4.2+k)return;spit=1.1;if(G.time-at<.22)return;at=G.time;sound({x:0,y:3.4,z:30.4},v=>v.thump(.3,260,.06).tone({f:494,t:1.1,g:.26}).tone({f:1187,t:.6,g:.12}).tone({f:2010,t:.3,g:.06}))},step(dt){if(spit<=0)return;spit-=dt;if((nx-=dt)>0)return;nx=.045;bits('drop',{x:0,y:3.47,z:29.95},4,[0xbfeff6,0x7fd0e4,0xffffff],{size:.11,speed:[7,9],dir:new THREE.Vector3(Math.sin(spit*9)*.25,.35,-1).normalize(),spread:.07,life:1,gravity:14})}})}
    {const b=[[0,2.98,0,.4],[0,3.52,0,.33],[-.24,3.8,0,.13],[.24,3.8,0,.13],[0,3.46,-.29,.15],[-.34,3.02,-.2,.14],[.34,3.02,-.2,.14],[-.22,2.72,-.3,.16],[.22,2.72,-.3,.16]];for(const[x,y,z,q]of b)L.group.add(mesh(ball(q,14),brass,x,y,30.4+z));const jet=(p,q)=>L.group.add(mesh(tube(p,q,8),wet));jet([[0,3.44,29.98],[0,3.5,29.6],[0,3.1,29.3],[0,2.2,29.2]],.05);for(let i=0;i<6;i++){const a=i*PI/3+.5,c=Math.cos(a),d=Math.sin(a);jet([[c*1.12,2.2,30.4+d*1.12],[c*1.4,2.2,30.4+d*1.4],[c*1.6,1.6,30.4+d*1.6],[c*1.66,.86,30.4+d*1.66]],.07);L.group.add(mesh(torus(.17,.035,10).rotateX(PI/2),cream,c*1.66,.89,30.4+d*1.66))}}
 
@@ -273,7 +276,7 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
    {const horse=(c,m2)=>{const G=group(mesh(rbox(1.25,.72,.62,.26,2),matte(c),0,1.02,0),mesh(rbox(.42,.95,.4,.17,2),matte(c),-.62,1.5,0,0,0,.45),mesh(rbox(.74,.4,.38,.17,2),matte(c),-.98,1.9,0,0,0,.25),mesh(rbox(.3,.32,.34,.12,2),cream,-1.32,1.8,0,0,0,.25),mesh(rbox(.6,.16,.7,.06,1),red,.05,1.36,0),mesh(rbox(.3,.5,.18,.08,1),m2,.72,1.02,0,0,0,.35));for(const a of[-.4,.4])for(const b of[-.2,.2])G.add(mesh(cyl(.12,.14,.75,10),matte(c),a,.42,b),mesh(cyl(.15,.16,.14,10),m2,a,.07,b));for(let i=0;i<5;i++)G.add(mesh(ball(.15,8),m2,-.36-i*.11,1.52+i*.16,0));for(const b of[-.12,.12])G.add(mesh(cone(.07,.2,6),matte(c),-.76,2.2,b),mesh(ball(.045,8),mat(0x221c1a,{rough:.2}),-1.06,1.98,b*1.62));return G};
     L.add(horse(0xc98a4c,dark),21.5,0,30,{ry:.12});L.add(horse(0xf4ead8,matte(0x8a5a36)),21.4,0,27.8,{ry:-.1});for(const z of[27.8,30])L.block(21.2,0,z,2.4,1.6,.8);bale(21.8,0,32.3,.1);bale(13.6,0,28.2,1.5);bale(13.6,0,31.8,1.7)}
    // smithy: hearth with a chimney through the roof, anvil, water trough
-   L.box(-21.7,0,37.9,2.5,1,1.3,stone);deco(-21.7,.98,37.9,2.1,.12,.95,glow(0xff7a2a,2.2),{r:.05});for(let i=0;i<9;i++)L.group.add(mesh(ball(.13,6),i%3?mat(0x3a2c2a):glow(0xffb040,2.4),-22.5+i*.2,1.12,37.6+(i*.37%.6)));L.box(-22,0,37.1,2,6.4,.5,stone);L.box(-22,2.3,37.8,1.9,4.1,1,stone);deco(-22,2.1,37.95,2.3,.3,1.5,trim);deco(-22,6.3,37.6,2.3,.25,1.9,trim);L.light(-20.6,1.9,38.4,0xff9a4a,11,8);
+   L.box(-21.7,0,37.9,2.5,1,1.3,stone);deco(-21.7,.98,37.9,2.1,.12,.95,glow(0xff7a2a,2.2),{r:.05});for(let i=0;i<9;i++)L.group.add(mesh(ball(.13,6),i%3?mat(0x3a2c2a):glow(0xffb040,2.4),-22.5+i*.2,1.12,37.6+(i*.37%.6)));L.box(-22,0,37.1,2,6.4,.5,stone).scale.z=1.1;L.box(-22,2.3,37.8,1.9,4.1,1,stone);deco(-22,2.1,37.95,2.3,.3,1.5,trim);deco(-22,6.3,37.6,2.3,.25,1.9,trim);L.light(-20.6,1.9,38.4,0xff9a4a,11,8);
    L.cyl(-16.3,0,39.2,.36,.55,dark,{n:12});deco(-16.3,.55,39.2,.34,.22,.4,iron);deco(-16.3,.75,39.2,1,.2,.42,iron,{r:.06});L.group.add(mesh(cone(.18,.5,10),iron,-15.6,.86,39.2,0,0,-PI/2));L.block(-16.3,0,39.2,1.1,.95,.5);deco(-16.45,.95,39.2,.5,.07,.12,glow(0xff8a3a,2),{r:.02});L.box(-21.9,0,42.9,1.9,.7,.9,wood);deco(-21.9,.62,42.9,1.6,.1,.65,wet,{r:.02});shield(-22.92,2,40.2,PI/2,C.coral);shield(-22.92,2,41.4,PI/2,C.amber);
 
    // two pavilions you can run through
@@ -306,7 +309,7 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
      step(dt){for(const a of G.actors||[])if(a.alive&&a.vel.y>-1&&!a.onGround&&Math.abs(a.pos.x-x)<.7&&Math.abs(a.pos.z-z)<.7&&Math.abs(a.pos.y+a.height-W-2.05)<.2&&G.time-at>.4)ding(.5,a.vel.z);if(!sw)return;ck+=dt;sw=sw<.01?0:sw*Math.exp(-dt*.6);b.rotation.x=Math.sin(ck*3.7)*sw}})}
 
    // the catapult: its spoon is a jump pad that throws you over the wall
-   {const x=8,z=29.6;for(const s of[-1,1]){L.box(x+s*.85,.35,z,.26,.34,3.8,wood);for(const q of[-1.3,1.3])L.group.add(mesh(cyl(.5,.5,.2,18),dark,x+s*1.12,.5,z+q,0,0,PI/2),mesh(cyl(.17,.17,.26,10),brass,x+s*1.14,.5,z+q,0,0,PI/2));L.group.add(mesh(rbox(.22,2.3,.24,.04,1),wood,x+s*.85,1.6,z-.5,.32,0,0),mesh(rbox(.22,2.3,.24,.04,1),wood,x+s*.85,1.6,z+.2,-.32,0,0))}for(const q of[-1.7,0,1.7])deco(x,.38,z+q,1.7,.28,.26,dark);L.group.add(mesh(cyl(.13,.13,2.1,12),iron,x,2.45,z-.15,0,0,PI/2),);
+   {const x=8,z=29.6;for(const s of[-1,1]){L.box(x+s*.85,.35,z,.26,.34,3.8,wood);for(const q of[-1.3,1.3])L.group.add(mesh(cyl(.5,.5,.2,18),dark,x+s*1.12,.5,z+q,0,0,PI/2),mesh(cyl(.17,.17,.26,10),brass,x+s*1.14,.5,z+q,0,0,PI/2));L.group.add(mesh(rbox(.22,2.3,.24,.04,1),wood,x+s*.85,1.6,z-.5,.32,0,0),mesh(rbox(.22,2.3,.24,.04,1),wood,x+s*.89,1.6,z+.2,-.32,0,0))}for(const q of[-1.7,0,1.7])deco(x,.38,z+q,1.7,.28,.26,dark);L.group.add(mesh(cyl(.13,.13,2.1,12),iron,x,2.45,z-.15,0,0,PI/2),);
     const arm=bake(group(mesh(rbox(.26,.26,5.2,.06,1),wood,0,-.5,.9,.55,0,0),mesh(rbox(1.1,1,1,.08,1),iron,0,.8,-1.75),mesh(rbox(1.2,.16,1.1,.05,1),brass,0,.95,-1.75),mesh(lathe([[0,0],[.3,.03],[.46,.2],[.5,.22],[.5,.27],[.42,.27],[.28,.1],[0,.08]],18),brass,0,-1.72,2.95,.4,0,0),...[0,1,2].map(i=>mesh(torus(.19,.035,10),iron,0,-.1-i*.38,.25+i*.62,.55,0,0))));arm.position.set(x,2.45,z-.15);let T=9;L.live(arm);
     toys.push({hit(){},pad:p=>{if(p===L.pads[0]){T=0;sound({x,y:2,z},v=>v.thump(1,80,.25).noise({type:'lowpass',f:1200,t:.12,g:.6}).tone({type:'triangle',f:190,f2:70,t:.35,g:.3}))}},step(dt){if(T>4)return;T+=dt;arm.rotation.x=T<.13?-1.55*T/.13:T<1.1?-1.55-.16*Math.exp(-(T-.13)*5)*Math.sin((T-.13)*26):T<3.6?-1.55*(.5+.5*Math.cos((T-1.1)/2.5*PI)):0}});L.block(x,0,z-.1,2.2,1.05,3.8);L.block(x,1,z-.2,2,1.6,1.3);for(let i=0;i<4;i++){const b=mesh(ball(.34,10),stone2,x+2.1+(i%2)*.62,.32+(i>2?.5:0),z-1+(i>>1)*.6);L.group.add(b)}L.block(x+2.4,0,z-.7,1.3,.7,1.3)}
    // plank from the wall walk down to the stable roof
@@ -330,7 +333,7 @@ export default {id:'Castle',name:'Castle',blurb:'Storm the keep, slide off the r
    g(-6.6,-k,-4.4,-k,.1,6.6,PI,46);g(3,-k,6.4,-k,.1,5.4,PI,40);g(7.02,-9.8,7.02,-7,.1,5.6,PI/2,34);g(-7.02,-6.4,-7.02,-4.9,.1,3.5,-PI/2,16);
    for(const s of[-1,1]){g(s>0?-18.9:-16.8,s*(Z-.02),s>0?-16.9:-14.2,s*(Z-.02),.1,3.9,s>0?PI:0,34);g(8,s*(Z-.02),11.6,s*(Z-.02),.6,3.95,s>0?PI:0,38,{down:1});g(s*(X-.02),-1.5,s*(X-.02),3.2,.1,3.9,-s*PI/2,40)}
    g(-3.4,1.05,-1.9,1.05,4.2,7,0,14,{down:1});g(-22,Y1-.02,-18,Y1-.02,.1,3.9,PI,40);g(16,Y1-.02,20,Y1-.02,.6,3.95,PI,36,{down:1});g(YX-.02,44.6,YX-.02,34.3,.1,3.6,-PI/2,30);g(-11.4,OZ+.02,-6,OZ+.02,.1,3.8,0,44);
-   L.scatter(ivyProto(),A);L.scatter(ivyProto(0xfff1d6),B);const T=[];for(const[x,z,a,b]of[[-13.5,-13,3.2,2],[13.2,-7.5,3.6,3.4],[-10,13.6,3.4,1.6],[9.5,13.8,2.6,1.4],[-12,-5,2.2,1.5]])for(let i=0;i<16;i++){const t=q()*6.28,d=Math.sqrt(q())*.92;T.push([x+Math.cos(t)*a*d,.05,z+Math.sin(t)*b*d,q()*6,.6+q()*.5])}
+   L.scatter(ivyProto(),A);L.scatter(ivyProto(0xfff1d6),B);const T=[];for(const[x,z,a,b]of[[-13.5,-13,3.2,2],[13.2,-7.5,3.6,3.4],[-10,13.6,3.4,1.6],[9.5,13.8,2.6,1.4],[-12,-5,2.2,1.5]])for(let i=0;i<16;i++){const t=q()*6.28,d=Math.sqrt(q())*.92;const k=d*(1+.13*Math.sin(t*5+x))-.06;T.push([x+Math.cos(t)*a*k,.05,z+Math.sin(t)*b*k,q()*6,.6+q()*.5])}
    L.scatter(tuft(0xfff6e6),T.filter((_,i)=>i%3));L.scatter(tuft(C.coral),T.filter((_,i)=>i%3===0))}
 
   /* ---- instanced pieces ---- */

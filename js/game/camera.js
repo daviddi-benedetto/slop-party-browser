@@ -200,7 +200,7 @@ export class CameraRig{
   // Field of view: opens with speed. Fast in, slow out.
   const sp=Math.hypot(l.x,l.z),fall=Math.max(0,-a.vel.y-9)*.35;let want=clamp((sp-10.5)/3,0,1)*(l.z<0?T.sprintFov:T.sprintFov*.4)+clamp((sp+fall-13.5)/11,0,1)*T.speedFov+(a.slide?.on?T.slideFov:0);
   this.speedFov=damp(this.speedFov,want*m,want>this.speedFov?9:5,dt);
-  const set=clamp((+(G.settings?.fov)||85)-(G.seats.length>2?T.manyFov:0),50,130),room=clamp((135-set)/50,.3,1);                                           // who already looks wide needs less widening
+  const set=clamp((+(G.settings?.fov)||90)-(G.seats.length>2?T.manyFov:0),50,130),room=clamp((135-set)/50,.3,1);                                           // who already looks wide needs less widening
   let f=clamp(verticalFov(set+Math.min(T.wideMax,this.speedFov+this.boost.x)*room*hip,cam.aspect)+this.kf.x*Math.min(1,.4+S*.6)*this.feel*zs,20,110);
   f=2*Math.atan(Math.tan(f*DEG/2)*zoom)/DEG;this.setFov(cam,f);
   // Direction: the player's aim plus kicks.

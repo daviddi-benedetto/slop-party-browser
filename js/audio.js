@@ -21,6 +21,10 @@ export function startAudio(){if(ctx){if(ctx.state!=='running'||stuck)wakeAudio(t
  const todo=Object.entries(SAMPLES).flatMap(([n,c])=>Array.from({length:c},(_,i)=>[n,i+1])),unpack=async()=>{for(let q;q=todo.shift();)try{const[n,i]=q,b=await ctx.decodeAudioData(await(await fetch(`./audio/${n}_${i}.mp3`)).arrayBuffer());(samples[n]||=[]).push(b)}catch{}};
  for(let i=phone?4:todo.length;i>0;i--)unpack()}   // a phone unpacks four at a time, so the first tap does not choke it
 let asleep=false,waking=false,stuck=false,tries=0;const hush=p=>{p?.catch?.(()=>{})},nap=ms=>new Promise(r=>setTimeout(r,ms));
+/** Does this browser let us play right now, without a press? Nobody can say so but a real sound clock: it starts, or it stands still (a third of a second at most). The clock is kept either way: sounds are unpacked and the first song is fetched while the page waits, so the press is answered at once.
+ *  iPhones and iPads always want a tap, and a clock made outside one can come up dead there: not even asked. */
+export async function soundFree(){if(ctx?.state==='running')return true;const ua=navigator.userAgent;if(/iP(hone|ad|od)/.test(ua)||/Mac/.test(ua)&&navigator.maxTouchPoints>1)return false;
+ startAudio();for(let i=0;i<8&&ctx;i++){if(ctx.state==='running')return true;await nap(40)}return !ctx}
 /** The phone is put away: nothing plays on in a pocket. */
 export function sleepAudio(){asleep=true;if(ctx)hush(ctx.suspend())}
 /** Back again. On iPhones resume() may never answer, and a sound clock that says "running" may stand still: look at the clock, and if it does not move, lie down and get up once more. tap = called from a real tap. */

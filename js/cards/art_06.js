@@ -1,4 +1,4 @@
-// Card pictures: Hot Barrel, Long Arms, Big Bullets, Blink Guard, Haymaker, Rampage. One moulded toy per card, no people, no text.
+// Card pictures: Hot Barrel, Long Arms, Chunky Bullets, Blink Guard, Haymaker, On a Roll. One moulded toy per card, no people, no text.
 const PI=Math.PI,RED=0xd4261c;
 /** Move every vertex of a geometry with f(v), then light it again. */
 const warp=(g,f,V)=>{const p=g.attributes.position;for(let i=0;i<p.count;i++){V.fromBufferAttribute(p,i);f(V);p.setXYZ(i,V.x,V.y,V.z)}g.computeVertexNormals();return g};
@@ -48,7 +48,7 @@ export default {
   const a=k.group();a.add(k.bake(g));const ar=arrow(k,.6,.26,C.white);ar.position.set(.52,-.6,.05);a.add(ar);a.rotation.z=.56;a.position.set(-.1,-.02,0);return k.group(a)}},
 
  // One enormous brass cartridge next to an ordinary one.
- BigBullets:{rarity:'rare',build(k){const {C}=k,V=new k.THREE.Vector3(),brass=k.mat(0xffbe3a,{rough:.24,metal:.45,clear:.7}),dark=k.mat(0xc98a22,{rough:.35,metal:.45});
+ ChunkyBullets:{rarity:'rare',build(k){const {C}=k,V=new k.THREE.Vector3(),brass=k.mat(0xffbe3a,{rough:.24,metal:.45,clear:.7}),dark=k.mat(0xc98a22,{rough:.35,metal:.45});
   const bullet=(big)=>{const g=k.group();
    g.add(k.mesh(k.lathe([[0,-.9],[.4,-.9],[.45,-.86],[.45,-.78],[.42,-.745]],48),brass),k.mesh(k.lathe([[.42,-.75],[.355,-.73],[.355,-.66],[.42,-.63]],48),dark),
     k.mesh(k.lathe([[.4,-.65],[.425,-.62],[.43,-.58],[.43,.12],[.42,.17],[.37,.27],[.355,.31],[.355,.4],[.375,.42],[.375,.46],[.35,.48],[.3,.48]],48),brass),
@@ -93,7 +93,7 @@ export default {
   return k.group(k.bake(g))}},
 
  // A furious toy bull; five stars above it grow with every knockout.
- Rampage:{rarity:'epic',build(k){const {C}=k,V=new k.THREE.Vector3(),g=k.group(),red=k.mat(0xcf271d,{rough:.36,clear:.6}),dark=k.plastic(0x7d1512),snout=k.plastic(0xffcf9e),brass=k.mat(C.gold,{rough:.22,metal:.5,clear:.7});
+ OnARoll:{rarity:'epic',build(k){const {C}=k,V=new k.THREE.Vector3(),g=k.group(),red=k.mat(0xcf271d,{rough:.36,clear:.6}),dark=k.plastic(0x7d1512),snout=k.plastic(0xffcf9e),brass=k.mat(C.gold,{rough:.22,metal:.5,clear:.7});
   g.add(k.mesh(warp(k.ball(.56,44),v=>{const t=v.y/.56;v.x*=1.02+.12*t;v.y*=.98;v.z*=.86;if(v.z>0)v.z+=.04*(1-t*t)},V),red,0,.02,0));
   g.add(k.mesh(warp(k.ball(.4,36),v=>{v.y*=.74;v.z*=.82;v.x*=1.02+.12*Math.max(0,-v.y/.3)},V),snout,0,-.36,.36));
   g.add(k.mesh(k.tube([[-.2,-.5,.63],[-.08,-.545,.68],[.08,-.545,.68],[.2,-.5,.63]],.018,20),k.plastic(0x7a2a20)));
