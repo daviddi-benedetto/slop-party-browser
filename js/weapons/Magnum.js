@@ -13,12 +13,13 @@ function engraving(k){if(engraved)return engraved;
   g.fillStyle=edge;for(const x of[0,w]){g.beginPath();g.ellipse(x,h*.5,w*.075,h*.2,0,0,7);g.fill()}};
  const o={repeat:[1,1]},map=k.canvasTex(256,256,draw('#3a5f9b','#ffc862','#16233f'),o),bump=k.canvasTex(256,256,draw('#808080','#ffffff','#101010'),{...o,linear:true});
  return engraved=new k.THREE.MeshStandardMaterial({map,bumpMap:bump,bumpScale:1.2,metalness:.55,roughness:.3})}
-// the reload: an old gunslinger who has done this a thousand times and only ever moves what he must. Tips his hat (the hammer), throws the drum out with one flick, lets six cases rain,
-// bows so six new ones can drop in, plink by plink, lifts his chin and lets the drum sing. He never spins the gun. One flick, shut, cocked.
-const MOVE={x:[[0,0],[.15,.05],[.6,.055],[.9,.03],[1,0,'in']],y:[[0,0],[.05,-.02,'out'],[.14,.065,'back'],[.24,.06],[.3,.15,'out'],[.37,.13],[.44,.065,'io'],[.62,.07],[.69,.1,'back'],[.86,.095],[.9,.05,'hard'],[.935,.08,'out'],[1,0,'hard']],z:[[0,0],[.15,-.12,'out'],[.22,-.12],[.3,-.28],[.38,-.26],[.46,-.08],[.62,-.08],[.7,-.12],[.9,-.12],[1,0]],
-  rx:[[0,0],[.05,-.08],[.14,.1,'back'],[.24,.06],[.3,1.02,'back'],[.375,.98],[.45,-.62,'back'],[.62,-.58],[.69,.34,'back'],[.86,.26],[.9,.02,'hard'],[.935,.17,'out'],[1,-.02,'hard']],ry:[[0,0],[.14,.5,'back'],[.3,.42],[.45,.2],[.62,.2],[.69,.62,'back'],[.9,.55],[1,0,'in']],
-  rz:[[0,0],[.14,-.12],[.19,-.28,'out'],[.225,.42,'snap'],[.3,.05],[.45,.12],[.62,.12],[.69,-.08],[.855,.3,'out'],[.9,-.34,'hard'],[1,0]]},
- OPEN=[[.19,0],[.24,1,'back'],[.868,1],[.9,0,'hard']],HAT=[[0,0],[.06,0],[.1,.85,'snap'],[.16,0,'in'],[.915,0],[.94,1,'snap']],WHIRL=[[.63,0],[.665,-.12,'out'],[.868,2,'out']],F0=.425,FG=.034;   // F0, FG: first new round, gap between rounds
+// the reload: an old gunslinger with one last trick. Tips his hat (the hammer), flicks the whole drum out of the frame and up into the air. It throws off its six empty cases like a
+// catherine wheel and hangs there, face to you; six new rounds shoot in from all sides, plink by plink. It sings, drops, and he catches it in the empty frame without looking. Shut, cocked.
+const TOSS=.245,CATCH=.795,MOVE={x:[[0,0],[.15,.04],[.3,.03],[.7,.03],[.8,.04],[1,0,'in']],y:[[0,0],[.05,-.02,'out'],[.14,.05,'back'],[.2,.02],[TOSS,.1,'snap'],[.33,-.01],[.62,-.015],[.7,-.045,'io'],[.775,.09,'snap'],[CATCH,.085],[.83,.03,'out'],[.865,.075],[.9,.045,'hard'],[.935,.075,'out'],[1,0,'hard']],z:[[0,0],[.15,-.08,'out'],[.3,-.1],[.7,-.1],[.78,-.06],[1,0]],
+  rx:[[0,0],[.05,-.08],[.14,.1,'back'],[.2,-.06],[TOSS,.42,'snap'],[.33,.2],[.62,.24],[.7,.06],[.775,.3,'snap'],[.83,-.08,'out'],[.87,.12],[.9,.0,'hard'],[.935,.17,'out'],[1,-.02,'hard']],ry:[[0,0],[.14,.42,'back'],[TOSS,.36],[.33,.2],[.7,.2],[.8,.42,'back'],[.9,.45],[1,0,'in']],
+  rz:[[0,0],[.14,-.12],[.2,-.3,'out'],[TOSS,.3,'snap'],[.33,-.02],[.7,-.1],[.775,.1],[.83,-.12,'out'],[.87,.26,'out'],[.9,-.34,'hard'],[1,0]]},
+ OPEN=[[.19,0],[.24,1,'back'],[.868,1],[.9,0,'hard']],HAT=[[0,0],[.06,0],[.1,.85,'snap'],[.16,0,'in'],[.915,0],[.94,1,'snap']],WHIRL=[[TOSS,0],[.38,1.5,'out'],[.6,1.5],[.635,1.42,'out'],[CATCH,4],[.87,4.2,'out'],[.9,4]],F0=.385,FG=.04,   // F0, FG: first new round, gap between rounds
+ UPX=[[TOSS,0],[.36,.075,'out'],[.66,.07],[CATCH,0,'in']],UPY=[[TOSS,0],[.36,.178,'out'],[.6,.165],[.68,.2,'out'],[CATCH,0,'in']],UPZ=[[TOSS,0],[.36,.06,'out'],[.68,.06],[CATCH,0]],FACE=[[TOSS,0],[.35,1,'out'],[.7,1],[CATCH,0]],GROW=[[TOSS,1],[.36,1.5,'back'],[.7,1.5],[CATCH,1]],LC=-.066;
 /** Chamber i's cartridge: back = how far it is out behind the drum, dx dy = aside, spin = tumble, q = size. */
 function shell(m,i,back,dx,dy,spin,q){const o=m.o;o.position.set(Math.sin(i*STEP)*.024+dx,Math.cos(i*STEP)*.024+dy,back);o.rotation.set(spin,0,spin*.4);o.scale.setScalar(q);o.updateMatrix();m.rounds.setMatrixAt(i,o.matrix)}
 export default {id:'Magnum',name:'Magnum',desc:'Six slow, heavy shots\na headshot ends it',tier:1,cls:'pistol',
@@ -94,19 +95,23 @@ export default {id:'Magnum',name:'Magnum',desc:'Six slow, heavy shots\na headsho
   const cock=r>=0||s.ammo===0?0:back((m.t-.1)/.14);m.hammer.rotation.x=-.12+cock*.72;
   m.trig.rotation.x=-Math.max(s.fire,(s.spin||0)*.6)*.45;
   m.gap.visible=s.fire>.35;if(m.gap.visible)m.gap.scale.setScalar(.8+s.fire*.9)},
- beats:[[.05,'lift',.5],[.1,'tick',.5],[.225,'rack',.8],[.29,'out',.9],...[0,1,2,3,4,5].map(i=>[F0+FG*i,'in',.4]),[.67,'hiss',.6],[.9,'slam',1.15,'spark','spin'],[.94,'tick',.9],[1,'home',1]],
+ beats:[[.05,'lift',.5],[.1,'tick',.5],[.225,'rack',.8],[.262,'out',1.1,'spark','spin'],...[0,1,2,3,4,5].map(i=>[F0+FG*i,'in',.4]),[.635,'hiss',.6],[CATCH,'catch',1,'spark','spin'],[.9,'slam',1.1,'spark','spin'],[.94,'tick',.9],[1,'home',1]],
  reload3d(t,o,u,x){act(o,t,MOVE);const m=u.m,k=track(t,OPEN),had=x.had>0||x.full;
   m.crane.rotation.z+=1.75*k-.12*ring(t,.24,5);m.hammer.rotation.x+=.72*Math.max(track(t,HAT),had?1-seg(t,0,.05):0);
-  let turn=track(t,WHIRL);for(let i=0;i<6;i++){const a=F0+FG*i;turn+=EASE.back(seg(t,a,a+FG*.9))/6;const n=hump(t,a,a+FG*1.6);o.y-=.008*n;o.rx-=.05*n;o.rz+=.03*n*(i&1?1:-1)}m.spin.rotation.z-=turn*Math.PI*2;                    // each round knocks the drum one chamber on
-  for(let i=0;i<6;i++){const a=.262+.008*(i*5%6),b=F0+FG*i,s=seg(t,a,a+.16),d=1-seg(t,b-.075,b);
-   if(t<b-.075)s>=1?shell(m,i,0,0,0,0,.0001):shell(m,i,.07*Math.min(1,s*3)+.36*s*s,(i%3-1)*.075*s,((i*2)%5-2)*.03*s,-s*(5+i),1+.7*Math.min(1,s*4));
-   else shell(m,i,.15*d*d+.02*d,-.02*d*d,.07*d,-1.6*d*d,1+.5*Math.min(1,d*2.5))}m.rounds.instanceMatrix.needsUpdate=true;
-  const hum=t>.66&&t<.87?Math.sin(x.time*120)*(1-seg(t,.66,.86)):0;o.rz+=.012*hum+.1*ring(t,.225,5)+.08*ring(t,.9,6);o.y+=.0012*hum;o.s+=.08*hump(t,.27,.36)-.1*hump(t,.895,.955)},
+  // the drum in the air: about its own middle, turned to your eye whatever the gun does below it
+  let turn=track(t,WHIRL),jolt=0;for(let i=0;i<6;i++){const a=F0+FG*i;turn+=EASE.back(seg(t,a,a+FG*.9))/6;const n=hump(t,a,a+FG*1.4);jolt+=n;o.y-=.006*n;o.rx-=.04*n}m.spin.rotation.z-=turn*Math.PI*2;                    // each round knocks it one chamber on
+  if(t>TOSS&&t<CATCH){const D=m.spin,f=track(t,FACE),th=m.crane.rotation.z,c=Math.cos(th),n=Math.sin(th),X=track(t,UPX),Y=track(t,UPY)-.007*jolt,q=track(t,GROW)*(1+.07*jolt),flip=(1-seg(t,TOSS,.35))*(t<.35?-3.6*seg(t,TOSS,TOSS+.02):0),a=-f*(.5+o.ry)+.06*Math.sin(t*40)*f,b=f*(o.rx-.1)+flip;
+   D.rotation.x=a;D.rotation.y=b;D.scale.setScalar(q);D.position.x+=X*c+Y*n-LC*q*Math.sin(b);D.position.y+=Y*c-X*n+LC*q*Math.sin(a)*Math.cos(b);D.position.z+=track(t,UPZ)+LC-LC*q*Math.cos(a)*Math.cos(b)}
+  for(let i=0;i<6;i++){const a=.262+.006*(i*5%6),b=F0+FG*i,s=seg(t,a,a+.11),d=1-seg(t,b-.07,b),sx=Math.sin(i*STEP),sy=Math.cos(i*STEP);
+   if(t<b-.07)s>=1?shell(m,i,0,0,0,0,.0001):shell(m,i,.05*Math.min(1,s*4)+.03*s,.1*s*sx,.1*s*sy,-s*(6+i),(1+.3*Math.min(1,s*4))*(1-.75*s*s));                          // old ones off, all round
+   else shell(m,i,.09*d+.02*Math.min(1,d*6),.075*d*d*sx,.075*d*d*sy,-1.3*d*d,1+.3*Math.min(1,d*3))}m.rounds.instanceMatrix.needsUpdate=true;
+  const hum=t>.64&&t<CATCH?Math.sin(x.time*120)*(1-seg(t,.66,CATCH)):0;o.rz+=.012*hum+.1*ring(t,.225,5)+.08*ring(t,.9,6);o.y+=.0012*hum;o.s+=.1*hump(t,.235,.31)-.15*hump(t,CATCH-.01,.85)-.1*hump(t,.895,.955)},
  // spurs, coins and a card in the spokes: six plinks up the scale, the drum sings and slows, a safe door shuts
  click:{rack(v,d,w){v.noise({f:2400,q:4,t:.03,g:.5,delay:d}).tone({type:'triangle',f:900,f2:560,t:.05,g:.2,delay:d}).noise({f:700,f2:1600,q:1.6,t:.08,g:.24,a:.02,delay:d}).thump(.3,190,.06,d)},
   out(v,d,w){v.noise({f:1500,q:2,t:.04,g:.5,delay:d});for(let i=0;i<6;i++)v.tone({f:2600+(i*37%5)*340,t:.13,g:.09,delay:d+.05+i*.027+(i&1)*.012})},
   in(v,d,w,n){const f=520*2**([0,2,4,7,9,12][Math.max(0,n-4)%6]/12);v.tone({type:'triangle',f,t:.09,g:.26,delay:d}).tone({f:f*3.01,t:.07,g:.08,delay:d}).noise({f:3000,q:4,t:.016,g:.34,delay:d}).thump(.18,210,.04,d)},
   hiss(v,d,w){let q=0;for(let i=0;i<12;i++){v.noise({f:3300-i*90,q:6,t:.013,g:.42-.018*i,delay:d+q});q+=.014+i*.0045}v.tone({type:'triangle',f:560,f2:190,t:.4,g:.07,a:.02,delay:d})},
+  catch(v,d){v.noise({f:1500,q:1.6,t:.035,g:.7,delay:d}).tone({type:'triangle',f:480,f2:300,t:.08,g:.26,delay:d}).tone({type:'square',f:250,f2:120,t:.05,g:.22,lp:1500,delay:d}).thump(.7,150,.11,d)},
   slam(v,d,w){v.noise({f:1700,q:2.4,t:.05,g:.8,delay:d}).tone({type:'triangle',f:620,f2:280,t:.08,g:.32,delay:d}).tone({type:'square',f:210,f2:98,t:.06,g:.28,lp:1400,delay:d}).thump(.9,120,.14,d)}},
  // a door kicked in: crack, bark, chest thump, long low roll, then the hammer clicking back
  fire(v){v.noise({type:'highpass',f:2600,t:.035,g:.85}).noise({f:1500,f2:260,q:.5,t:.16,g:.95}).tone({type:'sawtooth',f:410,f2:46,t:.17,g:.5,drive:.8,lp:1500}).tone({type:'square',f:190,f2:38,t:.24,g:.28,drive:.5,lp:600})

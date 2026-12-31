@@ -155,7 +155,15 @@ World frame yaw 0 looks toward -Z; forward = (-sin yaw, 0, -cos yaw), right = (c
 `shot{a,def,pos,dir,muzzle}` · `tracer{from,to,def,a}` · `impact{pos,normal,def,a}` (hit the world) · `bounce{pos,normal,def}` · `hit{a,v,dmg,head,pos,dir,def,killed,melee,kind}` · `ko{a,v,def,pos,dir,head,melee}` ·
 `explode{pos,r,a,def,color}` · `reload{a,time}` `reloaded{a}` `dry{a}` `equip{a,def}` · `jump{a,n}` (n=1,2,3) `land{a,speed}` `step{a}` `slide{a,on}` `dash{a}` `wallrun{a,on,side}` `walljump{a}` `pad{a,pad}` `slam{a,pos}` ·
 `shield{a,on}` `block{a,by,pos}` `swing{a,def}` · `card{a,id}` `draft{a,hand}` (the human must choose) `drafted{a,id}` · `spawn{a}` `heal{a,amount}` · `countdown{n}` (3,2,1,0=FIGHT) `matchpoint{a}` `lead{a}` `matchend{winner,table}` ·
-`notice{text,sub,color}` · `streak{a,n}` · `shrine{pos,def,taken}` · `pause{on}` · `ui{name}` (hover, click, back, confirm, tick) · `settings{}` · `menu{}` · `levelready{level}`
+`notice{text,sub,color}` · `streak{a,n}` · `shrine{pos,def,taken}` · `pause{on}` · `ui{name}` (hover, click, back, confirm, tick) · `fullout{}` (Escape or the browser ended full screen in the middle of a match: the game pauses) · `sized{}` (the canvas has another size than a moment ago, also when no resize event came) · `settings{}` · `menu{}` · `levelready{level}`
+
+Zombies has events of its own, all listed in `js/game/zombies/state.js`; the newest is `z:sweets{pos}` (the last piñata burst into a heap of sweets: everybody healed and paid).
+
+### Settings (`G.settings`, `js/ui/settings.js`)
+`DEFAULTS` is the whole list; `LIMIT` and `ONE` say what a saved value may be, `K` holds the row with its words. Read them live, never copy them. The newest:
+- `pauseKey` (`KeyP`; only letters the game does not use): pauses like Escape but never ends full screen.
+- `crosshair` (true): false hides the ring; hits flash where they land instead, and one dot shows while aiming a gun without a sight.
+- `rude` (true): false skips the jokes marked `rude('…')` in `js/ui/jokes.js` and shows FOUR KO, SIX KO, EIGHT KO in the knockout words. A new joke with a swear word or about bodies gets that mark.
 
 ### Numbers from the Unreal game (the owner tuned these; metres)
 Run 10 m/s, sprint 13.5, crouch 5; ground accel 93 m/s², air accel 32 (never slows you below take-off speed); gravity 15.7 m/s² (a bit more when falling), jump 6.35 m/s (1.3 m), double jump 8.0;

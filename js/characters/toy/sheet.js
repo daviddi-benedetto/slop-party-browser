@@ -17,6 +17,8 @@ const rnd=s=>()=>(s=(s*16807)%2147483647)/2147483647;
 const cells=(n,seed,m=n)=>{const r=rnd(seed),P=[];for(let i=0;i<n*m;i++)P.push([r(),r(),r(),r()]);return(x,y,f)=>{const X=x*n,Y=y*m,i=floor(X),j=floor(Y);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const p=P[((j+b+m)%m)*n+(i+a+n)%n];f(p,X-i-a-p[0],Y-j-b-p[1])}}};
 /** Value noise that wraps, n cells to the tile. */
 const noise=(n,seed)=>{const r=rnd(seed),P=[...Array(n*n)].map(r),g=(i,j)=>P[((j%n+n)%n)*n+(i%n+n)%n];return(x,y)=>{const X=x*n,Y=y*n,i=floor(X),j=floor(Y);let a=X-i,b=Y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);return(g(i,j)*(1-a)+g(i+1,j)*a)*(1-b)+(g(i,j+1)*(1-a)+g(i+1,j+1)*a)*b}};
+/** There and back: for noise that is stretched along y and so does not close at the edge of the tile by itself. */
+const fold=v=>abs(v*2-1);
 let data;export let ms=0;
 export function sheetData(){if(data)return data;const t0=performance.now(),D=new Uint8Array(N*N*4*16),q=v=>max(0,min(255,v*255+.5)),n4=noise(4,3),n8=noise(8,5),n16=noise(16,9),n32=noise(32,11),n64=noise(64,17),fbm=(x,y)=>.5*n8(x,y)+.3*n16(x,y)+.2*n32(x,y);
  const put=(l,k,h,a)=>{const H=new Float32Array(N*N),A=a&&new Float32Array(N*N);for(let y=0;y<N;y++)for(let x=0;x<N;x++){H[y*N+x]=h(x/N,y/N);if(a)A[y*N+x]=a(x/N,y/N)}const o=l*N*N*4;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,j=o+i*4;D[j]=q(.5+k*(H[y*N+(x+1)%N]-H[y*N+(x+N-1)%N]));D[j+1]=q(.5+k*(H[((y+1)%N)*N+x]-H[((y+N-1)%N)*N+x]));D[j+2]=q(H[i]);D[j+3]=q(A?A[i]:.5)}},
@@ -26,11 +28,11 @@ export function sheetData(){if(data)return data;const t0=performance.now(),D=new
  put(L.knit,.9,(x,y)=>{const u=frac(x*8),k=frac(y*10+abs(u-.5)*1.5),e=abs(abs(u-.5)-.25)*4;return sqrt(max(0,1-pow(k*2-1,2)*.92))*sqrt(max(0,1-e*e*.88))*(.94+.06*sin((k*3+u*2)*TAU))},(x,y)=>n64(x,y));
  put(L.rib,.8,(x,y)=>{const u=frac(x*12),e=abs(u-.5)*2,k=frac(y*20+e*.7);return sqrt(max(0,1-e*e*.96))*(.82+.18*sqrt(max(0,1-pow(k*2-1,2))))},(x,y)=>n64(x,y));
  // denim: slanted cords, broken into beads, with slubs (thicker threads) and pale worn threads in A
- put(L.twill,1.1,(x,y)=>{const c=frac((x+y)*24),b=frac((x-y*.5)*24);return .75*sqrt(sin(PI*c))*(.72+.28*sin(PI*b))+.25*n32(x,y*.5)},(x,y)=>.45*n64(x*.25,y)+.35*n64(x,y*.25)+.2*n32(x,y));
+ put(L.twill,1.1,(x,y)=>{const c=frac((x+y)*24),b=frac((x-y*.5)*24);return .75*sqrt(sin(PI*c))*(.72+.28*sin(PI*b))+.25*n32(x,fold(y)*.25)},(x,y)=>.45*n64(fold(x)*.125,y)+.35*n64(x,fold(y)*.125)+.2*n32(x,y));
  {const C=cells(22,41);put(L.fleece,.8,(x,y)=>{let m=0;const w=.02*n8(x,y);C(x+w,y-w,(p,a,b)=>{const d=hypot(a,b)/.86;if(d<1)m=max(m,(.6+.4*p[2])*sqrt(1-d*d)*(1-.22*(1-d)))});return m},(x,y)=>fbm(x,y))}
  put(L.jersey,.8,(x,y)=>{const u=frac(x*32),k=frac(y*32+abs(u-.5)*.9);return sqrt(sin(PI*u))*(.55+.45*sin(PI*k))},(x,y)=>fbm(x,y));
  {const C=cells(15,51);put(L.leather,.75,(x,y)=>{let a1=9,a2=9;C(x+.012*n16(x,y),y+.012*n16(y,x),(p,a,b)=>{const d=hypot(a,b);if(d<a1){a2=a1;a1=d}else if(d<a2)a2=d});return .25+.65*step(.0,.32,a2-a1)+.1*n64(x,y)},(x,y)=>fbm(x,y))}
- put(L.satin,.35,(x,y)=>.5+.3*sin(y*TAU*64+sin(x*TAU*4))+.2*n32(x*.25,y),(x,y)=>n4(x,y));
+ put(L.satin,.35,(x,y)=>.5+.3*sin(y*TAU*64+sin(x*TAU*4))+.2*n32(fold(x)*.125,y),(x,y)=>n4(x,y));
  // skin: B = pores, A = soft blotches, the hand-painted look
  {const C=cells(40,61);put(L.skin,.55,(x,y)=>{let m=.75;C(x,y,(p,a,b)=>{const d=hypot(a,b)/.42;if(d<1)m-=.4*(1-d*d)*p[2]});return m+.22*(n32(x,y)-.5)},(x,y)=>fbm(x,y))}
  four(L.printA,(x,y)=>step(.32,.35,frac(y*4))*step(.68,.65,frac(y*4)),/* tartan */(x,y)=>.5*step(.09,.11,frac(x*2))*step(.42,.4,frac(x*2))+.5*step(.09,.11,frac(y*2))*step(.42,.4,frac(y*2)),(x,y)=>{const X=x*4,Y=y*4,o=floor(Y)&1?.5:0;return 1-step(.26,.3,hypot(frac(X+o)-.5,frac(Y)-.5))},/* zigzag */(x,y)=>{const z=frac(y*3+.22*abs(frac(x*6)*2-1));return step(.3,.34,z)*step(.68,.64,z)});
@@ -39,11 +41,11 @@ export function sheetData(){if(data)return data;const t0=performance.now(),D=new
  // iris: x = round, y = from the pupil out. B = threads, A = the dark frill at the rim
  put(L.iris,.5,(x,y)=>{const w=.02*sin(y*TAU+x*TAU*3);return .5*n64(x+w,y*.08)+.3*n32(x+w,y*.2)+.2*n16(x,y)},(x,y)=>n32(x,0));
  // hair: strands run along y; every few strands make a lock that lies a little higher
- put(L.hair,.6,(x,y)=>{const w=.012*sin(y*TAU+x*TAU*2);return .5*n64(x+w,y*.04)+.3*n32(x+w,y*.06)+.2*pow(abs(sin((x+w)*TAU*4)),.6)},(x,y)=>n16(x,y*.12));
+ put(L.hair,.6,(x,y)=>{const w=.012*sin(y*TAU+x*TAU*2);return .5*n64(x+w,fold(y)*.04)+.3*n32(x+w,fold(y)*.06)+.2*pow(abs(sin((x+w)*TAU*4)),.6)},(x,y)=>n16(x,fold(y)*.12));
  {const r=rnd(77),H=new Float32Array(N*N).fill(.35);for(let i=0;i<1500;i++){let x=r()*N,y=r()*N,a=r()*TAU;const b=.4+.6*r(),l=14+r()*22;for(let k=0;k<l;k++){a+=(r()-.5)*.35;x+=cos(a);y+=sin(a);const j=((floor(y)%N+N)%N)*N+(floor(x)%N+N)%N;H[j]=max(H[j],b);H[(j+1)%(N*N)]=max(H[(j+1)%(N*N)],b*.8)}}put(L.felt,.35,(x,y)=>H[(y*N|0)*N+(x*N|0)],(x,y)=>fbm(x,y))}
  put(L.quilt,.8,(x,y)=>{const a=abs(sin((x+y)*TAU*2)),b=abs(sin((x-y)*TAU*2));return pow(a*b,.35)},(x,y)=>n8(x,y));
  // canvas: over, under
- put(L.canvas,.8,(x,y)=>{const X=x*28,Y=y*28,o=(floor(X)+floor(Y))&1,u=sin(PI*frac(X)),v=sin(PI*frac(Y));return o?.35+.6*sqrt(u)*(.6+.4*v):.25+.6*sqrt(v)*(.6+.4*u)},(x,y)=>.5*n64(x*.25,y)+.5*n64(x,y*.25));
+ put(L.canvas,.8,(x,y)=>{const X=x*28,Y=y*28,o=(floor(X)+floor(Y))&1,u=sin(PI*frac(X)),v=sin(PI*frac(Y));return o?.35+.6*sqrt(u)*(.6+.4*v):.25+.6*sqrt(v)*(.6+.4*u)},(x,y)=>.5*n64(fold(x)*.125,y)+.5*n64(x,fold(y)*.125));
  ms=performance.now()-t0;return data=D}
 
 /** One level made small. l = arrays of sew.js (after face.js sew()), F = what face.js sew() gave (may be missing), li = level. */

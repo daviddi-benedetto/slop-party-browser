@@ -1,5 +1,7 @@
 // Static Cling: an electric SMG. Lightning crawls inside a bulging glass tube held between two fat copper coils; it goes wild while you fire.
-// Tail lamps are the ammo counter; a reload throws the big knife switch open, swaps the amber battery and slams the switch shut.
+// Somebody's odd sock clings to the front coil: it waves, stands on end while you fire, and flops over when the magazine is empty. Tail lamps count the shots.
+// Reload: switch open, the hum dies, the battery drops out and so does the sock. New battery, switch shut: ZAP, and the sock is snatched out of the air again.
+import {act,part,track,hump,rattle,ring,seg,throwOut,bringIn,EASE} from '../game/reload.js';
 import {toCreasedNormals} from '../../vendor/addons/BufferGeometryUtils.js';
 const TY=.132,BY=.052,H=Math.PI/2,N=11,CY=0x7df2ff;                                 // tube height, barrel height, points per spark
 const cl=x=>Math.min(1,Math.max(0,x)),sm=x=>(x=cl(x),x*x*(3-2*x)),hash=n=>{n=Math.sin(n*127.1)*43758.5;return(n-Math.floor(n))*2-1};
@@ -14,6 +16,25 @@ function sparkGeo(T){const g=new T.BufferGeometry(),n=STR.length,ix=[];for(let s
 function spark(P,s,ax,bx,ay,by,az,bz,amp,r,seed){let o=s*N*12;const side=STR[s]===0;
  for(let i=0;i<N;i++){const t=i/(N-1),e=Math.sin(t*Math.PI)**.6,j=amp*e,x=ax+(bx-ax)*t+(side?0:j*(hash(seed+i*1.7)*.5+Math.sin(seed*.13+t*5)*.62)),y=ay+(by-ay)*t+j*(hash(seed+i*2.9+40)*.5+Math.cos(seed*.17+t*4)*.62),z=az+(bz-az)*t+(side?j*hash(seed+i*3.7+9)*.7:0),w=r*(.55+.45*e);
   for(let k=0;k<4;k++){const c=k===0?w:k===2?-w:0,d=k===1?w:k===3?-w:0;P[o++]=x+(side?0:c);P[o++]=y+(side?c:d);P[o++]=z+(side?d:0)}}}
+// ---- the sock: a flat knitted tube in the plane you look at, bent along its length and written anew each picture (a few hundred points)
+const SN=30,SM=12,SL=.155,ZAP=.63,SLAP=.8,c01=x=>x<0?0:x>1?1:x,mix=(a,b,t)=>a+(b-a)*t;
+const SS=i=>{const t=i/(SN-1);return t<.7?t*1.243:.87+.13*Math.sin((t-.7)/.3*Math.PI/2)};                                                           // rings crowd at the round toe
+const SW=s=>s>.88?.019*Math.sqrt(Math.max(0,1-((s-.88)/.12)**2))+.0004:.0185+.0035*(1-sm(s/.1))+.0075*Math.exp(-(((s-.58)/.09)**2));      // half as wide as: cuff, leg, heel, foot, round toe
+/** th = where the cuff points (0 right, up is a quarter), curl = how much the leg bends round, foot = the turn at the heel, wave and ph = a ripple, k = how long. Returns nothing; u.sm = the middle of it. */
+function knit(u,th,curl,foot,wave,ph,k=1){const g=u.sock.geometry,P=g.attributes.position.array,Q=g.attributes.normal.array;let x=0,y=0,o=0;
+ for(let i=0;i<SN;i++){const s=SS(i),a=th+curl*c01(s/.55)+foot*sm((s-.48)/.2)+wave*Math.sin(ph-s*5)*s,c=Math.cos(a),n=Math.sin(a),D=SL*k*(s-(i?SS(i-1):0));x+=c*D;y+=n*D;if(i===SN>>1){u.sm[0]=x;u.sm[1]=y}const w=SW(s),h=i===SN-1?.0004:.0075*Math.min(1,w/.012);
+  for(let j=0;j<=SM;j++){const f=j/SM*Math.PI*2,A=Math.cos(f),B=Math.sin(f);P[o]=x-n*w*A;P[o+1]=y+c*w*A;P[o+2]=h*B;const l=Math.hypot(A*h,B*w)||1;Q[o]=-n*A*h/l;Q[o+1]=c*A*h/l;Q[o+2]=B*w/l;o+=3}}
+ g.attributes.position.needsUpdate=g.attributes.normal.needsUpdate=true}
+/** On the coil: q 0 = no current, it lies over the coil like washing; 1 = it clings and waves; 1.5 = on end. */
+function cling(u,q,wave,ph,k=1){const a=Math.min(1,Math.max(-.12,q)),b=Math.max(0,q-1)*2;knit(u,mix(mix(3,.3,a),.8,b),mix(mix(1.55,-.35,a),0,b),mix(mix(-.75,-.95,a),-1.3,b),wave,ph,k)}
+const MOVE={x:[[0,0],[.06,.02,'snap'],[.13,-.03,'back'],[.27,-.03],[.33,-.05],[.38,.01,'snap'],[.56,-.02],[.63,-.02],[.66,.02,'snap'],[.76,-.02],[.82,.035,'snap'],[.92,.01],[1,0]],
+  y:[[0,0],[.05,-.03,'out'],[.14,.1,'back'],[.18,.115],[.215,.03,'hard'],[.25,.07,'out'],[.33,.03],[.38,.12,'snap'],[.45,.05,'in'],[.5,.045],[.525,.095,'snap'],[.61,.03],[.65,.1,'snap'],[.75,.055],[.81,.07],[.9,.1,'out'],[1,0,'hard']],
+  rx:[[0,0],[.05,-.1,'out'],[.14,.2,'back'],[.18,.28],[.215,-.05,'hard'],[.33,-.16],[.38,.36,'snap'],[.47,.12],[.525,.28,'snap'],[.61,.02],[.65,.3,'snap'],[.75,.14],[.9,.24,'out'],[1,-.03,'hard']],
+  ry:[[0,0],[.14,.36,'back'],[.5,.42],[.65,.3],[.9,.22],[1,0]],rz:[[0,0],[.055,.16,'snap'],[.14,-.16,'back'],[.215,-.05],[.33,.12],[.38,-.22,'snap'],[.5,-.1],[.63,-.06],[.76,.04],[.82,-.2,'snap'],[.9,.06],[1,0]],
+  s:[[0,0],[.18,.08],[.225,-.12,'in'],[.27,.02],[.33,-.08],[.375,.1,'snap'],[.44,0],[.505,0],[.53,-.12,'snap'],[.58,.02],[.62,-.12],[.65,.13,'snap'],[.75,.02],[.81,-.1,'snap'],[.9,.05],[1,0]]},
+ BLADE={rx:[[0,0],[.03,-.15],[.055,1.95,'snap'],[.57,1.95],[.6,2.2,'out'],[ZAP,0,'hard']]},OUTB=[-.07,-.12,.06,1.9,.4,.9,.3],INB=[-.03,-.3,.05,-.7,0,.3,0],
+ FX=[[.355,0],[.45,.075,'out'],[.63,.09],[.7,.085],[SLAP,0,'hard']],FY=[[.355,0],[.45,.08,'out'],[.63,.045],[.655,.09,'snap'],[.7,.1],[SLAP,0,'hard']],FZ=[[.355,0],[.45,.07],[.7,.08],[SLAP,0,'hard']],TUMBLE=[[.355,0],[.45,-3.6,'out'],[.63,-5.4],[.66,-6.1,'snap'],[.7,-6],[SLAP,-6.283,'in']];
+const LASSO=[[6,.0085,1],[3,.0042,1.9],[2,.0036,1.5]];
 let turn=0;
 export default {id:'StaticCling',name:'Static Cling',desc:'Rapid electric bolts\nhits jump to a nearby enemy',tier:0,cls:'smg',
  auto:true,aim:'sight',recoil:[.55,.1],rpm:820,damage:14.5,head:1.6,mag:40,reload:1.5,equip:.26,spread:1.7,pellets:1,knock:.25,range:55,falloff:[16,55,.5],
@@ -70,14 +91,20 @@ export default {id:'StaticCling',name:'Static Cling',desc:'Rapid electric bolts\
   u.arc=new THREE.Mesh(sparkGeo(THREE),mat(0x0a5a78,{emissive:0x2ed2ff,glow:2.1,rough:.4}));u.arc.frustumCulled=false;g.add(u.arc);
   // knife switch: copper blade with a fat amber knob, hinged at the back on the left
   const sw=bake(group(mesh(rbox(.007,.013,.062,.003),cop,0,0,-.028),mesh(cyl(.0105,.0105,.014,16),cop,0,0,0,0,0,H),mesh(cyl(.0085,.011,.024,14),amber,-.014,0,-.052,0,0,H),mesh(ball(.0115,14),amber,-.026,0,-.052)));sw.position.set(-.055,.036,.018);u.sw=sw;g.add(sw);
+  // the sock: stripes knitted on a small canvas, cuff to toe
+  const wool=k.canvasTex(64,256,(c,w,h)=>{const Y=s=>h*(1-s),bar=(a,b,f)=>{c.fillStyle=f;c.fillRect(0,Y(b),w,Y(a)-Y(b))};bar(0,1,'#ff69a8');for(let i=0;i<5;i++)bar(.17+i*.15,.235+i*.15,'#fff0d2');bar(0,.115,'#fff0d2');bar(.5,.665,'#e2387f');bar(.885,1,'#e2387f');
+   c.globalAlpha=.16;c.fillStyle='#5a1030';for(let x=0;x<w;x+=4)c.fillRect(x,Y(.115),1.5,h);for(let y=0;y<h;y+=5)for(let x=(y/5&1)*4;x<w;x+=8)c.fillRect(x,y,3,2)}),so=new THREE.BufferGeometry(),uv=[],ix=[];
+  for(let i=0;i<SN;i++)for(let j=0;j<=SM;j++){uv.push(j/SM*2,SS(i));if(i<SN-1&&j<SM){const a=i*(SM+1)+j,b=a+SM+1;ix.push(a,a+1,b,a+1,b+1,b)}}wool.wrapS=THREE.RepeatWrapping;
+  so.setAttribute('position',new THREE.BufferAttribute(new Float32Array(SN*(SM+1)*3),3).setUsage(THREE.DynamicDrawUsage));so.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(SN*(SM+1)*3),3).setUsage(THREE.DynamicDrawUsage));so.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(uv),2));so.setIndex(ix);
+  u.sock=mesh(so,new THREE.MeshStandardMaterial({map:wool,roughness:.92,side:THREE.DoubleSide}),0,TY+.047,-.178);u.sock.frustumCulled=false;u.sock.userData.y=TY+.047;g.add(u.sock);u.sm=[0,0];u.q=1;u.qv=0;cling(u,1,0,0);so.computeBoundingSphere();so.computeBoundingBox();
   // battery
   const bt=group(mesh(rbox(.056,.098,.062,.018,3),amber,0,-.05,0),mesh(rbox(.0585,.03,.0645,.012),dark,0,-.088,0),mesh(rbox(.0585,.007,.0645,.003),dark,0,-.058,0));
   for(const s of[-1,1])bt.add(mesh(extrude(BOLT.map(([x,y])=>[x*.3,y*.3]),.003,.001,1).rotateY(H),dark,s*.0285,-.035,0));u.bt=bake(bt);u.bt.position.set(0,-.03,-.14);u.bt.rotation.x=-.08;g.add(u.bt);
   Object.assign(u,{heat:0,pf:0,n:0,k:[0,0],pow:1,surge:0,was:-1,muzzle:new THREE.Vector3(0,BY,-.395),sight:new THREE.Vector3(0,TY+.0685,.026)});return g},
  anim(g,s,dt){const u=g.userData,f=s.fire||0,R=s.reload??-1,re=R>=0,d=Math.min(dt||0,.05),t=(s.t||0)%600;
   if(f>u.pf+.2){u.n^=1;u.k[u.n]=1;u.heat=Math.min(1,u.heat+.075)}u.pf=f;u.heat=Math.max(0,u.heat-d*.42);u.surge=Math.max(0,u.surge-d*3.2);   // the coils take turns, and holding fire heats them
-  if(re&&u.was<.78&&R>=.78)u.surge=1;u.was=re?R:-1;
-  const open=re?sm(R/.09)-sm((R-.73)/.05):0,pow=re?(R<.07?1:R<.78?0:1):1,E=Math.max(f,u.surge),hot=Math.max(E,u.heat*.7,(s.spin||0)*.5);
+  if(re&&(u.was<ZAP&&R>=ZAP||u.was<SLAP&&R>=SLAP))u.surge=1;u.was=re?R:-1;
+  const pow=re?(R<.05?1:R<.11?.5+.5*hash(Math.floor(R*160)):R<ZAP?0:1):1,E=Math.max(f,u.surge),hot=Math.max(E,u.heat*.7,(s.spin||0)*.5);
   u.coils.forEach((c,i)=>{u.k[i]*=Math.exp(-15*d);const q=Math.max(u.k[i],u.surge),w=1+.13*q;c.scale.set(w,w,1-.12*q);c.userData.m.emissiveIntensity=u.heat*u.heat*1.1+q*.55});
   // lightning: re-rolled about 22 times a second, faster while firing
    const P=u.arc.geometry.attributes.position.array,h=Math.floor(t*(20+hot*20)),z0=-.03,z1=-.134,am=.024+hot*.014,live=pow*(.85+.15*hash(h));u.glow.value=pow*(.12+.1*hash(h*3.1)*hot+.25*hot+.65*E);
@@ -89,14 +116,28 @@ export default {id:'StaticCling',name:'Static Cling',desc:'Rapid electric bolts\
   spark(P,4,-.024,.024,BY,BY,-.388,-.388,.012+.02*mz,.0042*mz,h*5.3+170);spark(P,5,-.024,.024,BY,BY,-.386,-.386,.03*mz,.0022*mz,h*6.1+210);
   spark(P,6,0,0,TY,BY+.03,-.252,-.33,.012,.0026*pow*Math.max(f,u.surge),h*7.9+250);u.arc.geometry.attributes.position.needsUpdate=true;
   // switch, battery, lamps
-  u.sw.rotation.x=1.9*open+.05*f*Math.sin(t*90);const out=re?sm((R-.1)/.16):0,inn=re?sm((R-.42)/.2):0,off=re&&R<.68?out*(1-inn):0;
-  u.bt.position.y=-.03-.24*off-.003*f;u.bt.rotation.x=-.08+(inn>0?-.5:.7)*off;u.bt.scale.setScalar(re&&R>.28&&R<.42?.001:1);
-  const lit=re?(R<.09?Math.ceil(s.ammo*5):R<.76?0:Math.min(5,1+Math.floor((R-.76)/.045))):Math.ceil((s.ammo??1)*5-.001);
+  u.sw.rotation.x=.05*f*Math.sin(t*90);u.bt.position.y=-.03-.003*f;u.bt.rotation.x=-.08;
+  if(!re){const want=(s.ammo??1)<=0?0:1+.5*Math.max(f>0?1:0,s.spin||0,u.surge);u.qv+=((want-u.q)*(want>1.2?420:120)-u.qv*(want>1.2?20:9))*d;u.q=dt?u.q+u.qv*d:want;const e=c01((u.q-1)*2);
+   cling(u,u.q,.13*c01(u.q)*(1-e)+.1*e*Math.sin(t*71),t*2.6+e*t*3)}                                                                              // the sock: waves, bristles, or gives up
+  const lit=re?(R<.05?Math.ceil(s.ammo*5):R<ZAP+.03?0:Math.min(5,1+Math.floor((R-ZAP-.03)/.06))):Math.ceil((s.ammo??1)*5-.001);
   if(lit!==u.lit){u.lit=lit;for(let i=0;i<5;i++)u.lamps.setColorAt(i,i<lit?u.on:u.off);u.lamps.instanceColor.needsUpdate=true}},
  // "bzap": a dry static snap and a rasping mains-buzz chirp. The two coils take turns, so a held trigger goes zip-zap-zip-zap
  fire(v){const p=(turn^=1)?1:1.19,j=p*(.97+Math.random()*.06);v.noise({type:'highpass',f:6500,f2:3800,t:.016,g:.5}).tone({type:'sawtooth',f:2300*j,f2:330*j,t:.058,g:.24,drive:.5,lp:5200,fm:{f:118*p,d:760}})
    .tone({type:'square',f:640*j,f2:150,t:.05,g:.16,lp:2400,fm:{f:59,d:180}}).noise({f:3300*j,q:5,t:.05,g:.26,delay:.012}).thump(.55,176,.07)},
- // switch thrown open and the hum dies; battery drops, clunks in; switch slams and the hum climbs back
- reloadSound(v){v.noise({f:2500,q:3,t:.03,g:.45,delay:.06}).tone({type:'sawtooth',f:240,f2:42,t:.26,g:.13,lp:1100,delay:.07,fm:{f:50,d:30}}).noise({f:700,f2:300,t:.08,g:.35,delay:.2})
-   .noise({f:1500,f2:420,t:.06,g:.5,delay:.9}).thump(.6,130,.1,.9).noise({type:'highpass',f:4800,t:.03,g:.5,delay:1.13}).tone({f:1150,f2:900,t:.07,g:.14,delay:1.13}).thump(.4,190,.07,1.13)
-   .tone({type:'sawtooth',f:60,f2:420,t:.3,g:.14,lp:1900,delay:1.15,fm:{f:50,d:45}});for(let i=0;i<5;i++)v.tone({type:'triangle',f:620+i*130,t:.035,g:.12,delay:1.16+i*.067})}};
+ beats:[[.05,'tick',1,'spark','sw'],[.09,'die',.3],[.215,'out',1,null,'bt'],[.355,'lift',1.2],[.52,'in',1.1],[ZAP,'zap',1.2,'spark','sw',0x9df4ff],[SLAP,'slap',1.1,'spark','sock',0x9df4ff],[1,'home',1]],
+ reload3d(t,o,u,x){act(o,t,MOVE);const zz=hump(t,ZAP,ZAP+.13),T=x.time,k=u.sock,w=rattle(t,.13,.21,3,x.T);
+  o.x+=.007*zz*Math.sin(T*131);o.y+=.006*zz*Math.sin(T*113+1);o.rz+=.07*zz*Math.sin(T*97)+.12*w;o.x+=.012*w;
+  part(u.sw,t,BLADE);u.sw.rotation.x+=.5*Math.abs(ring(t,.055,6))*(1-seg(t,.5,.57));
+  if(t<.42)throwOut(u.bt,t,.215,.34,OUTB);else bringIn(u.bt,t,.44,.52,INB,'in');if(t<.215)u.bt.position.y-=.02*seg(t,.12,.2)+.006*w;
+  // the sock: goes limp, is flung off, sails down like a leaf; the current catches it in the air, it bristles, and is snatched back: slap
+  const had=x.had>0||x.full?1:0,on=t<.355||t>=SLAP;
+  if(on&&t<.4){const q=had*(1-EASE.in(seg(t,.05,.12)))-.08*ring(t,.12,5);cling(u,q,.1+.3*Math.abs(w)+.25*hump(t,.2,.3),t*30);u.q=q}
+  else if(on){const r=t-SLAP,q=.55+.95*EASE.spring(seg(t,SLAP+.03,1));cling(u,mix(.1,q,c01(r/.05)),.12*Math.sin(T*83)*(1-seg(t,.9,1)),T*7,1+.35*hump(t,SLAP-.01,SLAP+.07));k.scale.multiplyScalar(1+.3*hump(t,SLAP-.01,SLAP+.08));u.q=q}
+  else{const st=seg(t,ZAP,ZAP+.025),a=track(t,TUMBLE),lim=1-st,b=1+.75*hump(t,.34,SLAP+.02),pull=EASE.hard(seg(t,.7,SLAP));knit(u,mix(1.2,2.2,st),lim*1.1*Math.sin(t*21),-.9-.35*st,.6*lim+.12*st*Math.sin(T*79),t*34,1+.7*pull);
+   const c=Math.cos(a)*b,n=Math.sin(a)*b,mx=u.sm[0],my=u.sm[1],m=seg(t,.355,.4)*(1-seg(t,.74,SLAP));k.position.x+=track(t,FX)+(mx-(mx*c-my*n))*m+lim*.03*Math.sin((t-.45)*24)*seg(t,.45,.5)+.004*st*Math.sin(T*121);k.position.y+=track(t,FY)+(my-(mx*n+my*c))*m;k.position.z+=track(t,FZ);k.rotation.z+=a;k.rotation.y+=lim*.4*Math.sin((t-.355)*17);k.scale.multiplyScalar(b);u.q=.5;
+   if(st>0){const P=u.arc.geometry.attributes.position.array,h=Math.floor(T*26),X=k.position.x+.01*c,Y=k.position.y-u.sock.userData.y+.01*n,z=k.position.z;for(const [s,r,A]of LASSO)spark(P,s,.004,X,TY+.05,TY+.047+Y,-.178,z,.03*A*(1-pull),r,h*(1.3+s)+s*40)}}   // a rope of lightning, thrown round it
+  u.qv=0},
+ click:{ // the hum runs down like a tape; the big ZAP with the mains behind it; wet wool on hot copper
+  die(v,d){v.tone({type:'sawtooth',f:236,f2:38,t:.34,g:.2,lp:1100,delay:d,fm:{f:50,d:30}}).tone({f:1180,f2:300,t:.2,g:.05,delay:d})},
+  zap(v,d){v.noise({type:'highpass',f:4600,t:.05,g:.6,delay:d}).noise({f:1700,q:1.6,t:.03,g:.5,delay:d}).tone({type:'sawtooth',f:1900,f2:240,t:.16,g:.26,drive:.5,lp:5000,delay:d,fm:{f:118,d:700}}).tone({type:'sawtooth',f:60,f2:236,t:.3,g:.18,lp:1500,delay:d+.03,fm:{f:50,d:40}}).thump(.7,150,.12,d);for(let i=0;i<4;i++)v.noise({f:5200-i*500,q:3,t:.012,g:.3,delay:d+.06+i*.031+(i&1)*.012})},
+  slap(v,d){v.noise({f:1150,f2:520,q:.8,t:.05,g:.95,delay:d}).noise({type:'highpass',f:3200,t:.018,g:.5,delay:d}).thump(.5,220,.06,d).tone({f:380,f2:820,t:.09,g:.16,delay:d+.03,fm:{f:28,d:60}});for(let i=0;i<5;i++)v.tone({type:'triangle',f:620+i*130,t:.035,g:.12,delay:d+.05+i*.04})}}};

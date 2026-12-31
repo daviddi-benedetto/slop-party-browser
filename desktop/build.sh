@@ -16,6 +16,7 @@ echo "checksum ok ($SUM, same on GitHub and npm)"
 
 APP="$WORK/Slop Party";mkdir "$APP";unzip -q "$CACHE/$V/$ZIP" -d "$APP";mv "$APP/electron.exe" "$APP/Slop Party.exe"
 rm -f "$APP/resources/default_app.asar";find "$APP/locales" -name '*.pak' ! -name 'en-US.pak' -delete;mv "$APP/LICENSE" "$APP/LICENSE.electron.txt"
+[ -s "$APP/LICENSE.electron.txt" ] && [ -s "$APP/LICENSES.chromium.html" ] && [ -s "$WEB/vendor/NOTICES.txt" ] || { echo "a licence file is missing: the zip must not go out without it";exit 1; }
 cp -r "$HERE/app" "$APP/resources/app"
 G="$APP/resources/game";mkdir "$G";(cd "$WEB" && cp -r index.html js audio fonts vendor "$G/" && mkdir "$G/img" && cp -r img/cards "$G/img/");rm -f "$G/js/view.js"
 VER=$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$HERE/app/package.json")

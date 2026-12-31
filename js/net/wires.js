@@ -1,11 +1,15 @@
 // The post office of an online room. Two browsers cannot find each other by themselves, so before they talk directly they swap a few small letters over free public
 // message services: several at once, because any of them may be asleep. The room code is the key: the services see random addresses and scrambled text, nothing else.
+// Five letters are few enough that somebody patient could try them all, so the link carries ten more that nobody has to type. Every room has two doors, one per code; letters that came through the link's door can only be read with all fifteen.
 // After that nothing of the game passes through here (link.js).
 /** Letters nobody mixes up when a friend reads them out: no I, L, O, 0 and 1. */
-export const LETTERS='ABCDEFGHJKMNPQRSTUVWXYZ23456789',LONG=5;
-export const newCode=()=>{const r=crypto.getRandomValues(new Uint32Array(LONG));return[...r].map(n=>LETTERS[n%LETTERS.length]).join('')};
-/** What somebody typed or pasted (also a whole link) as a code, or '' while it is not one yet. */
-export const readCode=s=>{s=String(s||'');const m=/[?&#]room=([A-Za-z0-9]+)/.exec(s);s=(m?m[1]:s).toUpperCase().replace(/[^A-Z0-9]/g,'');return s.length===LONG&&[...s].every(c=>LETTERS.includes(c))?s:''};
+export const LETTERS='ABCDEFGHJKMNPQRSTUVWXYZ23456789',LONG=5,LINK=LONG+10;
+/** Fifteen letters: the whole of it goes into the link, the first five are the code that people read to each other. */
+export const newCode=()=>{const r=crypto.getRandomValues(new Uint32Array(LINK));return[...r].map(n=>LETTERS[n%LETTERS.length]).join('')};
+/** The part of a code that is shown and typed. */
+export const spoken=c=>c.slice(0,LONG);
+/** What somebody typed (five letters) or pasted (also a whole link, fifteen) as a code, or '' while it is not one yet. */
+export const readCode=s=>{s=String(s||'');const m=/[?&#]room=([A-Za-z0-9]+)/.exec(s);s=(m?m[1]:s).toUpperCase().replace(/[^A-Z0-9]/g,'');return(s.length===LONG||s.length===LINK)&&[...s].every(c=>LETTERS.includes(c))?s:''};
 const POST=['mqtt+wss://broker.hivemq.com:8884/mqtt','mqtt+wss://broker.emqx.io:8084/mqtt','mqtt+wss://test.mosquitto.org:8081/mqtt',
  'nostr+wss://nos.lol','nostr+wss://relay.primal.net','nostr+wss://relay.snort.social','nostr+wss://nostr.bitcoiner.social','nostr+wss://relay.damus.io'];
 /** ?wires=mqtt+ws://127.0.0.1:9001,nostr+ws://… : our own post office, for tests on this computer only. */
@@ -39,19 +43,21 @@ class Nostr{
  close(){this.ongone=null;try{this.w.close()}catch{}this.end()}}
 
 // ---------------------------------------------------------------- one post box over all of them
-/** new Wires(code,box,got): opens the box called `box` in this room. got(letter) for every letter once. send(box,letter): to somebody else's box in the same room. */
+/** new Wires(codes,box,got): opens the box called `box` behind the door of every code. got(letter,door) for every letter once. send(box,letter,door): to somebody else's box behind the same door (door = place in `codes`). */
 export class Wires{
- constructor(code,box,got){this.code=code;this.box=box;this.gotIt=got;this.seen=new Set;this.out=[];this.lines=[];this.closed=false;this.start()}
- async start(){try{const base=await crypto.subtle.importKey('raw',enc.encode(this.code),'PBKDF2',false,['deriveBits']),bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode('slop party room 1'),iterations:150000},base,512));
-   this.key=await crypto.subtle.importKey('raw',bits.slice(0,32),'AES-GCM',false,['encrypt','decrypt']);this.root=hex(bits.slice(32));this.mine=await this.topic(this.box);if(!this.closed)offices().forEach((u,i)=>this.line(u,i))}
+ constructor(codes,box,got){this.codes=codes;this.doors=[];this.box=box;this.gotIt=got;this.seen=new Set;this.out=[];this.lines=[];this.closed=false;this.start()}
+ /** One door: the key its letters are scrambled with, and where they are left. */
+ async door(code){const base=await crypto.subtle.importKey('raw',enc.encode(code),'PBKDF2',false,['deriveBits']),bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode('slop party room 1'),iterations:150000},base,512));
+  const root=hex(bits.slice(32));return{key:await crypto.subtle.importKey('raw',bits.slice(0,32),'AES-GCM',false,['encrypt','decrypt']),root,mine:await this.topic(root,this.box)}}
+ async start(){try{this.doors=await Promise.all(this.codes.map(c=>this.door(c)));if(!this.closed)offices().forEach((u,i)=>this.line(u,i))}
   catch(e){this.broken=e;console.warn('wires',e.message)}}
- async topic(box){return'sp'+hex(await sha(this.root+box)).slice(0,38)}
- line(url,i,wait=1500){if(this.closed)return;const k=url.startsWith('nostr+'),at=performance.now();let L;try{L=new(k?Nostr:Mqtt)(url.replace(/^(nostr|mqtt)\+/,''),[this.mine],(t,x)=>{if(t===this.mine)this.read(x)})}catch(e){return}
+ async topic(root,box){return'sp'+hex(await sha(root+box)).slice(0,38)}
+ line(url,i,wait=1500){if(this.closed)return;const k=url.startsWith('nostr+'),at=performance.now();let L;try{L=new(k?Nostr:Mqtt)(url.replace(/^(nostr|mqtt)\+/,''),this.doors.map(d=>d.mine),(t,x)=>{const n=this.doors.findIndex(d=>d.mine===t);if(n>=0)this.read(x,n)})}catch(e){return}
   this.lines[i]=L;L.url=url;L.onready=()=>{for(const o of this.out)if(performance.now()-o.at<12000)L.send(o.topic,o.text)};
   L.ongone=()=>{if(performance.now()-at>60000)wait=1500;if(!this.closed)this.again=setTimeout(()=>this.line(url,i,Math.min(wait*2,60000)),wait*(.8+Math.random()*.4))}}   // a line that drops is dialled again, slower every time
- async read(x){if(x.length>60000)return;try{const b=un64(x),t=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},this.key,b.slice(12))));if(this.closed||!t?.n||this.seen.has(t.n))return;this.seen.add(t.n);if(this.seen.size>800)this.seen=new Set([...this.seen].slice(-300));this.gotIt(t)}catch{}}
- async send(box,letter){while(!this.root&&!this.closed&&!this.broken)await new Promise(r=>setTimeout(r,40));if(this.closed||this.broken)return;const iv=crypto.getRandomValues(new Uint8Array(12)),body=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},this.key,enc.encode(JSON.stringify({...letter,n:hex(crypto.getRandomValues(new Uint8Array(6)))})))),all=new Uint8Array(12+body.length);all.set(iv);all.set(body,12);
-  const topic=await this.topic(box),text=b64(all);this.out.push({topic,text,at:performance.now()});if(this.out.length>12)this.out.shift();for(const L of this.lines)L?.send(topic,text)}
+ async read(x,n){if(x.length>60000)return;try{const b=un64(x),t=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},this.doors[n].key,b.slice(12))));if(this.closed||!t?.n||this.seen.has(t.n))return;this.seen.add(t.n);if(this.seen.size>800)this.seen=new Set([...this.seen].slice(-300));this.gotIt(t,n)}catch{}}
+ async send(box,letter,n=0){while(!this.doors.length&&!this.closed&&!this.broken)await new Promise(r=>setTimeout(r,40));if(this.closed||this.broken)return;const iv=crypto.getRandomValues(new Uint8Array(12)),body=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},this.doors[n].key,enc.encode(JSON.stringify({...letter,n:hex(crypto.getRandomValues(new Uint8Array(6)))})))),all=new Uint8Array(12+body.length);all.set(iv);all.set(body,12);
+  const topic=await this.topic(this.doors[n].root,box),text=b64(all);this.out.push({topic,text,at:performance.now()});if(this.out.length>12)this.out.shift();for(const L of this.lines)L?.send(topic,text)}
  /** How many of the services answer right now. */
  get up(){return this.lines.filter(l=>l?.ready).length}
  close(){this.closed=true;clearTimeout(this.again);for(const l of this.lines)l?.close()}}

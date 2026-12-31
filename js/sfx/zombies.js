@@ -99,13 +99,15 @@ const DRINK={   // two seconds each, one instrument each, moods by @zdrinks
  pocket:v=>{tune(v,'tuba',[[0,.7],[null,.3],[-1,.5],[null,.5],[0,.7],[null,.3],[7,.4],[6,.6],[5,.7],[null,.3],[1,.5],[0,1.5]],110,.25,{g:.3,len:.55});tune(v,'pluck',[[0,1],[-1,1],[0,1],[7,.4],[6,.6],[5,1],[1,.5],[0,1.5]],110,.25,{g:.5});for(const d of[.62,1.4,2.06])coin(v,d,rand(.9,1.1),.7)},             // a bass on tiptoe
  splash:v=>{let d=0;for(const[n,k]of[[12,4],[10,2],[7,4],[5,2],[7,2]])for(let i=0;i<k;i++){banjo(v,247*st(n),d,.2-.015*i);d+=.075}v.tone({type:'sawtooth',f:740,f2:185,t:.3,g:.16,delay:d,a:.01,lp:2400}).noise({type:'lowpass',f:3200,f2:300,t:.55,g:.5,delay:d+.27}).thump(.6,110,.2,d+.26);for(let i=0;i<4;i++)I.bubble(v,rand(300,600),d+.45+i*.09,.05,.18)},   // surf guitar, belly flop
  eagle:v=>{for(const[n,d,t]of[[0,0,.75],[-3,.95,1.15]])v.tone({f:440*st(n)*.95,f2:440*st(n),t:t*1.25,g:.34,delay:d,a:.12,fm:{f:5,d:5}}).tone({f:880*st(n),t,g:.07,delay:d,a:.12}).noise({f:440*st(n)*2,q:6,t,g:.3,delay:d,a:.08})}};                                             // an owl on a flute, two long notes
+/** Our duck: a short nasal bark that falls. */
+const quack=(v,d,f,g,t=.2)=>v.vox([['A','e',1.12,.9,t]],{f,g,rough:.5,breath:.1,size:.68,delay:d,a:.008}).tone({type:'sawtooth',f:f*1.1,f2:f*.86,t:t*.9,g:g*.13,delay:d,a:.01,lp:2600});
 const FAN={   // power-ups, about a second and a half each
  tap:v=>{knock(v,0,1.5,.6);knock(v,.13,1.7,.6);v.thump(1.1,95,.4,.3).noise({type:'highpass',f:3500,t:.05,g:.5,delay:.3});tune(v,'brass',[[0,.5],[7,.5],[12,2.5]],330,.2,{g:.18,delay:.3});I.bell(v,1319,.72,.9,.2)},
  double:v=>{for(const d of[0,.16,.42,.58]){I.bell(v,(d>.3?1568:784),d,.4,.22);coin(v,d+.03,1,.8)}tune(v,'brass',[[4,.5],[4,.5],[12,2]],392,.17,{g:.15,delay:.84});for(let i=0;i<5;i++)coin(v,.95+i*.07,rand(.85,1.15),.7)},
  ammo:v=>{for(let i=0;i<7;i++)v.noise({f:1700,t:.03,g:.2+.05*i,delay:i*.055}).tone({type:'triangle',f:190,f2:140,t:.05,g:.25,delay:i*.055});clunk(v,.42,1.3,.9);clunk(v,.56,1.6,.9);tune(v,'brass',[[0,.5],[0,.5],[5,1],[9,2]],294,.17,{g:.19,delay:.7})},
  popper:v=>{v.tone({f:300,f2:2100,t:.4,g:.22,a:.05}).noise({f:3500,q:2,t:.4,g:.25,a:.2}).thump(1.2,90,.4,.42).noise({f:1400,f2:500,t:.08,g:1,delay:.42});let d=.56;for(let i=0;i<12;i++){v.noise({f:rand(1200,2600),t:.03,g:rand(.3,.5),delay:d}).tone({f:rand(260,420),f2:rand(800,1100),t:.05,g:.28,delay:d});d+=rand(.06,.13)}tune(v,'kazoo',[[7,.5],[7,.5],[12,2]],392,.2,{g:.13,delay:.62})},
  boards:v=>{for(const[d,f]of[[0,1],[.18,1],[.36,1.15],[.45,1.15],[.62,1.3]])knock(v,d,f,.8);tune(v,'pluck',[[0,.5],[4,.5],[7,.5],[12,2]],440,.17,{g:.3,delay:.84});I.bell(v,1760,1.3,.5,.14)},
- dayoff:v=>{for(let i=0;i<8;i++)I.bell(v,i%2?1568:1319,i*.075,.2,.16);tune(v,'kazoo',[[0,.5],[4,.5],[7,.5],[4,.5],[9,1],[7,.5],[12,1.5]],349,.17,{g:.15,delay:.65})}};
+ dayoff:v=>{for(const[n,d,t]of[[7,0,.2],[9,.2,.14],[12,.36,.5]])I.whistle(v,523*st(n),d,t,.2);creak(v,.72,.3,.8,1);creak(v,1,.17,1.25,.7);knock(v,1.15,.75,.55);v.noise({type:'lowpass',f:700,f2:260,t:.16,g:.4,delay:1.15});quack(v,1.42,300,.9,.24);quack(v,1.72,262,.65,.34)}};
 const S={
  round(v,{n=1,kind='normal'}={}){const k=clamp(n-1,0,19),bend=clamp(k/9,.12,1.6),base=880*st(-k),beat=.2+.008*k;
   if(kind==='pinata'){musicbox(v,[[0,1],[4,.5],[7,1],[4,.5],[12,1],[7,.5],[16,1],[12,.5],[11,2.5]],base*.75,.15,1.4,.32);rattle(v,9,1.2,.7,.5);whinny(v,430,.22,1.55);return}
@@ -137,6 +139,8 @@ const S={
  /** The arcade counter spits paper tickets: more for more. */
  tickets(v,{n=60}={}){const c=clamp(Math.round(n/22),2,9);for(let i=0;i<c;i++)v.noise({f:2500+i*130,q:3,t:.014,g:.5,delay:i*.038}).tone({type:'square',f:640+i*36,t:.012,g:.1,delay:i*.038,lp:2600});if(n>=100)I.bell(v,1568,c*.038+.02,.3,.16);if(n>=300)I.bell(v,2093,c*.038+.1,.4,.16)},
  pay(v,{n=500}={}){const c=clamp(Math.round(n/250),3,10);for(let i=0;i<c;i++)v.noise({f:3300-i*170,q:3,t:.018,g:.5,delay:i*.03}).tone({type:'square',f:900-i*50,t:.014,g:.1,delay:i*.03,lp:2600});clunk(v,c*.03+.05,1.35,.7);I.bell(v,1175,c*.03+.08,.35,.12)},
+ /** The last pinata bursts: paper tears, a heap of wrapped sweets rustles down, and a chime climbs out of it. */
+ sweets(v){v.noise({type:'highpass',f:2200,f2:4200,t:.14,g:.4});knock(v,.01,.7,.6);for(let i=0;i<22;i++){const d=.08+i*.042+rand(.02),k=1-i/30;v.noise({f:rand(3000,6800),q:rand(1.5,4),t:rand(.018,.05),g:rand(.35,.7)*k,delay:d,a:.004})}rattle(v,8,.16,.75,.7);v.noise({f:4200,f2:2600,q:.8,t:.8,g:.12,delay:.1,a:.1});[0,4,7,12,16,19].forEach((n,i)=>I.box(v,784*st(n),.3+i*.095,.7,.2+.02*i));I.bell(v,784*st(24),.9,.9,.2)},
  splat(v){v.noise({type:'lowpass',f:1900,f2:300,t:.16,g:.9}).thump(.5,140,.1).tone({f:180,f2:420,t:.09,g:.4,delay:.05})},
  word(v,{L,f=200}={}){if(L)v.vox(L,{f,g:.9,rough:.08,breath:.2,size:.82})},
  nope(v){for(const d of[0,.15])v.tone({type:'square',f:d?147:175,t:.11,g:.26,delay:d,lp:900,a:.006}).tone({f:d?147:175,t:.12,g:.3,delay:d})},
@@ -163,7 +167,7 @@ const S={
  thud(v){v.thump(1,75,.3).noise({type:'lowpass',f:800,f2:180,t:.2,g:.5})},
  trapOff(v,{kind}={}){v.tone({type:'sawtooth',f:150,f2:42,t:.9,g:.25,lp:700});clunk(v,.75,.8,.6)},
  zap(v){v.noise({f:rand(2200,4200),q:2,t:rand(.03,.07),g:.4}).tone({type:'sawtooth',f:rand(90,140),t:.09,g:.22,lp:2200,fm:{f:63,d:60}})},spin(v){v.noise({f:320,f2:900,q:1.6,t:.34,g:.5,a:.16}).tone({f:1650,f2:1600,t:.05,g:.05,delay:.16})},oven(v){v.noise({type:'lowpass',f:rand(700,1100),f2:420,t:.42,g:.5,a:.14})},
- drop(v){[0,4,7,11,14].forEach((n,i)=>I.box(v,1047*st(n),i*.06,.5,.15))},grab(v,{id}={}){v.g.gain.value*={dayoff:2.2,double:1.6,boards:1.3,tap:.75,popper:.75}[id]||1;(FAN[id]||FAN.double)(v)},dropend(v){tune(v,'pluck',[[7,.6],[4,.6],[0,1]],392,.16,{g:.26})},
+ drop(v){[0,4,7,11,14].forEach((n,i)=>I.box(v,1047*st(n),i*.06,.5,.15))},grab(v,{id}={}){v.g.gain.value*={dayoff:.66,double:1.6,boards:1.3,tap:.75,popper:.75}[id]||1;(FAN[id]||FAN.double)(v)},dropend(v){tune(v,'pluck',[[7,.6],[4,.6],[0,1]],392,.16,{g:.26})},
  down(v){v.thump(1.2,80,.4).noise({type:'lowpass',f:1500,f2:140,t:.5,g:.5}).tone({type:'triangle',f:440,f2:98,t:1,g:.3,delay:.05,fm:{f:6,d:15}}).tone({f:1760,t:1.4,g:.04,delay:.1,a:.2})},
  /** Glitter runs out of you: a wooden clock, quicker when the time is short. The heart under it is combat.js. */
  clock(v,{k=0,odd}={}){v.tone({type:'triangle',f:odd?520:640,f2:odd?430:530,t:.05,g:.3+.2*k}).noise({f:2300,q:3,t:.012,g:.22+.15*k});if(k>.6)v.tone({f:1245,t:.12,g:.07})},
@@ -175,7 +179,7 @@ const S={
  dirt(v){v.noise({type:'lowpass',f:900,f2:300,t:.5,g:.7,a:.15}).sample('crumble',{g:.5,rate:.8}).noise({f:1700,q:1,t:.05,g:.3,delay:.4})},hatch(v){clunk(v,0,.9,.9);creak(v,.08,.3,.9,.6)},
  gate(v){for(let i=0;i<5;i++)v.tone({f:rand(1100,2300),t:.09,g:.13,delay:i*rand(.04,.07)}).noise({f:3200,q:4,t:.015,g:.3,delay:i*.06})},rope(v){creak(v,0,.4,1.5,.7);rattle(v,4,.35,.2,.7)},
  roar(v){sob(v,150,1);v.vox([['u','a',.8,1.7,.7],['a','A',1.7,1.3,1.1]],{f:74,g:1,rough:.9,breath:.4,size:1.5,delay:.5}).thump(1.4,50,.9,.5).noise({type:'lowpass',f:500,f2:90,t:1.9,g:.6,delay:.4,a:.3})}};
-const LOUD={round:.6,clear:1.2,over:.55,tickets:2,pay:.75,nope:.65,buy:.75,jingle:.8,claw:1,won:.8,shut:.8,honk:.6,slop:.6,burp:.55,lever:.7,power:.5,lamp:.8,ready:.5,zap:1.4,spin:1.5,oven:1.1,trapOn:.5,trapOff:.9,drop:1,grab:.7,dropend:1,down:.55,clock:1,help:1,up:.8,out:1.2,life:.5,roar:.5,door:.7,junk:.5,hammer:.7,tear:.6,bang:.95,climb:.7,land:.7,crawl:.8,stick:.7,gift:.8,twist:.38,word:.8,splat:.7,dirt:.7,hatch:.7,gate:1.3,rope:1.1,thud:.8};
+const LOUD={round:.6,clear:1.2,over:.55,tickets:2,pay:.75,nope:.65,buy:.75,jingle:.8,claw:1,won:.8,shut:.8,honk:.6,slop:.6,burp:.55,lever:.7,power:.5,lamp:.8,ready:.5,zap:1.4,spin:1.5,oven:1.1,trapOn:.5,trapOff:.9,drop:1,grab:.7,dropend:1,down:.55,clock:1,help:1,up:.8,out:1.2,life:.5,roar:.5,door:.7,junk:.5,hammer:.7,tear:.6,bang:.95,climb:.7,land:.7,crawl:.8,stick:.7,gift:.8,twist:.38,word:.8,splat:.7,sweets:.65,dirt:.7,hatch:.7,gate:1.3,rope:1.1,thud:.8};
 const EVEN={second:1.3,buddy:.42,eagle:.75,splash:.9,pocket:.75};        // jingles, measured and evened out
 for(const n in S)defSound('z_'+n,S[n],{vol:LOUD[n]??.7,min:.05});
 export{T as THROATS,VOICES,DRINK,FAN,S as SOUNDS,neck};
@@ -260,6 +264,7 @@ let lostT=0;on('z:lose',e=>{const t=now();if(t-lostT>.5){lostT=t;seatDo(e.a,'los
 on('z:slop',e=>play('z_slop',{pos:at(Z.plan?.slop)||e.a&&chest(e.a),vol:1.2}));
 on('z:slopped',e=>play('z_burp',{pos:at(Z.plan?.slop)||e.a&&chest(e.a),arg:e,vol:1.5}));
 on('z:box',e=>{const n={open:'claw',ready:'won',taken:'buy',shut:'shut',gone:'honk'}[e.state];if(n)play('z_'+n,{pos:at(e.box)||e.a&&chest(e.a),arg:{what:'gun'},vol:1.25})});
+on('z:sweets',e=>play('z_sweets',{pos:e.pos,vol:1.4}));
 on('z:drop',e=>play('z_drop',{pos:e.pos,vol:1.2}));
 on('z:grab',e=>{duck(.45,1);play('z_grab',{arg:e})});on('z:dropend',e=>{if(e.id==='tap'||e.id==='double'||e.id==='dayoff')play('z_dropend')});
 on('z:down',e=>both(e.a,'down',e));on('z:up',e=>both(e.a,'up',e));on('z:out',e=>both(e.a,'out',e));on('z:life',e=>{if(e.more){play('z_more');return}duck(.3,1.2);play('z_life',{arg:e})});

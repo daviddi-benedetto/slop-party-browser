@@ -1,0 +1,32 @@
+// What they dream of, sewn on where only the others see it: every animal carries a felt picture on the back of the head (the bunny on the back of an ear). You run behind your toy all the time, so its back needs a face too. By Colette.
+// sewnOn(kind, f, {x,y,rot,k,thread,weigh}) -> extras. f = the skin, y counts from the floor, x to the right as seen from behind. Plain numbers only.
+import {sqrt,abs,min,max,sin,cos,PI,TAU,hypot,mix,slope} from './core.js';import {FAB,tube} from './sew.js';import {B} from './body.js';
+/** Outline of a shape round its middle: n points, felt from outside. d < 0 = inside. */
+const outline=(d,R,n=30)=>{const o=[];for(let i=0;i<n;i++){const a=i/n*TAU,s=sin(a),c=cos(a);let r=R;for(let k=0;k<60;k++){const q=d(s*r,c*r);if(q<.0002||r<.002)break;r-=max(.0004,q*.7)}o.push([s*r,c*r])}return o};
+const oval=(x,y,a,b,rot=0,n=18)=>{const c=cos(rot),s=sin(rot);return{at:[x,y],line:Array.from({length:n},(_,i)=>{const u=sin(i/n*TAU)*a,v=cos(i/n*TAU)*b;return[u*c-v*s,u*s+v*c]})}};
+/** A leaf: pointed at both ends. */
+const leaf=(x,y,w,l,rot,n=16)=>{const c=cos(rot),s=sin(rot);return{at:[x,y],line:Array.from({length:n},(_,i)=>{const a=i/n*TAU,v=cos(a)*l,u=Math.sign(sin(a))*abs(sin(a))**1.5*w;return[u*c-v*s,u*s+v*c]})}};
+const smin=(a,b,k)=>{const h=max(k-abs(a-b),0)/k;return min(a,b)-h*h*k*.25},rbox=(x,y,w,h,r)=>{const a=max(abs(x)-w+r,0),b=max(abs(y)-h+r,0);return hypot(a,b,0)-r+min(max(abs(x)-w+r,abs(y)-h+r),0)};
+const SHAPES={
+ // a patch where the oldest toy of all has been mended
+ patch:()=>[{at:[0,0],line:outline((x,y)=>rbox(x,y,.06,.056,.014),.1,28),c:0xe8ab2c,s:FAB.canvas,sew:1,over:1},...[[-.03,.028],[.03,-.028]].map(([x,y])=>({at:[x,y],line:outline((x,y)=>rbox(x,y,.024,.022,.004),.05,16),c:0xc9731e,s:FAB.canvas,up:.006}))],
+ bone:()=>[{at:[0,0],line:outline((x,y)=>{const X=abs(x),Y=abs(y);return smin(rbox(X,Y,.05,.0165,.008),hypot(X-.056,Y-.0195,0)-.0245,.012)},.11,36),c:0xfff3dc,s:FAB.flock,sew:1,thread:0xa8683a}],
+ fish:()=>[{at:[-.066,0],line:outline((x,y)=>max(abs(y)-.034+(x+.026)*.55*(x>-.026?1:0),abs(x)-.03),.06,22),c:0x3f8fd0,s:FAB.flock},{...oval(.008,0,.062,.037,0,26),c:0x5fb8f2,s:FAB.flock,sew:1,thread:0xfff6e6,up:.002},{...oval(.042,.01,.0085,.0085,0,10),c:0x24202a,s:FAB.gloss,up:.006}],
+ carrot:()=>[leaf(-.018,.078,.012,.036,.5),leaf(.018,.078,.012,.036,-.5),leaf(0,.088,.0125,.042,0)].map(l=>({...l,c:0x4c9a3c,s:FAB.flock})).concat([{at:[0,0],line:outline((x,y)=>{const t=min(1,max(0,(y+.07)/.11)),yy=min(.04,max(-.07,y));return hypot(x,y-yy,0)-mix(.006,.0275,t)},.12,24),c:0xf5852c,s:FAB.flock,sew:1,thread:0xffd9a0,up:.002}]),
+ bamboo:()=>[{...leaf(-.034,.012,.0185,.056,.95),c:0x4f9a4a,s:FAB.flock,sew:.8,thread:0xc4e08a},{...leaf(.036,.016,.0185,.058,-1.0),c:0x4f9a4a,s:FAB.flock,sew:.8,thread:0xc4e08a},{...leaf(.0,-.018,.02,.062,.12),c:0x7cc04a,s:FAB.flock,sew:1,thread:0xeaf6c0,up:.003}],
+ bread:()=>[{at:[0,0],line:outline((x,y)=>smin(rbox(x,y+.008,.04,.036,.01),hypot(max(abs(x)-.026,0),y-.026,0)-.024,.008),.1,26),c:0xb9722e,s:FAB.flock},{at:[0,0],line:outline((x,y)=>smin(rbox(x,y+.008,.031,.027,.007),hypot(max(abs(x)-.022,0),y-.024,0)-.017,.008),.1,26),c:0xffe7b8,s:FAB.flock,sew:1,thread:0xb9722e,up:.006}],
+ // sour ones
+ grapes:()=>[{...leaf(.03,.062,.017,.032,-1.1),c:0x4f9a4a,s:FAB.flock},...[[-.04,.03],[0,.034],[.04,.03],[-.021,-.004],[.021,-.004],[0,-.038]].map(([x,y],i)=>({...oval(x,y,.0235,.0235,0,14),c:i%2?0x8a5ae0:0x7446c4,s:FAB.flock,sew:i===5||i===0||i===2?.7:0,thread:0xe2d0ff,up:.002+i*.0007}))],
+ fly:()=>[{...oval(-.034,.014,.034,.018,.5,20),c:0xeaf4ff,s:FAB.flock,sew:.8,thread:0x8aa0b8},{...oval(.034,.014,.034,.018,-.5,20),c:0xeaf4ff,s:FAB.flock,sew:.8,thread:0x8aa0b8},{...oval(0,-.006,.0205,.031,0,20),c:0x3a4050,s:FAB.flock,up:.003},{...oval(-.009,.018,.0085,.0085,0,10),c:0xdc4438,s:FAB.gloss,up:.007},{...oval(.009,.018,.0085,.0085,0,10),c:0xdc4438,s:FAB.gloss,up:.007}]};
+export function sewnOn(kind,f,{x=0,y,rot=0,k=1,thread=0xfff0d6,weigh,th=.0066,z0=.42,leap=1,step=.021}){const c=cos(rot),s=sin(rot),out=[],hold=weigh?{weigh}:{bone:B.head};let near=z0;      // the last place found: the next one is close to it
+ /** The skin behind at u,v of the picture, h above it. */
+ const at=(u,v,h)=>{const X=x+(u*c-v*s)*k,Y=y+(u*s+v*c)*k;let z=min(z0,near+.045);if(f(X,Y,z)<.004)z=z0;for(let i=0;i<90&&z>-.2;i++){const d=f(X,Y,z);if(d<.0006)break;z-=min(leap,max(.0007,d*.75))}near=z;const g=slope(f,X,Y,z,.005),l=1/hypot(g[0],g[1],g[2]);return[X+g[0]*l*h,Y+g[1]*l*h,z+g[2]*l*h,g[0]*l,g[1]*l,g[2]*l]};
+ for(const L of SHAPES[kind]()){const up=(L.up||0)+th,[ox,oy]=L.at;
+  out.push({g:li=>{const line=li?L.line.filter((_,i)=>i%(li>1&&L.line.length>18?3:2)===0):L.line,n=line.length,P=[],N=[],I=[],far=li?.004:0,put=(u,v,h)=>{const q=at(ox+u,oy+v,h>0?h+far:h);/* from further away the skin below has fewer corners: lie a little higher */P.push(q[0],q[1],q[2]);N.push(q[3],q[4],q[5])};put(0,0,up);const rows=li>1?[[.98,up*.8],[1.02,-.003]]:li?[[.6,up],[1,up*.6],[1.02,-.003]]:[[.5,up],[.93,up],[1.01,up*.5],[1.02,-.003]];for(const[q,h]of rows)for(const p of line)put(p[0]*q,p[1]*q,h);
+   // seen from behind the outline runs against the clock: out = +Z
+   for(let j=0;j<n;j++){const b=(j+1)%n;I.push(0,1+b,1+j);for(let r=0;r<rows.length-1;r++){const o=1+r*n,q=o+n;I.push(o+j,o+b,q+j,o+b,q+b,q+j)}}return{P,N,I}},c:L.c,s:L.s,ao:false,...hold});
+  // over: big stitches across the edge, as somebody mends a hole; else a neat row just inside it
+  if(L.sew)out.push({small:1,g:li=>{const G={P:[],N:[],I:[]};if(li)return G;/* nobody sees a stitch from three metres */const l=L.line,n=l.length;let next=step*.5,run=0;const gap=step*(L.over?1:1.15)*1.15/L.sew**.5,half=.0062/k;for(let i=0;i<n;i++){const a=l[i],b=l[(i+1)%n],d=hypot(b[0]-a[0],b[1]-a[1],0)*k;while(run+d>next){const t=(next-run)/d,u=mix(a[0],b[0],t),v=mix(a[1],b[1],t),m=hypot(b[0]-a[0],b[1]-a[1],0)||1,tx=(b[0]-a[0])/m,ty=(b[1]-a[1])/m,q=(L.over?[.0085,0,-.0075].map((e,j)=>at(ox+u-ty*e/k,oy+v+tx*e/k,[.0005,up*.75+.0015,up+.0012][j])):[-half,0,half].map((e,j)=>at(ox+u+ty*.0062/k+tx*e,oy+v-tx*.0062/k+ty*e,up+(j===1?.0012:-.0012)))).map(p=>p.slice(0,3)),T=tube(q,[.0021,.0029,.0021],4),o=G.P.length/3;for(const p of T.P)G.P.push(p);for(const p of T.N)G.N.push(p);for(const p of T.I)G.I.push(o+p);next+=gap}run+=d}return G},c:L.over?thread:L.thread??thread,s:FAB.wool,ao:false,...hold})}
+ return out}
+/** Does the hair of a person hide the back of an animal's head? */
+export const bareBack=look=>!look?.hair||/^(bald|tuft|fluff|flick|mohawk|spikes|comb)$/.test(look.hair);

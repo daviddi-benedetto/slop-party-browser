@@ -3,7 +3,8 @@
 const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]};
 /** ?nostun=1: only this computer and this house (tests). ?ice=relay… is not needed: there is no relay. */
 const config=()=>new URLSearchParams(location.search).has('nostun')?{iceServers:[]}:ICE;
-export const canLink=()=>typeof RTCPeerConnection==='function'&&!!globalThis.crypto?.subtle;
+/** Not in the Windows app: desktop/app/main.js shuts the whole internet out. */
+export const canLink=()=>!globalThis.desktop&&typeof RTCPeerConnection==='function'&&!!globalThis.crypto?.subtle;
 const PIECE=15000;   // a data channel carries 16 KB for certain; longer messages go in pieces
 export class Link{
  constructor(post){this.post=post;this.pc=new RTCPeerConnection(config());this.sure=this.pc.createDataChannel('sure',{negotiated:true,id:0});this.quick=this.pc.createDataChannel('quick',{negotiated:true,id:1,ordered:false,maxRetransmits:0});this.quick.binaryType='arraybuffer';

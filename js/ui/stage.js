@@ -135,7 +135,7 @@ function person(i){return{i,slot:0,want:null,key:'',toy:null,how:'',dirty:0,x:0,
  lx:0,ly:0,look:null,lookT:0,waveIn:rand(3,7),blink:rand(1,3),shut:0,clicks:0,seed:i*1.73+.4,bye:-1,root:new THREE.Group(),hold:new THREE.Group()}}
 const who=s=>{const i=typeof s==='number'?s:s&&typeof s==='object'?s.i??0:0;return folk.find(f=>f.i===i&&f.bye<0)||null},here=()=>folk.filter(f=>f.bye<0);
 function make(w){let b=null;try{b=softToy({char:w.char,team:w.team,look:w.look||undefined})}catch(e){console.warn('soft toy',e)}if(!b){const c=G.chars?.[w.char]||Object.values(G.chars||{})[0];if(!c)return null;b=c.build({team:w.team,look:w.look||undefined,kit})}
- b.root.updateMatrixWorld(true);b.root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}});b.root.rotation.y=0;const t={root:b.root,parts:b.parts,wob:b.wob,free:b.dispose,kind:kind(w),rest:{}};
+ b.root.updateMatrixWorld(true);b.root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}});b.root.rotation.y=0;const t={root:b.root,get rig(){return b.rig},parts:b.parts,wob:b.wob,free:b.dispose,kind:kind(w),rest:{}};
  t.top=new THREE.Box3().setFromObject(b.root).max.y;t.neck=b.parts.head.getWorldPosition(V()).y;for(const k of['armL','armR','head','body','hips','tail','earL','earR','legL','legR'])if(b.parts[k])t.rest[k]={r:b.parts[k].rotation.clone(),p:b.parts[k].position.clone()};return t}
 /** Dress this person as wanted. The same creature answers the change, another one drops in. */
 function dress(f){const w=f.want,was=f.toy,t=make(w);f.dirty=0;f.key=keyOf(w);if(!t)return;const same=was&&was.kind===kind(w);if(was){was.root.removeFromParent();was.free?.()}f.toy=t;f.hold.add(t.root);if(f.slot===0)S.flagM.color.set(w.team);

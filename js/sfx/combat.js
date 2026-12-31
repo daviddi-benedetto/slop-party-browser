@@ -167,20 +167,26 @@ export const IMPACT={
 for(const n in S)defSound('combat_'+n,S[n],{min:.03});      // others may use them: play('combat_shatter',{pos})
 // ---------------------------------------------------------------- what is this wall made of?
 // The level is scanned once: every triangle of a named surface drops samples into a 1 m grid, one slot per facing.
-let grid=new Map();const face=(x,y,z)=>{const a=Math.abs(x),b=Math.abs(y),c=Math.abs(z);return b>=a&&b>=c?(y>0?0:1):a>=c?(x>0?2:3):(z>0?4:5)};
+// Half a million places: as a Map they took 20 MB and more, as two rows of numbers 5. Open addressing: a taken place means look one further. v = number of the name, 0 = nobody there.
+const NAMES=[''],nameNo=n=>{const i=NAMES.indexOf(n);return i<0?NAMES.push(n)-1:i};
+class Cells{constructor(bits=17){this.n=0;this.size(bits)}size(b){this.b=b;this.k=new Int32Array(1<<b);this.v=new Uint8Array(1<<b)}
+ at(K){const{k,v}=this,m=k.length-1;let i=Math.imul(K,-1640531535)>>>32-this.b;while(v[i]&&k[i]!==K)i=i+1&m;return i}
+ get(K){return this.v[this.at(K)]}
+ set(K,x){let i=this.at(K);if(!this.v[i]&&++this.n>this.k.length*.6){const{k,v}=this;this.size(this.b+1);for(let j=0;j<k.length;j++)if(v[j]){const q=this.at(k[j]);this.k[q]=k[j];this.v[q]=v[j]}i=this.at(K)}this.k[i]=K;this.v[i]=x}}
+let grid=new Cells(4);const face=(x,y,z)=>{const a=Math.abs(x),b=Math.abs(y),c=Math.abs(z);return b>=a&&b>=c?(y>0?0:1):a>=c?(x>0?2:3):(z>0?4:5)};
 const key=(x,y,z,f)=>(((Math.floor(x)+512)*1024+Math.floor(z)+512)*256+Math.floor(y)+64)*6+f;
 const matName=m=>m?.name?.startsWith('surf_')?m.name.slice(5):m?.transparent?'glass':m?.metalness>.5?'metal':m?.emissiveIntensity>1.5?'glass':m?.clearcoat>0?'plastic':m?.roughness>.75?'plaster':'plastic';
-function scan(level){grid=new Map();const jobs=[];level?.root?.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&!/crowd/i.test(o.name)&&o.geometry?.attributes.position?.array instanceof Float32Array)jobs.push([o.geometry.index?o.geometry.toNonIndexed():o.geometry,o.matrixWorld.elements.slice(),matName(o.material)])});
+function scan(level){grid=new Cells();const jobs=[];level?.root?.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&!/crowd/i.test(o.name)&&o.geometry?.attributes.position?.array instanceof Float32Array)jobs.push([o.geometry.index?o.geometry.toNonIndexed():o.geometry,o.matrixWorld.elements.slice(),nameNo(matName(o.material))])});
  const mine=grid;let i=0,at=0;const work=()=>{const t=performance.now();                      // 4 ms slices, so loading never stutters
   while(i<jobs.length&&mine===grid){const[g,m,name]=jobs[i],p=g.attributes.position.array,X=k=>m[0]*p[k]+m[4]*p[k+1]+m[8]*p[k+2]+m[12],Y=k=>m[1]*p[k]+m[5]*p[k+1]+m[9]*p[k+2]+m[13],Z=k=>m[2]*p[k]+m[6]*p[k+1]+m[10]*p[k+2]+m[14];
    for(;at+8<p.length;at+=9){const ax=X(at),ay=Y(at),az=Z(at),ux=X(at+3)-ax,uy=Y(at+3)-ay,uz=Z(at+3)-az,wx=X(at+6)-ax,wy=Y(at+6)-ay,wz=Z(at+6)-az;let nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;const A=Math.hypot(nx,ny,nz);if(A<.004)continue;nx/=A;ny/=A;nz/=A;
     const f=face(nx,ny,nz),n=clamp(Math.ceil(Math.max(Math.hypot(ux,uy,uz),Math.hypot(wx,wy,wz),Math.hypot(ux-wx,uy-wy,uz-wz))/.7),1,120);
-    for(let a=0;a<n;a++)for(let b=0;b<n-a;b++){const s=(a+.33)/n,q=(b+.33)/n,K=key(ax+ux*s+wx*q-nx*.12,ay+uy*s+wy*q-ny*.12,az+uz*s+wz*q-nz*.12,f);if(A>.5||!mine.has(K))mine.set(K,name)}
+    for(let a=0;a<n;a++)for(let b=0;b<n-a;b++){const s=(a+.33)/n,q=(b+.33)/n,K=key(ax+ux*s+wx*q-nx*.12,ay+uy*s+wy*q-ny*.12,az+uz*s+wz*q-nz*.12,f);if(A>.5||!mine.get(K))mine.set(K,name)}
     if((at/9&255)===0&&performance.now()-t>4){at+=9;setTimeout(work,8);return}}
    i++;at=0}};work()}
 /** Surface name ('stone','planks','grass',…, 'metal','plastic','glass') at a hit point, or null when unknown. Cheap: call it per impact. */
 export function surfaceAt(p,n){if(!p)return null;const x=n?.x||0,y=n?n.y:1,z=n?.z||0,f=face(x,y,z);
- for(const[a,b,c]of NEAR){const m=grid.get(key(p.x-x*.12+a,p.y-y*.12+b,p.z-z*.12+c,f));if(m)return m}return null}
+ for(const[a,b,c]of NEAR){const m=grid.get(key(p.x-x*.12+a,p.y-y*.12+b,p.z-z*.12+c,f));if(m)return NAMES[m]}return null}
 const NEAR=[[0,0,0],[.5,0,0],[-.5,0,0],[0,0,.5],[0,0,-.5],[0,.6,0],[0,-.6,0]];
 bus.on('levelready',e=>scan(e.level));
 // ---------------------------------------------------------------- listeners
@@ -260,7 +266,7 @@ bus.on('ko',e=>{const p=e.pos||(e.v&&chest(e.v)),s=e.a!==e.v?who(e.a):null,vs=wh
  if(vs){if(alone)muffled=false;quiet(of(vs));go('me',S.death,{seat:vs,vol:.95,must:1,life:1.4});duck(alone?.35:.7,alone?.7:.4);return}
  go(own?'own':'world',S.ko,{seat:s,pos:own?null:p,arg:{big:own?1:.8},vol:own?.85:.75,delay:own?.012:0,p:rand(.94,1.07),send:.2,must:own,life:1.1});if(own)duck(alone?.6:.8,.25);
  if(frozen)go('world',S.shatter,{pos:p,vol:.8,life:.9})});
-bus.on('explode',e=>{const r=e.r||3,x=ear(e.pos),near=clamp(1-x.d/28,0,1),P=e.def?.proj||{},el=P.pull?'void':P.frost?'frost':P.burn||P.kind==='flame'?'fire':P.sticky?'goo':null;if(!mix())return;if(e.wave){go('world',S.wave,{pos:e.pos,fall:.05,vol:.9,send:.2,life:1.2,must:1,gap:['wave',.05]});return}if(r>2&&x.d<30)boomT=now();
+bus.on('explode',e=>{const r=e.r||3,x=ear(e.pos),near=clamp(1-x.d/28,0,1),P=e.def?.proj||{},el=P.pull?'void':P.frost?'frost':P.burn||P.kind==='flame'?'fire':P.sticky||P.blob?'goo':null;if(!mix())return;if(e.wave){go('world',S.wave,{pos:e.pos,fall:.05,vol:.9,send:.2,life:1.2,must:1,gap:['wave',.05]});return}if(r>2&&x.d<30)boomT=now();
  const v=go('world',S.boom,{pos:e.pos,arg:{r,near,el},fall:.055/clamp(r/4,.6,1.8),vol:clamp(.62+r*.07,.65,1.15),p:rand(.93,1.07),send:.22+.05*r*(1-near*.5),must:r>2.5,life:2.8,delay:Math.min(x.d/340,.16),gap:['boom'+(r>2.5?'':'s'),r>2.5?.035:.06]});
  if(v&&r>2.5&&x.d<r*2.2){const k=clamp(1-x.d/(r*2.2),0,1);duck(1-.65*k,.35);if(k>.35)shock(k*clamp(r/6,.3,1))}});
 bus.on('impact',e=>{if(!e.pos)return;const m=later().imp,i=m.get(e.a);if(i)i.n++;else m.set(e.a,{e,n:1})});

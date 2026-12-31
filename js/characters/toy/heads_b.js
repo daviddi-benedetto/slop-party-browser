@@ -1,6 +1,6 @@
-// Four heads: panda (a dumpling that slept badly), frog (a pancake), duck (a bath toy that grew up), crocodile (a doorstop, all smile). HEAD[race](c), see .swarm/round2/toys.md.
+// Four heads: panda (a dumpling that slept badly), frog (a pancake), duck (a bath toy that grew up), crocodile (a doorstop, all smile). HEAD[race](c), see CONTRACT.md.
 // Each head is one skin. Eyes, lids, brows and mouth are not here (face.js): this file gives soft beds for them and says where they go. y in here is measured from the head joint.
-import {sqrt,abs,min,max,sin,cos,PI,TAU,cl,st,mix,bell,smin,smax,el,cap,atan2,hypot,pow,sign,slope} from './core.js';import {FAB,tube,lin} from './sew.js';import {B,JOINT} from './body.js';
+import {sqrt,abs,min,max,sin,cos,PI,TAU,cl,st,mix,bell,smin,smax,el,cap,atan2,hypot,pow,sign,slope} from './core.js';import {FAB,tube,lin} from './sew.js';import {B,JOINT} from './body.js';import {sewnOn,bareBack} from './sewnon.js';
 const HY=JOINT.head[1],G3=(x,y,z)=>sqrt(x*x+y*y+z*z);
 export function mixHex(a,b,t){let r=0;for(const s of[16,8,0])r|=Math.round(mix(a>>s&255,b>>s&255,t))<<s;return r}
 /** Moves a corner's colour (linear) towards a hex. */
@@ -63,9 +63,12 @@ function panda(c){const L=c.look,ex=.106,ey=.226,ez=-.156,M={short:{w:.098,h:.06
   tint:(x,y0,z,r,q)=>{const y=y0-HY,X=abs(x);if(!r){mul(q,snow?0xffffff:t.lit,.5*st(.26,.42,y)*st(.04,-.1,z));mul(q,snow?0xcdb8a8:t.deep,.42*st(-.02,.2,z)*st(.42,.08,y)+.3*st(.08,.0,y));mul(q,0xff9a86,.34*bell(hypot(X-.2,(y-.115)*1.2),.05)*st(0,-.06,z))}else if(patchy&&r===P.length)mul(q,mixHex(c.coat2,0xffffff,.2),.4*st(.02,.055,pm(x,y0,z)))}};
  const N=NOSES[L.nose]||NOSES.button,nk=(L.muzzle==='big'?1.12:1),heart=L.nose==='long',nz=tip+.006,nf=(x,y0,z)=>{const X=abs(x)/N[0]/nk,y=(y0-HY-ny)/N[1]/nk,Z=(z-nz)/N[2]/nk;let d=heart?smin(cap(X,y,Z,.0105,.008,0,.001,-.02,0,.0165,.007),el(X,y,Z,.0,-.002,.002,.02,.016,.014),.008):smin(el(X,y,Z,.013,.004,0,.021,.017,.018),el(X,y,Z,0,-.009,.001,.017,.016,.016),.012);return d*min(N[0],N[1],N[2])*nk},
   nose={name:'pandanose',f:nf,b:[-.07,HY+ny-.045,nz-.04,.07,HY+ny+.045,nz+.04],h:.0085,c:heart?0xe86a7c:lum(mc)<.1?0xc08a86:0x231518,s:FAB.gloss,bone:B.head,e:.002,keep:1};
+ // the ears hang on their own bones, from a little above the root (as in heads_a.js)
+ head.weigh=(x,y0,z,w)=>{const n=st(.93,1,y0);w[B.chest]=1-n;let k=0;if(n>.99){const e=eo(x,y0-HY,z);if(e<.03){const V=ear(x,y0-HY,z)[1];k=st(-.03,.045,V)*st(-.012,.016,bare(x,y0,z)-e)}}w[x<0?B.earL:B.earR]=k;w[B.head]=n*(1-k)};
+ const root=s=>{const a=E[3]+(s>0?.16:0);return[s*(E[1]-.03*E[0]*sin(a)),HY+E[2]-.03*E[0]*cos(a),.03]},joints={earR:root(1),earL:root(-1)};
  const pieces=[head,nose];
  const lid=on=>on?mixHex(c.coat2,0xffffff,dark?.13:0):mixHex(c.coat,0x7a4a3a,.2),R=patchy,Lp=mk==='mask',front=(x,y)=>ray(f,x,y);
- const ink=lum(mc)<.1?mixHex(mc,0xfff0dc,.7):undefined;return{pieces,extras:[],f,face:{ex,ey:HY+ey,ez,r:.053,sc:[1,1.1,1],tilt:-.13,lid:.2,dir:[.24,.02],lidc:lid(Lp),lidcs:[lid(Lp),lid(R)],ring:R&&dark?mixHex(c.coat2,0xfff2dc,.75):undefined,ink,mx:.004,my:HY+my,mw:m.w*.62,jaw:HY+my-.05,browY:HY+.322,nose:[0,HY+ny,nz-.018],cheek:[.2,HY+.115],front},
+ const ink=lum(mc)<.1?mixHex(mc,0xfff0dc,.7):undefined;return{pieces,joints,bare,extras:bareBack(L)?sewnOn('bamboo',f,{x:.005,y:HY+(covered(L)?.19:.222),k:covered(L)?1.2:1.4,thread:lum(c.coat)>.3?0x2f5a34:0xfff0d6}):[],f,face:{ex,ey:HY+ey,ez,r:.053,sc:[1,1.1,1],tilt:-.13,lid:.2,dir:[.24,.02],lidc:lid(Lp),lidcs:[lid(Lp),lid(R)],ring:R&&dark?mixHex(c.coat2,0xfff2dc,.75):undefined,ink,mx:.004,my:HY+my,mw:m.w*.62,jaw:HY+my-.05,browY:HY+.322,nose:[0,HY+ny,nz-.018],cheek:[.2,HY+.115],front},
   skull:{c:[0,HY+.24,.01],r:[.262,.2,.21]},line:{y:HY+.335,rx:.232,rz:.206,z:.018,tilt:.1},ears:'top',earAt:[E[1],HY+E[2],.03],muzzle:nz-.02}}
 
 // ---- frog ----------------------------------------------------------------------------------------------------------------
@@ -89,8 +92,8 @@ function frog(c){const L=c.look,hid=covered(L),mk=L.marks,K0={eyes:[.158,.282,-.
   tint:(x,y0,z,r,q)=>{const y=y0-HY,X=abs(x);if(r===0){mul(q,t.lit,.5*st(.2,.33,y));mul(q,t.deep,.4*st(0,.2,z)*st(.3,.12,y));mul(q,mixHex(c.coat,0x102408,.6),.45*(z<-.1?bell(hypot(X-.034,(y-.2)*1.2),.019):0))}if(r===1)mul(q,mixHex(jc,0x8a5a2a,.4),.4*st(.07,-.02,y))}};
  const pieces=[head];
  const dk=mk==='mask',lc=on=>mixHex(on?c.coat2:c.coat,0x2a3a10,.14),front=(x,y)=>ray(f,x,y);
- return{pieces,extras:commas(f,[[.0255,.2055,.0035],[.0305,.204,.0066],[.0365,.1995,.0078],[.0415,.193,.0058],[.0435,.1875,.0025]],mixHex(c.coat,0x0d1c0a,.8)),f,face:{ex,ey:HY+ey,ez,r:er,sc:[1,1.04,1],tilt:-.06,lid:.08,dir:[.3,.04],lidc:lc(dk),lidcs:[lc(dk),lc(dk||mk==='patch')],mx:0,my:HY+MY,mw:S.mw,bend:S.up*.62,jaw:HY+MY-.085,browY:HY+ey+er*1.45,nose:[0,HY+.196,front(0,HY+.196)],cheek:[.225,HY+lip(.225)-.024],front},
-  skull:{c:[0,HY+.16,.01],r:[.285,.115,.2]},line:hid?{y:HY+.292,rx:.196,rz:.17,z:.03,tilt:.22}:ringAt(f,HY+.25,.11,-.3),ears:'none',earAt:[.285,HY+.17,.03],muzzle:front(0,HY+.17)}}
+ return{pieces,extras:commas(f,[[.0255,.2055,.0035],[.0305,.204,.0066],[.0365,.1995,.0078],[.0415,.193,.0058],[.0435,.1875,.0025]],mixHex(c.coat,0x0d1c0a,.8)).concat(bareBack(L)&&mk!=='stripes'?sewnOn('fly',f,{x:-.01,y:HY+.16,rot:.35,k:1.35,thread:lum(c.coat)>.3?0x2a4a24:0xfff0d6}):[]),f,face:{ex,ey:HY+ey,ez,r:er,sc:[1,1.04,1],tilt:-.06,lid:.08,dir:[.3,.04],lidc:lc(dk),lidcs:[lc(dk),lc(dk||mk==='patch')],mx:0,my:HY+MY,mw:S.mw,bend:S.up*.62,jaw:HY+MY-.085,browY:HY+ey+er*1.45,nose:[0,HY+.196,front(0,HY+.196)],cheek:[.225,HY+lip(.225)-.024],front},
+  skull:{c:[0,HY+.16+(L.ears==='high'?.006:0),.01],r:[.285,.115,.2]},line:hid?{y:HY+.292,rx:.196,rz:.17,z:.03,tilt:.22}:ringAt(f,HY+.25,.11,-.3),ears:'none',earAt:[.285,HY+.17,.03],muzzle:front(0,HY+.17)}}
 
 // ---- duck ----------------------------------------------------------------------------------------------------------------
 function duck(c){const L=c.look,hid=covered(L),mk=L.marks,CY=.286,ex=.09,ey=.322,ez=-.124,
@@ -118,7 +121,7 @@ function duck(c){const L=c.look,hid=covered(L),mk=L.marks,CY=.286,ex=.09,ey=.322
  const lc=on=>mixHex(on?bc:c.coat,0x7a2a10,.17),front=(x,y)=>ray(f,x,y);let my=0,deep=-9;for(let i=0;i<=24;i++){const y=HY+lipY(0,tip)+.004-i*.0018,z=front(0,y);if(z>-.15)break;if(z>deep){deep=z;my=y}}      // the mouth lies where the two halves of the bill meet
  // nostrils in the top of the bill, dropped onto it from above
  const zn=L.muzzle==='round'?-.212:-.222,drop=(x,z)=>{let y=HY+.36;for(let i=0;i<90;i++){const d=f(x,y,z);if(d<.0006)break;y-=max(.0008,d*.7)}return y},holes=[-1,1].map(s=>{const o=[[.024,.02,.003],[.0275,.011,.0056],[.031,0,.0062],[.0325,-.01,.0048],[.032,-.018,.002]].map(([x,z,r])=>[s*x,drop(s*x,zn+z)-r*.45,zn+z,r]);return{g:li=>tube(o.map(q=>q.slice(0,3)),o.map(q=>q[3]),li?5:9),c:mixHex(bc,0x3a0f10,.75),s:[.6,0,0,0],bone:B.head,ao:1}});
- return{pieces,extras:holes,f,face:{ex,ey:HY+ey,ez,r:.054,sc:[1,1.14,1],tilt:.08,lid:.2,dir:[.34,.02],lidc:lc(mk==='mask'),lidcs:[lc(mk==='mask'),lc(mk==='mask'||mk==='patch')],mx:0,my,mw:min(.072,N.w[1]*.62),bend:.012,jaw:HY+lipY(0,tip+.03)-.03,browY:HY+.406,nose:[0,my+.03,-.2],cheek:[.152,HY+.225],front,bill:true},
+ return{pieces,extras:bareBack(L)?holes.concat(sewnOn('bread',f,{x:.0,y:HY+(covered(L)?.21:.235),rot:-.16,k:covered(L)?.95:1.1,thread:lum(c.coat)>.3?0x9a4a1c:0xfff0d6})):holes,f,face:{ex,ey:HY+ey,ez,r:.054,sc:[1,1.14,1],tilt:.08,lid:.2,dir:[.34,.02],lidc:lc(mk==='mask'),lidcs:[lc(mk==='mask'),lc(mk==='mask'||mk==='patch')],mx:0,my,mw:min(.072,N.w[1]*.62),bend:.012,jaw:HY+lipY(0,tip+.03)-.03,browY:HY+.406,nose:[0,my+.03,-.2],cheek:[.152,HY+.225],front,bill:true},
   skull:{c:[0,HY+CY,.004],r:[.183,.17,.186]},line:{y:HY+.372,rx:.172,rz:.172,z:.006,tilt:.1},ears:'none',earAt:[.187,HY+.29,.02],muzzle:tip}}
 
 // ---- crocodile -----------------------------------------------------------------------------------------------------------
@@ -145,7 +148,7 @@ function croc(c){const L=c.look,hid=covered(L),mk=L.marks,N={long:{L:.4,w:[.142,
  for(const s of[-1,1])n.teeth.forEach((a,i)=>tooth(s,a+(s>0?.03:0),[1.05,.9,1.15,.95][i],1,s<0&&i===(n.teeth.length>3?2:n.teeth.length-1)?0xf2b632:0xfff8e8));tooth(1,n.teeth[1]*.5+n.teeth[Math.min(2,n.teeth.length-1)]*.5+(n.teeth.length<3?-.16:.0),.95,-1,0xfff8e8);
  for(const s of[-1,1]){const x=s*.058,z=ray(f,x,HY+lipY(tip)-.004+.014,tip-.1),y=HY+lipY(tip+.01);extras.push({g:li=>tube([[x,y+.012,z+.002],[x,y-.001,z-.002],[x,y-.012,z-.003],[x,y-.0205,z-.002],[x,y-.027,z],[x,y-.03,z+.001]],[.013,.0152,.0145,.0112,.007,.0025].map(v=>v*(s<0?1.1:.95)),li?5:11),c:0xfff8e8,s:FAB.gloss,bone:B.head})}
  {const y=lipY(tip+.07);extras.push(...commas(f,[[.04,y+.083,.004],[.0465,y+.0865,.0078],[.055,y+.085,.0098],[.0625,y+.078,.0078],[.066,y+.07,.0032]],mixHex(c.coat,0x0a1508,.82)))}
- const pieces=[head];if(!hid){const fc=mk==='none'?t.deep:mk==='belly'?mixHex(c.coat,0x14401c,.3):c.coat2,Q=[];
+ const pieces=[head];if(!hid&&bareBack(L)){const fc=mk==='none'?t.deep:mk==='belly'?mixHex(c.coat,0x14401c,.3):c.coat2,Q=[];
    if(L.ears==='bumps')for(const[y,z,r]of[[.372,.03,.03],[.352,.098,.032],[.29,.158,.032],[.205,.192,.03]])for(const s of[-1,1])Q.push([[s*.042,y-.012,z-.004,r],[s*.046,y+.012,z+.008,r*.8]]);
    else if(L.ears==='spikes')for(const[y,z,l,r]of[[.35,-.01,.07,.034],[.35,.06,.1,.04],[.31,.125,.11,.042],[.235,.17,.1,.04],[.14,.19,.075,.034]]){const a=atan2(y-.2,z+.01);Q.push(flow([[0,y-.015,z,r],[0,y+sin(a)*l*.5,z+cos(a)*l*.5+.01,r*.72],[0,y+sin(a)*l-.004,z+cos(a)*l+.028,.009]],3))}
    else for(const[y,z,l,r]of[[.35,.0,.075,.04],[.345,.07,.1,.048],[.285,.138,.105,.05],[.195,.175,.09,.045]]){const a=atan2(y-.2,z+.01)+.12;Q.push(flow([[0,y-.02,z-.01,r],[0,y+sin(a)*l*.55,z+cos(a)*l*.55,r*.92],[0,y+sin(a)*l,z+cos(a)*l+.02,r*.42]],3))}

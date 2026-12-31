@@ -8,7 +8,7 @@ const V3=THREE.Vector3,POWDER=0xff7a16;
    shell: brass | red | corn | peel | cell, n per shot, wait = seconds after the shot (pump, bolt), scale. onReload = pops out when the reload starts. smoke = heat added per shot. */
 const STYLE={
  PewPistol:{flash:'pop',size:.12,onReload:{shell:'cell',n:1}},BananaBlaster:{flash:'pop',size:.15,shell:'peel',n:1},PopcornSMG:{flash:'star',size:.11,col:0xffb52e,shell:'corn',n:2,smoke:.5},
- StaticCling:{flash:'pop',size:.11,onReload:{shell:'cell',n:1}},PlasmaRifle:{flash:'pop',size:.13,onReload:{shell:'cell',n:1}},Smoothie:{flash:'pop',size:.19,onReload:{shell:'cell',n:2}},
+ StaticCling:{flash:'pop',size:.11,onReload:{shell:'cell',n:1}},PlasmaRifle:{flash:'pop',size:.13,onReload:{shell:'cell',n:1}},Smoothie:{flash:'pop',size:.17},
  GumballCannon:{flash:'bloom',size:.2,smoke:2},Twins:{flash:'star',size:.13,shell:'brass',n:1,scale:.9},Magnum:{flash:'star',size:.2,smoke:4,onReload:{shell:'brass',n:6,scale:1.25}},
  Tripler:{flash:'star',size:.15,shell:'brass',n:1},PumpShotgun:{flash:'star',size:.225,shell:'red',n:1,wait:.3,smoke:5},NosyNeighbour:{flash:'star',size:.225,shell:'brass',n:1,wait:.38,scale:1.7,smoke:6},
  Minigun:{flash:'star',size:.12,shell:'brass',n:1,scale:1.1,smoke:.5},AssaultRifle:{flash:'star',size:.115,shell:'brass',n:1,smoke:.9},PirateCannon:{flash:'bloom',size:.26,smoke:6},RocketLauncher:{flash:'bloom',size:.22,smoke:5},

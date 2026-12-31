@@ -1,8 +1,8 @@
 // An online room: one person hosts, friends come in with its code. This file knows who is here, what the host has chosen and when it starts; the match itself is sync.js.
 // Everybody is connected to the host only; what friends need to know of each other goes through there. bus 'room' {what}: people | opts | state | gone (with words to show).
 import {bus,load,save} from '../util.js';import {G} from '../game/state.js';import {seats} from '../game/seats.js';import {build} from '../alive.js';import {TEAMS,castOnline} from '../game/match.js';import {RACE_IDS,sanitize} from '../characters/look.js';
-import {Wires,newCode,readCode} from './wires.js';import {Link,canLink} from './link.js';import {Net} from './sync.js';
-export {readCode};
+import {Wires,newCode,readCode,spoken} from './wires.js';import {Link,canLink} from './link.js';import {Net} from './sync.js';
+export {readCode,spoken};
 export const MOST=8;
 const num=(v,d=0)=>Number.isFinite(+v)?+v:d,line=(s,n)=>String(s??'').replace(/[\u0000-\u001f\u007f<>&"]/g,'').trim().slice(0,n),dist=(a,b)=>Math.abs((a>>16)-(b>>16))+Math.abs((a>>8&255)-(b>>8&255))+Math.abs((a&255)-(b&255));
 /** What somebody else's browser says about a toy, made harmless: short plain words and numbers only. */
@@ -16,15 +16,16 @@ const words={version:'Your game and theirs are not the same version. Both of you
  blocked:'Found the room, but the two networks would not let you connect. Try another Wi-Fi, or let somebody else host',offline:'No way out to the internet right now',old:'This browser cannot play online',closed:'The host closed the room',lost:'The connection to the host broke',out:'The host took you out of the room'};
 export let room=null;
 export class Room{
- constructor(host,code){this.host=host;this.code=code;this.me=host?0:-1;this.people=[];this.guests=new Map;this.opts=null;this.state=host?'opening':'calling';this.gone=false;this.running=false;this.born=performance.now();this.beat=setInterval(()=>this.pulse(),1000)}
+ /** code = the five letters people read to each other; full = all fifteen, for the link (just the five for a guest who typed them, until the host tells). */
+ constructor(host,code){this.host=host;this.full=code;this.code=spoken(code);this.me=host?0:-1;this.people=[];this.guests=new Map;this.opts=null;this.state=host?'opening':'calling';this.gone=false;this.running=false;this.born=performance.now();this.beat=setInterval(()=>this.pulse(),1000)}
  tell(what,x){bus.emit('room',{what,room:this,...x})}
  go(state,x){this.state=state;this.tell('state',x)}
  get seatsTaken(){return this.people.reduce((n,p)=>n+p.seats.length,0)}
  /** Everybody's toys in one list, for the lobby and the start. */
  get toys(){return this.people.flatMap(p=>p.seats.map((s,i)=>({...s,p:p.p,s:i,ping:p.ping,mine:p.p===this.me,host:p.p===0,state:p.state})))}
  // ------------------------------------------------------------ the host
- openUp(){this.people=[{p:0,seats:[],ping:0,state:'lobby'}];this.setMine();this.wires=new Wires(this.code,'host',l=>this.letter(l));const t=setInterval(()=>{if(this.gone||this.wires.up){clearInterval(t);if(!this.gone)this.go('lobby')}else if(this.wires.broken||performance.now()-this.born>15000){clearInterval(t);this.end(this.wires.broken?'old':'offline')}},100)}
- letter(l){const id=l.k,box=l.id;if(typeof id!=='string'||id.length>40||typeof box!=='string'||box.length>40)return;let g=this.guests.get(id);const back=m=>this.wires.send(box,{...m,k:id});      // box = where they get their letters, k = which of their calls this is
+ openUp(){this.people=[{p:0,seats:[],ping:0,state:'lobby'}];this.setMine();this.wires=new Wires([this.full,this.code],'host',(l,door)=>this.letter(l,door));const t=setInterval(()=>{if(this.gone||this.wires.up){clearInterval(t);if(!this.gone)this.go('lobby')}else if(this.wires.broken||performance.now()-this.born>15000){clearInterval(t);this.end(this.wires.broken?'old':'offline')}},100)}
+ letter(l,door){const id=l.k,box=l.id;if(typeof id!=='string'||id.length>40||typeof box!=='string'||box.length>40)return;let g=this.guests.get(id);const back=m=>this.wires.send(box,{...m,k:id},door);      // box = where they get their letters, k = which of their calls this is, door = the code they came with
   if(l.t==='ice'){g?.link.ice(l.c);return}if(l.t!=='offer'||typeof l.sdp!=='string')return;
   if(g){back(g.answer?{t:'answer',sdp:g.answer}:{t:'here'});return}
   const no=l.v!==build?'version':this.seatsTaken+Math.max(1,Math.min(6,l.n|0))>MOST||this.guests.size>20?'full':'';if(no)return void back({t:'no',why:no,v:build});
@@ -50,7 +51,7 @@ export class Room{
   const dial=async()=>{tries++;const k=this.link=new Link(post);k.onopen=()=>{clearInterval(this.redial);k.word(['hi',{v:build,seats:mySeats()}])};k.onword=m=>this.word(m,null);k.onsnap=b=>G.net?.snap(b,0);
    k.onend=(why,was)=>{if(this.gone||k!==this.link)return;if(this.me>=0||was)return this.end('lost');if(tries<2){here=0;dial()}else this.end('blocked')};
    sdp='';sdp=await k.call();if(k===this.link&&!k.dead)post({t:'offer',sdp,v:build,n:seats.length})};
-  this.wires=new Wires(this.code,id,l=>{const k=this.link;if(l.k!==id+tries)return;if(l.t==='no')return this.end(words[l.why]?l.why:'full');if(!here){here=T();this.tell('state',{found:true})}if(l.t==='answer'&&typeof l.sdp==='string')k.answered(l.sdp).catch(e=>console.warn('answer',e.message));else if(l.t==='ice')k.ice(l.c)});
+  this.wires=new Wires([this.full],id,l=>{const k=this.link;if(l.k!==id+tries)return;if(l.t==='no')return this.end(words[l.why]?l.why:'full');if(!here){here=T();this.tell('state',{found:true})}if(l.t==='answer'&&typeof l.sdp==='string')k.answered(l.sdp).catch(e=>console.warn('answer',e.message));else if(l.t==='ice')k.ice(l.c)});
   try{await dial()}catch(e){console.warn('call',e.message);return this.end('old')}
   let last=T();this.redial=setInterval(()=>{if(this.gone||this.link.open)return clearInterval(this.redial);const t=T();
    if(!here&&t-this.born>20000)return this.end(this.wires.broken?'old':this.wires.up?'nobody':'offline');if(here&&t-here>16000){here=T();this.link.end('slow');return}
@@ -60,17 +61,18 @@ export class Room{
   case'p':(g?g.link:this.link).word(['q',x]);return;
   case'q':{const p=g?this.people.find(q=>q.p===g.p):null,ms=performance.now()-num(x);if(p)p.ping=p.ping?p.ping*.7+ms*.3:ms;else if(!g)this.ping=this.ping?this.ping*.7+ms*.3:ms;return}}
   if(this.host){if(g.p<0){if(k!=='hi')return;const L=(Array.isArray(x?.seats)?x.seats:[]).slice(0,6).map(cleanSeat);if(x.v!==build||!L.length||this.seatsTaken+L.length>MOST){g.link.word(['no',x.v!==build?'version':'full']);setTimeout(()=>g.link.end('no'),400);return}
-    let p=1;while(this.people.some(q=>q.p===p))p++;g.p=p;this.people.push({p,seats:L,ping:0,state:'lobby'});g.link.word(['welcome',p,this.opts,this.running?1:0]);this.who();this.tell('people',{came:this.people.at(-1)});return}
+    let p=1;while(this.people.some(q=>q.p===p))p++;g.p=p;this.people.push({p,seats:L,ping:0,state:'lobby'});g.link.word(['welcome',p,this.opts,this.running?1:0,this.full]);this.who();this.tell('people',{came:this.people.at(-1)});return}
    const p=this.people.find(q=>q.p===g.p);if(k==='me'){const L=(Array.isArray(x)?x:[]).slice(0,6).map(cleanSeat);if(p&&L.length&&this.seatsTaken-p.seats.length+L.length<=MOST&&(p.state==='lobby'||L.length===p.seats.length)){p.seats=L;this.who()}return}
    if(k==='bye')return g.link.end('bye');if(k==='in'){if(this.running)G.net?.letIn(g.p,p);return}if(k==='out'){if(p)p.state='lobby';G.net?.left(g.p,p,true);this.who();return}}
-  else switch(k){case'welcome':this.me=x|0;this.opts=y||{};this.running=!!m[3];save('lastroom',{code:this.code,at:Date.now()});setTimeout(()=>this.wires.close(),3000);this.go('lobby');return;case'no':this.end(words[x]?x:'full');return;case'bye':this.end('closed');return;
+  else switch(k){case'welcome':this.me=x|0;this.opts=y||{};this.running=!!m[3];{const c=readCode(m[4]);if(spoken(c)===this.code)this.full=c}save('lastroom',{code:this.full,at:Date.now()});setTimeout(()=>this.wires.close(),3000);this.go('lobby');return;case'no':this.end(words[x]?x:'full');return;case'bye':this.end('closed');return;
    case'who':this.people=(Array.isArray(x)?x:[]).slice(0,8).map(p=>({p:p.p|0,ping:num(p.ping),state:line(p.state,8),seats:(Array.isArray(p.seats)?p.seats:[]).slice(0,6).map(s=>({...cleanSeat(s),team:num(s.team)|0}))}));this.running=!!y;this.tell('people');return;
    case'opts':if(x&&typeof x==='object'){this.opts=x;this.tell('opts')}return;case'start':this.running=true;this.begin(...cleanStart(x,y),m[3]);return}
   G.net?.word(m,from)}catch(e){console.error('room '+k,e.stack||e)}}
  /** The people at this screen changed clothes, names or number. */
  setMine(){const L=mySeats();if(this.host){this.people[0].seats=L.map(cleanSeat);this.who()}else if(this.me>=0)this.link.word(['me',L])}
  send(m){if(this.host)this.all(m);else this.link?.word(m)}
- pulse(){if(this.gone)return;const t=performance.now(),dead=k=>k.open&&t-k.heard>(document.hidden?60000:20000);this.n=(this.n||0)+1;
+ pulse(){if(this.gone)return;const t=performance.now(),nap=t-(this.woke??t),links=[this.link,...[...this.guests.values()].map(g=>g.link)].filter(Boolean),dead=k=>k.open&&t-k.heard>(document.hidden?60000:20000);this.woke=t;this.n=(this.n||0)+1;
+  if(nap>4000)for(const k of links)k.heard+=nap;   // our own page stood still (a map being built): the letters of that time are still in the box, nobody else is silent
   if(this.host){for(const g of[...this.guests.values()]){g.link.word(['p',t]);if(dead(g.link))g.link.end('silent')}if(this.n%3===0&&this.people.length>1)this.who()}
   else if(this.link?.open){this.link.word(['p',t]);if(dead(this.link))this.link.end('silent')}}
  /** why = a word of the list above, or nothing when you left by yourself. */

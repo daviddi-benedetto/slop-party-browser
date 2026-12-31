@@ -9,8 +9,13 @@ is not signed by a company. Click "More info", then "Run anyway".
 F11 or Alt+Enter   window or full screen
 Alt+F4             quit
 
-The game needs no internet and installs nothing. To remove it, delete the
-folder, and C:\Users\<you>\AppData\Roaming\Slop Party (your settings).
+The game needs no internet and installs nothing. It never goes online, so
+playing online with friends far away is only in the browser version.
+To remove it, delete the folder, and C:\Users\<you>\AppData\Roaming\Slop
+Party (your settings).
 
 If it says your graphics card is not helping: install the newest graphics
 driver, restart, and try again.
+
+Licences: LICENSE.electron.txt and LICENSES.chromium.html in this folder, and
+resources\game\vendor\NOTICES.txt for the game itself.

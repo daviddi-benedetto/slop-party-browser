@@ -1,7 +1,7 @@
 // Heads of the bear, the bunny, the cat and the dog. Each is ONE skin: skull, cheeks, brow, eye beds, muzzle and ears grow out of each other. By Colette.
-// HEAD[race](c) -> {pieces, extras, f, face, skull, line, ears, earAt, muzzle} as agreed in .swarm/round2/toys.md. No eyeballs, lids, brows or mouth in here (face.js puts them on), no tuft (hair.js).
+// HEAD[race](c) -> {pieces, extras, f, face, skull, line, ears, earAt, muzzle} as agreed in CONTRACT.md. No eyeballs, lids, brows or mouth in here (face.js puts them on), no tuft (hair.js).
 // Space: metres, looks along -Z, the head joint is at y = HY. Everything below is written from that joint (Y = y - HY). Plain numbers only, no three.js: runs in the worker.
-import {sqrt,abs,min,max,sin,cos,PI,cl,st,mix,bell,smin,smax,el,cap,box,atan2,hypot} from './core.js';import {FAB,tube,lin} from './sew.js';import {B,JOINT} from './body.js';
+import {sqrt,abs,min,max,sin,cos,PI,cl,st,mix,bell,smin,smax,el,cap,box,atan2,hypot} from './core.js';import {FAB,tube,lin} from './sew.js';import {B,JOINT} from './body.js';import {sewnOn,bareBack} from './sewnon.js';import {covered} from './heads_b.js';
 const HY=JOINT.head[1],SIDES=[-1,1];
 const mixHex=(a,b,t)=>{let r=0;for(const s of[16,8,0])r|=Math.round(mix(a>>s&255,b>>s&255,t))<<s;return r},luma=h=>((h>>16&255)*.3+(h>>8&255)*.59+(h&255)*.11)/255;
 /** Mix paint into a corner colour (linear light). */
@@ -34,12 +34,12 @@ const cupPaint=(at,from=.16)=>(x,y,z)=>at(x,y,z)>.02?-1:smin(.0045-at.g,(E[3]-fr
 const room=(b,...L)=>{for(const R of L)if(R)for(const q of R){const e=q[3]*Math.sqrt(1-Math.min(1,q[5]*q[5]/(q[5]**2+q[6]**2+q[7]**2)*.5))+q[4]*.6+.012,m=q[3]*.5+q[4]+.02;b[0]=min(b[0],q[0]-e);b[3]=max(b[3],q[0]+e);b[1]=min(b[1],q[1]-m);b[4]=max(b[4],q[1]+m)}return b};
 const mirror=rows=>rows.map(r=>[-r[0],r[1],r[2],r[3],r[4],-r[5],r[6],r[7]]);
 /** Colours that every head needs. */
-const pal=(c,plainMuzzle)=>{const l=c.look||{},co=c.coat,c2=c.coat2,m=l.marks||'none',L=luma(co),plain=m==='none'||m==='mask'||m==='patch'||plainMuzzle;return{co,c2,m,L,mz:plain?mixHex(co,L<.3?0x9a8a86:0xfff6e6,L<.3?.12:.3):c2,plain,
+const pal=(c,plainMuzzle)=>{const l=c.look||{},co=c.coat,c2=c.coat2,m=l.marks||'none',L=luma(co),plain=m==='none'||m==='mask'||m==='patch'||plainMuzzle;return{look:l,co,c2,m,L,mz:plain?mixHex(co,L<.3?0x9a8a86:0xfff6e6,L<.3?.12:.3):c2,plain,
   lit:mixHex(co,L>.75?0xffffff:0xffc070,.5),deep:mixHex(co,L>.75?0x9a7f95:L>.45?0x7a3018:0x140a12,.5),blush:L<.3?0xc05a50:0xff8272,inn:mixHex(m==='none'&&L<.8?co:c2,L<.3?0xb8686a:0xf09a8c,.45),
   // the painted pattern: a deep tone of the coat itself, on dark coats a pale one
   dark:L<.3?mixHex(co,c2,.55):mixHex(co,L>.75?0x8a7f8e:0x5a1c10,.52)}};
 /** Lit from above, deep behind and round the eyes, warm cheeks. */
-const shade=(p,o)=>(x,y0,z,r,q)=>{const y=y0-HY,X=abs(x),fr=z<0?1:0;if(r===0){mul(q,p.lit,.42*st(o.top-.2,o.top,y)*st(.06,-.1,z));mul(q,p.deep,.38*st(.02,.2,z)*st(.42,.08,y)+.34*fr*bell(hypot(X-o.ex,(y-o.ey)*1.1),o.r*.95)+.3*st(.03,-.05,y))}if(r<2)mul(q,p.blush,(r?.42:.34)*(p.L<.3?.5:1)*bell(hypot(X-o.bx,(y-o.by)*1.2),.044)*st(0,-.06,z))};
+const shade=(p,o)=>(x,y0,z,r,q)=>{const y=y0-HY,X=abs(x),fr=z<0?1:0;if(r===0){mul(q,p.lit,.42*st(o.top-.2,o.top,y)*st(.06,-.1,z));mul(q,p.deep,.38*st(.02,.2,z)*st(.42,.08,y)+.34*fr*bell(hypot(X-o.ex,(y-o.ey)*1.1),o.r*.95)+.3*st(.03,-.05,y));for(const e of o.folds||[])mul(q,p.deep,.75*st(.06,.12,z)*bell(y-e,.013))}if(r<2)mul(q,p.blush,(r?.42:.34)*(p.L<.3?.5:1)*bell(hypot(X-o.bx,(y-o.by)*1.2),.044)*st(0,-.06,z))};
 /** Paint for the marks of the menu. ex,ey = eye; top = crown. Spots, stripes and masks are placed per race. */
 const marks=(p,o)=>{const{m}=p,out=[],Y=f=>(x,y,z)=>f(x,y-HY,z);
  if(m==='patch')out.push({m:Y((x,y,z)=>{if(z>.03)return-1;const a=atan2(y-o.ey,x-o.ex);return min(.098+.009*sin(a*3+1)-hypot((x-o.ex-.012)*.98,(y-o.ey-.012)*.9),.01-z)}),c:p.c2,fine:.012});
@@ -58,11 +58,13 @@ function nose(id,y,z,k,hex,name){const[dx,dy,a,b,d,bb,dn,holes,low]=NOSE[id]||NO
 const sit=(f,id,y,k)=>{const n=NOSE[id]||NOSE.button;return min(seek(f)(0,HY+y),seek(f)(0,HY+y-.012*k))-n[4]*k*.3};
 const lidOf=h=>mixHex(h,luma(h)<.3?0x000000:0x7a4030,.18);
 /** Put the parts of a head together and measure what the others need. */
-function finish({name,f,b,paint,tint,p,h=.0112,care,extras=[],more=[],face,skull,line,ears,earAt,noseAt,ear,bare,roots,stiff=1}){const front=seek(f),V=v=>[v[0],v[1]+HY,v[2]];const head={name,f,b:[b[0],b[1]+HY,b[2],b[3],b[4]+HY,b[5]],h,c:p.co,s:FAB.flock,bone:undefined,e:.0034,keep:1.25,care:care||((x,y,z)=>z<-.11&&y>HY&&y<HY+.34?4:1),uv:(x,y,z)=>[x+z,y],paint:paint.filter(Boolean),tint};delete head.bone;
+function finish({name,f,b,paint,tint,p,h=.0112,care,extras=[],more=[],face,skull,line,ears,earAt,noseAt,ear,bare,roots,stiff=1,dream}){const front=seek(f),V=v=>[v[0],v[1]+HY,v[2]];const head={name,f,b:[b[0],b[1]+HY,b[2],b[3],b[4]+HY,b[5]],h,c:p.co,s:FAB.flock,bone:undefined,e:.0034,keep:1.25,care:care||((x,y,z)=>z<-.11&&y>HY&&y<HY+.34?4:1),uv:(x,y,z)=>[x+z,y],paint:paint.filter(Boolean),tint};delete head.bone;
  // the ears hang on their own bones (puppet.js lets them flop, a mood lays them flat): the skin of an ear follows it from a little above the root; skin of the head that an ear only rests on stays with the head
  head.weigh=(x,y0,z,w)=>{const n=st(.93,1,y0);w[B.chest]=1-n;let k=0;if(n>.99){const e=ear(x,y0-HY,z),t=E[3];if(e<.03&&t>.08)k=st(.08,.4,t)*st(-.012,.016,bare(x,y0,z)-e)*stiff}w[x<0?B.earL:B.earR]=k;w[B.head]=n*(1-k)};
+ // the felt picture on the back comes last: where long hair covers it, it is left out and nobody else's place in the list moves
+ if(dream){const[kind,o]=dream;if(o.ear||bareBack(p.look))extras.push(...sewnOn(kind,f,o.ear?{...o,y:o.y+HY,weigh:head.weigh,z0:.19,leap:.008}:covered(p.look)?{...o,y:o.y+HY-(o.low||.07),k:o.k*.86}:{...o,y:o.y+HY}))}
  const joints={earR:V(roots[0].slice(0,3).map((v,i)=>mix(v,roots[0+2][i],.55))),earL:V(roots[1].slice(0,3).map((v,i)=>mix(v,roots[1+2][i],.55)))};
- return{pieces:[head,...more],extras,f,joints,face:{sc:[1,1.1,1],tilt:0,...face,lidcs:[p.m==='mask'?lidOf(p.c2):face.lidc,p.m==='mask'||p.m==='patch'?lidOf(p.c2):face.lidc],ey:face.ey+HY,my:face.my+HY,browY:face.browY+HY,jaw:face.jaw+HY,nose:V(noseAt),front},skull:{c:V(skull.c),r:skull.r},line:{tilt:0,z:0,...line,y:line.y+HY},ears,earAt:V(earAt),muzzle:noseAt[2]}}
+ return{pieces:[head,...more],extras,f,bare,joints,face:{sc:[1,1.1,1],tilt:0,...face,lidcs:[p.m==='mask'?lidOf(p.c2):face.lidc,p.m==='mask'||p.m==='patch'?lidOf(p.c2):face.lidc],ey:face.ey+HY,my:face.my+HY,browY:face.browY+HY,jaw:face.jaw+HY,nose:V(noseAt),front},skull:{c:V(skull.c),r:skull.r},line:{tilt:0,z:0,...line,y:line.y+HY},ears,earAt:V(earAt),muzzle:noseAt[2]}}
 const F=(k,fn)=>(x,y0,z)=>fn(abs(x),y0-HY,z,x);
 
 /** The bear, a sofa that stood up: a loaf of a head, wider below than above, a heavy brow, small ears far out to the sides, a muzzle like a bread roll. */
@@ -70,7 +72,7 @@ function bear(c){const l=c.look||{},p=pal(c),M={big:[.122,.086,.106,.125,.057],s
  const kind={round:[.071,.036,.03],small:[.05,.03,.014],floppy:[.066,.027,0]}[l.ears]?l.ears:'round';
  const rows=kind==='floppy'?[[.135,.4,.03,.05,.03,.1,.3,-1],[.2,.432,.02,.062,.03,.25,.75,-.6],[.258,.405,-.01,.07,.028,.8,.5,-.3],[.283,.33,-.035,.062,.027,1,0,-.1],[.286,.275,-.045,.035,.024,1,-.2,-.1]]:kind==='small'?[[.155,.375,.03,.045,.032,.25,.0,-1],[.188,.415,.03,.052,.032,.25,0,-1],[.208,.446,.032,.036,.026,.25,0,-1]]:[[.15,.352,.03,.056,.038,.35,0,-1],[.186,.394,.03,.068,.037,.35,0,-1],[.214,.426,.033,.066,.035,.35,0,-1],[.232,.448,.037,.05,.031,.35,0,-1]],ear=leaf(rows,kind==='floppy'?null:[.6,.72]);
  const f=F(0,(X,y,z)=>{let d=box(X,y,z,0,.262,.014,.212,.186,.194,.175);d=smin(d,el(X,y,z,0,.13,0,.248,.13,.185),.11);d=smin(d,el(X,y,z,.158,.112,-.072,.092,.076,.08),.05);d=smin(d,cap(X,y,z,0,.03,.02,0,-.09,.004,.1,.082),.05);
-  d=smin(d,cap(X,y,z,0,.196,.186,.105,.21,.142,.044,.032),.01);d=smin(d,cap(X,y,z,0,.108,.18,.11,.116,.134,.046,.034),.008); // two rolls of fat in the neck: that is what the player sees most
+  d=smin(d,cap(X,y,z,0,.142,.186,.11,.152,.142,.043,.03),.008);d=smin(d,cap(X,y,z,0,.066,.176,.11,.074,.13,.044,.032),.007); // two rolls of fat in the neck: that is what the player sees most
   d=smin(d,cap(X,y,z,.05,.312,-.176,.135,.306,-.142,.027,.024),.05);                      // the brow, one heavy roll with a dip in the middle
   d=smax(d,-el(X,y,z,ex+.004,ey,-.226,.058,.055,.048),.034);
   d=smin(d,el(X,y,z,0,my,mz,ma,mb,md),.036);d=smin(d,cap(X,y,z,0,.21,-.18,0,my+.045,tip+.055,.036,.034),.04);          // roll and bridge
@@ -79,7 +81,7 @@ function bear(c){const l=c.look||{},p=pal(c),M={big:[.122,.086,.106,.125,.057],s
   if(naked)return d;const e=ear(X,y,z);return e<.05?join(d,e,.026,kind==='floppy'?.4:9):d}),bare=(...q)=>{naked=true;const d=f(...q);naked=false;return d};let naked=false;
  const top=.448,ny=my+.056,nz=sit(f,l.nose,ny,1.32),spots=[[-.075,.405,-.135,.052],[.045,.44,-.07,.034],[.17,.33,-.1,.045],[.235,.17,-.03,.05],[-.235,.215,-.02,.055],[-.2,.075,-.09,.03],[.03,.26,.21,.075],[-.13,.36,.12,.055],[.16,.12,.14,.05]];
  const inn=cupPaint(ear),paint=[p.plain?null:{m:F(0,(X,y,z)=>.016-smin(el(X,y,z,0,my-.012,mz+.01,ma,mb+.02,md+.03),el(X,y,z,.04,my-.022,tip+.045,cw+.006,.05,.055),.03)),c:p.mz,fine:.013},...marks(p,{ex,ey,top,wide:.3,drip:.335,bars:[[.2,.12],[.13,.1]],bz:-.02,spots}),p.m==='socks'||p.m==='mask'?{m:F(0,(X,y,z)=>ear(X,y,z)<.03?min((E[3]-.3)*.15,.02):-1),c:p.c2,fine:.013}:null,kind==='floppy'?null:{m:F(0,(X,y,z)=>inn(X,y,z)),c:p.inn,fine:.013}];
- return finish({ear:(x,y,z)=>ear(abs(x),y,z),bare,roots:[rows[0],mirror(rows)[0],rows[1],mirror(rows)[1]],name:'bear '+[kind,l.muzzle,p.m],p,f,b:room([-.29,-.09,tip-.03,.29,.48,.26],rows,mirror(rows)),h:.0116,paint,tint:shade(p,{top,ex,ey,r:.056,bx:.168,by:.13}),more:[nose(l.nose,ny,nz,1.32,0x231518,'bearnose '+l.nose+l.muzzle)],
+ return finish({ear:(x,y,z)=>ear(abs(x),y,z),bare,roots:[rows[0],mirror(rows)[0],rows[1],mirror(rows)[1]],name:'bear '+[kind,l.muzzle,p.m],p,f,b:room([-.29,-.09,tip-.03,.29,.48,.26],rows,mirror(rows)),h:.0116,paint,tint:shade(p,{top,ex,ey,r:.056,bx:.168,by:.13,folds:[.186,.104]}),dream:['patch',{x:.05,y:.275,rot:-.22,k:1.32,thread:p.L>.6?0x3d6496:0xfff0d6}],more:[nose(l.nose,ny,nz,1.32,0x231518,'bearnose '+l.nose+l.muzzle)],
   face:{ex,ey,ez,r:.056,sc:[1,1.1,1],tilt:-.06,lidc:mixHex(p.co,p.deep,.3),mx:0,my:my-.028,mw:ma*.72,jaw:my-.09,browY:.325},skull:{c:[0,.24,.01],r:[.225,.21,.2]},line:{y:.36,rx:.198,rz:.178,z:.014},ears:'top',earAt:[rows[0][0],rows[0][1],rows[0][2]],noseAt:[0,ny,nz-.026]})}
 
 /** The bunny, an exclamation mark: an egg with low fat cheeks, eyes far out, all its height in two ears like oven gloves. */
@@ -97,13 +99,15 @@ function bunny(c){const l=c.look||{},p=pal(c),puffy=l.muzzle==='puffy',ex=.114,e
   if(naked)return d;const e=ear(x,y,z);return e<.05?join(d,e,.03,kind==='lop'?.26:9):d}),bare=(...q)=>{naked=true;const d=f(...q);naked=false;return d};let naked=false;
  const top=.46,nk=l.nose==='button'?1.42:1,ni=l.nose==='button'?'pointy':l.nose,ny=my+.042,nz=sit(f,ni,ny,nk),spots=[[-.07,.405,-.13,.052],[.05,.44,-.07,.034],[.19,.31,-.07,.045],[.235,.12,-.07,.046],[-.22,.17,-.03,.055],[.03,.26,.21,.075],[-.13,.36,.12,.055],[.16,.12,.14,.05],[.15,.66,.05,.05],[-.12,.56,.04,.04],[-.18,.8,.07,.05],[.3,.2,-.02,.05],[-.3,.06,-.03,.05]];
  const cR=cupPaint(R),cL=L&&cupPaint(L),inn=(x,y,z)=>L&&x<0?cL(x,y,z):cR(abs(x),y,z);
- const paint=[p.plain?null:{m:F(0,(X,y,z)=>{if(z>-.05)return-1;return .014-smin(el(X,y,z,.034*pf,my-.004,-.205,.05*pf,.044*pf,.06),el(X,y,z,0,my-.045,-.18,.045,.035,.06),.03)}),c:p.mz,fine:.013},...marks(p,{ex:ex-.004,ey,top,wide:.268,drip:.35,bars:[[.2,.1],[.14,.09]],bz:-.02,spots}),p.m==='socks'||p.m==='mask'?{m:F(0,(X,y,z,x)=>ear(x,y,z)<.03?min((E[3]-.7-.03*sin(E[1]*5))*.4,.02):-1),c:p.c2,fine:.013}:null,{m:F(0,(X,y,z,x)=>inn(x,y,z)),c:p.inn,fine:.013}];
+ const paint=[p.plain?null:{m:F(0,(X,y,z)=>{if(z>-.05)return-1;return .014-smin(el(X,y,z,.034*pf,my-.004,-.205,.05*pf,.044*pf,.06),el(X,y,z,0,my-.045,-.18,.045,.035,.06),.03)}),c:p.mz,fine:.013},...marks(p,{ex:ex-.004,ey,top,wide:.268,drip:.35,bars:[[.2,.1],[.14,.09]],bz:-.02,spots}),p.m==='socks'||p.m==='mask'?{m:F(0,(X,y,z,x)=>ear(x,y,z)<.03?min((E[3]-.7-.03*sin(E[1]*5))*.4,.02):-1),c:p.c2,fine:.013}:null,{m:F(0,(X,y,z,x)=>inn(x,y,z)),c:p.inn,fine:.013},
+  // a soft collar of the second colour in the neck
+  p.m==='stripes'||p.m==='spots'?null:{m:F(0,(X,y,z,x)=>min(z-.05-.35*X,.118+.013*sin(x*46)+.006*sin(x*83+1)-y)),c:mixHex(p.co,p.c2,p.m==='none'?.75:1),fine:.013}];
  // whiskers of a rabbit are short and thick at the root; the teeth are one block with a line down the middle
  const front=seek(f),X=[];if(l.muzzle==='buck'||!['small','puffy'].includes(l.muzzle)){const tz=front(0,HY+my-.04)+.004;X.push({tooth:1,tz})}
  const more=[nose(ni,ny,nz,nk,p.L<.3?0xb0606a:0xe8707c,'bunnynose '+l.nose)];
  if(X.length){const tz=X[0].tz-.012,ty=my-.042;more.push({name:'buck',f:(x,y0,z)=>{const y=y0-HY,Xx=abs(x);return smax(box(Xx,y,z,.0162,ty,tz,.0156,.026,.0095,.008),.0012-Xx,.002)},b:[-.04,HY+ty-.034,tz-.02,.04,HY+ty+.034,tz+.02],h:.0058,c:0xfffaf0,s:FAB.gloss,bone:B.head,e:.002,keep:.8,tint:(x,y,z,r,q)=>mul(q,0xb09a88,.6*bell(x,.0035))})}
  const own=kind==='lop'?lop:up,left=mirror(kind==='bent'?bent:own);
- return finish({ear,bare,roots:[own[0],left[0],own[1],left[1]],name:'bunny '+[kind,l.muzzle,p.m],p,f,b:room([-.33,-.09,-.3,.33,.49,.26],kind==='lop'?lop:up,mirror(kind==='lop'?lop:kind==='bent'?bent:up)),h:.0114,paint,tint:shade(p,{top,ex:ex-.004,ey,r:.07,bx:.14,by:.13}),more,
+ return finish({ear,bare,roots:[own[0],left[0],own[1],left[1]],dream:['carrot',kind==='lop'?{ear:1,x:.338+(puffy?.06:0),y:.17,rot:0,k:1.4,thread:0xfff0d6}:{ear:1,x:.147,y:.705,rot:-.19,k:1.5,thread:p.L>.6?0x9a5a2c:0xfff0d6}],name:'bunny '+[kind,l.muzzle,p.m],p,f,b:room([-.33,-.09,-.3,.33,.49,.26],kind==='lop'?lop:up,mirror(kind==='lop'?lop:kind==='bent'?bent:up)),h:.0114,paint,tint:shade(p,{top,ex:ex-.004,ey,r:.07,bx:.14,by:.13}),more,
   face:{ex,ey,ez,r:.068,sc:[1,1.14,1],tilt:.02,lidc:mixHex(p.co,p.deep,.25),mx:0,my:my-.026,mw:.052*pf,jaw:my-.074,browY:.336,yaw:.34,teeth:X.length?'buck':null},skull:{c:[0,.25,.012],r:[.214,.21,.2]},line:{y:.37,rx:.184,rz:.17,z:.014},ears:kind==='lop'?'side':'top',earAt:[kind==='lop'?.14:.07,.42,.03],noseAt:[0,ny,nz-.02]})}
 
 /** The cat, a question mark: a wide cushion of a head, far wider than tall, low ears at the corners, one of them with a bite out of it. */
@@ -124,7 +128,7 @@ function cat(c){const l=c.look||{},p=pal(c),flat=l.muzzle==='flat',puffy=l.muzzl
  const more=[nose(ni,ny,nz,nk,p.L<.3?0xc06a72:0xd8606c,'catnose '+l.nose+l.muzzle)];
  if(kind==='tufted'){// a brush on each tip and fluff in the cup
   const T=[];for(const s of SIDES){for(const[a,b,w]of[[0,.115,.026],[-.02,.055,.02],[.022,.06,.02]])T.push([[s*(.25+a*.3),.488,.028,w*.8],[s*(.272+a*.9),.52+b*.45,.034,w*.85],[s*(.296+a*1.3),.52+b,.05,.005]]);for(const[a,b,w]of[[-.036,.1,.026],[.002,.135,.028],[.036,.09,.024]])T.push([[s*(.172+a*.8),.325,-.006,w],[s*(.19+a*1.1),.33+b*.55,-.032,w*.85],[s*(.212+a*.9),.33+b,-.026,.006]])}const t=fluff(T,'cattuft',mixHex(p.plain?p.co:p.c2,0xfffaf0,.25));delete t.bone;t.weigh=(x,y,z,w)=>{const k=st(.328,.397,y-HY);w[x<0?B.earL:B.earR]=k;w[B.head]=1-k};more.push(t)}
- return finish({ear:(x,y,z)=>ear(abs(x),y,z),bare,roots:[rows[0],mirror(rows)[0],rows[1],mirror(rows)[1]],stiff:kind==='round'?.25:1/* a folded ear lies on the head and only twitches */,name:'cat '+[kind,l.muzzle,p.m],p,f,b:room([-.4,-.09,-.28,.4,.47,.26],rows,mirror(rows)),h:.0114,paint,extras:X,tint:shade(p,{top,ex,ey,r:.07,bx:.17,by:.13}),more,
+ return finish({ear:(x,y,z)=>ear(abs(x),y,z),bare,roots:[rows[0],mirror(rows)[0],rows[1],mirror(rows)[1]],stiff:kind==='round'?.25:1/* a folded ear lies on the head and only twitches */,dream:p.m==='stripes'?null:['fish',{x:-.015,y:.225,low:.062,rot:.2,k:1.45,thread:p.L>.6?0x24407a:0xfff0d6}],name:'cat '+[kind,l.muzzle,p.m],p,f,b:room([-.4,-.09,-.28,.4,.47,.26],rows,mirror(rows)),h:.0114,paint,extras:X,tint:shade(p,{top,ex,ey,r:.07,bx:.17,by:.13}),more,
   face:{ex,ey,ez,r:.068,sc:[1.06,1.06,1],tilt:.13,lidc:mixHex(p.co,p.deep,.3),mx:0,my:my-.022,mw:.056*pf,jaw:my-.068,browY:.326,yaw:.26},skull:{c:[0,.22,.014],r:[.284,.19,.2]},line:{y:.336,rx:.222,rz:.166,z:.016},ears:'top',earAt:[rows[0][0],rows[0][1],rows[0][2]],noseAt:[0,ny,nz-.02]})}
 
 /** Fat locks grown together, from a list of [[x,y,z,r] x 3] (Y from the joint). */
@@ -137,7 +141,7 @@ function dog(c){const l=c.look||{},p=pal(c),M={long:[.104,.07,-.365,.142,.0],sho
   flung=[[.115,.37,.045,.075,.045,.2,.6,-1],[.188,.424,.036,.076,.042,.2,.9,-.6],[.266,.428,.024,.078,.037,.3,.7,-.7],[.334,.36,.008,.092,.036,.35,.45,-.8],[.386,.26,-.008,.102,.035,.4,.3,-.85],[.44,.17,-.018,.092,.033,.3,.4,-.85],[.482,.125,-.02,.054,.029,.2,.5,-.85]],
   rows={floppy:hang,pointy:[[.125,.36,.03,.072,.034,.2,0,-1],[.15,.44,.03,.07,.032,.2,0,-1],[.175,.54,.036,.048,.028,.22,0,-1],[.192,.61,.044,.022,.021,.22,0,-1],[.198,.636,.047,.01,.014,.22,0,-1]],button:[[.13,.37,.03,.07,.034,.25,.2,-1],[.17,.446,.03,.072,.032,.3,.5,-1],[.206,.478,-.002,.068,.03,.4,1,-.5],[.23,.442,-.05,.06,.027,.6,.8,-.3],[.242,.376,-.085,.036,.024,.75,.5,-.4],[.244,.345,-.096,.016,.018,.75,.4,-.4]]}[kind];
  const R=leaf(rows,kind==='pointy'?[.6,.8]:null,5,kind==='button'),L=kind==='floppy'?leaf(mirror(flung),null):null,ear=(x,y,z)=>L&&x<0?L(x,y,z):R(abs(x),y,z);
- const f=F(0,(X,y,z,x)=>{let d=box(X,y,z,0,.27,.016,.2,.182,.186,.14);d=smin(d,el(X,y,z,0,.13,.004,.205,.12,.168),.09);d=smin(d,el(X,y,z,.135,.12,-.06,.082,.076,.085),.06);d=smin(d,cap(X,y,z,0,.03,.02,0,-.09,.004,.086,.076),.05);d=smin(d,cap(X,y,z,0,.142,.17,.1,.168,.128,.04,.026),.01); // loose skin in the neck
+ const f=F(0,(X,y,z,x)=>{let d=box(X,y,z,0,.27,.016,.2,.182,.186,.14);d=smin(d,el(X,y,z,0,.13,.004,.205,.12,.168),.09);d=smin(d,el(X,y,z,.135,.12,-.06,.082,.076,.085),.06);d=smin(d,cap(X,y,z,0,.03,.02,0,-.09,.004,.086,.076),.05);d=smin(d,cap(X,y,z,0,.11,.168,.1,.128,.126,.042,.026),.008); // loose skin in the neck
   d=smin(d,el(X,y,z,.088,.342,-.158,.052,.03,.036),.036);                                    // brow buttons, they do most of the talking
   d=smax(d,-el(X,y,z,ex+.003,ey,-.222,.062,.058,.05),.032);
   const Lm=(-.13-tip)/2;d=smin(d,box(X,y,z,0,my+.018,-.13-Lm,mw*.84,mh,Lm+.03,.056),.05);d=smin(d,cap(X,y,z,0,.268,-.14,0,my+.056,tip+.07,.05,.034),.05);   // the tin
@@ -147,12 +151,14 @@ function dog(c){const l=c.look||{},p=pal(c),M={long:[.104,.07,-.365,.142,.0],sho
   if(naked)return d;const e=ear(x,y,z);return e<.05?join(d,e,.03,kind==='floppy'?.24:kind==='button'?.55:9):d}),bare=(...q)=>{naked=true;const d=f(...q);naked=false;return d};let naked=false;
  const top=.452,ny=my+.074,nz=sit(f,l.nose,ny,1.7),spots=[[-.085,.41,-.13,.054],[.125,.43,-.06,.04],[.2,.2,-.04,.05],[-.205,.16,-.03,.052],[.03,.26,.21,.075],[-.13,.38,.12,.055],[.16,.12,.14,.05],[.3,.16,-.03,.06],[.3,.0,-.04,.04],[-.37,.3,0,.055],[-.45,.17,-.02,.04]];
  const cu=cupPaint(R),earC=mixHex(p.m==='none'?p.co:p.L>.82?p.c2:p.co,p.L<.3?0xc8a890:0x3a160c,p.L<.3?.2:.42);
- const paint=[p.plain?null:{m:F(0,(X,y,z)=>{if(z>-.03)return-1;/* snout, and a blaze that runs up between the eyes and gets lost on the crown */const s=min(mw+.022+.02*dr-hypot(X*.9,(y-my+.008+.022*dr)*1.05),-.1-z),b=p.m==='stripes'||p.m==='spots'?-1:min(.032+.012*st(.3,.42,y)-X,y-my,.05+top-y);return max(s,b)}),c:p.mz,fine:.013},...marks(p,{ex,ey,top,wide:.236,drip:.35,bars:[[.21,.11],[.14,.1]],bz:-.02,spots}),
+ // the saddle: his ears' colour runs over the back of the head, the blaze ends in it
+ const saddle=p.m==='belly'||p.m==='patch'?{m:F(0,(X,y,z,x)=>min(z-.03+.1*st(.33,.45,y),y-.098-.012*sin(x*38+.6)-.008*sin(x*71),max(X-.026+.05*st(.02,.09,z),z-.06))),c:earC,fine:.013}:null;
+ const paint=[saddle,p.plain?null:{m:F(0,(X,y,z)=>{if(z>-.03)return-1;/* snout, and a blaze that runs up between the eyes and gets lost on the crown */const s=min(mw+.022+.02*dr-hypot(X*.9,(y-my+.008+.022*dr)*1.05),-.1-z),b=p.m==='stripes'||p.m==='spots'?-1:min(.032+.012*st(.3,.42,y)-X,y-my,.05+top-y);return max(s,b)}),c:p.mz,fine:.013},...marks(p,{ex,ey,top,wide:.236,drip:.35,bars:[[.21,.11],[.14,.1]],bz:-.02,spots}),
   kind==='pointy'?{m:F(0,(X,y,z)=>cu(X,y,z)),c:p.inn,fine:.013}:p.m==='none'||p.m==='spots'?null:{m:F(0,(X,y,z,x)=>ear(x,y,z)<.03?min((E[3]-.2+.02*sin(E[1]*4))*.25,.02):-1),c:p.m==='socks'||p.m==='mask'?p.c2:earC,fine:.013},kind==='pointy'&&(p.m==='socks'||p.m==='mask')?{m:F(0,(X,y,z)=>ear(X,y,z)<.03?min((E[3]-.55)*.25,.02):-1),c:p.c2,fine:.013}:null,
   // freckles where whiskers would grow
   {m:F(0,(X,y,z)=>{if(z>tip+.13)return-1;let d=-1;for(const[a,b]of[[.052,-.008],[.074,-.02],[.05,-.034]])d=max(d,.0058-hypot(X-a*mw/.098,y-my-b));return d}),c:mixHex(p.mz,luma(p.mz)<.3?0xd0b0a0:0x3a1c14,.62),fine:.008}];
   const left=mirror(kind==='floppy'?flung:rows);
- return finish({ear,bare,roots:[rows[0],left[0],rows[1],left[1]],name:'dog '+[kind,l.muzzle,p.m],p,f,b:room([-.26,-.09,tip-.04,.26,.49,.26],rows,mirror(kind==='floppy'?flung:rows)),h:.0116,paint,tint:shade(p,{top,ex,ey,r:.062,bx:.15,by:.135}),more:[nose(l.nose,ny,nz,1.7,p.L<.2?0x3a2a30:0x231518,'dognose '+l.nose+l.muzzle)],
+ return finish({ear,bare,roots:[rows[0],left[0],rows[1],left[1]],dream:['bone',{x:0,y:.262,rot:.32,k:1.38,thread:0x7a4a2c}],name:'dog '+[kind,l.muzzle,p.m],p,f,b:room([-.26,-.09,tip-.04,.26,.49,.26],rows,mirror(kind==='floppy'?flung:rows)),h:.0116,paint,tint:shade(p,{top,ex,ey,r:.062,bx:.15,by:.135,folds:[.155]}),more:[nose(l.nose,ny,nz,1.7,p.L<.2?0x3a2a30:0x231518,'dognose '+l.nose+l.muzzle)],
   face:{ex,ey,ez,r:.06,sc:[1,1.12,1],tilt:-.1,lidc:mixHex(p.co,p.deep,.3),mx:0,my:my-.034-.012*dr,mw:mw*.82,jaw:my-.094,browY:.352},skull:{c:[0,.255,.014],r:[.205,.2,.192]},line:{y:.37,rx:.18,rz:.166,z:.016},ears:kind==='pointy'?'top':'side',earAt:[.14,.4,.036],noseAt:[0,ny,nz-.028]})}
 export const HEAD={bear,bunny,cat,dog};
 export default HEAD;

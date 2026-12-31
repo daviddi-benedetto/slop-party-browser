@@ -29,7 +29,7 @@ function paint(clear){const k=clear?'clear':'plain';if(paints[k])return paints[k
  m.onBeforeCompile=s=>{s.vertexShader='attribute vec4 aFx;varying vec4 vFx;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFx=aFx;');
   s.fragmentShader='varying vec4 vFx;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>','float roughnessFactor=vFx.x;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vFx.y;').replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=vColor.rgb*vFx.z*8.;').replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>'+(clear?'\nmaterial.clearcoat*=vFx.w;':''))};
  m.customProgramCacheKey=()=>'paint'+k;return paints[k]=m}
-const fams=new Map();
+const fams=new WeakMap();                                              // weak: the paints and signs of an arena go when it goes
 /** Which shared material can wear this one's looks? {m, tint: colour goes into the corners, fx: [rough,metal,glow/8,clear]} */
 function family(m){let f=fams.get(m);if(f)return f;f={m,tint:null,fx:null};const s=m.userData.surf;
  if(s&&!m.vertexColors&&!m.transparent&&m.side===0){f={m:plainSurface(s.name,s.o),tint:m.color,fx:null}}
@@ -132,6 +132,6 @@ export class Level{
   const near=[],far=[];for(const p of L){const g=p.g;if(!g.boundingBox)g.computeBoundingBox();bx.copy(g.boundingBox).applyMatrix4(p.M);const d=off(bx.min.x,bx.max.x,bx.min.z,bx.max.z),big=Math.max(bx.max.x-bx.min.x,bx.max.z-bx.min.z)>70;p.x=(bx.min.x+bx.max.x)/2;p.z=(bx.min.z+bx.max.z)/2;
    const away=d>14||(big&&!p.cast);p.r=place(p,away?null:hide,d>14&&!p.m.map?Math.min(.5,.0055*d):0);if(p.r.I.length)(away?far:near).push(p)}
   for(const[set,cast,room]of[[near,true,13],[far,false,60]])for(const r of byFamily(set,p=>family(p.m).tint||!cast?'':p.cast))for(const l of regions(r.list,p=>[p.x,p.z],p=>p.r.I.length/3,cast?4500:3500,room,cast?WIDE:1e9))stat.add(solidMesh({F:r.F,list:l},cast&&l.some(p=>p.cast)));
-  this.many.length=0;const out=new THREE.Group();out.add(stat,this.dynamic);this.root=out;this.collision=mergeGeometries(this.solid,false);const S=this.collision.userData.ghost=new Uint8Array(this.tris);for(const [a,n] of this.ghosts)S.fill(1,a,a+n);this.solid.length=0;this.packMs=performance.now()-t0;return this}}
+  this.many.length=0;this.group=new THREE.Group();const out=new THREE.Group();out.add(stat,this.dynamic);this.root=out;this.collision=mergeGeometries(this.solid,false);const S=this.collision.userData.ghost=new Uint8Array(this.tris);for(const [a,n] of this.ghosts)S.fill(1,a,a+n);this.solid.length=0;this.packMs=performance.now()-t0;return this}}      // the thousands of loose parts (group) are let go: 25 MB nobody looks at again
 const _q=new THREE.Quaternion(),_s=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
 function spot(p,M){_q.setFromAxisAngle(UP,p[3]||0);const s=p[4]??1;return M.compose(v.set(p[0],p[1],p[2]),_q,_s.set(s,s,s))}

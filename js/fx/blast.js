@@ -19,7 +19,7 @@ function tinted(hex,goo){const key=hex+(goo?'g':'');let p=byColor.get(key);if(p)
  p=palette([q(-.04,1,.93),q(-.03,S,.72),q(0,S,.5),q(.02,S,.33),goo?q(.01,S*.9,.36):q(.03,S*.55,.17)],goo?.9:.3,goo?2:0,goo?q(-.02,S,.6):q(-.02,S*.55,.8),goo?[q(0,S,.5),q(-.02,S,.62),q(.02,S,.36)]:[q(.02,S*.5,.22),q(0,S,.45),q(-.02,S,.68)],q(0,S,.6));byColor.set(key,p);return p}
 /** Which look does this explosion get? */
 function lookOf(e){const d=e.def,p=d?.proj||{},id=(d?.id||'')+(d?.name||'');if(/clown|confetti|party|cake|balloon/i.test(id))return PARTY;if(p.pull)return VOID;if(p.frost)return FROST;const c=e.color??p.color;
- if(p.sticky)return tinted(c??0x7ddc3c,true);if(c===undefined||c===null||p.burn)return FIRE;cc.set(c).getHSL(hsl,THREE.SRGBColorSpace);return hsl.s<.25||hsl.h<.15||hsl.h>.95?FIRE:tinted(typeof c==='number'?c:cc.getHex())}
+ if(p.sticky||p.blob)return tinted(c??0x7ddc3c,true);if(c===undefined||c===null||p.burn)return FIRE;cc.set(c).getHSL(hsl,THREE.SRGBColorSpace);return hsl.s<.25||hsl.h<.15||hsl.h>.95?FIRE:tinted(typeof c==='number'?c:cc.getHex())}
 
 /* ---------- shaders ---------- */
 const U={uT:{value:0},uSun:{value:new THREE.Vector3(.5,.7,.5).normalize()},uSunC:{value:new THREE.Color(1.25,1.1,.9)},uSky:{value:new THREE.Color(.62,.72,.9)},uGnd:{value:new THREE.Color(.5,.4,.32)},uRamp:{value:ramp},uInfo:{value:info}};

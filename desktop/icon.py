@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Makes the Windows icon: the slime with the party hat. From 128 px up it is a photo of the 3D toy (img/icon/slime3d.js) with its Smoothie, from 64 to 96 px the same toy without the gun, below that the drawings in js/ui/mark.js, which have fewer and thicker parts.
-python3 desktop/icon.py            build icon.ico, icon.png and app/icon.png from img/icon/slime.png and mark.js
+python3 desktop/icon.py            build icon.ico, icon.png, app/icon.png and the web app's img/icon/app-*.png from img/icon/slime.png and mark.js
 python3 desktop/icon.py --photo    take a new photo first (img/icon/shoot.mjs, needs only node, about 20 s)
 python3 desktop/icon.py sheet.jpg  also paint a test sheet: every size on a dark and a light taskbar"""
 import io,json,os,shutil,struct,subprocess,sys,tempfile
@@ -42,6 +42,11 @@ P={n:picture(n) for n in SIZES};D=[entry(P[n]) for n in SIZES];o=6+16*len(SIZES)
 for n,d in zip(SIZES,D):h+=struct.pack('<BBBBHHII',n%256,n%256,0,0,1,32,len(d),o);o+=len(d)
 open(os.path.join(here,'icon.ico'),'wb').write(h+b''.join(D));print('icon.ico',o,'bytes,',len(SIZES),'sizes')
 shrink(full,512).save(os.path.join(here,'icon.png'),optimize=True);P[256].save(os.path.join(here,'app/icon.png'),optimize=True)
+# the web app's icons: the same sticker on blue sky; the mask one is smaller, because phones cut it round
+def sky(n,k):
+    c=Image.new('RGBA',(1,1024));[c.putpixel((0,y),tuple(round(p+(q-p)*y/1023) for p,q in zip((63,147,220),(168,215,249)))+(255,)) for y in range(1024)]
+    c=c.resize((1024,1024));m=full.crop(full.getbbox());z=1024*k/max(m.size);m=m.resize((round(m.width*z),round(m.height*z)),Image.LANCZOS);c.alpha_composite(m,((1024-m.width)//2,(1024-m.height)//2));return c.convert('RGB').resize((n,n),Image.LANCZOS)
+for n,k,f in((180,.805,'app-180'),(192,.805,'app-192'),(512,.805,'app-512'),(512,.605,'app-mask-512')):sky(n,k).save(os.path.join(web,'img/icon',f+'.png'),optimize=True)
 for f in[a for a in sys.argv[1:] if a.endswith('.jpg')]:
     from PIL import ImageDraw
     c=Image.new('RGBA',(1200,700),(0x6f,0xb4,0xea,255));g=ImageDraw.Draw(c);c.alpha_composite(Image.open(os.path.join(here,'icon.png')).resize((440,440),Image.LANCZOS),(20,20));c.alpha_composite(P[256],(480,30));c.alpha_composite(P[144],(760,60));c.alpha_composite(P[96],(930,90));c.alpha_composite(P[64],(1050,110))

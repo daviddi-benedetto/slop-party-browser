@@ -1,6 +1,6 @@
 # Slop Party without a browser
 
-The same game files as the web version, in a window of their own (Electron, which is Chromium without the browser around it). No server, no internet, nothing to install.
+The same game files as the web version, in a window of their own (Electron, which is Chromium without the browser around it). No server, no internet, nothing to install. The app shuts the whole internet out (`app/main.js`), so it has no online play: the menu says so where the browser version has the button (`js/ui/menu.js`, `js/net/link.js`).
 
 ## Play
 

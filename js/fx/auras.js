@@ -174,7 +174,9 @@ export function buildDrone(kit=k,team=0x2f8bff){const {mesh:m,C}=kit,amb=kit.pla
  const wing=s=>{const w=new THREE.Group();for(let i=0;i<3;i++){const q=new THREE.Group();q.add(m(kit.extrude(sh,.006,.004,2),col,0,0,0,PI/2-.26*s));q.rotation.y=i*TAU/3;w.add(q)}const b=kit.bake(w);b.position.set(s*.19,.238,.024);b.rotation.order='ZXY';b.rotation.z=-s*.2;b.userData.keep=true;return b};
  const R=wing(-1),L=wing(1),gb=kit.bake(gun);gb.position.copy(gun.position);const eb=kit.bake(eye);eb.position.copy(eye.position);
  g.add(kit.bake(st),R,L,gb,eb);g.userData={rotor:R,rotor2:L,gun:gb,eye:eb};return g}
-function makeDrone(team){const o=buildDrone(k,team);o.rotation.order='YXZ';S.add(o);return{o,team,pos:V(),vel:V(),yaw:0,pitch:0,fire:0,cool:rand(.4,.9),blink:rand(2,5),near:null,look:0,born:0}}
+/** One bee is sewn behind the loading picture (warmUp) and stays in the scene unseen, so its shapes are on the card; each one that flies is a copy of it in its owner's colour. Built anew every time it took 16 to 21 ms and 14 new shapes, half a minute into a match when somebody drew the card. */
+let bee=null;const BEE=0x2f8bff;function hive(){if(!bee){bee=buildDrone(k,BEE);bee.userData={};bee.visible=false;S.add(bee)}return bee}
+function makeDrone(team){const o=hive().clone(),[,rotor,rotor2,gun,eye]=o.children,was=k.plastic(BEE),col=k.plastic(team);if(col!==was)o.traverse(m=>{if(m.material===was)m.material=col});o.visible=true;o.userData={rotor,rotor2,gun,eye};o.rotation.order='YXZ';S.add(o);return{o,team,pos:V(),vel:V(),yaw:0,pitch:0,fire:0,cool:rand(.4,.9),blink:rand(2,5),near:null,look:0,born:0}}
 const chest=(a,o)=>o.set(a.pos.x,a.pos.y+a.height*.55,a.pos.z);
 function stepDrone(a,F,d,i,n,dt){const s=now*2.2/1.6+i*TAU/n+a.id,yaw=a.yaw,fx=-sin(yaw),fz=-cos(yaw),rx=cos(yaw),rz=-sin(yaw);let side,fw,up;
  // yours floats in the upper left of the view, where you can enjoy it; others keep theirs over the right shoulder
@@ -202,7 +204,7 @@ function kitOf(a){let f=kits.get(a);if(f)return f;const o=spare.pop();f={a,team:
   top:o?.top||gmesh(capT,glassMat(2,0xeaf7ff,.07),7),bot:o?.bot||gmesh(capB,glassMat(2,a.team,.62),6),cOn:false,cT:0,cOpen:-1,cPos:V(),drones:[],heal:0,healT:0,scale:a.scale,fl:0,ad:0,emp:0,flick:0,alive:false,pend:null,fresh:true,arrive:true,shots:0};f.bubble.material.uniforms.uCol.value.set(a.team);if(o)for(const m of[f.shield,f.bubble,f.top,f.bot])for(const h of m.material.uniforms.uH.value)h.w=-1;kits.set(a,f);return f}
 function drop(f){for(const m of[f.shield,f.bubble,f.top,f.bot])m.visible=false;for(const d of f.drones)S.remove(d.o);kits.delete(f.a);spare.push(f)}
 /** Draw one of everything at pin-point size behind the loading screen, so the first shield of a match does not stall on a shader. */
-function warmUp(){const a=G.me||G.actors[0];if(!a)return;const f=kitOf(a);warm=true;for(const m of[f.shield,f.bubble,f.bot,waves[0].m]){m.visible=true;m.scale.setScalar(1e-4)}for(const n in T){T[n].count=0;put(n,a.pos,q1,1e-4);T[n].visible=true;T[n].instanceMatrix.needsUpdate=true}}
+function warmUp(){const a=G.me||G.actors[0];if(!a)return;const f=kitOf(a);warm=true;hive();for(const m of[f.shield,f.bubble,f.bot,waves[0].m]){m.visible=true;m.scale.setScalar(1e-4)}for(const n in T){T[n].count=0;put(n,a.pos,q1,1e-4);T[n].visible=true;T[n].instanceMatrix.needsUpdate=true}}
 function warmEnd(){warm=false;const f=kits.get(G.me||G.actors[0]);if(f)f.shield.visible=f.bubble.visible=f.bot.visible=false;waves[0].m.visible=false;waves[0].m.scale.setScalar(1)}
 const mineView=a=>a.isMe&&a.alive,alone=a=>mineView(a)&&G.seats.length<2;
 /** Glass for one pair of eyes. inn = these are the eyes behind it. */

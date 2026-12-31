@@ -1,7 +1,8 @@
 // self.__boot(p,text): progress of main.js, 0 to 1, and a few honest words. The files on the line count for the first quarter, by their weight. Never goes back.
 (()=>{const $=i=>document.getElementById(i),B=$('boot'),F=$('bt-fill'),W=$('bt-walk'),T=$('bt-step');let shown=0,main=0,n=0,got=0,all=0,said=0,moved=Date.now();const gone=new Map();   // files that did not come, and why
-// deal the ten jokes in a random order before the first picture
-const o=[...B.querySelectorAll('.bt-card p')].map((_,i)=>i).sort(()=>Math.random()-.5);B.querySelectorAll('.bt-card p').forEach((p,i)=>p.style.setProperty('--j',o[i]));
+// deal the ten jokes in a random order before the first picture; a rude one (data-r) goes last when they are switched off: ui/boot.js gives it another text long before its turn
+const P=[...B.querySelectorAll('.bt-card p')];let nice=false;try{nice=JSON.parse(localStorage.getItem('slop.settings')).rude===false}catch{}
+P.map(p=>[p,nice&&'r'in p.dataset?1:Math.random()]).sort((a,b)=>a[1]-b[1]).forEach(([p],i)=>p.style.setProperty('--j',i));
 /*FILL*/   // fill() of js/ui/jokes.js, put here by build.mjs: every joke as big as its box
 const big=()=>{if(B.isConnected)for(const p of B.querySelectorAll('.bt-card p'))fill(p)};big();addEventListener('resize',big);document.fonts?.load('600 20px BootText').then(big,()=>{});
 const set=(to,ms)=>{to=Math.min(1,to);if(to<=shown)return;shown=to;const t='translate3d('+(to-1)*100+'%,0,0)';for(const e of[F,W]){e.style.transition='transform '+ms+'ms cubic-bezier(.25,.7,.3,1)';e.style.transform=t}};

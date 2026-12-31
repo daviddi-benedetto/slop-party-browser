@@ -1,6 +1,19 @@
 // Plasma Rifle: the all-rounder. A fat cream and charcoal rifle with a round porthole of green plasma on its left side.
-// The liquid is the ammo counter: it drains, sloshes with every shot, and the whole cell pops out and refills on reload.
+// The liquid is the ammo counter: it drains and sloshes with every shot. Empty, it is thirsty: it hangs its head and pants, catches a carton of juice
+// on its nose, throws its head back and drinks it flat in four gulps, spits the carton away and burps.
+import {act,part,track,hump,rattle,ring,seg,throwOut,bringIn,EASE} from '../game/reload.js';
 const GREEN=0x35ff6a;
+const PANT=[.055,.13,.205],CATCH=.385,GULP=[.45,.52,.59,.66],SLURP=.715,SPIT=.775,BURP=.89;
+const MOVE={x:[[0,0],[.08,-.02],[.24,-.02],[.29,0,'snap'],[.385,.05],[.73,.05],[.775,.06],[.8,.0,'snap'],[1,0]],
+  y:[[0,0],[.05,.02,'out'],[.23,.035],[.255,.0],[.29,.1,'snap'],[.35,.07],[.385,.025],[.41,.065,'out'],[.7,.075],[.75,.045],[.785,.08,'snap'],[.84,.05],[.88,.015],[.905,.115,'snap'],[.93,.11],[1,0,'hard']],
+  z:[[0,0],[.29,.03,'snap'],[.385,.02],[.41,.07,'out'],[.75,.05],[.79,-.03,'snap'],[.88,.03],[.905,-.03,'snap'],[1,0]],
+  rx:[[0,0],[.06,-.2,'out'],[.22,-.27],[.255,-.32],[.29,.16,'snap'],[.33,.2],[.37,.5,'in'],[.41,.58,'back'],[.7,.68],[.745,.82],[.79,.12,'snap'],[.84,.2],[.88,-.12],[.905,.34,'snap'],[.93,.3],[1,-.03,'hard']],
+  ry:[[0,0],[.08,.22,'back'],[.24,.26],[.29,.1,'snap'],[.385,.06],[.74,.1],[.8,.26,'snap'],[.9,.3],[1,0]],
+  rz:[[0,0],[.08,.14,'back'],[.24,.2],[.29,-.12,'snap'],[.385,-.24],[.72,-.2],[.79,.12,'snap'],[.84,-.1],[.89,.08],[1,0]],
+  s:[[0,0],[.255,-.08],[.29,.1,'snap'],[.35,0],[.385,.04],[.405,-.12,'snap'],[.45,.02],[.7,.06],[.75,.14],[.785,-.14,'snap'],[.83,.02],[.88,-.14],[.905,.16,'snap'],[.95,.04],[1,0]]},
+ COME=[.16,-.42,.2, 4.4,1.2,-2.2, .1],SIP=[0,.012,-.49],BIG=1.8,AWAY=[.36,.4,.2, -7,2,5, .4],
+ FLAT={x:[[.45,1],[.475,.8,'snap'],[.52,.83],[.545,.62,'snap'],[.59,.65],[.615,.45,'snap'],[.66,.48],[.685,.3,'snap'],[.74,.2]],y:[[.45,1],[.475,1.05,'snap'],[.59,.98],[.615,1.1,'snap'],[.685,1.14,'snap']],z:[[.45,1],[.475,.86,'snap'],[.52,.9],[.545,.72,'snap'],[.59,.76],[.615,.56,'snap'],[.66,.6],[.685,.42,'snap'],[.74,.34]],r:[[.45,0],[.475,.16,'snap'],[.545,-.2,'snap'],[.615,.26,'snap'],[.685,-.3,'snap']]},
+ LEVEL=[[.485,0],[.515,.24,'back'],[.555,.24],[.585,.48,'back'],[.625,.48],[.655,.72,'back'],[.695,.72],[.73,1.03,'back'],[.9,1.03],[.93,1]];
 /** Outline with soft corners: [[x,y,r?],…] -> points (x = forward along the gun). */
 function soft(p,r=.012){const s=[],n=p.length;p.forEach((c,i)=>{const a=p[(i+n-1)%n],b=p[(i+1)%n],q=c[2]??r,
   at=(t)=>{const dx=t[0]-c[0],dy=t[1]-c[1],l=Math.hypot(dx,dy),k=Math.min(q,l*.48)/l;return[c[0]+dx*k,c[1]+dy*k]},A=at(a),B=at(b);
@@ -81,22 +94,43 @@ export default {id:'PlasmaRifle',name:'Plasma Rifle',desc:'Crisp green plasma bo
   const rings=[];for(let i=0;i<2;i++){const r=mesh(torus(.0345,.0115,28),lit.clone(),0,BY,-.2865-i*.037);r.castShadow=false;rings.push(r);g.add(r)}
   const core=mesh(ball(.022,18),lit.clone(),0,BY,-.386,0,0,0,[1,1,.5]);core.castShadow=false;
   const bolt=mesh(rbox(.03,.02,.024,.008),brass,-.05,.088,.0);g.add(core,bolt);
-  g.userData={muzzle:new THREE.Vector3(0,BY,-.43),sight:new THREE.Vector3(0,.1555,0),cell,liq,slats,rings,core,bolt,x:cell.position.x,lv:1,heat:0,sl:0,sv:0,pf:0};return g},
- anim(g,s,dt){const u=g.userData,U=u.liq.material.uniforms,f=s.fire||0,cl=(x)=>Math.min(1,Math.max(0,x)),sm=x=>(x=cl(x),x*x*(3-2*x)),d=Math.min(dt||0,.05);
+  // a carton of juice, folded away inside the body until it is thirsty: green, a cream gable, a drop on each side and a brass straw toward the muzzle
+  const cs2=new THREE.Group(),drop=[[0,.021],[.009,.004],[.0125,-.006],[.009,-.015],[0,-.019],[-.009,-.015],[-.0125,-.006],[-.009,.004]],lime=plastic(C.green);
+  cs2.add(mesh(rbox(.07,.05,.078,.007),lime),mesh(rbox(.0715,.0515,.013,.005),cream,0,0,.022),mesh(extrude([[-.033,0],[.033,0],[.012,.02],[-.012,.02]],.044,.003).rotateX(H),cream,0,0,.0385),mesh(rbox(.028,.05,.012,.004),cream,0,0,.061),mesh(cylZ(.0062,.0062,.07,12),brass,.0,.0,.085));
+  for(const s of[-1,1])cs2.add(mesh(extrude(drop,.004,.0015).rotateX(H),cream,0,s*.026,-.012));for(const s of[-1,1])cs2.add(mesh(extrude(drop,.004,.0015).rotateX(H).rotateZ(H),cream,s*.036,0,-.012,0,0,0,.9));
+  const juice=bake(cs2);juice.position.set(0,.066,-.075);juice.visible=false;g.add(juice);
+  g.userData={juice,muzzle:new THREE.Vector3(0,BY,-.43),sight:new THREE.Vector3(0,.1555,0),cell,liq,slats,rings,core,bolt,x:cell.position.x,lv:1,heat:0,sl:0,sv:0,pf:0};return g},
+ anim(g,s,dt){const u=g.userData,U=u.liq.material.uniforms,f=s.fire||0,cl=(x)=>Math.min(1,Math.max(0,x)),d=Math.min(dt||0,.05);
   if(f>u.pf+.2){u.sv+=u.n?7:-6;u.n=!u.n;u.heat=Math.min(1,u.heat+.13)}u.pf=f;u.heat=Math.max(0,u.heat-d*.55);          // each shot shoves the liquid
   u.sv+=(-u.sl*170-u.sv*5)*d;u.sl+=u.sv*d;
-  const R=s.reload??-1;let out=0,tw=0,want=s.ammo??1;
-  if(R>=0){out=sm(R/.16)-sm((R-.72)/.1);tw=sm((R-.1)/.6)*Math.PI*2;want=R<.24?want:Math.max(want,sm((R-.26)/.42));u.lv=want;u.sl+=Math.sin(s.t*17)*.012*out}
-  else u.lv+=(want-u.lv)*Math.min(1,d*16);
-  u.cell.position.x=u.x-out*.085-f*.003;u.cell.rotation.x=tw;u.cell.scale.setScalar(1+f*.035);
-  U.lv.value=u.lv;U.tilt.value=u.sl-.28;U.rot.value=tw;U.t.value=(s.t||0)%600;U.hot.value=f;
+  const R=s.reload??-1,want=s.ammo??1;u.juice.visible=false;if(R<0){u.lv+=(want-u.lv)*Math.min(1,d*16);U.rot.value*=Math.exp(-20*d)}
+  u.cell.position.x=u.x-f*.003;u.cell.scale.setScalar(1+f*.035);
+  U.lv.value=u.lv;U.tilt.value=u.sl-.28;U.t.value=(s.t||0)%600;U.hot.value=f;
   u.slats.position.y=.1325+u.heat*.009+f*.003;                                                                          // heat pops the vents open
   u.rings.forEach((r,i)=>{const p=cl(1-Math.abs((1-f)*3.4-i)*.8)*(f>0?1:0);r.scale.setScalar(1+p*.2);r.material.emissiveIntensity=1.3+Math.sin((s.t||0)*3-i*1.1)*.3+u.heat*.8+p*3});
   u.core.scale.set(1+f*.55,1+f*.55,.5+f*.9);u.core.material.emissiveIntensity=1.4+f*5+(s.spin||0)*.6;
-  u.bolt.position.z=f*.032+(R>.82&&R<.98?Math.sin((R-.82)/.16*Math.PI)*.045:0)},
+  u.bolt.position.z=f*.032},
  // "tyoomp": a glassy snap, a round hollow plasma note and a short fizz. Rounder and lower than the Pew Pistol.
  fire(v){const r=.97+Math.random()*.06;v.noise({type:'highpass',f:5200,t:.018,g:.3}).tone({type:'sine',f:1050*r,f2:170,t:.13,g:.42,fm:{f:310*r,d:240},drive:.2})
    .tone({type:'triangle',f:430*r,f2:82,t:.12,g:.34,drive:.3,lp:1500}).noise({type:'bandpass',f:6200,f2:1900,q:2.2,t:.13,g:.13,delay:.018}).thump(.85,142,.13)},
- // pop, glug-glug-glug, clunk, all on the beats of the 1.6 s reload animation
- reloadSound(v){v.noise({f:2600,f2:700,t:.07,g:.4}).tone({f:240,f2:620,t:.09,g:.3});for(let i=0;i<6;i++)v.tone({f:190+i*46,f2:330+i*70,t:.075,g:.22,delay:.42+i*.105});
-   v.noise({f:1500,f2:400,t:.07,g:.5,delay:1.28}).thump(.8,120,.14,1.28).tone({type:'triangle',f:660,f2:990,t:.12,g:.14,delay:1.42})}};
+ beats:[...PANT.map(t=>[t,'pant',.5]),[.285,'spot',1.1],[CATCH,'in',1],...GULP.map(t=>[t+.025,'gulp',.6]),[SLURP,'slurp',.5],[SPIT,'pop',1.1,'goo','core'],[BURP,'burp',1.2,'goo','core',GREEN],[1,'home',1.1]],
+ reload3d(t,o,u,x){act(o,t,MOVE);const C=u.juice,U=u.liq.material.uniforms,T=x.time;let p=0,g=0,slosh=0;
+  // thirsty: every breath lifts the vents and the ribs
+  for(const a of PANT)p+=hump(t,a-.02,a+.06);o.y+=.022*p;o.rx+=.09*p;o.s+=.07*p;u.slats.position.y+=.012*p+.02*hump(t,BURP,.98);u.slats.position.y+=.004*rattle(t,BURP,.98,6,x.T);
+  // four gulps: a lump runs from the muzzle down the neck into the belly
+  for(let i=0;i<4;i++){const a=GULP[i],q=seg(t,a,a+.055);g+=hump(t,a,a+.06);slosh+=(i&1?1:-1)*ring(t,a+.04,5);const m=1+.9*hump(q,0,.45);u.core.scale.x*=m;u.core.scale.y*=m;
+   u.rings[1].scale.multiplyScalar(1+.42*hump(q,.15,.7));u.rings[0].scale.multiplyScalar(1+.42*hump(q,.4,1));const b=hump(t,a+.045,a+.085);u.cell.scale.multiplyScalar(1+.14*b);u.cell.position.x-=.014*b}
+  o.y-=.016*g;o.rx+=.07*g;o.s-=.06*g;const lv=track(t,LEVEL),wet=seg(t,.45,.72),had=x.had*(1-seg(t,.0,.1));                                // what was left is panted away
+  u.lv=Math.min(1.03,Math.max(had,lv));U.lv.value=u.lv;slosh+=1.5*ring(t,SPIT,4)-1.3*ring(t,BURP,4)+.12*wet*Math.sin(T*11)*(1-seg(t,.9,1));U.tilt.value=-.28+.2*seg(t,.3,.4)*(1-seg(t,.8,.95))+slosh*1.1;U.rot.value=o.rx;u.sl=slosh;u.sv=0;U.hot.value=.5*g+hump(t,BURP,1);
+  const full=.09*seg(t,.7,.74)*(1-seg(t,BURP,.92));u.cell.scale.multiplyScalar(1+full);u.cell.position.x-=.016*seg(t,.7,.74)*(1-seg(t,BURP,.92));                         // a round belly until it burps
+  const dry=.12+.88*Math.max(wet,x.had*(1-seg(t,0,.1)));u.core.material.emissiveIntensity*=dry;for(const r of u.rings)r.material.emissiveIntensity*=dry;
+  const b=hump(t,BURP-.01,BURP+.07);u.core.scale.multiplyScalar(1+.7*b+.5*hump(t,SPIT-.01,SPIT+.04));u.bolt.position.z+=.03*hump(t,CATCH,CATCH+.05)+.035*b;o.rz+=.05*rattle(t,BURP,.97,5,x.T);
+  // the carton: tossed up from below, caught on the nose, drunk flat, spat over the shoulder
+  if(t<SPIT)bringIn(C,t,.29,CATCH,COME,'lin');else{C.visible=true;throwOut(C,t,SPIT,.93,AWAY)}
+  if(C.visible){C.position.x+=SIP[0];C.position.y+=SIP[1];C.position.z+=SIP[2]-.02*ring(t,CATCH,5);const e=BIG*(.35+.65*seg(t,.29,.33));C.scale.set(track(t,FLAT.x)*e,track(t,FLAT.y)*e,track(t,FLAT.z)*e);C.rotation.z+=track(t,FLAT.r)+.12*rattle(t,SLURP-.01,SPIT,5,x.T)}},
+ click:{ // a dry tongue; "oh!"; four gulps, each higher as it fills; the straw finds air; and a burp out of a big brass nose
+  pant(v,d,w,n){v.noise({f:1250-n*90,f2:620,q:1.1,t:.1,g:.4,a:.03,delay:d}).noise({f:2600,q:2,t:.05,g:.1,a:.02,delay:d})},
+  spot(v,d){v.tone({type:'triangle',f:330,f2:880,t:.1,g:.3,delay:d}).tone({type:'sine',f:660,f2:1320,t:.09,g:.12,delay:d+.04}).noise({f:900,f2:2600,q:1.2,t:.1,g:.2,a:.03,delay:d})},
+  gulp(v,d,w,n){const k=1+.17*(n-5);v.tone({type:'sine',f:150*k,f2:390*k,t:.065,g:.6,delay:d}).tone({type:'sine',f:300*k,f2:170*k,t:.05,g:.3,delay:d+.06}).noise({f:520*k,f2:950*k,q:3,t:.05,g:.24,delay:d}).thump(.35,150,.06,d)},
+  slurp(v,d){for(let i=0;i<5;i++)v.noise({f:1500+i*260,f2:2300+i*200,q:4,t:.024,g:.36-.03*i,delay:d+i*.021});v.noise({f:1100,f2:2700,q:1.5,t:.11,g:.26,a:.02,delay:d})},
+  burp(v,d){v.tone({type:'sawtooth',f:112,f2:66,t:.24,g:.5,lp:760,drive:.5,a:.012,delay:d,fm:{f:27,d:34}}).tone({type:'square',f:168,f2:84,t:.2,g:.16,lp:1100,delay:d+.01,fm:{f:31,d:40}}).noise({f:620,f2:330,q:1.4,t:.2,g:.26,delay:d}).tone({type:'sine',f:520,f2:1180,t:.05,g:.12,delay:d+.22})}}};

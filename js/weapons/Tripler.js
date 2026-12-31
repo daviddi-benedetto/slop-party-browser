@@ -1,17 +1,18 @@
-// Tripler: a three-barrel burst rifle, navy and orange, built on triangles. Each round of a burst punches its own barrel back, then the whole
+// Tripler: a three-barrel burst rifle, navy and cherry, built on triangles. Each round of a burst punches its own barrel back, then the whole
 // barrel cluster clacks round a third of a turn. Eight amber lamps on the slanted cheek are the ammo counter: one lamp = one burst.
 import {act,track,throwOut,bringIn,hump,ring} from '../game/reload.js';
-const Q=Math.PI/2,TAU=Math.PI*2,NV=0x1d428f,LT=0x4a7fd6,OR=0xff7a14,CR=0xfff0d2,DK=0x23262e,
- CY=.045,T=.031,SY=.156,LAMPS=8,KICK=.034,                                 // cluster axis height, barrel offset from it, scope height
+const Q=Math.PI/2,TAU=Math.PI*2,NV=0x1d428f,LT=0x4a7fd6,OR=0xd23b46,CR=0xfff0d2,DK=0x23262e,
+ CY=.045,T=.031,SY=.156,LAMPS=8,KICK=.034,HINGE=.17,                                 // cluster axis height, barrel offset from it, scope height
  clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=(x,a,b)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
-// the reload: three brothers who do everything on the count of three. ONE two three, the empty tubes pop out and each lets its barrel shoot forward; they whirl round like a top; then every full tube
+// the reload: three brothers who do everything on the count of three. ONE two three, the empty tubes pop out and each lets its barrel shoot forward; they whirl round and are flung wide open like the seats of a chair carousel; then every full tube
 // comes flying from another side and knocks the whole gun away: TAK (from the left), TAK (from the right), TOK (from below), and its barrel slams home. Three clacks of the drum, loaded.
-const OUTS=[.13,.185,.24],INS=[.5,.6,.7],MOVE={x:[[0,0],[.1,.07,'back'],[.27,.08],[.36,.12],[.46,.11],[INS[0],.08],[.54,.16,'snap'],[INS[1],.125,'in'],[.64,.03,'snap'],[INS[2],.085,'in'],[.88,.07],[1,0]],
-  y:[[0,0],[.04,-.03,'out'],[.11,.09,'back'],[.27,.1],[.36,.07],[INS[0],.08],[.54,.1,'out'],[INS[1],.08],[.64,.1,'out'],[.69,.03,'io'],[.74,.21,'snap'],[.83,.08,'in'],[.9,.1],[1,0,'hard']],z:[[0,0],[.12,-.01],[.85,-.01],[1,0]],
-  rx:[[0,0],[.04,-.1,'out'],[.11,.14,'back'],[.27,.18],[.36,.0],[.46,.1],[INS[2]-.01,.04],[.74,.46,'snap'],[.84,.06,'io'],[.91,.16,'out'],[1,-.02,'hard']],ry:[[0,0],[.11,.52,'back'],[.74,.55],[.88,.45],[1,0,'in']],
+const OUTS=[.13,.185,.24],INS=[.5,.6,.7],MOVE={x:[[0,0],[.1,.07,'back'],[.25,.09],[.33,.17],[.46,.18],[INS[0],.09,'in'],[.54,.17,'snap'],[INS[1],.135,'in'],[.64,.07,'snap'],[INS[2],.1,'in'],[.88,.07],[1,0]],
+  y:[[0,0],[.04,-.03,'out'],[.11,.09,'back'],[.25,.1],[.33,.055],[.46,.05],[INS[0],.08,'in'],[.54,.1,'out'],[INS[1],.08],[.64,.1,'out'],[.69,.03,'io'],[.74,.21,'snap'],[.83,.08,'in'],[.9,.1],[1,0,'hard']],z:[[0,0],[.12,-.01],[.85,-.01],[1,0]],
+  rx:[[0,0],[.04,-.1,'out'],[.11,.14,'back'],[.25,.18],[.33,.12],[.46,.2],[INS[2]-.01,.04],[.74,.46,'snap'],[.84,.06,'io'],[.91,.16,'out'],[1,-.02,'hard']],ry:[[0,0],[.11,.52,'back'],[.25,.52],[.34,.36],[.45,.36],[INS[0],.55,'in'],[.74,.55],[.88,.45],[1,0,'in']],
   rz:[[0,0],[.11,.06],[INS[0],-.02],[.54,-.62,'snap'],[INS[1],-.24,'in'],[.64,.52,'snap'],[INS[2],.14,'in'],[.76,-.05],[1,0]]},
- WHIRL=[[.27,0],[.33,.45,'out'],[.485,-TAU,'io'],[.75,-TAU],[.785,-TAU-.75,'hard'],[.8,-TAU-.7],[.83,-TAU-1.45,'hard'],[.845,-TAU-1.4],[.875,-TAU*4/3,'hard']],
- FALL=[[-.1,-.36,.05,2.5,0,2,.28],[-.03,-.38,.1,3.4,0,-1.2,.28],[.08,-.36,.12,2.8,0,-2.6,.28]],FROM=[[-.36,-.1,.05,0,0,2.2,.05],[.36,-.14,.05,0,0,-2.2,.05],[0,-.42,.0,-1.2,0,0,0]],SHOOT=[[0,0],[1,1,'back']],CALM=[0,0,0],SHOVE=[0,0,0];
+ WT=-TAU*4/3,WHIRL=[[.24,0],[.29,.5,'out'],[.49,WT,'io'],[.75,WT],[.785,WT-.75,'hard'],[.8,WT-.7],[.83,WT-1.45,'hard'],[.845,WT-1.4],[.875,WT-TAU/3,'hard']],
+ WIDE=[[.27,0],[.31,-.05,'out'],[.39,.78,'back'],[.46,.7],[.495,.36]],
+ FALL=[[-.1,-.36,.05,2.5,0,2,.28],[-.03,-.38,.1,3.4,0,-1.2,.28],[.08,-.36,.12,2.8,0,-2.6,.28]],FROM=[[-.44,-.12,-.02,0,0,3.4,.07],[.44,-.14,-.02,0,0,-3.4,.07],[0,-.5,-.02,-1.6,0,0,0]],SHOOT=[[0,0],[1,1,'back']],CALM=[0,0,0],SHOVE=[0,0,0],OPEN=[0,0,0];
 let PAINT=null,lastT=-9,nth=0;
 /** One shiny paint for every colour (the colour sits in the vertices), brushed with soft patches and a few honest scratches. */
 function paint(k){if(PAINT)return PAINT;const map=k.canvasTex(256,256,(g,w,h)=>{g.fillStyle='#ececec';g.fillRect(0,0,w,h);
@@ -67,8 +68,8 @@ export default {id:'Tripler',name:'Tripler',desc:'Three shots a press\none in th
   P(S,cyl(.0095,.011,.01,16).rotateZ(-Q),OR,.0395,SY-.005,-.02,0,0,.5);M(S,cyl(.0045,.0045,.013,10).rotateZ(Q),brass,.0408,SY-.0043,-.02,0,0,.5);
   g.add(...bake(S).children);
   const lens=mesh(new THREE.ShapeGeometry(tri(.0225,.0148),9),glass(0xffb070,.1),0,SY,-.045);lens.castShadow=false;lens.renderOrder=2;
-  // the aiming mark: three small wedges round an open middle, in burning orange
-  const R=new THREE.Group(),w=new THREE.Shape();w.moveTo(-.0019,.0088);w.lineTo(.0019,.0088);w.lineTo(0,.0032);const hot=new THREE.MeshBasicMaterial({color:0xff3a08,toneMapped:false});for(let i=0;i<3;i++)R.add(mesh(new THREE.ShapeGeometry(w),hot,0,0,0,0,0,Q*2+i*TAU/3));const mark=bake(R);mark.position.set(0,SY,-.043);mark.children[0].castShadow=false;
+  // the aiming mark: three small cream wedges round an open middle, each on a dark edge so that it also reads before a bright sky
+  const R=new THREE.Group(),w=new THREE.Shape();w.moveTo(-.0019,.0088);w.lineTo(.0019,.0088);w.lineTo(0,.0032);const b=new THREE.Shape();b.moveTo(-.0034,.0098);b.lineTo(.0034,.0098);b.lineTo(0,.0014);const hot=new THREE.MeshBasicMaterial({color:CR,toneMapped:false}),edge=new THREE.MeshBasicMaterial({color:0x14182a,toneMapped:false});for(let i=0;i<3;i++)R.add(mesh(new THREE.ShapeGeometry(w),hot,0,0,.0004,0,0,Q*2+i*TAU/3),mesh(new THREE.ShapeGeometry(b),edge,0,0,0,0,0,Q*2+i*TAU/3));const mark=bake(R);mark.position.set(0,SY,-.043);for(const m of mark.children)m.castShadow=false;
   // the cluster: two clover plates and a spindle that turn, three barrels that slide through them
   const K=new THREE.Group();P(K,extrude(tri(T,.0265),.03,.0055,3,9),OR,0,0,-.372);P(K,extrude(tri(T,.0225),.012,.004,2,9),LT,0,0,-.262);P(K,cylZ(.052,.052,.014,30),LT,0,0,-.162);
   P(K,extrude(tri(.0135,.004),.004,.002,2),CR,0,0,-.392,0,0,Math.PI);M(K,cylZ(.0125,.0125,.21,18),steel,0,0,-.265);M(K,ball(.0066,14),brass,0,0,-.396,0,0,0,[1,1,.7]);
@@ -99,16 +100,16 @@ export default {id:'Tripler',name:'Tripler',desc:'Three shots a press\none in th
   if(end)v.noise({f:2700,q:5,t:.018,g:.34,delay:.1}).noise({f:3300,q:5,t:.016,g:.28,delay:.135}).tone({type:'square',f:410,f2:230,t:.035,g:.13,delay:.17,lp:1700}).noise({f:1500,q:2.5,t:.03,g:.36,delay:.17})},
  beats:[[.04,'lift',.8],[OUTS[0],'out',.7,'smoke','mag'],[OUTS[1],'out',.8],[OUTS[2],'out',.9],[.31,'lift',.9],[INS[0],'in',1,'spark','mag'],[INS[1],'in',1.1,'spark','mag'],[INS[2],'slam',1.3,'dust','mag'],[.785,'tick',.8],[.83,'tick',.9],[.875,'tick',1],[1,'slam',1.1]],
  reload3d(t,o,u,x){act(o,t,MOVE);let k=0;
-  for(let i=0;i<3;i++){const T=u.tubes[i],a=OUTS[i],b=INS[i],D=(t<.42?FALL:FROM)[i];if(t<.42)throwOut(T,t,a,a+.13,D);else bringIn(T,t,b-.12,b,D,'in');T.scale.multiplyScalar(1+.7*(t<.42?Math.min(1,Math.max(0,t-a)*12):Math.min(1,Math.max(0,b-t)*18)));
-   // its barrel: shoots out like a drawer, hums while it whirls, is knocked home and rings
-   SHOVE[i]=.125*(t<b?track((t-a)/.09,SHOOT):Math.max(0,1-(t-b)/.018))-.035*ring(t,b,5);k+=hump(t,b-.005,b+.06)}
-  place(u,SHOVE);u.cl.rotation.z+=track(t,WHIRL);
-  const w=hump(t,.32,.49);const c=hump(t,.775,.81)+hump(t,.82,.855)+hump(t,.865,.905);o.rz+=.09*w*Math.sin(t*x.T*46)-.09*c;o.y+=.016*w*Math.sin(t*x.T*46+1.5)-.012*c;o.s+=.14*w-.2*k-.06*c+.07*(hump(t,OUTS[0],OUTS[0]+.05)+hump(t,OUTS[1],OUTS[1]+.05)+hump(t,OUTS[2],OUTS[2]+.05))-.1*hump(t,.94,1)},
+  for(let i=0;i<3;i++){const T=u.tubes[i],a=OUTS[i],b=INS[i],D=(t<.42?FALL:FROM)[i];if(t<.42)throwOut(T,t,a,a+.13,D);else bringIn(T,t,b-.15,b,D,'in');T.scale.multiplyScalar(1+1.5*(t<.42?Math.min(1,Math.max(0,t-a)*11):.75*Math.min(1,Math.max(0,b-t)*16)));
+   // its barrel: shoots out like a drawer, is flung wide by the whirl, and folds up and slams home when its tube hits
+   SHOVE[i]=.125*(t<b?track((t-a)/.09,SHOOT):Math.max(0,1-(t-b)/.018))-.035*ring(t,b,5);OPEN[i]=t<b?track(t,WIDE):track(b,WIDE)*Math.max(0,1-(t-b)/.022);k+=hump(t,b-.005,b+.06)}
+  place(u,SHOVE,OPEN);u.cl.rotation.z+=track(t,WHIRL);
+  const w=hump(t,.3,.5);const c=hump(t,.775,.81)+hump(t,.82,.855)+hump(t,.865,.905);o.rz+=.09*w*Math.sin(t*x.T*46)-.09*c;o.y+=.016*w*Math.sin(t*x.T*46+1.5)-.012*c;o.s+=.14*w-.2*k-.06*c+.07*(hump(t,OUTS[0],OUTS[0]+.05)+hump(t,OUTS[1],OUTS[1]+.05)+hump(t,OUTS[2],OUTS[2]+.05))-.1*hump(t,.94,1)},
  // one two three down, a whirr, TAK TAK TOK, and three clacks that climb
  click:{out(v,d,w,n){const f=[620,520,430][(n-1)%3];v.tone({type:'square',f,f2:f*.5,t:.05,g:.2,lp:2200,delay:d}).noise({f:2400,f2:1200,q:2.5,t:.035,g:.5,delay:d}).noise({f:900,f2:2600,q:4,t:.09,g:.2,delay:d+.015})},
   lift(v,d,w,n){if(n<1)v.noise({f:520,f2:1500,q:1.1,t:.1,g:.24,a:.03,delay:d});else{v.noise({f:500,f2:2300,q:2.4,t:.3,g:.34,a:.12,delay:d}).tone({type:'triangle',f:130,f2:420,t:.29,g:.16,a:.1,delay:d});for(let i=0;i<7;i++)v.noise({f:2600+i*110,q:6,t:.012,g:.2,delay:d+.03+i*.034})}},
   in(v,d,w,n){const p=n===5?1:1.19;v.noise({f:1500*p,f2:500,q:1.3,t:.05,g:.65,delay:d}).tone({type:'triangle',f:760*p,f2:470*p,t:.09,g:.26,delay:d}).tone({type:'square',f:240*p,f2:120*p,t:.05,g:.22,lp:1700,delay:d}).thump(.55,165*p,.09,d)},
   tick(v,d,w,n){const f=880*[1,1.26,1.5][(n-8)%3];v.tone({type:'triangle',f,f2:f*.96,t:.05,g:.2,delay:d}).noise({f:2900,q:4,t:.016,g:.42,delay:d}).tone({type:'square',f:330,f2:190,t:.028,g:.13,lp:1500,delay:d})}}
 };
-/** Put the three barrels in their clover seats, each pushed back by its own kick; more = metres further forward, one for each barrel. */
-function place(u,more){const d=u.d;d.rotation.set(0,0,0);d.scale.setScalar(1);for(let i=0;i<3;i++){const a=Q-i*TAU/3;d.position.set(Math.cos(a)*T,Math.sin(a)*T,u.r[i]*KICK-more[i]);d.updateMatrix();u.bm.setMatrixAt(i,d.matrix);u.bp.setMatrixAt(i,d.matrix)}u.bm.instanceMatrix.needsUpdate=u.bp.instanceMatrix.needsUpdate=true}
+/** Put the three barrels in their clover seats, each pushed back by its own kick; more = metres further forward, open = how far (radians) it swings outward about its back end, one for each barrel. */
+function place(u,more,open=CALM){const d=u.d;d.rotation.set(0,0,0);d.scale.setScalar(1);for(let i=0;i<3;i++){const a=Q-i*TAU/3;const A=open[i],S=Math.sin(A/2),R=T-HINGE*Math.sin(A);d.quaternion.set(Math.sin(a)*S,-Math.cos(a)*S,0,Math.cos(A/2));d.position.set(Math.cos(a)*R,Math.sin(a)*R,u.r[i]*KICK-more[i]*(1-.6*Math.min(1,Math.abs(A)))-HINGE*(1-Math.cos(A)));d.updateMatrix();u.bm.setMatrixAt(i,d.matrix);u.bp.setMatrixAt(i,d.matrix)}u.bm.instanceMatrix.needsUpdate=u.bp.instanceMatrix.needsUpdate=true}

@@ -48,7 +48,7 @@ if(!only||only==='defaults'){console.log('defaults and saved settings');
  ok('twice changes nothing',await a.p.evaluate(o=>JSON.stringify(set.restore(set.restore(o)))===JSON.stringify(set.restore(o)),{...OLD,fov:97,v:5}));
  ok('version 1 with the 100 degrees of old',pick(await r({fov:100,v:1})),NEW);
  const keep={v:5,quality:'ultra',sens:.8,resolution:'720',shake:.3,rawMouse:false,vignette:0,toggleAim:true};const k=await r(keep);for(const n in keep)if(n!=='v')ok('kept: '+n,k[n],keep[n]);
- ok('nonsense is ignored',pick(await r({v:5,fov:'x',sharpen:null,pauseKey:'KeyW'})),NEW);ok('a pause key that the game needs is refused',(await r({v:6,pauseKey:'KeyW'})).pauseKey,'KeyP');
+ ok('nonsense is ignored',pick(await r({v:5,fov:'x',sharpen:null,pauseKey:'KeyW'})),NEW);ok('rude jokes: on for everybody, off stays off, nonsense is on',await a.p.evaluate(()=>[{},{v:6,rude:false},{v:6,rude:'no'}].map(o=>set.restore(o).rude)),[true,false,true]);ok('a pause key that the game needs is refused',(await r({v:6,pauseKey:'KeyW'})).pauseKey,'KeyP');
  await a.c.close();
  const s=await open({saved:{settings:{...OLD,fov:85,outline:'strong',v:5}}});ok('from the browser\'s own memory, as at a real start',await s.p.evaluate(()=>[G.settings.fov,G.settings.adaptive,G.settings.frameRate,G.settings.outline]),[90,false,'display','strong']);
  ok('and written back once',await s.p.evaluate(()=>{const o=JSON.parse(localStorage.getItem('slop.settings'));return[o.v,o.fov,o.sharpen]}),[6,90,1]);await s.c.close();

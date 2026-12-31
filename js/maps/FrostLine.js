@@ -5,7 +5,7 @@ import {picture} from './extras.js';
 import {surface} from '../surfaces.js';
 import {uvBox,fuse} from '../level.js';
 import rock from '../surfaces/rock.js';import {fit} from '../surfaces.js';import {bus} from '../util.js';import {G as GAME} from '../game/state.js';import {litGlass} from './extras.js';
-let rockT;const rockTex=(m,s=4.5)=>{rockT||=fit(rock.build(THREE));for(const k of['map','normalMap','roughnessMap']){const t=m[k]=rockT[k].clone();t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/s,1/s);t.anisotropy=8;t.needsUpdate=true}return m};
+let rockT;const rockTex=(m,s=4.5)=>{rockT||=fit(rock.build(THREE),()=>rock.build(THREE));for(const k of['map','normalMap','roughnessMap']){const t=m[k]=rockT[k].clone();t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/s,1/s);t.anisotropy=8;t.needsUpdate=true}return m};
 const PI=Math.PI,cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t;
 const hash=(x,y,z)=>{const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return s-Math.floor(s)};
 const noise=(x,y,z=0)=>{const X=Math.floor(x),Y=Math.floor(y),Z=Math.floor(z),f=t=>t*t*(3-2*t),a=f(x-X),b=f(y-Y),c=f(z-Z),l=k=>mix(mix(hash(X,Y,Z+k),hash(X+1,Y,Z+k),a),mix(hash(X,Y+1,Z+k),hash(X+1,Y+1,Z+k),a),b);return mix(l(0),l(1),c)};

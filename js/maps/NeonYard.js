@@ -3,7 +3,7 @@
 // Things that answer a shot (TOYS). Street 2, harbour(): the tug toots, its brass propeller spins, the fish over the snack bar swings, the weighbridge counts toys.
 // Old yard, answers(): the container on the crane swings and drops rubber ducks, the neon fish blows a fuse, the ship honks and the tug replies. Sea and puddles splash.
 import {THREE,C,rbox,mesh,mat,matte,plastic,metal,glow,group,cyl,cylZ,ball,torus,tube,cone,lathe,extrude,canvasTex,bake} from './lean.js';
-import {surface,normalFromHeight} from '../surfaces.js';
+import {surface,normalFromHeight,lend} from '../surfaces.js';
 import {rng,bus} from '../util.js';import {G as GAME} from '../game/state.js';import {litGlass,puddleGeo} from './extras.js';
 const PI=Math.PI,H=3.5,W=3.2;                                    // one container: 12 or 6 long, 3.5 high, 3.2 wide
 const P={coral:0xd9553f,teal:0x1f8f8a,navy:0x3a66a8,cream:0xead9b5,amber:0xe8a02e,sage:0x7da06a,rose:0xcf7f86,rust:0xa24a32};
@@ -36,7 +36,7 @@ function ribs(w,h,d=.09,pitch=.6){const n=Math.round(w/pitch),p=w/n,X=[],pos=[],
  for(let i=0;i<X.length-1;i++){const [a,az]=X[i],[b,bz]=X[i+1],u=a/w+.5,U=b/w+.5;pos.push(a,-h/2,az,b,-h/2,bz,b,h/2,bz,a,-h/2,az,b,h/2,bz,a,h/2,az);uv.push(u,0,U,0,U,1,u,0,U,1,u,1)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g}
 /* ---------- stencils: 8 wide (0-7) and 8 square (8-15) in one atlas ---------- */
-let atlas;function stencilMat(){if(atlas)return atlas;const t=canvasTex(1024,1024,drawStencils);atlas=new THREE.MeshStandardMaterial({roughness:.6,alphaTest:.45,polygonOffset:true,polygonOffsetFactor:-2,map:t});gameFont.then(()=>{drawStencils(t.image.getContext('2d'));t.needsUpdate=true});return atlas}
+let atlas;function stencilMat(){if(atlas)return atlas;const t=canvasTex(1024,1024,drawStencils);atlas=new THREE.MeshStandardMaterial({roughness:.6,alphaTest:.45,polygonOffset:true,polygonOffsetFactor:-2,map:t});gameFont.then(()=>{drawStencils(t.image.getContext('2d'));t.needsUpdate=true;lend([t],()=>[canvasTex(1024,1024,drawStencils)])});return atlas}
 function drawStencils(g){g.clearRect(0,0,1024,1024);
  g.textAlign='center';g.textBaseline='middle';const F=(s)=>g.font=`${s}px "Lilita One",Fredoka,Arial Black,sans-serif`;
  const wide=(i,t,c,s=92)=>{g.fillStyle=c;F(s);g.fillText(t,(i%2)*512+256,(i>>1)*128+68,490)};
@@ -73,7 +73,8 @@ function forklift(c){const g=group(),b=plastic(c),d=mat(0x2b3038,{rough:.7}),A=(
  for(const x of[-.5,.5]){A(rbox(.08,1.15,.08,.03,1),d,x,1.55,.62,.12);A(rbox(.08,1.15,.08,.03,1),d,x,1.55,-.42,-.1);A(rbox(.12,2.3,.12,.03,1),metal(0x6d7785),x*.62,1.25,-.72);A(rbox(.14,.05,1.1,.02,1),metal(),x*.6,.14,-1.3);for(const [z,r] of[[-.5,.36],[.68,.3]]){A(cyl(r,r,.26,20).rotateZ(PI/2),d,x*1.16,r,z);A(cyl(r*.5,r*.5,.28,14).rotateZ(PI/2),plastic(C.cream),x*1.16,r,z)}A(ball(.09,12),glow(0xffd9a0,2),x*.8,1.02,-.62)}
  A(rbox(1.16,.09,1.2,.04),b,0,2.12,.1);A(rbox(.86,.5,.07,.02,1),metal(0x6d7785),0,.5,-.82);A(cyl(.09,.1,.14,12),glow(C.orange,2),0,2.24,.3);A(torus(.17,.03,16),d,0,1.22,-.22,-.7);return g}
 /* ---------- painted yard floor markings (50 x 42 m) ---------- */
-const floorTex=()=>{const t=canvasTex(2048,1720,drawFloor);gameFont.then(()=>{drawFloor(t.image.getContext('2d'),2048,1720);t.needsUpdate=true});return t};
+let floorT,quayT;                                                                                       // painted once, not at every visit: 14 and 8 MB, put away when they are on the card (lend)
+const floorTex=()=>{if(floorT)return floorT;const t=floorT=canvasTex(2048,1720,drawFloor);gameFont.then(()=>{drawFloor(t.image.getContext('2d'),2048,1720);t.needsUpdate=true;lend([t],()=>[canvasTex(2048,1720,drawFloor)])});return t};
 function drawFloor(g,w,h){g.clearRect(0,0,w,h);const r=rng(3),s=w/50,X=x=>(x+25)*s,Y=z=>(z+21)*s;
  for(let i=0;i<120;i++){const x=r()*w,y=r()*h,q=30+r()*150,f=g.createRadialGradient(x,y,0,x,y,q);f.addColorStop(0,r()<.45?'rgba(255,240,215,.13)':'rgba(48,42,46,.17)');f.addColorStop(1,'rgba(60,50,50,0)');g.fillStyle=f;g.fillRect(x-q,y-q,q*2,q*2)}
  for(let a=-25;a<=25;a+=5){g.fillStyle='rgba(45,38,40,.5)';g.fillRect(X(a)-2,0,4,h);g.fillStyle='rgba(255,240,220,.20)';g.fillRect(X(a)+2,0,2,h)}for(let a=-20;a<=20;a+=5){g.fillStyle='rgba(45,38,40,.5)';g.fillRect(0,Y(a)-2,w,4);g.fillStyle='rgba(255,240,220,.20)';g.fillRect(0,Y(a)+2,w,2)}
@@ -88,7 +89,7 @@ function drawFloor(g,w,h){g.clearRect(0,0,w,h);const r=rng(3),s=w/50,X=x=>(x+25)
 
 /* ---------- the second quay ---------- */
 const QUAY=[[25,-20.5,28.2,-9],[25,-9,45.6,20.5],[17,-32.4,28.2,-20.5],[40.8,-32.4,45.6,-9]];                       // ground around the dock: x0,z0,x1,z1
-const quayTex=()=>{const f=g=>drawQuay(g),t=canvasTex(1024,1975,f);gameFont.then(()=>{drawQuay(t.image.getContext('2d'));t.needsUpdate=true});return t};
+const quayTex=()=>{if(quayT)return quayT;const f=g=>drawQuay(g),t=quayT=canvasTex(1024,1975,f);gameFont.then(()=>{drawQuay(t.image.getContext('2d'));t.needsUpdate=true;lend([t],()=>[canvasTex(1024,1975,f)])});return t};
 function drawQuay(g){const w=1024,h=1975,s=w/28,X=x=>(x-17)*s,Y=z=>(z+33)*s,r=rng(9);g.clearRect(0,0,w,h);
  for(let i=0;i<90;i++){const x=r()*w,y=r()*h,q=30+r()*130,f=g.createRadialGradient(x,y,0,x,y,q);f.addColorStop(0,r()<.45?'rgba(255,240,215,.13)':'rgba(48,42,46,.17)');f.addColorStop(1,'rgba(60,50,50,0)');g.fillStyle=f;g.fillRect(x-q,y-q,q*2,q*2)}
  for(let a=20;a<45;a+=5){g.fillStyle='rgba(45,38,40,.5)';g.fillRect(X(a)-2,0,4,h);g.fillStyle='rgba(255,240,220,.2)';g.fillRect(X(a)+2,0,2,h)}for(let a=-30;a<=20;a+=5){g.fillStyle='rgba(45,38,40,.5)';g.fillRect(0,Y(a)-2,w,4);g.fillStyle='rgba(255,240,220,.2)';g.fillRect(0,Y(a)+2,w,2)}

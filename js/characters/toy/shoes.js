@@ -1,7 +1,7 @@
 // Everything a toy stands on, and the hands of the animals that need their own. By Sam, the shoemaker. Plain numbers only (runs in the worker).
 // SHOES[id](c) -> {pieces,extras,f,shaft}. SHOES.none = bare feet of a person, SHOES['none_'+race] = the animal's own feet. HAND[race](c) = the same thing hands() of body.js gives, for frog, duck and croc.
 // A shoe is modelled once, in its own space: u = outward, v = up, w = backward (the toe is at minus w), middle of the ankle at 0; s = -1 left foot, 1 right foot. The toes point 7 degrees outward.
-import {sqrt,abs,min,max,sin,cos,PI,TAU,cl,st,mix,bell,smin,smax,el,cap,box,atan2,hypot,slope} from './core.js';import {FAB,tube,orb,dollopLine} from './sew.js';import {hands,B} from './body.js';
+import {sqrt,abs,min,max,sin,cos,PI,TAU,cl,st,mix,bell,smin,smax,el,cap,box,atan2,hypot,slope,reduce} from './core.js';import {FAB,tube,orb,dollopLine} from './sew.js';import {hands,B} from './body.js';
 const mixHex=(a,b,t)=>{let r=0;for(const s of[16,8,0])r|=Math.round(mix(a>>s&255,b>>s&255,t))<<s;return r},light=(h,t)=>mixHex(h,0xfff4e2,t),dark=(h,t)=>mixHex(h,0x1c1226,t);
 export const lum=h=>((h>>16&255)*.3+(h>>8&255)*.59+(h&255)*.11)/255;
 /** Finishes on top of FAB (kinds of cloth: sheet.js). */
@@ -23,7 +23,14 @@ export function join(gs){const P=[],N=[],I=[],C=[];for(const g of gs){const o=P.
 export const NONE={P:[],N:[],I:[]};
 /** Thread and thin seams: only on the finest level. */
 export const near=fn=>{let g;return li=>li?NONE:g||(g=fn())};
-export const once=fn=>{let g;return()=>g||(g=fn())};
+export const once=fn=>{const g=[];return li=>g[li]||(g[li]=li?simpler(g[0]||(g[0]=fn()),[1,.36,.13][li]):fn())};
+/** The same small thing with a share of its triangles, for the middle and the far distance. Colours keep their edges. */
+export function simpler(g,share){const n=g.I.length/3,id=new Map(),col=[],R=[];if(n<14)return g;for(let t=0;t<n;t++){const i=g.I[t*3]*3,k=g.C?g.C[i]+'|'+g.C[i+1]+'|'+g.C[i+2]:'';let r=id.get(k);if(r===undefined){id.set(k,r=col.length);col.push(g.C?g.C.slice(i,i+3):0)}R.push(r)}
+ // points on the same spot are one point, or the skin would open there
+ const at=new Map(),to=[],P=[];for(let i=0;i<g.P.length/3;i++){const k=[0,1,2].map(e=>Math.round(g.P[i*3+e]*2e4)).join();let j=at.get(k);if(j===undefined){at.set(k,j=P.length/3);P.push(g.P[i*3],g.P[i*3+1],g.P[i*3+2])}to.push(j)}
+ const I=[],S=[];for(let t=0;t<n;t++){const[a,b,c]=[0,1,2].map(j=>to[g.I[t*3+j]]);if(a!==b&&b!==c&&a!==c){I.push(a,b,c);S.push(R[t])}}const m=reduce({P:new Float64Array(P),I:new Uint32Array(I),R:S},max(8,n*share),undefined,.9),o={P:[],N:[],I:[]};if(g.C)o.C=[];
+ const N=new Float64Array(m.P.length),v=new Map();for(let t=0;t<m.I.length;t+=3){const[a,b,c]=[m.I[t]*3,m.I[t+1]*3,m.I[t+2]*3],e=[0,1,2].map(q=>m.P[b+q]-m.P[a+q]),h=[0,1,2].map(q=>m.P[c+q]-m.P[a+q]),k=[e[1]*h[2]-e[2]*h[1],e[2]*h[0]-e[0]*h[2],e[0]*h[1]-e[1]*h[0]];for(const q of[a,b,c])for(let j=0;j<3;j++)N[q+j]+=k[j]}
+ for(let t=0;t<m.I.length;t++){const i=m.I[t],r=m.R[t/3|0],k=i*64+r;let j=v.get(k);if(j===undefined){v.set(k,j=o.P.length/3);const l=1/(hypot(N[i*3],N[i*3+1],N[i*3+2])||1);o.P.push(m.P[i*3],m.P[i*3+1],m.P[i*3+2]);o.N.push(N[i*3]*l,N[i*3+1]*l,N[i*3+2]*l);if(o.C)o.C.push(...col[r])}o.I.push(j)}return o}
 /** A line through a few points, n steps, soft corners. */
 export const curve=(q,n)=>{const o=[],m=q.length-1;for(let i=0;i<=n;i++){const t=i/n*m,k=min(m-1,t|0),u=t-k,a=q[max(0,k-1)],b=q[k],c=q[k+1],d=q[min(m,k+2)];o.push([0,1,2].map(e=>.5*(2*b[e]+(c[e]-a[e])*u+(2*a[e]-5*b[e]+4*c[e]-d[e])*u*u+(3*b[e]-a[e]-3*c[e]+d[e])*u*u*u)))}return o};
 /** A cord that lies on the cloth. */

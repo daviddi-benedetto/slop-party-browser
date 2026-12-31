@@ -26,9 +26,10 @@ export function warpOf(w={}){w={...WARP,...w};const n=BONES.length,M=new Float64
  // trunk from low to high: each part starts where the one below ends
  J.hips=[0,up,0];put('hips',diag(w.hip,w.trunk*.5+.5,w.depth),JOINT.hips,J.hips);const yb=up+.02*(w.trunk*.5+.5);J.body=[0,yb,0];put('body',diag((w.hip+w.shoulder)/2,w.trunk,w.depth),JOINT.body,J.body);
  const yc=yb+.18*w.trunk;J.chest=[0,yc,0];put('chest',diag(w.shoulder,w.trunk,w.depth),JOINT.chest,J.chest);M.copyWithin(B.belly*12,B.body*12,B.body*12+12);J.belly=at('body',JOINT.belly);
- const yh=yc+.255*w.trunk+w.neck;J.head=[0,yh,0];put('head',diag(w.head,w.head,w.head),JOINT.head,J.head);for(const b of['earL','earR','lidL','lidR','hairL','hairR','hairB','hat'])if(b in B){M.copyWithin(B[b]*12,B.head*12,B.head*12+12);J[b]=at('head',JOINT[b])}
+ const yh=yc+.255*w.trunk+w.neck;J.head=[0,yh,0];put('head',diag(w.head,w.head,w.head),JOINT.head,J.head);for(const b of['earL','earR','lidL','lidR','hairL','hairR','hairB','hat','earL2','earR2','spin'])if(b in B){M.copyWithin(B[b]*12,B.head*12,B.head*12+12);J[b]=at('head',JOINT[b])}
  for(const s of[-1,1]){const S=s<0?'L':'R',a='arm'+S,e='elbow'+S,h='hand'+S;J[a]=at('chest',JOINT[a]);J[a][2]=JOINT[a][2];put(a,arm(s,w.arm,w.girth),JOINT[a],J[a]);J[e]=at(a,JOINT[e]);put(e,arm(s,w.arm,w.girth),JOINT[e],J[e]);J[h]=at(e,JOINT[h]);put(h,diag(w.hand,w.hand,w.hand),JOINT[h],J[h]);
   const l='leg'+S,k='knee'+S,f='foot'+S,out=(w.hip-1)*JOINT[l][0];J[l]=[JOINT[l][0]+out,hipY,0];put(l,diag(w.thigh,w.leg,w.thigh),JOINT[l],J[l]);J[k]=at(l,JOINT[k]);J[k][0]=JOINT[k][0]+out;put(k,diag(w.thigh,w.leg,w.thigh),JOINT[k],J[k]);J[f]=[JOINT[f][0]+out,ank,JOINT[f][2]*w.foot];put(f,diag(w.foot,w.foot,w.foot),JOINT[f],J[f])}
+ for(const[b,f]of[['bell','hips'],['loose1','chest'],['loose2','chest'],['loose3','hips']]){M.copyWithin(B[b]*12,B[f]*12,B[f]*12+12);J[b]=at(f,JOINT[b])}
  J.tail=at('hips',JOINT.tail);put('tail',diag(w.tail,w.tail,w.tail),JOINT.tail,J.tail);J.tail2=at('tail',JOINT.tail2);put('tail2',diag(w.tail,w.tail,w.tail),JOINT.tail2,J.tail2);
  const W={M,J,w,at};return w.size?fit(W,w.size):W}
 /** Move a finished level (sew.js build) into the new body, in place: points, normals, and nothing else. */
@@ -38,8 +39,8 @@ export function warp(L,W){const{M}=W,P=L.position,N=L.normal,I=L.skinIndex,S=L.s
   const X=(m[5]*m[10]-m[6]*m[9])*u+(m[6]*m[8]-m[4]*m[10])*v+(m[4]*m[9]-m[5]*m[8])*t,Y=(m[2]*m[9]-m[1]*m[10])*u+(m[0]*m[10]-m[2]*m[8])*v+(m[1]*m[8]-m[0]*m[9])*t,Z=(m[1]*m[6]-m[2]*m[5])*u+(m[2]*m[4]-m[0]*m[6])*v+(m[0]*m[5]-m[1]*m[4])*t,l=1/(Math.sqrt(X*X+Y*Y+Z*Z)||1);N[a]=X*l;N[a+1]=Y*l;N[a+2]=Z*l}return L}
 /** One point through the map of one bone (eyes, mouth, nose tip: all head). */
 export const through=(W,bone,p)=>W.at(bone,p);
-/** All joints in the new body; own = joints a toy brought along (eyes, dangling parts), they sit on the head. */
-export function jointsOf(W,own={}){const J={...W.J};for(const b in own)J[b]=W.at(b==='tail2'?'tail':'head',own[b]);return J}
+/** All joints in the new body; own = joints a toy brought along (eyes, dangling parts), they sit on the head, unless they say on what: [x,y,z,'chest']. */
+export function jointsOf(W,own={}){const J={...W.J};for(const b in own)J[b]=W.at(own[b][3]||(b==='tail2'?'tail':'head'),own[b]);return J}
 
 /** The whole toy bigger or smaller, soles on the floor. */
 export function fit(W,k){for(let i=0;i<W.M.length;i++)W.M[i]*=k;for(const b in W.J)W.J[b]=W.J[b].map(v=>v*k);W.k=k;return W}

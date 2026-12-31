@@ -1,7 +1,7 @@
 // How well do rivals stand out from the map? Rivals are placed in plain sight at 6, 11, 17, 25 and 34 m, and along their outline the colour of the toy is compared with what is right behind it (OKLab distance, 2 = barely visible, below 9 = melts away).
-// node tools/tests/standout.mjs Castle,Suburb /tmp/out/ [stations=4] [variants as JSON: {"name":{"key":value}} laid over G.stand, c:[r,g,b] = the colour of all lines] [--phone]
+// node tools/tests/standout.mjs Castle,Suburb /tmp/out/ [stations=4] [variants as JSON: {"name":{"key":value}} laid over G.stand, c:[r,g,b] = the colour of all lines] [--phone] [--old | --new = which cast]
 import {start} from './lib.mjs';const A=process.argv.slice(2).filter(x=>!x.startsWith('--')),maps=(A[0]||'Castle').split(','),D=A[1]||'/tmp/so/',N=+(A[2]||4),V=JSON.parse(A[3]||'{"now":{}}'),ph=process.argv.includes('--phone');
-const g=await start(`index.html?auto=${maps[0]}&mode=rounds&bots=5&diff=normal&nohud=1${ph?'&phone=1':''}`,{w:ph?844:1280,h:ph?390:720}),p=g.p;const sum={};
+const g=await start(`index.html?auto=${maps[0]}&mode=rounds&bots=5&diff=normal&nohud=1${ph?'&phone=1':''}${process.argv.includes('--new')?'&toys=new':process.argv.includes('--old')?'&toys=old':''}`,{w:ph?844:1280,h:ph?390:720}),p=g.p;const sum={};
 await p.evaluate(()=>{let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;const V3=G.me.pos.constructor,DIST=[6,11,17,25,34];
  const free=(a,b)=>{const d=b.clone().sub(a),l=d.length();return!G.world.ray(a,d.multiplyScalar(1/l),l,true)};
  self.seed=n=>{s=n};

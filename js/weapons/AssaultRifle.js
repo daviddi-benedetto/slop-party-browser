@@ -1,87 +1,117 @@
-// Hissy Fit: the Ultimate assault rifle. Pressed gunmetal body, honey-orange wood, a curved ribbed magazine with a window that empties, and a
-// brass rattle (like the snake's tail) riding on top that shakes with every shot. Bolt knob, rattle, magazine, trigger and barrel heat all move.
-import {act,track,hump,rattle,ring,throwOut} from '../game/reload.js';
-let WOOD=null;
-/** Oiled orange-brown wood with long painted grain; made once and shared by every copy. */
-function wood(k){if(WOOD)return WOOD;const map=k.canvasTex(256,256,(g,w,h)=>{g.fillStyle='#c9702c';g.fillRect(0,0,w,h);
-  for(let i=0;i<46;i++){const y=(i*37.7)%h,d=i%3;g.strokeStyle=['rgba(120,54,18,.3)','rgba(238,150,76,.32)','rgba(150,72,24,.28)'][d];g.lineWidth=1.5+(i*7%5);
-   for(const o of[-h,0,h]){g.beginPath();for(let x=0;x<=w;x+=16)g.lineTo(x,y+o+Math.sin(x/w*Math.PI*2+i)*5+Math.sin(x/w*Math.PI*4+i*2)*2);g.stroke()}}},{repeat:[1,1]});
- WOOD=new k.THREE.MeshPhysicalMaterial({map,roughness:.42,clearcoat:.5,clearcoatRoughness:.3});return WOOD}
-/** Lay the grain along the gun, whatever shape the piece is. */
-const grain=g=>{g=g.index?g.toNonIndexed():g;const p=g.attributes.position,u=g.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,p.getZ(i)*3.2,(p.getY(i)+p.getX(i)*.8)*7);return g};
-const R=.27,Z0=-.1,arc=(a,r)=>[R-Math.cos(a)*r-Z0,-Math.sin(a)*r];   // the magazine curves forward round one centre: [forward, y]
-// the reload: a snake. It spits the empty magazine out, rears up, sways and rattles, tongue out. A fresh one floats up in front of it. Dead still. STRIKE. It shakes its catch, a lump runs down its brass spine, the bolt snaps.
-const BEADS=7,TAU=Math.PI*2,
- MOVE={x:[[0,0],[.1,.04,'out'],[.2,.1],[.29,.05],[.38,.12],[.48,.07],[.555,.09],[.6,.0,'hard'],[.75,.04],[.9,.03],[1,0,'in']],y:[[0,0],[.06,-.035,'out'],[.105,.06,'snap'],[.2,.13],[.245,.105],[.29,.14],[.335,.11],[.38,.15],[.43,.12],[.48,.14],[.52,.14],[.555,.175,'out'],[.6,.0,'hard'],[.66,.05,'back'],[.8,.06],[.93,.12,'out'],[1,0,'hard']],
+// Hissy Fit: the Ultimate assault rifle is a snake from end to end. Pear scales with plum diamonds, a peach belly; the head is the muzzle, with a hood
+// that flares and two small fangs; it has swallowed an egg, and through the crack in the shell you see how much yolk is left; the tail is coiled up as
+// the stock, and the brass rattle at its end shakes with every shot. Jaw, hood, rattle, egg, bolt knob, trigger and the hot throat all move.
+import {act,track,hump,rattle,ring,throwOut,seg,EASE} from '../game/reload.js';
+const TAU=Math.PI*2,q=Math.PI/2,PEAR=0xc9d43a,PLUM=0x5b2149,PEACH=0xffbf95,ROW=.1;                                               // ROW: metres of snake on one sheet of skin
+let SKIN=null;
+/** Snake skin: 16 scales round, 6 rows a sheet, each one a pressed tile that lies over the next; a diamond down the back, half ones on the flanks, broad plates on the belly. Colour and height are painted by the same hand. */
+function skin(k){if(SKIN)return SKIN;const W=1024,H=640,NC=16,NR=6,cw=W/NC,rh=H/NR,
+  paint=(g,hi)=>{g.translate(0,H);g.scale(1,-1);g.fillStyle=hi?'#000':'#7d8a26';g.fillRect(0,0,W,H);                              // up on the sheet = towards the tail
+   const near=(du,dv)=>Math.abs(du)/.215+Math.abs(dv-Math.round(dv))/.5,tile=(x,y,w,h,c)=>{const p=()=>{g.beginPath();g.moveTo(x-w*.5,y-h*.62);g.lineTo(x+w*.5,y-h*.62);g.bezierCurveTo(x+w*.6,y+h*.12,x+w*.26,y+h*.62,x,y+h*.72);g.bezierCurveTo(x-w*.26,y+h*.62,x-w*.6,y+h*.12,x-w*.5,y-h*.62)};
+    if(hi){p();g.fillStyle='#2a2a2a';g.fill();const f=g.createRadialGradient(x,y+h*.14,1,x,y+h*.1,w*.62);f.addColorStop(0,'#fff');f.addColorStop(.5,'#d8d8d8');f.addColorStop(.8,'#7c7c7c');f.addColorStop(1,'rgba(40,40,40,0)');g.fillStyle=f;p();g.fill();return}
+    p();g.fillStyle=c[2];g.fill();g.save();g.translate(x,y);g.scale(.86,.88);g.translate(-x,-y);p();const f=g.createRadialGradient(x-w*.1,y+h*.22,2,x,y,w*.72);f.addColorStop(0,c[0]);f.addColorStop(.6,c[1]);f.addColorStop(1,c[2]);g.fillStyle=f;g.fill();g.restore()},
+    pear=['#d3dc48','#c4d035','#95a326'],pale=['#f6ea62','#ecdd48','#b5a530'],plum=['#7a3060','#5b2149','#3a1430'];
+   for(let r=NR+1;r>=-1;r--)for(let c=-1;c<=NC;c++){const x=(c+(r&1?.5:0)+.5)*cw,y=(r+.5)*rh,du=x/W-.5,dv=y/H-.5,a=near(du,dv),b=Math.min(near(du-.27,dv-.5),near(du+.27,dv-.5))*1.5;tile(x,y,cw*1.06,rh*1.12,a<.82||b<.6?plum:a<1.12?pale:pear)}
+   for(const o of[0,W])for(let r=NR;r>=-1;r--){const y=(r+.5)*rh,w=W*.172;g.beginPath();g.moveTo(o-w,y-rh*.5);g.quadraticCurveTo(o-w*1.1,y+rh*.35,o-w*.7,y+rh*.56);g.quadraticCurveTo(o,y+rh*.72,o+w*.7,y+rh*.56);g.quadraticCurveTo(o+w*1.1,y+rh*.35,o+w,y-rh*.5);
+    const f=g.createLinearGradient(0,y-rh*.5,0,y+rh*.62);if(hi){f.addColorStop(0,'#555');f.addColorStop(.7,'#eee');f.addColorStop(1,'#666')}else{f.addColorStop(0,'#d98a62');f.addColorStop(.3,'#ffbf95');f.addColorStop(.8,'#ffd3b0');f.addColorStop(1,'#c9754e')}g.fillStyle=f;g.fill()}},
+  t=(hi,w,h)=>k.canvasTex(w,h,g=>{g.scale(w/W,h/H);paint(g,hi)},{linear:hi,repeat:[1,1]});
+ SKIN=new k.THREE.MeshPhysicalMaterial({map:t(false,W,H),bumpMap:t(true,W/2,H/2),bumpScale:1.9,roughness:.5,clearcoat:.3,clearcoatRoughness:.3});return SKIN}
+/** A piece of snake along P = [[x,y,z, half width, half height],…], head end first. flat = how much of the height is left on the belly side, bow = how far the sides hang down. */
+function snake(k,P,n,m=22,{flat=1,bow=0,v0=0}={}){const {THREE}=k,c=new THREE.CatmullRomCurve3(P.map(p=>new THREE.Vector3(p[0],p[1],p[2])),false,'centripetal'),X=new THREE.Vector3(1,0,0),v=new THREE.Vector3(),T=new THREE.Vector3(),N=new THREE.Vector3(),S=new THREE.Vector3(),pos=[],uv=[],ix=[],L=c.getLength(),K=P.length-1;c.arcLengthDivisions=400;c.updateArcLengths();
+ for(let i=0;i<=n;i++){const t=i/n,w=c.getUtoTmapping(t)*K,a=Math.min(K-1,w|0),f=w-a,g=(j)=>{const p0=P[Math.max(0,a-1)][j],p1=P[a][j],p2=P[a+1][j],p3=P[Math.min(K,a+2)][j];return Math.max(.0005,.5*(2*p1+(p2-p0)*f+(2*p0-5*p1+4*p2-p3)*f*f+(3*p1-p0-3*p2+p3)*f**3))},rx=g(3),ry=g(4);
+  c.getPointAt(t,v);c.getTangentAt(t,T);N.crossVectors(T,X).normalize();S.crossVectors(N,T).normalize();
+  for(let j=0;j<=m;j++){const h=(j/m-.5)*TAU,C=Math.cos(h),s=Math.sin(h),y=(C>0?C:C*flat)*ry-bow*s*s*rx;pos.push(v.x+S.x*s*rx+N.x*y,v.y+S.y*s*rx+N.y*y,v.z+S.z*s*rx+N.z*y);uv.push(j/m,v0+t*L/ROW)}}
+ for(let i=0;i<n;i++)for(let j=0;j<m;j++){const a=i*(m+1)+j,b=a+m+1;ix.push(a,b,a+1,b,b+1,a+1)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();
+ const A=g.attributes.normal;for(let i=0;i<=n;i++){const a=i*(m+1),b=a+m,x=A.getX(a)+A.getX(b),y=A.getY(a)+A.getY(b),z=A.getZ(a)+A.getZ(b),l=Math.hypot(x,y,z)||1;A.setXYZ(a,x/l,y/l,z/l);A.setXYZ(b,x/l,y/l,z/l)}return g}
+// the egg: where its middle sits in the belly, how fat it is at height y, and the crack you look through
+const EX=0,EY=-.066,EZ=-.112,ER=.055,EH=.075,YOLK=30,fat=y=>{const u=y/EH;return ER*Math.sqrt(Math.max(0,1-u*u))*(1-.16*u)};
+/** A patch on the shell with a jagged edge, both sides at once, row by row from below, so that a draw range is a level. */
+function crack(k,out,grow,n){const M=8,p=[],ix=[],y0=-.05-grow*.5,y1=.018+grow*.5,zig=[.0,.0045,-.002,.005,-.003,.004,-.001,.0055,-.003,.003,0],w=(y,s)=>{const u=(y-y0)/(y1-y0),i=u*10,a=Math.min(9,i|0),f=i-a,z=s>0?zig[a]*(1-f)+zig[a+1]*f:zig[10-a]*(1-f)+zig[9-a]*f;return .025*Math.sqrt(Math.max(0,1-(2*u-1)**2))*(1-.15*(u-.5))+z*Math.max(0,Math.sin(Math.PI*u))**.5+grow*.5};
+ for(let r=0;r<=n;r++)for(const s of[-1,1])for(let c=0;c<=M;c++){const y=y0+(y1-y0)*r/n,a=c/M*2-1,z=.004+a*w(y,a),R=fat(y)+out;p.push(s*Math.sqrt(Math.max(1e-6,R*R-z*z)),y,z)}
+ for(let r=0;r<n;r++)for(let s=0;s<2;s++)for(let c=0;c<M;c++){const a=r*2*(M+1)+s*(M+1)+c,b=a+2*(M+1);s?ix.push(a,b,a+1,b,b+1,a+1):ix.push(a,a+1,b,b,a+1,b+1)}
+ const g=new k.THREE.BufferGeometry();g.setAttribute('position',new k.THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new k.THREE.Float32BufferAttribute(new Float32Array(p.length/3*2),2));g.setIndex(ix);g.computeVertexNormals();return g}
+/** The same shape, its corners dyed in one colour. */
+function tint(k,g,c){const n=g.attributes.position.count,a=new Float32Array(n*3),C=new k.THREE.Color(c);for(let i=0;i<n;i++)C.toArray(a,i*3);g.setAttribute('color',new k.THREE.BufferAttribute(a,3));return g}
+// the reload: a snake. It drops the empty shell, rears up, sways and rattles, tongue out, hood wide open. A fresh egg comes up in front of it. Dead still. STRIKE. It shakes its catch, a lump runs down its neck, the belly has an egg again, the bolt snaps.
+const BEADS=7,JAW=-.2,KS=.68,                                                                                                   // KS: how big the gun is held (hold.js)
+ MOVE={x:[[0,0],[.1,.04,'out'],[.2,.1],[.29,.05],[.38,.13],[.48,.09],[.555,.12],[.6,.05,'hard'],[.75,.06],[.9,.03],[1,0,'in']],y:[[0,0],[.06,-.035,'out'],[.105,.06,'snap'],[.2,.13],[.245,.105],[.29,.14],[.335,.11],[.38,.15],[.43,.12],[.48,.14],[.52,.14],[.555,.175,'out'],[.6,.0,'hard'],[.66,.05,'back'],[.8,.06],[.93,.12,'out'],[1,0,'hard']],
   z:[[0,0],[.06,.03],[.12,-.05,'out'],[.5,-.02],[.555,.07,'out'],[.6,-.1,'hard'],[.68,-.07],[.82,-.05],[1,0]],
   rx:[[0,0],[.06,-.16,'out'],[.11,.34,'snap'],[.2,.62,'back'],[.29,.7],[.38,.74],[.5,.72],[.555,.86,'out'],[.6,-.24,'hard'],[.66,-.08,'back'],[.8,.06],[.93,.34,'out'],[1,-.02,'hard']],
-  ry:[[0,0],[.1,.4,'back'],[.2,.02],[.29,.62],[.38,-.02],[.48,.5],[.555,.5],[.6,.66],[.7,.6],[.78,.35],[.93,.2],[1,0]],rz:[[0,0],[.1,-.25,'back'],[.2,-.3],[.29,.24],[.38,-.32],[.48,.1],[.555,.02],[.6,-.2],[.8,-.16],[1,0]]},
+  ry:[[0,0],[.1,.4,'back'],[.2,.02],[.29,.62],[.38,-.02],[.48,.5],[.555,.5],[.6,.66],[.7,.6],[.78,.45],[.93,.2],[1,0]],rz:[[0,0],[.1,-.25,'back'],[.2,-.3],[.29,.24],[.38,-.32],[.48,.1],[.555,.02],[.6,-.2],[.8,-.16],[1,0]]},
  SPIT=[-.06,.02,-.1, 2.6,.4,1.4,.62],
- PREY={y:[[.36,-.34],[.46,-.15,'out'],[.5,-.165],[.555,-.17],[.6,0,'hard']],z:[[.36,-.02],[.46,-.075],[.555,-.075],[.6,0,'hard']],x:[[.36,-.03],[.46,-.03],[.555,-.03],[.6,0,'hard']],rx:[[.36,2.2],[.46,.5,'out'],[.555,.42],[.6,0,'hard']],rz:[[.36,-.5],[.46,.3,'out'],[.555,.1],[.6,0]]},
- LICK=[[.175,0],[.2,1,'back'],[.235,1],[.26,0],[.35,0],[.375,1,'back'],[.42,1],[.445,0],[.765,0],[.785,1,'back'],[.815,1],[.84,0],[1,0]],RACK=[[0,0],[.845,0],[.875,1,'snap'],[.9,1],[.925,0,'hard'],[1,0]];
+ PREY={x:[[.33,.3],[.43,.13,'out'],[.555,.13],[.577,.17,'out'],[.6,0,'in']],y:[[.33,-.34],[.42,.09,'out'],[.46,.05,'in'],[.555,.055],[.577,.03,'out'],[.6,0,'in']],z:[[.33,.05],[.43,0,'out'],[.6,0]]},
+ LICK=[[.175,0],[.2,1,'back'],[.235,1],[.26,0],[.35,0],[.375,1,'back'],[.42,1],[.445,0],[.78,0],[.8,1,'back'],[.83,1],[.855,0],[1,0]],RACK=[[0,0],[.845,0],[.875,1,'snap'],[.9,1],[.925,0,'hard'],[1,0]],
+ GAPE=[[0,0],[.09,0],[.115,.5,'snap'],[.17,.1],[.5,.12],[.56,.95,'out'],[.597,1.05],[.614,-.08,'hard'],[.66,.0],[.77,0],[.8,.25,'out'],[.85,.05],[.93,.3],[1,0,'in']],FLARE=[[0,0],[.1,0],[.2,.34,'back'],[.29,.2],[.38,.36],[.5,.3],[.57,.42,'out'],[.6,-.25,'hard'],[.7,-.05],[.85,.1],[1,0]];
+let AT=null;
+/** The egg stands at one place of the screen, where the jaws will be at .6, whatever the gun is doing: the pose of the gun taken off again. */
+function prey(p,o,t){const A=AT;if(!A.ok){A.ok=true;for(const c in A.o)A.o[c]=0;act(A.o,.6,MOVE);A.e.set(A.o.rx,A.o.ry,A.o.rz);A.home.set(0,.03,-.475).applyEuler(A.e);A.home.x+=A.o.x/KS;A.home.y+=A.o.y/KS;A.home.z+=A.o.z/KS}
+ A.e.set(o.rx,o.ry,o.rz);A.q.setFromEuler(A.e).invert();p.position.set(A.home.x+track(t,PREY.x)-o.x/KS,A.home.y+track(t,PREY.y)-o.y/KS,A.home.z+track(t,PREY.z)-o.z/KS).applyQuaternion(A.q);p.quaternion.copy(A.q)}
 export default {id:'AssaultRifle',name:'Hissy Fit',desc:'Full auto, 30 rounds\nkicks up as you hold it',tier:3,cls:'rifle',
  auto:true,aim:'sight',recoil:[.85,.35],rpm:560,damage:25,head:2,mag:30,reload:1.7,equip:.35,spread:2,pellets:1,knock:.6,range:90,falloff:[35,90,.7],move:.97,
  proj:{kind:'hitscan',color:0xffb52e,length:2.2,radius:.03},
  hip:[.195,-.182,-.43],hipRot:[.03,.12,-.02],adsDist:.3,zoom:.78,kick:1.35,
- build(k){const rbox=(w,h,d,r)=>k.rbox(w,h,d,r,Math.max(w,h,d)>.05?2:1),{C,THREE,cyl,cylZ,ball,torus,lathe,extrude,mesh,group,bake,mat,plastic,metal}=k,S=new THREE.Group(),V=THREE.Vector3,q=Math.PI/2;
-  const gun=mat(0x566272,{rough:.36,metal:.4}),lite=mat(0x8995a5,{rough:.38,metal:.5}),dark=mat(0x23262d,{rough:.55}),brass=mat(0xf2b441,{rough:.26,metal:.8}),red=plastic(C.red),W=wood(k);
-  const side=(p,w,b=.008)=>extrude(p,w-2*b,b).rotateY(q);            // side outline [forward, y] given a width
-  const add=(g,m,...a)=>S.add(mesh(g,m,...a)),wd=(g,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>{g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x,y,z);S.add(mesh(grain(g),W))};
-  // receiver: one fat pressing, stepped top cover, raised panels, rivets
-  add(side([[-.075,.012],[-.06,-.002],[.185,-.002],[.2,.012],[.2,.07],[.19,.078],[-.06,.078],[-.075,.062]],.082,.01),gun);
-  add(cylZ(.036,.036,.17,28),lite,0,.07,-.022,0,0,0,[1.02,.86,1]);add(ball(.036,20),lite,0,.07,.063,0,0,0,[1.02,.86,.5]);
-  for(let i=0;i<4;i++)add(torus(.0355,.0048,26),lite,0,.07,.0-i*.03,0,0,0,[1.04,.9,1]);
-  for(const s of[-1,1]){add(rbox(.008,.03,.085,.004),lite,s*.041,.018,.012);add(rbox(.01,.05,.05,.005),gun,s*.041,.026,-.168);
-   for(let i=0,z;i<2;i++){z=i?-.026:.052;add(ball(.0056,10),brass,s*.0455,.018,z)}
-   const c=[];for(let i=0;i<=26;i++){const a=i*.52,r=.0195-i*.00062;c.push([s*(.0475+i*.00012),.03+Math.sin(a)*r,-.168+Math.cos(a)*r])}c.unshift([s*.0475,.018,-.137]);add(k.tube(c,.0032,64),brass);add(ball(.0052,10),brass,s*.049,.0165,-.136,0,0,0,[.9,.9,1.5])}
-  add(rbox(.01,.017,.135,.005),dark,-.0385,.055,-.075);add(rbox(.012,.026,.06,.005),dark,.038,.055,-.07);add(rbox(.014,.02,.04,.005),brass,.0362,.055,-.066);   // bolt slot, ejection port
-  for(const s of[-1,1])add(rbox(.006,.0065,.25,.003),lite,s*.041,.0405,-.062);
-  for(let i=0;i<4;i++)add(rbox(.004,.024,.0035,.0015),brass,-.0295,.018,.092+i*.0085,0,0,0);add(rbox(.0045,.0035,.042,.0015),brass,-.0297,.018,.105,.42);
-  add(cyl(.0105,.0105,.01,16).rotateZ(q),dark,-.045,.03,.032);add(rbox(.009,.009,.032,.004),red,-.0505,.027,.022,.35);                                       // selector
-  add(side([[.055,.006],[.155,.006],[.152,-.024],[.06,-.024]],.068,.007),gun);                                                                              // magazine well
-  // grip, trigger guard, stock with a steel strap and rubber pad
-  wd(side([[-.028,.004],[.026,.004],[.02,-.03],[.012,-.052],[.004,-.078],[-.012,-.108],[-.058,-.102],[-.052,-.07],[-.036,-.03]],.052,.013));add(side([[-.01,-.104],[-.06,-.098],[-.063,-.11],[-.013,-.117]],.056,.006),dark);
-  add(torus(.027,.0052,26),dark,0,-.014,-.036,0,q);add(ball(.0062,10),brass,-.0262,-.045,.026);
-  wd(side([[-.066,.052],[-.1,.047],[-.13,.042],[-.13,-.044],[-.118,-.044],[-.1,-.02],[-.066,-.002]],.06,.018));add(side([[-.143,.048],[-.157,.046],[-.157,-.056],[-.143,-.054]],.066,.009),dark);
-  for(let i=0;i<5;i++)add(rbox(.05,.0075,.009,.0035),gun,0,.023-i*.0135,.166);for(const y of[.036,-.045])add(cyl(.0062,.0062,.006,14).rotateX(q),brass,0,y,.166);
-  add(side([[-.068,.066],[-.082,.066],[-.082,.0],[-.068,-.004]],.072,.007),gun);add(torus(.0095,.003,16),brass,-.0305,-.02,.122,0,q);
-  // fore-end: a boat of wood under the barrel, two cheeks beside the rattle, steel caps
-  wd(side([[.2,.05],[.2,-.012],[.225,-.022],[.3,-.018],[.345,-.004],[.345,.05]],.082,.017));for(const s of[-1,1]){wd(rbox(.019,.03,.135,.009),s*.037,.055,-.273);for(let i=0;i<4;i++)add(rbox(.006,.011,.02,.003),dark,s*.0405,.02,-.232-i*.028)}
-  add(side([[.196,.066],[.21,.066],[.21,-.02],[.196,-.02]],.096,.006),lite);add(side([[.338,.086],[.356,.086],[.356,-.012],[.338,-.006]],.092,.008),lite);
-  // barrel, gas block, muzzle brake with side ports
-  add(cylZ(.016,.018,.12,24),gun,0,.036,-.39);add(cylZ(.0115,.0115,.29,18),dark,0,.083,-.235);add(rbox(.04,.062,.03,.009),gun,0,.056,-.378);
-  add(lathe([[.0,0],[.023,0],[.029,.006],[.029,.016],[.023,.02],[.023,.032],[.03,.036],[.03,.048],[.024,.052],[.024,.06],[.033,.066],[.033,.082],[.027,.088],[.016,.088],[.014,.07]],28).rotateX(-q),gun,0,.036,-.412,0,0,0,[1.28,1.28,1]);add(torus(.0415,.0055,28),brass,0,.036,-.486);
-  // sights: brass-tipped post and an open notch
-  add(rbox(.013,.044,.015,.004),gun,0,.102,-.378);add(rbox(.008,.016,.01,.003),red,0,.1255,-.378);for(const s of[-1,1]){add(rbox(.007,.024,.018,.003),gun,s*.0205,.1,-.378,0,0,-s*.3);add(rbox(.0125,.028,.022,.004),dark,s*.0165,.117,.03)}add(rbox(.05,.024,.038,.007),dark,0,.103,.03);
+ build(k){AT||={ok:false,o:{x:0,y:0,z:0,rx:0,ry:0,rz:0},e:new k.THREE.Euler(),q:new k.THREE.Quaternion(),home:new k.THREE.Vector3()};const {C,THREE,cyl,cylZ,ball,lathe,extrude,group,bake,mat}=k,rbox=(w,h,d,r)=>k.rbox(w,h,d,r,Math.max(w,h)>.03?2:1),torus=(R,r,n=28)=>new THREE.TorusGeometry(R,r,8,n),S=new THREE.Group(),V=THREE.Vector3,M=skin(k);
+  const brass=mat(0xf2b441,{rough:.26,metal:.8}),solid=mat(0xffffff,{rough:.38,clear:.5,vc:1}),plum=PLUM,peach=PEACH,ink=0x1d0a18,mouth=C.red,bone=0xffecd2;solid.vertexColors=true;
+  const mesh=(g,m,...a)=>typeof m==='number'?k.mesh(tint(k,g,m),solid,...a):k.mesh(g,m,...a);                                           // a number = a plain colour: they all share one material
+  const side=(p,w,b=.008)=>extrude(p,w-2*b,b).rotateY(q),add=(g,m,...a)=>S.add(mesh(g,m,...a));                                            // side outline [forward, y] given a width
+  // one long body: neck, the bulge where the egg went, and the tail wound up twice as a stock, its tip coming up on your side
+  add(snake(k,[[0,.044,-.43,.03,.026],[0,.042,-.375,.031,.028],[0,.038,-.3,.034,.033],[0,.036,-.235,.041,.042],[0,.03,-.175,.0545,.056],[0,.024,-.112,.0635,.065],[0,.03,-.045,.0545,.055],[0,.037,.02,.047,.047],[0,.039,.085,.043,.042],
+   [0,.036,.15,.041,.04],[-.001,.012,.2,.0405,.0395],[-.002,-.03,.215,.039,.0385],[-.003,-.072,.19,.0375,.037],[-.006,-.087,.145,.036,.0355],[-.012,-.066,.103,.0345,.034],[-.022,-.026,.09,.033,.032],
+   [-.032,.004,.116,.0315,.031],[-.037,.006,.15,.03,.0295],[-.041,-.018,.17,.0285,.028],[-.045,-.044,.156,.027,.0265],[-.05,-.048,.128,.025,.0245],[-.057,-.03,.108,.0225,.022],[-.066,-.004,.108,.0195,.019],[-.073,.02,.122,.0175,.017]],112,18),M);
+  // head: the upper jaw with a snub nose and cheeks, red inside; two fangs, nostrils, cross eyes under heavy brows
+  add(snake(k,[[0,.056,-.5095,.0005,.0005],[0,.056,-.507,.013,.009],[0,.056,-.5,.026,.02],[0,.055,-.482,.0375,.029],[0,.053,-.455,.0455,.0355],[0,.05,-.425,.048,.0385],[0,.047,-.395,.041,.036],[0,.044,-.365,.03,.028]],22,22,{flat:.16,v0:.25}),M);
+  add(rbox(.062,.006,.085,.003),mouth,0,.0505,-.452);add(cylZ(.0165,.019,.1,22),ink,0,.036,-.43);add(torus(.0165,.0042,24),brass,0,.036,-.481);
+  for(const s of[-1,1]){add(new THREE.ConeGeometry(.0062,.034,12).rotateX(Math.PI+.12),bone,s*.0225,.0335,-.4855,0,0,s*.06);add(ball(.0075,12),mouth,s*.0225,.0495,-.4855,0,0,0,[1,.6,1]);add(ball(.0032,8),ink,s*.0115,.0715,-.4995);
+   add(ball(.0175,18),bone,s*.032,.077,-.453);add(ball(.0098,16),ink,s*.0392,.0785,-.4622,0,s*-.6,0,[.72,1.22,.9]);add(ball(.0034,8),bone,s*.0452,.0845,-.4672);
+   add(new THREE.SphereGeometry(.0205,18,8,0,TAU,0,1.32),plum,s*.032,.077,-.452,-.3,0,s*.42)}
+  // sights: a horn on the nape with a pearl on it, and two standing scales
+  add(side([[.352,.062],[.392,.066],[.386,.09],[.3815,.119],[.3745,.119],[.366,.092]],.012,.004),plum);add(ball(.0056,14),bone,0,.1225,-.378);
+  add(rbox(.048,.02,.042,.009),plum,0,.0895,.03);for(const s of[-1,1]){add(side([[-.043,.088],[-.016,.088],[-.021,.108],[-.0315,.1295],[-.0345,.129],[-.0405,.108]],.0095,.0038),plum,s*.0168,0,0,0,0,0);add(ball(.0032,10),bone,s*.0168,.119,.0375)}
+  // bolt slot and port, lips that hold the egg, grip with belly ribs, guard
+  add(k.tube([[-.046,.055,-.004],[-.052,.055,-.045],[-.0565,.055,-.1],[-.0555,.055,-.146]],.0075,16),ink);for(const z of[-.142,-.008])add(ball(.0062,12),brass,z<-.1?-.058:-.0485,.055,z);add(rbox(.012,.026,.056,.005),ink,.0545,.056,-.09);add(rbox(.013,.018,.036,.004),brass,.0558,.056,-.087);
+  add(torus(.0535,.009,36).rotateX(q),plum,0,-.03,-.112,.06,0,0,[1,1,1.02]);
+  add(side([[-.028,.004],[.022,.004],[.018,-.026],[.012,-.05],[.004,-.078],[-.012,-.11],[-.056,-.104],[-.05,-.07],[-.036,-.03]],.05,.014),plum);for(let i=0;i<4;i++)add(rbox(.0535,.0105,.05-.002*i,.005),peach,0,-.03-i*.0195,.0065+i*.0075,.2);
+  add(torus(.026,.0055,26),plum,0,-.016,-.0355,0,q);
   const g=new THREE.Group();g.add(bake(S));const U=g.userData;
-  // moving parts: bolt knob, two halves of the rattle, trigger, magazine and its rounds, hot barrel
-  U.bolt=bake(group(mesh(cyl(.0062,.0062,.026,14).rotateZ(q),brass,-.05,.055,0),mesh(ball(.0135,18),brass,-.067,.055,0)));U.bolt.position.z=-.122;
-  const r=.0375;U.beads=new THREE.InstancedMesh(lathe([[.012,-.0125],[r*.84,-.0125],[r*.97,-.0095],[r,-.004],[r*.96,.002],[r*.8,.0075],[r*.64,.0115],[.012,.0125]],26).rotateX(-q),brass,BEADS);U.beads.castShadow=true;U.o=new THREE.Object3D();for(let i=0;i<BEADS;i++)bead(U,i,0,0,0,0,0);U.beads.computeBoundingSphere();   // the brass rattle: seven beads
-  U.trig=mesh(side([[-.004,.004],[.006,.004],[.004,-.012],[.012,-.026],[.004,-.027],[-.004,-.012]],.014,.003),red,0,0,-.034);
-  const M=new THREE.Group(),N=14,out=[],inn=[];for(let i=0;i<=N;i++){const a=i/N*.66;out.push(arc(a,R-.04));inn.unshift(arc(a,R+.04))}M.add(mesh(side([...out,...inn],.05,.008),gun));
-  for(let i=1;i<7;i++){const a=.05+i*.093,[f,y]=arc(a,R);M.add(mesh(rbox(.057,.0085,.087,.004),gun,0,y,-f,a))}
-  const sl=[],sr=[];for(let i=0;i<=N;i++){const a=.13+i/N*.49;sl.push(arc(a,R-.014));sr.unshift(arc(a,R+.018))}M.add(mesh(side([...sl,...sr],.0585,.003),dark));
-  U.mag=bake(M);const B=new THREE.Group(),[pf,py]=arc(.67,R),shell=cylZ(.0036,.005,.026,9).toNonIndexed();B.add(mesh(rbox(.062,.016,.094,.007),brass,0,py,-pf,.67));U.n=10;for(let i=0;i<U.n;i++){const a=.155+i*.0485,[f,y]=arc(a,R+.002);B.add(mesh(shell,brass,-.0285,y,-f,a),mesh(shell,brass,.0285,y,-f,a))}
-  const rb=bake(B);U.rounds=rb.children[0];U.per=shell.attributes.position.count*2;U.base=U.rounds.geometry.attributes.position.count-U.n*U.per;U.mag.add(rb);
-  U.hot=new THREE.MeshStandardMaterial({color:0x2a2c33,roughness:.5,emissive:0xff4208,emissiveIntensity:0});U.glow=mesh(cylZ(.0315,.0315,.05,20),U.hot,0,.036,-.446);U.heat=0;U.shake=0;
-  // only for the reload: its tongue, red and forked, kept in the barrel
-  U.tongue=mesh(extrude([[-.011,0],[.011,0],[.013,.075],[.031,.122],[.022,.128],[0,.094],[-.022,.128],[-.031,.122],[-.013,.075]],.005,.0032).rotateX(-q).rotateZ(1.05),red,0,.036,-.36);U.tongue.visible=false;
-  g.add(U.bolt,U.beads,U.tongue,U.trig,U.mag,U.glow);U.muzzle=new V(0,.036,-.502);U.sight=new V(0,.1335,.03);return g},
+  // moving parts: bolt knob, rattle, trigger, jaw, hood, egg and its yolk, hot throat
+  U.bolt=bake(group(mesh(cyl(.0062,.0062,.022,14).rotateZ(q),brass,-.0615,.055,0),mesh(ball(.0135,18),brass,-.077,.055,0)));U.bolt.position.z=-.122;
+  const r=.0245;U.beads=new THREE.InstancedMesh(lathe([[.006,-.0105],[r*.8,-.0105],[r*.96,-.008],[r,-.0035],[r*.96,.0015],[r*.8,.0062],[r*.66,.0098],[r*.42,.0135],[r*.18,.0152],[.0001,.0156]],20),brass,BEADS);U.beads.castShadow=true;U.o=new THREE.Object3D();for(let i=0;i<BEADS;i++)bead(U,i,0,0,0,0);U.beads.computeBoundingSphere();   // the brass rattle: seven beads
+  U.trig=mesh(side([[-.004,.004],[.006,.004],[.004,-.012],[.012,-.026],[.004,-.027],[-.004,-.012]],.014,.003),mouth,0,-.004,-.034);
+  U.jaw=bake(group(mesh(snake(k,[[0,-.004,-.0845,.0005,.0005],[0,-.004,-.082,.012,.007],[0,-.004,-.074,.024,.014],[0,-.004,-.055,.034,.019],[0,-.004,-.025,.04,.022],[0,-.001,.005,.036,.022],[0,.004,.026,.026,.016]],18,20,{flat:1}),M),mesh(rbox(.056,.008,.082,.004),mouth,0,.0125,-.03)));U.jaw.position.set(0,.006,-.405);U.jaw.rotation.x=JAW;
+  const HM=[mesh(snake(k,[[0,.05,-.076,.03,.022],[0,.058,-.062,.062,.018],[0,.0625,-.036,.11,.015],[0,.058,.002,.124,.015],[0,.05,.042,.1,.018],[0,.042,.08,.06,.025],[0,.037,.112,.037,.032]],24,24,{flat:.7,bow:.16,v0:.32}),M)];
+  for(const s of[-1,1])HM.push(mesh(torus(.0225,.0075,26).rotateX(-q),plum,s*.067,.063,-.012,.13,0,s*-.27,[1.1,.6,1.25]),mesh(ball(.014,16),peach,s*.067,.063,-.012,.13,0,s*-.27,[1.1,.42,1.25]));
+  U.hood=bake(group(...HM));U.hood.position.z=-.325;
+  const egg=new THREE.Group(),prof=[];for(let i=0;i<=18;i++){const y=EH*Math.sin((i/18-.5)*Math.PI);prof.push([i%18?fat(y):0,y])}egg.add(mesh(lathe(prof,30),bone));
+  for(let i=0;i<30;i++){const y=EH*(-.93+1.75*((i*.7549+.1)%1)),a=TAU*((i*.5698+.05)%1),x=Math.sin(a),z=Math.cos(a),R=fat(y);if(Math.abs(x)>.8&&y>-.05&&y<.017)continue;const m=mesh(ball(.0042+.0046*((i*.37)%1),6),plum,x*R,y,z*R,0,0,0,[1,1,.3]);m.lookAt(x*R*4,y+y*R/EH*R/EH*3,z*R*4);egg.add(m)}
+  egg.add(mesh(crack(k,.0006,.006,12),bone),mesh(crack(k,.0011,0,12),ink));U.mag=bake(egg);U.mag.position.set(EX,EY,EZ);
+  U.yolk=mesh(crack(k,.0017,-.0035,YOLK),mat(0xffac1c,{rough:.25,glow:.55}));U.mag.add(U.yolk);
+  U.hot=new THREE.MeshStandardMaterial({color:0x2a2c33,roughness:.5,emissive:0xff4208,emissiveIntensity:0});U.glow=mesh(cylZ(.0205,.0205,.03,20),U.hot,0,.036,-.45);U.heat=0;U.shake=0;
+  // only for the reload: its tongue, red and forked, kept in the throat, and the lump that travels under the skin
+  U.tongue=mesh(extrude([[-.011,0],[.011,0],[.013,.075],[.031,.122],[.022,.128],[0,.094],[-.022,.128],[-.031,.122],[-.013,.075]],.005,.0032).rotateX(-q).rotateZ(1.05),mouth,0,.03,-.36);U.tongue.visible=false;
+  U.lump=mesh(snake(k,[[0,0,-.115,.01,.01],[0,0,-.085,.034,.034],[0,0,-.045,.06,.06],[0,0,0,.074,.074],[0,0,.045,.06,.06],[0,0,.085,.034,.034],[0,0,.115,.01,.01]],16,20),M,0,.034,-.11);U.lump.visible=false;
+  g.add(U.bolt,U.beads,U.tongue,U.trig,U.mag,U.glow,U.jaw,U.hood,U.lump);U.muzzle=new V(0,.036,-.502);U.sight=new V(0,.1335,.03);return g},
  anim(g,s,dt){const U=g.userData,f=s.fire,r=s.reload;
-  U.heat+=((s.spin>.5||f>.5?1:0)-U.heat)*Math.min(1,dt*(f>.1?1.1:.7));U.shake=Math.max(f,U.shake-dt*4);          // barrel warms while you hold the trigger
+  U.heat+=((s.spin>.5||f>.5?1:0)-U.heat)*Math.min(1,dt*(f>.1?1.1:.7));U.shake=Math.max(f,U.shake-dt*4);          // the throat warms while you hold the trigger
   if(r>.93)U.shake=1;const w=U.shake;U.bolt.position.z=-.122+Math.min(1,f*1.5)*.088;                                                           // after a reload it goes on rattling for a moment
-  for(let i=0;i<BEADS;i++){const e=i&1;bead(U,i,e?Math.sin(s.t*139+2)*-.0016*w:Math.sin(s.t*151)*.0016*w,Math.abs(Math.sin(s.t*(e?127:118)+e*1.57))*.0042*w,e?-f*.006:f*.008,Math.sin(s.t*88)*(e?-.09:.09)*w,0)}U.beads.instanceMatrix.needsUpdate=true;
+  for(let i=0;i<BEADS;i++){const e=i&1;bead(U,i,(e?Math.sin(s.t*139+2):Math.sin(s.t*151))*.0016*w*(1+i*.4),Math.sin(s.t*(e?127:118)+e*1.57)*.0026*w*(1+i*.3),e?f*.0018:-f*.0018,0)}U.beads.instanceMatrix.needsUpdate=true;
   U.trig.rotation.x=-(s.spin>.05||f>.3?.3:0);U.hot.emissiveIntensity=U.heat*U.heat*3.2+f*1.6;
-  U.mag.position.set(0,-f*.003,0);U.mag.rotation.x=r<0?Math.sin(s.t*96)*.012*w:0;
-  const a=r>.33?1:s.ammo;U.rounds.geometry.setDrawRange(0,U.base+Math.ceil(a*U.n-.001)*U.per)},
- beats:[[.05,'lift',.8],[.11,'spit',1,'goo','mag'],[.19,'hiss',.5],[.23,'tail',.5],[.32,'tail',.6],[.36,'hiss',.6],[.41,'tail',.75],[.6,'bite',1.35,'spark','mag'],[.655,'shake',.7],[.71,'gulp',.6],[.775,'hiss',.3],[.875,'rack',.8],[.925,'tick',.9],[1,'slam',1.2,'dust']],
- reload3d(t,o,u,x){act(o,t,MOVE);
-  if(t<.34){if(t>.31)u.mag.visible=false;throwOut(u.mag,t,.105,.29,SPIT)}else if(t<.6){u.mag.visible=t>.36;act(P0,t,PREY);u.mag.position.set(P0.x,P0.y,P0.z);u.mag.rotation.set(P0.rx,0,P0.rz+.07*Math.sin(x.time*31)*hump(t,.42,.6));P0.x=P0.y=P0.z=P0.rx=P0.rz=0}
-  // the rattle: louder and louder, then not a sound; after the bite a lump runs along it
-  const w=t<.5?1.5*hump(t,.12,.58)*(t<.49?1:0):1.1*hump(t,.61,.72)+1.3*hump(t,.9,1.05),T=x.time;for(let i=0;i<BEADS;i++){const e=i&1?-1:1,lump=hump(t,.66+i*.017,.735+i*.017);bead(u,i,Math.sin(T*(104+i*7)+i)*.0042*w,Math.abs(Math.sin(T*(83+i*5)+i))*.008*w,-.012*i*.35*hump(t,.12,.55),e*Math.sin(T*71)*.2*w,lump)}u.beads.instanceMatrix.needsUpdate=true;
+  U.jaw.rotation.x=JAW-.3*f;U.hood.scale.set(1+.14*U.heat+.1*f,1,1);                                                                             // it spits: the jaw drops with every shot, the hood opens the longer you hold
+  U.mag.position.set(EX,EY-f*.003,EZ);U.mag.rotation.x=r<0?Math.sin(s.t*96)*.03*w:0;
+  U.yolk.geometry.setDrawRange(0,Math.ceil((r>.33?1:s.ammo)*YOLK-.001)*96)},
+ beats:[[.05,'lift',.8],[.11,'spit',1,'goo','mag'],[.19,'hiss',.5],[.23,'tail',.5],[.32,'tail',.6],[.36,'hiss',.6],[.41,'tail',.75],[.6,'bite',1.35,'spark','jaw'],[.655,'shake',.7],[.735,'gulp',.9,'crumb','mag'],[.79,'hiss',.3],[.875,'rack',.8],[.925,'tick',.9],[1,'slam',1.2,'dust']],
+ reload3d(t,o,u,x){act(o,t,MOVE);const T=x.time;
+  const s=rattle(t,.61,.75,3,x.T);o.rz+=.3*s;o.ry+=.16*s;o.x+=.014*s;
+  o.s+=-.12*hump(t,.03,.09)+.2*hump(t,.555,.6)-.16*hump(t,.597,.66)+.1*hump(t,.08,.14)-.06*hump(t,.87,.93);o.rz+=.12*ring(t,.875,5);
+  // the empty shell drops out; the next egg comes up from below, sees the snake, and trembles; it stands still on the screen while the snake sways round it
+  if(t<.335){if(t>.31)u.mag.visible=false;throwOut(u.mag,t,.105,.29,SPIT)}
+  else if(t<.735){if(u.mag.visible=t>.335&&t<.614){prey(u.mag,o,t);u.mag.rotateZ(.13*Math.sin(T*43)*hump(t,.4,.6)+.1);u.mag.scale.multiplyScalar(1-.45*seg(t,.585,.612))}}
+  else{const e=1-seg(t,.735,.775);u.mag.scale.multiplyScalar(1-.4*e*e+.16*hump(t,.755,.82));u.mag.position.y+=.03*e}
+  // down it goes: a lump under the skin from the jaws to the belly, and what is left of it runs on into the tail
+  const g=seg(t,.612,.735);if(u.lump.visible=g>0&&g<1){const e=g*g*(3-2*g);u.lump.position.set(0,.044-.014*e,-.37+.26*e);u.lump.scale.set(1+.1*e,1+.1*e,1-.15*e)}
+  const w=t<.5?1.5*hump(t,.12,.58)*(t<.49?1:0):1.1*hump(t,.61,.72)+1.3*hump(t,.9,1.05);for(let i=0;i<BEADS;i++)bead(u,i,(Math.sin(T*71)*.86+Math.sin(T*(104+i*7)+i)*.14)*.0021*i*w,Math.sin(T*(83+i*5)+i)*.0045*w,.0032*i*hump(t,.12,.55),hump(t,.77+i*.013,.83+i*.013));u.beads.instanceMatrix.needsUpdate=true;
   const k=track(t,LICK);if(u.tongue.visible=k>.02){u.tongue.position.z-=.125*k;u.tongue.rotation.set(.32*Math.sin(t*x.T*46),.12*Math.sin(t*x.T*33),0)}
-  u.bolt.position.z+=.088*track(t,RACK);const s=rattle(t,.61,.75,3,x.T);o.rz+=.3*s;o.ry+=.16*s;o.x+=.014*s;
-  o.s+=-.12*hump(t,.03,.09)+.2*hump(t,.555,.6)-.16*hump(t,.597,.66)+.1*hump(t,.08,.14)-.06*hump(t,.87,.93);o.rz+=.12*ring(t,.875,5)},
+  u.jaw.rotation.x-=track(t,GAPE);u.hood.scale.x+=track(t,FLARE);u.bolt.position.z+=.088*track(t,RACK)},
  // spit, a tail like a maraca, the bite, the lump going down
  click:{spit(v,d,w){v.noise({f:3000,f2:900,q:1.4,t:.05,g:.6,delay:d}).tone({f:520,f2:150,t:.06,g:.34,delay:d}).noise({f:1900,q:3,t:.03,g:.4,delay:d+.012}).tone({type:'square',f:360,f2:200,t:.035,g:.14,lp:1800,delay:d+.012})},
   hiss(v,d,w){v.noise({type:'highpass',f:4200,f2:6200,t:.3,g:.3*(.5+w),a:.05,delay:d}).noise({f:3000,f2:4200,q:2.5,t:.24,g:.1,a:.04,delay:d})},
@@ -91,6 +121,6 @@ export default {id:'AssaultRifle',name:'Hissy Fit',desc:'Full auto, 30 rounds\nk
  // a dry crack, a barking wooden body, a deep punch, then the brass rattle answering behind it
  fire(v){const p=.95+Math.random()*.1;v.noise({type:'highpass',f:2600,f2:1400,t:.035,g:.55}).noise({f:1500*p,f2:320,q:.6,t:.13,g:.6}).tone({type:'sawtooth',f:330*p,f2:62,t:.11,g:.42,drive:.6,lp:2100}).thump(1,142*p,.15)
   .tone({type:'triangle',f:3150*p,f2:2500,t:.03,g:.12,delay:.03,fm:{f:410,d:700}}).tone({type:'triangle',f:3900*p,f2:3000,t:.035,g:.09,delay:.055,fm:{f:530,d:800}})}};
-const P0={x:0,y:0,z:0,rx:0,rz:0};
-/** Bead i of the rattle, away from its place by x y z, turned by rz; fat = the lump that is just going through. */
-function bead(U,i,x,y,z,rz,fat){const d=U.o,r=1-i*.0587;d.position.set(x,.083+y+.012*fat,-.132-i*.0262+z);d.rotation.set(0,0,rz);d.scale.set(r*(1+.6*fat),r*(1+.75*fat),1+.35*fat);d.updateMatrix();U.beads.setMatrixAt(i,d.matrix)}
+const BASE=[-.0745,.026,.126],DIR=[-.16,.66,.734],SIDE=[.987,.107,.119],UP=[0,.744,-.669];                                     // the rattle: where it sits on the tail, along it, and across it
+/** Bead i of the rattle: a across, b up and down, c along it (metres away from rest); fat = the lump that is just going through. */
+function bead(U,i,a,b,c,fat){const d=U.o,r=1-i*.062,l=.004+i*.0148+c;d.position.set(BASE[0]+DIR[0]*l+SIDE[0]*a+UP[0]*b,BASE[1]+DIR[1]*l+SIDE[1]*a+UP[1]*b,BASE[2]+DIR[2]*l+SIDE[2]*a+UP[2]*b);d.rotation.set(.84+b*9,0,.16-a*9);d.scale.set(r*(1+.6*fat),(1-i*.03)*(1+.35*fat),r*(1+.6*fat));d.updateMatrix();U.beads.setMatrixAt(i,d.matrix)}

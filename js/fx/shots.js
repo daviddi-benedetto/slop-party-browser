@@ -191,6 +191,10 @@ function adopt(p){const d=p.def,pr=d.proj||{},o=p.owner,kind=p.kind||pr.kind||'b
 /** A blade that hit something stands in it: point first, quivers for a moment, then keeps still until it drops away. */
 function stand(p,v,pos,dt){v.stuck+=dt;const f=v.fly,t=v.stuck,s=v.k*clamp((p.fuse??1)*6,.01,1);if(Math.abs(f.y)>.999)q.setFromUnitVectors(FWD,f);else{M.lookAt(b.set(0,0,0),f,Y);q.setFromRotationMatrix(M)}
  q.multiply(q2.setFromAxisAngle(X,.2*Math.sin(t*75)*Math.exp(-t*7)));v.pool.put(placeAt(c.copy(pos).addScaledVector(f,.13-v.pool.nose*s),s,q))}
+/** A blob of smoothie: rolls slowly round its path, wobbles like jelly (most of all when it has just left the spout), and lets a drop fall now and then. */
+function blob(p,v,pos,s,r,spd){const w=v.age*21+v.seed,k=.1+.26*Math.exp(-v.age*5),x=k*Math.sin(w),y=k*Math.sin(w*1.27+1.3);q2.setFromAxisAngle(Z,v.seed+v.age*4.5);M.compose(pos,q.copy(v.q).multiply(q2),S.set(s*(1+x),s*(1+y),s*(1.06-(x+y)*.6)));v.pool.put(M);
+ v.tx=(v.tx||0)+spd*DT;if(v.tx>2.6&&v.dist>1.2){v.tx=0;const i=v.dist*37|0;c.copy(pos).addScaledVector(v.fly,-r*1.6);b.set(rn(i)*.9,.5+R01()*.5,rn(i+9)*.9).addScaledVector(p.vel,.1);L.add(c,b,.55,r*(.26+.12*R01()),r*.12,2,v.col,1,-11,.5)}}
+let DT=0;
 const seen=new Set(),shown=[];
 function drawShot(p,dt){const d=p.def,pr=d.proj||{};if(!d)return;let v=p._shot;
  if(!v||v.id!==p.id||v.def!==d||v.owner!==p.owner||v.gone){if(v&&!v.gone)release(v);v=adopt(p)}seen.add(v);
@@ -203,9 +207,9 @@ function drawShot(p,dt){const d=p.def,pr=d.proj||{};if(!d)return;let v=p._shot;
  if(k.heavy&&!p.frag&&!p.stuck&&v.dist>v.air){v.air=v.dist+3.2;if(cam<26&&(!p.owner?.isMe||v.dist<5))puffRing(pos,dir,Math.max(.16,r*2.4)*(p.owner?.isMe?.7:1),CREAM,.26,sides(p.owner))}
  const hn=p.hits?.length||0;if(k.pierce&&hn>v.hn&&!p.stuck)exit_(pos,dir,p.owner);v.hn=hn;                     // it went through somebody and flies on
  // the shot itself
- if(v.kind==='bolt'){const l=Math.min((pr.length||1)*(.7+.3*v.k)*clamp(spd/(pr.speed||spd||1),1,1.8),v.dist+.12);a.copy(pos).addScaledVector(dir,l*.35);b.copy(pos).addScaledVector(dir,-l*.65);if(!v.pool)D.add(a,b,r,r*.35,c0,p.frag?.3:.55,3.4,1,v.seed);else D.add(a,b,r*1.5,r*.4,c0,.5,2,.0,v.seed)}
+ if(v.kind==='bolt'){const l=Math.min((pr.length||1)*(.7+.3*v.k)*clamp(spd/(pr.speed||spd||1),1,1.8),v.dist+.12);a.copy(pos).addScaledVector(dir,l*.35);b.copy(pos).addScaledVector(dir,-l*.65);if(!v.pool)D.add(a,b,r,r*.35,c0,p.frag?.3:.55,3.4,1,v.seed);else if(!pr.blob)D.add(a,b,r*1.5,r*.4,c0,.5,2,.0,v.seed)}
  if(v.pool){let s=r/v.r*v.k;if(p.stuck&&!hole&&p.explode>0){v.stuck+=dt;const f=clamp(p.fuse??1-v.stuck,0,2),w=Math.sin(v.stuck*(16+26*(1-Math.min(1,f)))+1);s*=1+.13*w+(f<.18?(.18-f)*3:0)+Math.max(0,.4-v.stuck*4);D.add(pos,pos,r*(1.3+.5*Math.max(0,w)),r,w>0?c0:AMBER,.35+.9*Math.max(0,w),2,0)}
-  if(p.stuck&&!hole&&!(p.explode>0))stand(p,v,pos,dt);else v.pool.put(placeAt(pos,s,v.q));if(!p.stuck&&pr.color!==undefined&&(v.kind==='ball')&&(k.burn||k.frost))D.add(pos,pos,r*1.2,r,c0,.42,2,0)}
+  if(p.stuck&&!hole&&!(p.explode>0))stand(p,v,pos,dt);else if(pr.blob&&!p.stuck)blob(p,v,pos,s,r,spd);else v.pool.put(placeAt(pos,s,v.q));if(!p.stuck&&pr.color!==undefined&&(v.kind==='ball')&&(k.burn||k.frost))D.add(pos,pos,r*1.2,r,c0,.42,2,0)}
  else if(p.stuck){v.stuck+=dt;const w=Math.sin(v.stuck*30);D.add(pos,pos,Math.max(r,.07)*(1.5+.5*w),r,w>0?AMBER:TOX,.9,3,1)}   // a sticky bolt blinks before it goes off
  // toy parts from cards
  if(k.list.length&&cam<30&&!p.frag){const s=Math.max(r,v.pool?r*.95:.062)*(v.pool?1:1.12);q2.setFromUnitVectors(FWD,dir);q.setFromAxisAngle(Z,v.age*9+v.seed);q2.multiply(q);for(const n of k.list){const o=deco[n]||=new Pool(DECO[n](),72,false);b.copy(pos);if(v.kind==='bolt'&&!v.pool)b.addScaledVector(dir,Math.min((pr.length||1)*.3,v.dist));o.put(placeAt(b,n==='goo'?s*(1+.12*Math.sin(v.age*22)):s,q2));if(n==='bounce')for(let i=Math.min(3,p.bounced|0);i>0;i--)o.put(placeAt(b.addScaledVector(dir,-s*1.15),s*(1-.08*i),q2))}}   // one more rubber hoop for every wall
@@ -262,7 +266,7 @@ export function init(s){scene=s;D=dashes(512);R=ribbons(12000);L=lobes(360);for(
  import('../game/combat.js').then(m=>combat=m).catch(()=>{});import('../game/viewmodel.js').then(m=>vm=m).catch(()=>{});bus.on('shot',onShot);bus.on('tracer',onTracer);bus.on('hit',onHit);
  bus.on('levelready',e=>{const u=e?.level?.sky?.sun||{},az=(u.az??40)*Math.PI/180,el=(u.el??40)*Math.PI/180;sunDir.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el));jets.clear();for(const e of arcs)e.t=0;for(const h of hoops)h.t=0;for(const w of wakes)w.on=false;if(G.renderer)G.renderer.transmissionResolutionScale=.5;warm()})}
 /** Draw everything for this frame. `list` lets a test page bring its own projectiles. */
-export function update(dt,list=combat?.projectiles){T+=dt;D.begin();R.begin();for(const m of lens)m.visible=false;seen.clear();
+export function update(dt,list=combat?.projectiles){T+=dt;DT=dt;D.begin();R.begin();for(const m of lens)m.visible=false;seen.clear();
  if(list)for(const p of list)if(p&&p.alive!==false&&p.pos&&p.def)try{drawShot(p,dt)}catch(e){if(!update.err){update.err=1;console.error('shots',e.stack||e)}}
  for(let i=shown.length-1;i>=0;i--)if(!seen.has(shown[i])){release(shown[i]);shown[i].in=false;shown[i]=shown[shown.length-1];shown.pop()}for(const v of seen)if(!v.in){v.in=true;shown.push(v)}
  for(const w of wakes)if(w.on){if(!w.live&&(w.n<1||T-w.t[w.n-1]>.6)){w.on=false;continue}wakeLook(w)}

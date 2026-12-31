@@ -1,4 +1,4 @@
-// Heads of the people and of the fox, by Dario. Forehead, cheeks, eye beds, nose, ears and chin are ONE skin. HEAD[race](c) -> what .swarm/round2/toys.md says; no eyeballs, lids, brows, mouth (face.js) and no hair in here.
+// Heads of the people and of the fox, by Dario. Forehead, cheeks, eye beds, nose, ears and chin are ONE skin. HEAD[race](c) -> what CONTRACT.md says; no eyeballs, lids, brows, mouth (face.js) and no hair in here.
 // Plain numbers only, no three.js: runs in the worker. strands, flow and mixHex are used by others too.
 import {sqrt,abs,min,max,sin,cos,PI,TAU,cl,st,mix,bell,smin,smax,el,cap,box,exp,atan2,hypot,sign} from './core.js';import {FAB,lin} from './sew.js';import {B,JOINT} from './body.js';
 const HY=JOINT.head[1],tri=x=>abs(((x%1)+1)%1*2-1);
@@ -13,68 +13,62 @@ const mul=(c,h,t)=>{const q=lin(h);for(let i=0;i<3;i++)c[i]+=(q[i]-c[i])*t};
 export function mixHex(a,b,t){let r=0;for(const s of[16,8,0])r|=Math.round(mix(a>>s&255,b>>s&255,t))<<s;return r}
 
 // ---- people ------------------------------------------------------------------------------------------------------------
-// Family of the slime: a head is a dollop, never a ball. Heavy at the bottom, a soft tip that leans to one side, one cheek fuller than the other, a big warm nose and small deep-set eyes.
-// Numbers are metres above the neck joint (y), front = -z. Six people: sk = skull [y,rx,ry,rz], jw = jaw [y,rx,ry,rz,z], ck = cheek [x,y,z,rx,ry,rz], ch = chin [y,z,rx,ry,rz], nk = neck, ey/ex/r = eyes, ny = nose, my/mw = mouth, ear = [y,size,how far it stands off], bw = brow bone, old = years in the face without white hair
+// Vinyl toys for a child to love: an upright skull, big clear eyes set low and wide in soft beds, apple cheeks, a small nose and a small chin. The six differ in outline only; no feature is ever large enough to make fun of anybody, so every nose, mouth and skin goes with every head.
+// Numbers are metres above the neck joint (y), front = -z. sk = skull [y,rx,ry,rz], jw = jaw [y,rx,ry,rz,z], ck = cheek [x,y,z,rx,ry,rz], lo = the soft underside [y,rx,ry,rz,z], ch = chin [y,z,rx,ry,rz], nk = neck, ey/ex/r = eyes, ny = nose, my/mw = mouth, ear = [y,size,how far it stands off], bx = a soft box, tip = crown [y,rx,ry,rz]
 const MEN={
- round:{up:.022,sk:[.292,.184,.178,.188],jw:[.138,.224,.136,.178,-.012],k:.13,ck:[.128,.126,-.1,.082,.07,.07],ch:[.052,-.13,.052,.034,.038],nk:.064,ey:.222,ex:.082,r:.05,ny:.158,my:.09,mw:.056,ear:[.182,1.02,.95],bw:.6,old:0,tip:[.034,.425,.02,.075,.07,.08]},
- egg:{up:.045,sk:[.318,.2,.19,.204],jw:[.135,.146,.142,.155,-.018],k:.17,ck:[.098,.142,-.1,.055,.05,.055],ch:[.03,-.1,.055,.038,.05],nk:.056,ey:.214,ex:.076,r:.047,ny:.146,my:.076,mw:.045,ear:[.198,1.06,.8],bw:.7,old:.1,tip:[.034,.462,.02,.09,.07,.09]},
- square:{up:.016,sk:[.3,.17,.165,.18],jw:[.12,.19,.12,.17,-.01],bx:[.23,.186,.216,.172,.085],k:.05,ck:[.13,.17,-.105,.05,.03,.05],ch:[.02,-.145,.088,.045,.05],nk:.088,ey:.24,ex:.08,r:.044,ny:.168,my:.086,mw:.066,ear:[.215,.9,.45],bw:1.5,old:.25,tip:[.03,.392,.02,.13,.062,.12]},
- wide:{up:.024,sk:[.25,.213,.162,.185],jw:[.118,.266,.12,.172,-.012],k:.12,ck:[.165,.105,-.085,.09,.066,.075],ch:[.026,-.12,.09,.036,.048],nk:.08,ey:.2,ex:.104,r:.047,ny:.14,my:.066,mw:.088,ear:[.165,.92,.9],bw:.9,old:.15,tip:[.05,.355,.02,.1,.07,.1]},
- long:{up:.07,sk:[.36,.154,.17,.176],jw:[.15,.148,.19,.158,-.012],k:.12,ck:[.1,.21,-.115,.045,.034,.045],ch:[-.004,-.115,.068,.05,.06],nk:.058,ey:.275,ex:.068,r:.042,ny:.188,my:.078,mw:.05,ear:[.235,1.18,.75],bw:1.05,old:.4,tip:[.03,.485,.02,.07,.07,.08],hollow:1},
- pear:{up:.012,sk:[.31,.155,.166,.17],jw:[.13,.178,.12,.165,-.01],k:.11,ck:[.142,.072,-.075,.098,.094,.1],ch:[.03,-.135,.058,.04,.048],nk:.088,ey:.235,ex:.074,r:.044,ny:.165,my:.083,mw:.056,ear:[.2,1.2,.7],bw:1,old:.55,tip:[.03,.43,.02,.07,.07,.08],chin2:1}};
-/** Five noses, as clay on a face whose front is at z: n = the face's middle under the nose. Every one gives shape, tip, where it ends below, nostrils [x,y,z,r]. */
+ round:{up:.012,sk:[.265,.229,.197,.214],jw:[.152,.24,.144,.197,-.011],lo:[.08,.171,.094,.144,-.043],k:.12,ck:[.139,.12,-.107,.081,.066,.066],ch:[.017,-.139,.047,.028,.034],nk:.072,ey:.203,ex:.111,r:.062,ny:.147,my:.086,mw:.056,ear:[.178,.84,.5],tip:[.337,.161,.112,.155]},
+ egg:{up:.02,sk:[.305,.233,.199,.227],jw:[.139,.178,.134,.173,-.017],lo:[.068,.128,.088,.123,-.054],k:.15,ck:[.113,.12,-.112,.071,.061,.059],ch:[.006,-.133,.036,.024,.032],nk:.064,ey:.21,ex:.107,r:.063,ny:.149,my:.085,mw:.049,ear:[.19,.82,.5],tip:[.385,.161,.112,.161]},
+ square:{up:.01,sk:[.284,.199,.177,.199],jw:[.139,.214,.134,.188,-.011],lo:[.066,.18,.083,.144,-.048],bx:[.227,.216,.201,.195,.112],k:.07,ck:[.139,.12,-.12,.075,.061,.059],ch:[.011,-.148,.064,.03,.036],nk:.08,ey:.212,ex:.11,r:.06,ny:.152,my:.088,mw:.062,ear:[.19,.82,.4],tip:[.342,.161,.091,.15]},
+ wide:{up:.01,sk:[.23,.263,.161,.205],jw:[.141,.285,.128,.197,-.011],lo:[.075,.214,.09,.144,-.043],k:.1,ck:[.169,.111,-.098,.086,.064,.068],ch:[.017,-.141,.058,.028,.036],nk:.078,ey:.186,ex:.126,r:.062,ny:.137,my:.076,mw:.058,ear:[.158,.82,.5],tip:[.278,.193,.112,.161]},
+ long:{up:.022,sk:[.332,.195,.188,.201],jw:[.171,.193,.161,.184,-.013],lo:[.083,.161,.111,.144,-.043],k:.13,ck:[.12,.133,-.118,.073,.064,.059],ch:[0,-.139,.041,.024,.032],nk:.068,ey:.238,ex:.1,r:.059,ny:.178,my:.103,mw:.051,ear:[.214,.86,.5],tip:[.417,.128,.112,.134]},
+ pear:{up:.008,sk:[.305,.173,.161,.18],jw:[.148,.248,.141,.199,-.011],lo:[.077,.205,.096,.155,-.043],k:.12,ck:[.152,.107,-.105,.086,.071,.071],ch:[.013,-.144,.054,.028,.036],nk:.08,ey:.209,ex:.105,r:.06,ny:.153,my:.091,mw:.06,ear:[.193,.84,.45],tip:[.37,.134,.108,.135]}};
+/** Five small noses, as clay on a face whose front is at z = 0; potato is the only big one, a warm round berry. */
 const NOSE={
- button:(X,x,y,z)=>smin(cap(X,y,z,0,.058,.012,0,.01,-.004,.013,.02),el(X,y,z,0,0,-.02,.039,.033,.036),.022),
- potato:(X,x,y,z)=>smin(smin(cap(X,y,z,0,.062,.012,0,.012,-.01,.015,.03),el(x,y,z,.004,-.006,-.036,.054,.045,.05),.028),el(X,y,z,.044,-.016,-.008,.028,.023,.028),.016),
- long:(X,x,y,z)=>smin(smin(smin(cap(X,y,z,0,.074,.008,0,.03,-.03,.016,.02),cap(X,y,z,0,.03,-.03,0,-.032,-.056,.02,.03),.02),el(X,y,z,0,-.006,-.012,.026,.05,.04),.03),el(X,y,z,.026,-.03,-.014,.02,.018,.026),.018),
- wide:(X,x,y,z)=>smin(smin(cap(X,y,z,0,.055,.014,0,.01,-.004,.016,.028),el(X,y,z,0,-.002,-.018,.042,.031,.036),.024),el(X,y,z,.046,-.009,-.008,.031,.025,.031),.014),
- pointy:(X,x,y,z)=>smin(smin(cap(X,y,z,0,.004,.006,0,.013,-.085,.031,.0125),cap(X,y,z,0,.07,.01,0,.017,-.05,.014,.014),.03),el(X,y,z,.021,-.01,-.008,.019,.016,.024),.018)};
-const NOSEAT={button:[0,0,-.056,-.033,0],potato:[.004,-.006,-.086,-.052,0],long:[0,-.034,-.088,-.064,0],wide:[0,-.002,-.054,-.036,1],pointy:[0,.012,-.1015,-.02,0]};
+ button:(X,x,y,z)=>smin(cap(X,y,z,0,.034,.012,0,.006,.0,.008,.014),el(X,y,z,0,0,-.01,.026,.022,.024),.018),
+ potato:(X,x,y,z)=>smin(cap(X,y,z,0,.04,.014,0,.012,.004,.007,.012),el(X,y,z,0,0,-.019,.038,.034,.035),.014),
+ long:(X,x,y,z)=>smin(smin(cap(X,y,z,0,.05,.01,0,.004,-.014,.012,.018),el(X,y,z,0,-.012,-.018,.023,.025,.024),.022),el(X,y,z,.017,-.014,-.002,.013,.013,.017),.012),
+ wide:(X,x,y,z)=>smin(smin(cap(X,y,z,0,.034,.012,0,.006,.0,.009,.016),el(X,y,z,0,0,-.011,.027,.022,.024),.018),el(X,y,z,.024,-.004,-.003,.019,.0165,.02),.014),
+ pointy:(X,x,y,z)=>smin(cap(X,y,z,0,.002,.008,0,.008,-.034,.024,.0115),cap(X,y,z,0,.042,.012,0,.012,-.016,.009,.012),.022)};
+// tip x, y, z, and where it ends below
+const NOSEAT={button:[0,0,-.034,-.022],potato:[0,0,-.055,-.033],long:[0,-.012,-.042,-.037],wide:[0,0,-.035,-.021],pointy:[0,.008,-.0455,-.02]};
 export const HEAD={};
-HEAD.human=c=>{const L=c.look||{},S=MEN[L.head]||MEN.round,HU=HY+S.up,nz=NOSE[L.nose]?L.nose:'button',N=NOSE[nz],NA=NOSEAT[nz],skin=c.skin??0xcf8d57,grey=L.hairColor==='silver'||L.hairColor==='white',old=cl(S.old+(grey?.55:0)),lv=lin(skin),lum=lv[0]*.4+lv[1]*.6,dark=1-st(.12,.42,lum);
- const {ex,ey,ck,ch,jw,sk,tip}=S,ny=S.ny+(nz==='long'?.014:0),lean=y=>.07*(y-ey)*st(-.03,.07,y)+.08*max(0,y-ey-.08)**2,a=1-S.ear[2]*.62,ca=cos(a),sa=sin(a),es=S.ear[1]*(1+.14*old),ew=S.ear[0];
- // where the side of the bare head is at the height of the ear
- const bare=(X,x,y,z)=>{let d=el(X,y,z,0,sk[0],.012,sk[1],sk[2],sk[3]);d=smin(d,el(X,y,z,0,jw[0],jw[4],jw[1],jw[2],jw[3]),S.k);if(S.bx)d=smin(d,box(X,y,z,0,S.bx[0],0,S.bx[1],S.bx[2],S.bx[3],S.bx[4]),.03);return smin(d,el(x,y,z,...tip),.12)};
+HEAD.human=c=>{const L=c.look||{},S=MEN[L.head]||MEN.round,HU=HY+S.up,nz=NOSE[L.nose]?L.nose:'button',N=NOSE[nz],NA=NOSEAT[nz],skin=c.skin??0xcf8d57,old=L.hairColor==='silver'||L.hairColor==='white'?1:0,lv=lin(skin),lum=lv[0]*.4+lv[1]*.6,dark=1-st(.12,.42,lum);
+ const {ex,ey,ck,ch,jw,lo,sk,tip}=S,ny=S.ny+(nz==='potato'?.016:nz==='long'?.008:.004),a=1.05-S.ear[2]*.62,ca=cos(a),sa=sin(a),es=S.ear[1],ew=S.ear[0];
+ // the bare egg of the head: what the side is at the height of the ear, and what the eyes are measured on
+ const bare=(X,x,y,z)=>{let d=el(X,y,z,0,sk[0],.012,sk[1],sk[2],sk[3]);d=smin(d,smin(el(X,y,z,0,jw[0],jw[4],jw[1],jw[2],jw[3]),el(X,y,z,0,lo[0],lo[4],lo[1],lo[2],lo[3]),.07),S.k);if(S.bx)d=smin(d,box(X,y,z,0,S.bx[0],0,S.bx[1],S.bx[2],S.bx[3],S.bx[4]),.04);return smin(d,el(X,y,z,0,tip[0],.018,tip[1],tip[2],tip[3]),.07)};
  const face=(X,x,y,z)=>{const r=st(.09,-.09,x);let d=bare(X,x,y,z);
-  d=smin(d,el(X,y,z,ck[0],ck[1]-.006*r,ck[2],ck[3]*(.96+.09*r),ck[4]*(.96+.1*r),ck[5]),.05);                                                                    // cheeks, the one under the big eye fuller
-  d=smin(d,el(X,y,z,0,ch[0],ch[1],ch[2],ch[3],ch[4]),.065);                                                                                                        // chin
-  if(S.chin2)d=smin(d,el(X,y,z,0,-.018,-.075,.125,.05,.09),.03);d=smin(d,cap(X,y,z,0,.03,.016,0,-.05-S.up,.004,S.nk,.079),.04);                                     // double chin, neck
-  if(z<.02){d=smin(d,cap(X,y,z,.03,ey+.074,zb+.028-.006*S.bw,ex+.042,ey+.068,zb+.062,.02+.006*S.bw,.018),.045);                                                    // brow bone
-   if(S.hollow)d=smax(d,-el(X,y,z,.168,.125,-.09,.045,.075,.06),.07);
-   d=smin(d,el(X,y,z,0,S.my-.004,zm+.034,S.mw+.03,.05,.045),.045);                                                                                                 // the mound the mouth lies on
-   d=smax(d,-el(X,y,z,ex+.002,ey+.002,zb-.024,S.r*1.12,S.r*1.02,.05),.03);                                                                                         // a bed for the eyes
-   if(old>.05)d=smin(d,el(X,y,z,ex+.004,ey-S.r*1.16,zb+.05-.014*old,.043,.0165,.024),.018)}                                                                       // bags under them
-  if(S.ch[2]>.08&&z<0)d+=.006*bell(X,.008)*bell(y-ch[0]+.004,.024);
+  d=smin(d,el(X,y,z,ck[0],ck[1]-.003*r,ck[2],ck[3]*(.98+.04*r),ck[4]*(.98+.04*r),ck[5]),.055);                                                                      // apple cheeks, one a touch fuller
+  d=smin(d,el(X,y,z,0,ch[0],ch[1],ch[2],ch[3],ch[4]),.05);                                                                                                          // a small chin
+  d=smin(d,cap(X,y,z,0,.05,.014,0,-.06-S.up,.004,S.nk,.077),.035);                                                                                                 // a short neck, straight into the collar
+  if(z<.02){d=smin(d,cap(X,y,z,.04,ey+S.r*1.3,zb+.036,ex+.03,ey+S.r*1.22,zb+.056,.02,.016),.04);                                                                   // a soft brow bone
+   d=smin(d,el(X,y,z,0,S.my,zm+.036,S.mw+.026,.042,.043),.04);                                                                                                    // the mound the mouth lies on
+   d=smax(d,-el(X,y,z,ex,ey,zb-.026,S.r*1.16,S.r*1.12,.046),.026)}                                                                                                 // a bed for the eyes
   return d};
  let zb=-.17,zm=-.17;const R0=(fn,x,y,z0=-.5)=>{let z=z0;for(let i=0;i<60;i++){const d=fn(abs(x),x,y,z);if(d<.0006)break;z+=max(.0006,d*.75)}return z};
- zb=R0(bare,ex*.55,ey);{const b2=(X,x,y,z)=>smin(bare(X,x,y,z),el(X,y,z,0,ch[0],ch[1],ch[2],ch[3],ch[4]),.045);zm=R0(b2,0,S.my)}
- const zn=R0(face,0,ny),W=(X,y)=>{let x=.4;for(let i=0;i<50;i++){const d=face(x,x,y,.02);if(d<.0006)break;x-=max(.0006,d*.8)}return x},xe=W(0,ew),nk=1.12*(L.head==='wide'?nz==='long'?.88:1.08:L.head==='egg'?.94:1);
- /** An ear: an egg-shaped plate that stands off the head, a fat rolled rim, the inner fold, a bowl, a lobe. */
- const ear=(x,y,z)=>{const s=x>0?1:-1,X=abs(x)-xe+.01,Z=z-.018,p=(X*ca+Z*sa)/es,n=(X*sa-Z*ca)/es,q=(y-ew-(s>0?.008:0))/es;if(p<-.06)return 1;
-  const v=q*(q>0?1:1.12)-.0,u=(p-.03)/(1+.25*cl(q/.07,-1,1)),e=(hypot(u/.04,v/.063)-1)*.043;let d=smax(e,abs(n+.004)-.0095,.008);
-  d=smax(d,-el(p,q,n,.03,.004,.016,.026,.043,.018),.008);d=smin(d,hypot(e+.007,n-.004)-.0105-.002*st(0,.05,q),.006);                                                 // bowl, rim
-  d=smin(d,cap(p,q,n,.022,-.026,.002,.04,.024,.002,.0075,.0085),.007);d=smin(d,el(p,q,n,.017,-.062-.008*old,.0,.019+.003*old,.02+.01*old,.0125),.014);                 // fold, lobe
-  d=smin(d,el(p,q,n,.003,-.006,.008,.0105,.013,.01),.008);return d*es};
- const f=(x0,y0,z)=>{const y=y0-HU,x=x0-lean(y),X=abs(x);let d=face(X,x,y,z);
-  if(z<-.08&&X<.13&&y<ny+.12&&y>ny-.13){const k=nk*(1+.1*old);d=smin(d,N(X/k,x/k,(y-ny)/k,(z-zn)/k)*k,.014);
-   if(old>.05){const m=(ny-.012-y),g=X-(.052+.42*m+(L.head==='pear'?.01:0));if(m>-.02&&m<.12)d+=.0075*old*bell(g,.0115)*st(-.02,.015,m)*st(.115,.05,m)}}        // the fold from nose to mouth
-  if(old>.2&&z<-.05){const w=crease(x,X,y);d+=.0032*old*(1-st(0,.012,w))*st(.14,.1,X)}                                                                   // forehead
-  if(X>.09&&abs(y-ew)<.14)d=smin(d,ear(x,y,z),.013);return d};
- const crease=(x,X,y)=>{const w=y-ey-.12;return min(abs(w-.011*cos(x*19+.4)),abs(w-.034-.008*cos(x*17-.3))+(X>.075?(X-.075)*.4:0))};
- const nose=[NA[0]*nk,ny+NA[1]*nk,zn+NA[2]*nk],low=ny+NA[3]*nk,my=min(S.my,low-.026)-({stache:.008,handlebar:.008,walrus:.03,goatee:.008,short:.006,full:.01,wizard:.012}[L.beard]||0);
- const M=c.mix||mixHex,warm=M(skin,M(0xe0452e,0xb04a2c,dark),.55-.2*dark),lit=M(skin,M(0xffd9a0,0xe09a62,dark),.5),deep=M(skin,0x5a2416,.5),hole=M(skin,0x2a100c,.7);
- // nostrils show from the front on wide and potato noses only
- const holes=(x0,y0,z)=>{const y=y0-HU,x=abs(x0-lean(y))/nk,q=(y-ny)/nk,w=(z-zn)/nk;if(w>-.004||q>0||x>.06)return-1;const o=nz==='wide'?[.03,-.027,.0105,.0065]:nz==='potato'?[.026,-.043,.011,.006]:nz==='long'?[.014,-.058,.007,.006]:nz==='pointy'?[.011,-.0165,.006,.007]:[.014,-.03,.0075,.0055];return(1-hypot((x-o[0])/o[2],(q-o[1])/o[3]))*o[3]*nk};
- const head={name:'head',f,b:[-.35,HY-.1,-.34,.36,HU+.6,.25],h:.0112,c:skin,s:FAB.skin,e:.003,keep:1.35,paint:[{m:holes,c:hole,fine:.006},old>.45?{m:(x0,y0,z)=>{const y=y0-HU,x=x0-lean(y),X=abs(x);return z>-.05||y<ey+.08||y>ey+.2?-1:.0037*st(.118,.07,X)-.0003-crease(x,X,y)},c:M(skin,deep,.5),fine:.0068,rounds:3}:null].filter(Boolean),
-  care:(x,y,z)=>z<-.1&&y>HU-.02&&y<HU+.36?4:abs(x)>xe?2.5:1,
-  tint:(x0,y0,z,r,q)=>{if(r)return;const y=y0-HU,x=x0-lean(y),X=abs(x),fr=st(.03,-.06,z);
-   // hand painted: warm cheeks, nose, chin and ears; light where a lamp would catch the forehead, the bridge of the nose and the cheekbones; dark under the jaw and round the eyes
-   mul(q,warm,fr*(.6*bell(hypot(X-ck[0]*.98,(y-ck[1]-.018)*1.15),.05)+.62*bell(hypot(x,y-nose[1],(z-nose[2])*.8),.045)+.25*bell(hypot(x,y-ch[0]),.035))+.6*st(xe-.006,xe+.03,X)*bell(y-ew,.09));
-   mul(q,lit,fr*(.16*dark+.5*bell(hypot(x*.7,y-ey-.14),.075)+.3*bell(hypot(x*2.2,y-ny-.03),.035)+.4*bell(hypot(X-ex-.045,(y-ny-.012)*1.7),.045))*(.45+.8*dark));
-   mul(q,deep,.34*fr*bell(hypot(X-ex,(y-ey)*1.1),S.r*1.15)+.45*st(.02,-.05,y)*st(-.13,-.02,z)+.25*old*fr*bell(hypot(X-ex,(y-ey+S.r*1.15)*2),.035))}};
- const front=(x,y)=>{let z=-.45;for(let i=0;i<70;i++){const Y=y-HU,u=x-lean(Y),d=face(abs(u),u,Y,z);if(d<.0006)break;z+=max(.0006,d*.75)}return z};
- return shell({y0:HU,pieces:[head],extras:[],f,front,ears:'side',earAt:[xe+lean(ew)+.012,HU+ew,.02],lobe:[xe+lean(ew)+.017*es*ca,HU+ew-.07*es,.018+.017*es*sa],muzzle:nose[2],old,
-  face:{ex,ey:HU+ey,r:S.r,sc:[1,1.1,1],tilt:-.06-.1*old,lidc:M(skin,0x7a3420,.2),mx:lean(my)-.007,my:HU+my,mw:S.mw,jaw:HU+ch[0]-ch[3],browY:HU+ey+.074,nose:[nose[0]+lean(nose[1]),HU+nose[1],nose[2]],low:HU+low,cheek:[ck[0]*.94,HU+ck[1]+.022,.047]}},ey+.135)};
+ zb=R0(bare,ex*.7,ey);{const b2=(X,x,y,z)=>smin(bare(X,x,y,z),el(X,y,z,0,ch[0],ch[1],ch[2],ch[3],ch[4]),.045);zm=R0(b2,0,S.my)}
+ const zn=R0(face,0,ny),W=(X,y)=>{let x=.4;for(let i=0;i<50;i++){const d=face(x,x,y,.02);if(d<.0006)break;x-=max(.0006,d*.8)}return x},xe=W(0,ew),nk=nz==='potato'&&L.head==='wide'?1.08:1;
+ /** An ear like a small bun: an egg-shaped plate close to the head, one fat rolled rim, one bowl, a soft lobe. */
+ const ear=(x,y,z)=>{const X=abs(x)-xe+.012,Z=z-.014,p=(X*ca+Z*sa)/es,n=(X*sa-Z*ca)/es,q=(y-ew-(x>0?.002:-.002))/es;if(p<-.06)return 1;
+  const u=(p-.028)/(1+.2*cl(q/.07,-1,1)),e=(hypot(u/.04,q/.056)-1)*.042;let d=smax(e,abs(n+.002)-.019,.014);
+  d=smax(d,-el(p,q,n,.026,.004,.026,.0225,.034,.02),.012);d=smin(d,hypot(e+.0135,n-.003)-.0185,.01);d=smin(d,el(p,q,n,.016,-.048,0,.022,.02,.02),.016);return d*es};
+ const f=(x,y0,z)=>{const y=y0-HU,X=abs(x);let d=face(X,x,y,z);
+  if(z<-.08&&X<.1&&y<ny+.1&&y>ny-.09)d=smin(d,N(X/nk,x/nk,(y-ny)/nk,(z-zn)/nk)*nk,.012);
+  if(old&&z<-.05){const m=ny-.004-y,g=X-(S.mw*1.12+.006+.3*m);if(m>-.02&&m<.09)d+=.0042*bell(g,.0125)*st(-.015,.012,m)*st(.085,.04,m)}                             // the fold that a life of laughing leaves
+  if(X>.09&&abs(y-ew)<.12)d=smin(d,ear(x,y,z),.014);return d};
+ // laugh lines that fan out from the outer corner of each eye
+ const laugh=(X,y)=>{const u=X-ex-S.r*1.02,v=y-ey-.002;if(u<.006||u>.05)return 1;return min(abs(v-.012-u*.42),abs(v+.004+u*.12))+max(0,u-.034)*.6};
+ const nose=[NA[0]*nk,ny+NA[1]*nk,zn+NA[2]*nk],low=ny+NA[3]*nk,my=min(S.my,low-.02)-({stache:.008,handlebar:.008,walrus:.02,goatee:.006,short:.004,full:.008,wizard:.01}[L.beard]||0);
+ const M=c.mix||mixHex,warm=M(skin,M(0xe8503c,0xb8482c,dark),.5-.12*dark),lit=M(skin,M(0xffd9a0,0xe8a066,dark),.5),deep=M(skin,0x5a2416,.5);
+ const head={name:'head',f,b:[-.35,HY-.1,-.34,.35,HU+.6,.25],h:.0112,c:skin,s:FAB.skin,e:.003,keep:1.2,paint:old?[{m:(x,y0,z)=>{const y=y0-HU,X=abs(x);return z>-.04||abs(y-ey)>.05?-1:.0038-laugh(X,y)},c:M(skin,deep,.45),fine:.0068,rounds:3}]:[],
+  care:(x,y,z)=>z<-.1&&y>HU-.02&&y<HU+.33?4:abs(x)>xe?2.5:1,
+  tint:(x,y0,z,r,q)=>{if(r)return;const y=y0-HU,X=abs(x),fr=st(.03,-.06,z);
+   // hand painted: warm cheeks, nose, chin and ears; light where a lamp would catch the forehead, the bridge of the nose and the cheekbones; shade under the jaw, and a thin one round the eyes
+   mul(q,warm,fr*(.62*bell(hypot(X-ck[0]*1.02,(y-ck[1]-.008)*1.15),.042)+.45*bell(hypot(x,y-nose[1],(z-nose[2])*.8),.03)+.2*bell(hypot(x,y-ch[0]),.03))+.6*st(xe-.004,xe+.025,X)*bell(y-ew,.07));
+   mul(q,lit,fr*(.14*dark+.5*bell(hypot(x*.7,y-ey-.15),.075)+.3*bell(hypot(x*2.2,y-ny-.03),.03)+.3*bell(hypot(X-ex-.05,(y-ny-.02)*1.7),.035))*(.4+.8*dark));
+   mul(q,deep,(1-.45*dark)*(.26*fr*bell(hypot(X-ex,(y-ey)*1.1),S.r*1.1)+.4*st(.01,-.06,y)*st(-.13,-.02,z)));mul(q,warm,.3*fr*bell(hypot(x*.6,y-low+.003),.012))}};
+ const front=(x,y)=>{let z=-.45;for(let i=0;i<70;i++){const d=face(abs(x),x,y-HU,z);if(d<.0006)break;z+=max(.0006,d*.75)}return z};
+ return shell({y0:HU,pieces:[head],extras:[],f,front,ears:'side',earAt:[xe+.012,HU+ew,.02],lobe:[xe+.016*es*ca-.004,HU+ew-.056*es,.014+.016*es*sa],muzzle:nose[2],old,
+  face:{ex,ey:HU+ey,r:S.r,sc:[1,1.08,1],tilt:-.04,lidc:M(skin,0x7a3420,.2),mx:0,my:HU+my,mw:S.mw,jaw:HU+ch[0]-ch[3],browY:HU+ey+S.r*1.1+.03,nose:[nose[0],HU+nose[1],nose[2]],low:HU+low,cheek:[ck[0]*1.04,HU+ck[1]+.006,.044]}},ey+.16)};
 /** What the others need from a head, measured on the clay itself: the eyes' depth, the skull as an egg, the ring a hat sits on. */
 function shell(h,ring,tilt=.1){const f=h.bare||h.f,F=h.face,go=(p,d,n=70)=>{let t=0;for(let i=0;i<n;i++){const v=f(p[0]+d[0]*t,p[1]+d[1]*t,p[2]+d[2]*t);if(v<.0006)break;t+=max(.0006,v*.8)}return t},y=h.y0+ring;
  const wide=y=>{const a=-.5+go([-.5,y,.02],[1,0,0]),b=.5-go([.5,y,.02],[-1,0,0]);return[(a+b)/2,(b-a)/2]},deepz=(x,y)=>{const a=-.5+go([x,y,-.5],[0,0,1]),b=.5-go([x,y,.5],[0,0,-1]);return[(a+b)/2,(b-a)/2]};
@@ -107,12 +101,15 @@ HEAD.fox=c=>{const L=c.look||{},E=FOXEAR[L.ears]||FOXEAR.pointy,[MZ,MY,mr,mR]=FO
  const head={name:'head',f,b:[-.4,HY-.1,-.41,.4,HF+E[3]+E[0]+.08,.26],h:.0112,c:co,s:FAB.flock,e:.0032,keep:1.35,care:(x,y,z)=>z<-.11&&y>HY&&y<HY+.34?4:1,uv:(x,y,z)=>[x+z,y],paint:P.filter(Boolean),
   tint:(x0,y0,z,r,q)=>{const y=y0-HF,x=x0-lean(y),X=abs(x),fr=z<0?1:0;if(r===0){mul(q,lit,.5*st(.3,.45,y)*st(0,-.1,z)*st(.52,.44,y));mul(q,deep,.45*st(0,.2,z)*st(.4,.1,y)+.42*fr*bell(hypot(X-ex,(y-ey)*1.1),.056))}
    if(r===1)mul(q,blush,.5*fr*bell(hypot(X-.15,(y-.135)*1.25),.042));if(P[r-1]?.m===inn||r===4){const q3=cone(x,y,z);mul(q,deep,.55*st(.12,0,q3[1]))}}};
+ // the ears hang on their own bones: an ear follows its bone from a little above the root, the skull under it stays with the head
+ const hang=(x,y0,z,w,clay)=>{const n=st(.93,1,y0);let k=0;if(y0-HF>.3){const x1=x-lean(y0-HF),V=cone(x1,y0-HF,z)[1]/E[0];k=st(.06,.36,V);if(clay)k*=st(-.004,.022,skull(abs(x1),x1,y0-HF,z))}w[B.chest]=1-n;w[x<0?B.earL:B.earR]=n*k;w[B.head]=n*(1-k)};
+ head.weigh=(x,y0,z,w)=>hang(x,y0,z,w,1);const root=s=>{const F=FR[s<0?0:1],V=.045;return[s*(E[2]+V*F[1])+lean(.4),HF+E[3]+V*F[0],.02]};
  // a wet nose in five sorts: [half width, height, how far apart its two halves sit, how far its point hangs down]
  const nk={button:[.024,.02,.014,.013],potato:[.033,.029,.017,.018],wide:[.028,.019,.027,.011],pointy:[.0165,.015,.009,.009],long:[.026,.022,.019,.024]}[L.nose]||[.024,.02,.014,.013],nf=(x0,y0,z)=>{const X=abs(x0-lean(ny)),y=y0-HF-ny;return smin(el(X,y,z,nk[2],.003,nz,nk[0],nk[1],.022),el(X,y,z,0,-nk[3],nz+.004,nk[0]*.7,nk[1]*.85,.018),.012)},w=nk[0]+nk[2]+.014;
  const nose={name:'nose',f:nf,b:[-w-.01,HF+ny-.055,nz-.034,w+.01,HF+ny+.045,nz+.034],h:.0082,c:LC<.12?0x4a2a2c:0x231518,s:FAB.gloss,bone:B.head,e:.002,keep:1};
  // tufts that grow out of the ears
  const T=[];for(const s of[-1,1]){const[ca,sa]=FR[s<0?0:1],k=E[0]/.285,o=(U,V,Z)=>[s*(E[2]+U*ca+V*sa)+lean(.4),E[3]-U*sa+V*ca+HF,.02+Z];for(const[u,l,g]of[[-.36,.1,.021],[-.02,.135,.023],[.33,.095,.021]])T.push(flow([[...o(u*E[1]*.95,.03,-.03),g],[...o(u*E[1]*1.1,.03+l*.5*k,-.05),g*.95],[...o(u*E[1]*.8,.03+l*k,-.04),.0055]],3))}
  const ff=strands(T,.007),fb=[9,9,9,-9,-9,-9];for(const l of T)for(const p of l)for(let i=0;i<3;i++){fb[i]=min(fb[i],p[i]-p[3]-.015);fb[i+3]=max(fb[i+3],p[i]+p[3]+.015)}
- const fluff={name:'earfluff',f:ff,b:fb,h:.01,c:pale,s:FAB.flock,bone:B.head,e:.003,keep:.55,uv:(x,y,z)=>[x+z,y]};
- const h=shell({y0:HF,bare:(x0,y0,z)=>{const y=y0-HF,x=x0-lean(y);return skull(abs(x),x,y,z)},pieces:[head,nose,fluff],extras:[],f,ears:'top',earAt:[E[2]+.05,HF+E[3]+.06,.02],muzzle:nz-.02,
+ const fluff={name:'earfluff',f:ff,b:fb,h:.01,c:pale,s:FAB.flock,weigh:(x,y0,z,w)=>hang(x,y0,z,w,0),e:.003,keep:.55,uv:(x,y,z)=>[x+z,y]};
+ const h=shell({y0:HF,joints:{earR:root(1),earL:root(-1)},bare:(x0,y0,z)=>{const y=y0-HF,x=x0-lean(y);return skull(abs(x),x,y,z)},pieces:[head,nose,fluff],extras:[],f,ears:'top',earAt:[E[2]+.05,HF+E[3]+.06,.02],muzzle:nz-.02,
   face:{ex,ey:HF+ey,r,sc:[1,1.08,1],tilt:.07,lidc:M(co,0x5a1a0c,.28),mx:-.004,my:HF+my,mw:.084,jaw:HF+MY-.12,browY:HF+.33,nose:[lean(ny),HF+ny,nz],low:HF+MY-.016,cheek:[.152,HF+.14,.045]}},.352,.1);h.ears='top';return h};

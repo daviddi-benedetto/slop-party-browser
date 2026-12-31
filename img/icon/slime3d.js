@@ -42,5 +42,5 @@ function hat(){const t=canvasTex(1024,512,(c,w,h)=>{c.fillStyle='#f2604f';c.fill
 export function build({gun=true}={}){const root=group(mesh(skin(),jelly()),hat());root.children[0].userData.k="skin";root.children[1].children[0].userData.k="hat";
  const a=eye(.23,[.22,-.02,1]),b=eye(.285,[.2,.0,1]);a.position.set(-.27,.76,.43);b.position.set(.2,.8,.43);root.add(a,b);
  root.add(mesh(ball(.13,32),mat(CORAL,{rough:.35,clear:.6}),.0,.265,.42,-.3,0,0,[1.1,.55,.9]),mesh(kit.rbox(.105,.1,.05,.022,5),mat(CREAM,{rough:.2,clear:1}),-.075,.43,.5,-.1,0,.05));
- if(gun){const g=Smoothie.build(kit);Smoothie.anim?.(g,{t:.4,fire:0,spin:0,reload:-1,ammo:1,charge:0},.016);const s=group(g);s.scale.setScalar(3.1);s.position.set(HAND[0]+.02,HAND[1]+.1,HAND[2]+.06);s.rotation.order='YXZ';s.rotation.set(.98,-1.75,0);root.add(s);root.userData.gun=s}
+ if(gun){const g=Smoothie.build(kit);g.userData.turn=-1.05;Smoothie.anim?.(g,{t:.4,fire:0,spin:0,reload:-1,ammo:1,charge:0},.016);const s=group(g);s.scale.setScalar(2.95);s.position.set(HAND[0]+.05,HAND[1]+.06,HAND[2]+.09);s.rotation.order='YXZ';s.rotation.set(1.1,-2.05,0);root.add(s);root.userData.gun=s}
  return root}

@@ -1,10 +1,14 @@
 // Rude jokes and doubtful tips for every loading picture. `JOKES` is the list, `pick()` deals them like a shuffled deck: all of them once before one comes back.
 // Rules for new ones: our own lines, rude about you, the toys and the guns, never about who somebody is; no brands; 125 characters at most. `fill()` writes one so big that it fills its box.
+// rude('…') = dirty or with a swear word: Settings, Game, Rude jokes switches those off.
+import {load} from '../util.js';
+/** The lines that stay away when somebody has switched rude jokes off, and whether somebody has. */
+export const RUDE=new Set,polite=()=>load('settings',{})?.rude===false;const rude=t=>(RUDE.add(t),t);
 export const JOKES=[
  // you
  'Your aim is a weather forecast: thirty percent chance of hitting something.',
  'You reload like you text back: late, and right when it stopped mattering.',
- 'Your battle plan is a shart. Brave, sudden, and everybody knows.',
+ rude('Your battle plan is a shart. Brave, sudden, and everybody knows.'),
  'You have the reflexes of a sofa. A nice sofa, but still.',
  'If confidence were bullets, you would still miss.',
  'You peek corners the way a cow peeks through a fence.',
@@ -25,17 +29,17 @@ export const JOKES=[
  'Nobody asked the toys if they wanted this. They are full of fluff and rage.',
  'The bear is not fat. He is loaded. There is a difference, and it goes off.',
  'Inside every plush toy is a smaller, angrier plush toy. We checked. Sorry, Gary.',
- 'The duck has seen some shit. Most of it was his.',
+ rude('The duck has seen some shit. Most of it was his.'),
  'The bunny has forty kids and no patience. Do not test the bunny.',
  'The cat knocked your health bar off the table. On purpose. Looking at you.',
- 'The frog has a tongue like that and still talks less crap than you.',
+ rude('The frog has a tongue like that and still talks less crap than you.'),
  'The croc is all teeth and no plan. You two should get coffee.',
  'The panda does nothing all day and is adored for it. Learn from the panda.',
  'The fox is not clever. He just shuts up at the right moment. Try it.',
  'The bots were told to go easy on you. They laughed for an hour.',
  'A bot missed you on purpose just now. It was pity. It felt weird for everyone.',
  'The bots have a group chat. You are the group picture.',
- 'Bots do not get tired, thirsty or horny. That is their whole edge.',
+ rude('Bots do not get tired, thirsty or horny. That is their whole edge.'),
  'One bot is programmed to respect you. We are still looking for the bug.',
  'Stuffing comes out in the wash. Shame does not.',
  'Machine washable at 40 degrees. The toy, not you. You need 90.',
@@ -45,7 +49,7 @@ export const JOKES=[
  'The Pew Pistol is for people who bring a kazoo to a knife fight.',
  'The Banana Blaster is good for you. Not for whoever is in front of you.',
  'Peel it, point it, pull it. We are still talking about the banana.',
- 'The Popcorn SMG goes off early and gets everywhere. It is not alone in that.',
+ rude('The Popcorn SMG goes off early and gets everywhere. It is not alone in that.'),
  'The Gumball Cannon: big round balls, terrible manners.',
  'Never look into the Vortex. Never lend it money either.',
  'The Flamethrower has two settings: off, and "oh god, the curtains".',
@@ -68,7 +72,7 @@ export const JOKES=[
  'Take Teacup Cannon. What is the worst that could happen? Yes. That. In four seconds.',
  'You get a card for losing. At this rate you will need a bigger table.',
  'Vampire: it sucks, you live. Finally a skill that suits you.',
- 'Jetpack: strap a fire to your arse and call it mobility.',
+ rude('Jetpack: strap a fire to your arse and call it mobility.'),
  'Triple Jump: for when you were wrong twice.',
  'Bouncy: your bullets come back. So did last night\'s kebab. Similar mess.',
  'Tiny: harder to hit, easier to step on, funnier to watch.',
@@ -81,9 +85,9 @@ export const JOKES=[
  'Stack five of the same card. Balance is for bicycles.',
  // arenas and modes
  'Castle: thick walls, narrow stairs, one toilet. Defend the toilet.',
- 'Cold Feet: nipples are a legal weapon here.',
+ rude('Cold Feet: nipples are a legal weapon here.'),
  'Suburb: mow the lawn, wave at the neighbour, put a rocket through his kitchen.',
- 'Neon Yard: if the floor is sticky, keep your shoes on and ask nothing.',
+ rude('Neon Yard: if the floor is sticky, keep your shoes on and ask nothing.'),
  'Toybox Stadium: the crowd is on your side. The crowd is stuffed.',
  'Playground: no score, no death, no excuses. You will still find one.',
  'Worse Luck: lose, take a card, lose with style.',
@@ -97,18 +101,18 @@ export const JOKES=[
  'Winner gets glory. Loser gets up and fetches the crisps.',
  'Six players, one screen, zero dignity. Shuffle up.',
  'Low battery on your pad? Sure. That is what we will call it.',
- 'Never sleep with somebody who picks the same colour as you. Trust us.',
+ rude('Never sleep with somebody who picks the same colour as you. Trust us.'),
  'If your sofa squeaks more than the toys, check the sofa. Or the guests.',
  'Friends help you up. Good friends laugh first. Best friends shot you.',
  'Whoever says "one more round" is lying, and it is always you.',
  'No screen peeking. That sentence has never worked on anybody.',
- 'Somebody farted during the loading screen. The loading screen saw who.',
+ rude('Somebody farted during the loading screen. The loading screen saw who.'),
  // advice
  'Tip: slide down stairs. Your knees are stuffing. Live a little.',
  'Tip: walls are floors for people with commitment. Run on them.',
  'Tip: the number next to your face is your health. Zero is not a high score.',
  'Tip: jump, dash, shoot, swear. The order matters less than you think.',
- 'Tip: your shield throws bullets back. Return to sender, dickhead.',
+ rude('Tip: your shield throws bullets back. Return to sender, dickhead.'),
  'Tip: aim for the head. It is the big soft thing with nothing in it.',
  'Tip: the knife is always loaded.',
  'Tip: standing in the open is a lifestyle, but not a long one.',
@@ -126,10 +130,10 @@ export const JOKES=[
  'The dog ate the loading screen. He is very sorry. Look at that face.',
  'Counting the bullets. Lost count. Counting the bullets.',
  'Warming up the swear words.',
- 'Please hold. Your arse-kicking is important to us.'];
+ rude('Please hold. Your arse-kicking is important to us.')];
 let deck=[],last=-1;
-/** The next joke of the deck. */
-export function pick(){if(!deck.length){deck=JOKES.map((_,i)=>i);for(let i=deck.length-1;i>0;i--){const k=Math.random()*(i+1)|0;[deck[i],deck[k]]=[deck[k],deck[i]]}if(deck.at(-1)===last)deck.reverse()}return JOKES[last=deck.pop()]}
+/** The next joke of the deck. A rude one is put aside while they are switched off. */
+export function pick(){const no=polite();for(;;){if(!deck.length){deck=JOKES.map((_,i)=>i);for(let i=deck.length-1;i>0;i--){const k=Math.random()*(i+1)|0;[deck[i],deck[k]]=[deck[k],deck[i]]}if(deck.at(-1)===last)deck.reverse()}const t=JOKES[last=deck.pop()];if(!no||!RUDE.has(t))return t}}
 /** These were already on screen (the boot screen's first ten): deal them last. */
 export function seen(list){pick();deck.push(last);const s=new Set(list);deck.sort((a,b)=>s.has(JOKES[b])-s.has(JOKES[a]))}
 

@@ -74,7 +74,7 @@ export async function startMatch(o={}){
  for(const q of old){const t=teams.find(t=>t.c===q.team)||teams.find(t=>!old.some(b=>b.team===t.c))||teams[0];drop(teams,t);list.push(makeActor({name:once(q.name,list),char:q.char,look:q.look,team:t.c,teamName:t.name}))}
  const gone=old.length?cast.rivals.map(q=>q.name):[];for(let i=old.length;i<n;i++){const t=teams[(i-old.length)%teams.length];let f,k=0;do f=stranger(list,t.c,i%2!==odd,shirts);while(gone.includes(f.name)&&++k<6);      // a new face is new: not the one who just left
   list.push(makeActor({...f,team:t.c,teamName:t.name}))}}
- for(const a of list)await M.puppet?.knit?.(a);                       // sewn one by one with a breath in between, so the loading picture keeps moving
+ M.puppet?.order?.(list);for(const a of list)await M.puppet?.knit?.(a);                       // sewn one by one with a breath in between, so the loading picture keeps moving
  for(const a of list)enlist(a);
  G.actors.length=0;G.actors.push(...list);home();
  for(const a of list){place(a,true);revive(a,true)}

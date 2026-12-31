@@ -1,8 +1,8 @@
 // The boot picture's second half: fresh jokes while it stands, one press so that the music may start (press), and the way into the menu (the sky lifts, the logo flies to the menu's corner). The picture itself is plain HTML and CSS in index.html.
-import {pick,seen,fill} from './jokes.js';import {load} from '../util.js';
+import {pick,seen,fill,RUDE,polite} from './jokes.js';import {load} from '../util.js';
 const root=()=>document.getElementById('boot');
 /** Each of the ten jokes gets a new text the moment it has faded out, so nobody reads one twice however slow the start is. */
-export function jokes(){const P=root()?.querySelectorAll('.bt-card p');if(!P)return;seen([...P].map(p=>p._joke||p.textContent));for(const p of P)p.addEventListener('animationiteration',()=>fill(p,pick()))}
+export function jokes(){const P=root()?.querySelectorAll('.bt-card p');if(!P)return;seen([...P].map(p=>p._joke||p.textContent));for(const p of P){if(polite()&&RUDE.has(p._joke||p.textContent))fill(p,pick());p.addEventListener('animationiteration',()=>fill(p,pick()))}}
 const done=()=>{root()?.remove();delete document.documentElement.dataset.boot};
 const frames=n=>new Promise(r=>{const f=()=>n--?requestAnimationFrame(f):r();f();setTimeout(r,400)});
 

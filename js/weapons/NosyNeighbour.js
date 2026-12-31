@@ -1,5 +1,6 @@
 // Nosy Neighbour: a big-game rifle as a toy. Walnut stock, fluted steel barrel, racing-green scope with amber glass, and a brass bolt that cycles after
 // every shot. The bolt sits on the left so its owner can watch it work; the spare rounds in the leather loops are the ammo count.
+// It is nosy: little lace curtains hang before both ends of the scope, nearly shut. One twitches now and then; they fly apart when you aim or shoot.
 import {G} from '../game/state.js';import {act,track,hump,ring,throwOut,bringIn,seg as part01} from '../game/reload.js';
 let walnut=null;
 function wood(k){if(walnut)return walnut;let s=7;const R=()=>(s=(s*16807)%2147483647)/2147483647;                  // seeded: every Nosy Neighbour is cut from the same tree
@@ -12,6 +13,22 @@ function eyeglass(k){if(eye)return eye;const map=k.canvasTex(256,256,(g,w)=>{con
   g.strokeStyle='rgba(52,20,6,.9)';g.lineWidth=5;g.beginPath();g.arc(c,c,c*.46,0,7);for(const[x,y]of[[1,0],[-1,0],[0,1],[0,-1]]){g.moveTo(c+x*c*.16,c+y*c*.16);g.lineTo(c+x*c*.74,c+y*c*.74)}g.stroke();g.fillStyle='#d8261c';g.beginPath();g.arc(c,c,7,0,7);g.fill();
   g.strokeStyle='rgba(255,246,220,.85)';g.lineWidth=13;g.lineCap='round';g.beginPath();g.arc(c,c,c*.76,3.5,4.5);g.stroke();g.beginPath();g.arc(c,c,c*.76,4.72,4.82);g.stroke()});
  eye=new k.THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.5,roughness:.08});return eye}
+let lace=null;
+/** Cream lace: threads, a row of flowers, a border of little arches; the gaps are painted a shade darker, so nothing has to be see-through. */
+function laceMat(k){if(lace)return lace;const map=k.canvasTex(256,384,(g,w,h)=>{g.fillStyle='#d9bf98';g.fillRect(0,0,w,h);g.strokeStyle='#fff3da';g.lineWidth=3;
+  for(let i=-24;i<24;i++)for(const s of[-1,1]){g.beginPath();g.moveTo(i*21.33,0);g.lineTo(i*21.33+s*h,h);g.stroke()}
+  const flower=(x,y,r)=>{g.fillStyle='#fff8e8';for(let i=0;i<6;i++){const a=i/6*Math.PI*2;g.beginPath();g.arc(x+Math.cos(a)*r*.62,y+Math.sin(a)*r*.62,r*.42,0,7);g.fill()}g.fillStyle='#c9a877';g.beginPath();g.arc(x,y,r*.24,0,7);g.fill()};
+  g.fillStyle='#fff3da';g.fillRect(0,0,w,46);g.fillRect(0,h-92,w,26);g.fillRect(0,h-30,w,30);for(let x=0;x<=w;x+=128){flower(x,120,38);flower(x+64,196,38);flower(x,268,30)}
+  g.fillStyle='#c9a877';for(let x=16;x<w;x+=32){g.beginPath();g.arc(x,h-48,9,0,7);g.fill();g.beginPath();g.arc(x,h-79,4,0,7);g.fill()}},{repeat:[1,1]});
+ lace=new k.THREE.MeshStandardMaterial({map,roughness:.85});return lace}
+/** One curtain, 1 wide (from its hook at x 0) and 1 long, in folds, with a hem of arches; two skins back to back. */
+function curtain(k){const X=30,Y=5,p=[],uv=[],ix=[];for(const b of[0,1])for(let j=0;j<=Y;j++)for(let i=0;i<=X;i++){const x=i/X,y=j/Y,hem=j===Y?.05*Math.abs(Math.sin(x*Math.PI*5)):0,f=.55+.45*y;p.push(x+.02*y*Math.sin(x*37),-y-hem,f*(Math.cos(x*Math.PI*8)+.25*Math.sin(x*21+y*2))+(b?-.12:.12));uv.push(x*1.5,1-y)}
+ for(const b of[0,1])for(let j=0;j<Y;j++)for(let i=0;i<X;i++){const a=b*(X+1)*(Y+1)+j*(X+1)+i,c=a+X+1;b?ix.push(a,a+1,c,c,a+1,c+1):ix.push(a,c,a+1,c,c+1,a+1)}
+ const g=new k.THREE.BufferGeometry();g.setAttribute('position',new k.THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new k.THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g}
+// the two rails: place, half length, how long the curtains hang; 0 = your end, 1 = the end that looks out
+const RAILS=[[.0435,.0555,.049,.078],[.0525,-.2865,.062,.1]];
+/** Hang the four curtains: a, b = how far the left and the right one are pulled aside, 0..1 (a little more = whipped past); w = how much they still flutter. */
+function hang(u,a,b,w,t){const d=u.o;for(let r=0;r<2;r++)for(let s=0;s<2;s++){const R=RAILS[r],o=s?b:a,k=1-.8*o;d.position.set((s?1:-1)*R[2],SY+R[0],R[1]);d.rotation.set(.05*w*Math.sin(t*31+s*2),s?Math.PI:0,(s?-1:1)*(.1*Math.max(0,o-1)-.12*o+.06*w*Math.sin(t*37+s)));d.scale.set(R[2]*.9*Math.max(.12,k),R[3],.0028+.0042*Math.min(1,o));d.updateMatrix();u.lace.setMatrixAt(r*2+s,d.matrix)}u.lace.instanceMatrix.needsUpdate=true}
 const seg=(t,a,b)=>Math.min(1,Math.max(0,(t-a)/(b-a))),ease=t=>t*t*(3-2*t);
 const CYCLE=.86,SY=.128,BY=.045;                                                                                     // bolt cycle s, scope and bore height
 // the reload: a butler. Heels together, bolt open, the spent case shown out. Five fresh rounds file in, the same neat arc each. Bolt home. Then it leans over to have its eye wiped: a breath, two rubs, gleaming. Chin up, at your service.
@@ -58,6 +75,8 @@ export default {id:'NosyNeighbour',name:'Nosy Neighbour',desc:'One body shot is 
   for(const z of[-.105,-.182])sc.add(mesh(cylZ(.0315,.0315,.02,32),brass,0,0,z),mesh(rbox(.034,.036,.022,.006),brass,0,-.034,z),mesh(cyl(.005,.005,.074,12),steel,0,-.016,z,0,0,P/2));     // clamps
   const knob=(x,y,rz)=>{const a=group(mesh(cyl(.0165,.018,.012,24),green,0,.004,0),mesh(cyl(.0145,.0145,.017,20),brass,0,.018,0),mesh(cyl(.0115,.0135,.004,20),brass,0,.028,0));for(let i=0;i<10;i++){const t=i/10*P*2;a.add(mesh(rbox(.0032,.013,.0032,.001),dark,Math.cos(t)*.0146,.018,Math.sin(t)*.0146,0,-t))}a.position.set(x,y,-.144);a.rotation.z=rz;return a};
   sc.add(knob(0,.024,0),knob(.024,0,-P/2));
+  // --- a brass rail with a knob at each end before both ends of the scope, for the curtains
+  for(const [y,z,l]of RAILS){S.add(mesh(cyl(.0026,.0026,l*2,8),brass,0,SY+y,z,0,0,P/2));for(const s of[-1,1])S.add(mesh(ball(.0062,10),brass,s*(l+.003),SY+y,z));S.add(mesh(rbox(.012,.008,.016,.003),brass,0,SY+y-.003,z+(z>0?-.007:.007)))}
   // --- folded bipod
   for(const s of[-1,1])S.add(mesh(cylZ(.0085,.0105,.12,14),steel,s*.02,-.018,-.45),mesh(cylZ(.0135,.0135,.034,16),rubber,s*.02,-.018,-.515),mesh(torus(.0125,.0025,18),brass,s*.02,-.018,-.496));S.add(mesh(rbox(.066,.026,.034,.009,2),dark,0,-.018,-.392));
   g.add(bake(S));
@@ -81,7 +100,8 @@ export default {id:'NosyNeighbour',name:'Nosy Neighbour',desc:'One body shot is 
   for(let i=0;i<np.count;i++){const x=np.getX(i),y=np.getY(i),r=Math.hypot(x,y),a=Math.atan2(y,x),q=r/.058,e=Math.max(Math.abs(x),Math.abs(y));(e>.04&&e<.052?hem:lin).toArray(nc,i*3);np.setZ(i,np.getZ(i)+.034*Math.exp(-r*r/.0005)+.0065*Math.min(1,q)*Math.sin(a*6+.6)-.016*q*q)}
   nap.setAttribute('color',new THREE.BufferAttribute(nc,3));nap.computeVertexNormals();const linen=mat(0xffffff,{rough:.8,vc:1});linen.vertexColors=true;
   const cloth=mesh(nap,linen,0,SY,.064);cloth.visible=cloth.receiveShadow=false;const gleam=mesh(extrude(k.star(.034,.0065,4),.002,.001,1),glow(0xfff0b8,2.2),-.02,SY+.02,.05);gleam.visible=gleam.castShadow=false;g.add(cloth,gleam);
-  Object.assign(g.userData,{muzzle:V(0,BY,-.655),sight:V(0,SY,.03),bolt,barrel,hot,next,rounds,cloth,gleam,o:new THREE.Object3D(),since:9,last:0,gap:9});for(let i=0;i<5;i++)loop(g.userData,i,1);rounds.computeBoundingSphere();return g},
+  const lc=new THREE.InstancedMesh(curtain(k),laceMat(k),4);lc.castShadow=lc.receiveShadow=true;lc.frustumCulled=false;g.add(lc);
+  Object.assign(g.userData,{lace:lc,ca:0,cb:0,va:0,vb:0,muzzle:V(0,BY,-.655),sight:V(0,SY,.03),bolt,barrel,hot,next,rounds,cloth,gleam,o:new THREE.Object3D(),since:9,last:0,gap:9});for(let i=0;i<5;i++)loop(g.userData,i,1);rounds.computeBoundingSphere();hang(g.userData,0,0,0,0);return g},
  anim(g,s,dt){const u=g.userData;if(!u.bolt)return;u.since+=dt;
   if(s.fire>u.last+.2){u.gap=u.since;u.since=0}u.last=s.fire;
   const len=Math.min(CYCLE,Math.max(.25,u.gap*.8)),r=s.reload;const t=r>=0?1:seg(u.since,.2*len,1.05*len);                       // after the shot; in a reload the act works it
@@ -90,6 +110,9 @@ export default {id:'NosyNeighbour',name:'Nosy Neighbour',desc:'One body shot is 
   u.barrel.position.z=.042*s.fire*s.fire;const h=1-seg(u.since,.05,.8);u.hot.visible=h>.01;u.hot.scale.set(.8+.2*h,.8+.2*h,1);u.hot.position.z=-.558+u.barrel.position.z;
   const n=Math.ceil(s.ammo*5-.01);if(n!==u.n||r>=0){u.n=r>=0?-1:n;for(let i=0;i<5;i++)loop(u,i,i<n?1:0);u.rounds.instanceMatrix.needsUpdate=true}
   let vm=u.vm;if(vm===undefined||g.parent!==u.par){vm=false;for(let p=g.parent;p;p=p.parent)if(p.name==='viewmodel')vm=true;u.vm=vm;u.par=g.parent}
+  // the curtains, on springs: wide open while you aim, shoot or reload; else nearly shut, and every few seconds somebody lifts one to look
+  {const h=Math.min(dt||0,.03),open=vm&&(G.me?.ads||0)>.05||s.fire>.02||r>=0&&r<.86||u.since<.7,c=s.t*.29,n=Math.floor(c),e=(c-n)*3.45,peek=open?0:e<.16||e>.3&&e<.52?.42:0;
+   u.va+=(((open?1:n%3===1?0:peek)-u.ca)*420-u.va*21)*h;u.vb+=(((open?1:n%3===1?peek:n%3===2?peek*.6:0)-u.cb)*420-u.vb*21)*h;u.ca+=u.va*h;u.cb+=u.vb*h;hang(u,u.ca,u.cb,Math.min(1,(Math.abs(u.va)+Math.abs(u.vb))*.12),s.t)}
   const hide=vm&&(G.me?.ads||0)>.8;if(hide!==u.hid){u.hid=hide;g.traverse(o=>{if(o.isMesh)o.layers[hide?'disable':'enable'](0)})}},     // through the scope you see the scope picture, not the gun
  beats:[[.04,'lift',.6],[.09,'heel',.7],[.125,'tick',.8],[.165,'rack',.8],...[0,1,2,3,4].map(i=>[.225+i*.045,'in',.3]),[.47,'rack',1.05],[.515,'tick',1],[.585,'hiss',.5,'steam','sight'],[.625,'wipe',.3],[.68,'wipe',.35],[.785,'gleam',.25],[1,'slam',1.15,'dust']],
  reload3d(t,o,u,x){act(o,t,MOVE);const have=Math.round(x.had*5),up=track(t,LIFT),back=track(t,PULL);
