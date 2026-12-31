@@ -12,13 +12,13 @@ const half=t=>{const i=t?.image;if(!(i?.width>256)||!i.getContext)return;const c
  *  It stays the same canvas, and it paints itself again the moment anybody asks how wide it is. three.js asks exactly that before it loads a picture onto the card (another arena, the card was taken away), and at no other time.
  *  lend(textures, again): again() paints the same pictures anew, in the same order. */
 const lent=[];
-export function lend(pics,again){lent.push({pics:pics.map(t=>t.image),again,size:null});return pics[0]}
+export function lend(pics,again,later){const e={pics:pics.map(t=>t.image),again,size:null,wait:later?pics.length:0};if(later)for(const t of pics)t.onUpdate=()=>{t.onUpdate=null;e.wait--};lent.push(e);return pics[0]}      // later: do not put them away before the card has them (a gun nobody has drawn yet)
 // the same size is copied dot by dot: 'high' would soften it
 const refill=e=>{const S=e.size;if(!S)return;e.size=null;stow.back++;for(const c of e.pics){delete c.width;delete c.height}const F=e.again().map(t=>t.image||t);
  e.pics.forEach((c,i)=>{[c.width,c.height]=S[i];const g=c.getContext('2d');g.imageSmoothingEnabled=F[i].width!==c.width;g.imageSmoothingQuality='high';g.drawImage(F[i],0,0,c.width,c.height);F[i].width=F[i].height=1})};
 /** Empties them. root = the arena that stands: a phone, which takes everything off its card before every match, keeps the canvases of that one. Returns the megabytes that became free. */
 export function stow(root){let b=0;const worn=new Set();if(PHONE)root?.traverse(o=>{for(const m of[].concat(o.material||[]))for(const k of KEYS)if(m[k])worn.add(m[k].image)});
- for(const e of lent){if(e.size||e.pics.some(c=>worn.has(c)))continue;const S=e.pics.map(c=>[c.width,c.height]);for(const c of e.pics){b+=c.width*c.height*4;c.width=c.height=1;for(const k of['width','height'])Object.defineProperty(c,k,{configurable:true,get(){refill(e);return c[k]},set(v){refill(e);c[k]=v}})}e.size=S}return b/1048576}
+ for(const e of lent){if(e.size||e.wait||e.pics.some(c=>worn.has(c)))continue;const S=e.pics.map(c=>[c.width,c.height]);for(const c of e.pics){b+=c.width*c.height*4;c.width=c.height=1;for(const k of['width','height'])Object.defineProperty(c,k,{configurable:true,get(){refill(e);return c[k]},set(v){refill(e);c[k]=v}})}e.size=S}return b/1048576}
 stow.back=0;                                                            // how often one was painted again (tests)
 const KEYS=['map','normalMap','roughnessMap'];
 /** A freshly painted set of pictures, made fit for this machine. Maps that paint a surface of their own pass it through here too. again() = paint it once more: then its canvases can be put away (see lend). */

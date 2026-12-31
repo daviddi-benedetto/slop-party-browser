@@ -144,7 +144,7 @@ const MARCH=`precision highp int;precision highp sampler3D;uniform sampler3D uVo
   float ci=smoothstep(.42,.86,n.r*.62+m.r*.38)*(.45+.55*u.r)*mix(1.,u.g*1.5,.35)*uHigh*exp(-pow(th/60000.,2.))*.62;ci=clamp(ci,0.,.6);L+=T*ci*vec3(.55,.62,.55);T*=1.-ci;
   gl_FragColor=sqrt(clamp(vec4(L,1.-T),0.,1.)+(g-.5)/900.);}`;
 let blankTex=null;const blank=()=>blankTex||=Object.assign(new THREE.DataTexture(new Uint8Array(4),1,1),{needsUpdate:true});
-const cache=new Map(),jobs=[];let kit=null,busy=false;const KEEP=3;                                                    // finished skies kept: the menu's and the last two arenas
+const cache=new Map(),jobs=[];let kit=null,busy=false;const KEEP=2;                                                    // finished skies kept: the menu's and this arena's (16 MB each)
 /** Forget everything (the graphics card lost its memory). */
 export function dropSkies(){for(const c of cache.values())c.rt.dispose();cache.clear();jobs.length=0;kit=null;gen=null}
 function tools(){if(kit)return kit;const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2));q.frustumCulled=false;const mat=(f,u)=>new THREE.ShaderMaterial({vertexShader:FULL,fragmentShader:f,uniforms:u,depthTest:false,depthWrite:false,blending:THREE.NoBlending,toneMapped:false}),v=x=>({value:x});

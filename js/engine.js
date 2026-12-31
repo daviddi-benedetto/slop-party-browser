@@ -187,7 +187,7 @@ class Ledger{
  sum(){const f=M=>{let b=0;for(const e of M.values())b+=e.b;return Math.round(b/1048576)},by={};for(const M of[this.tex,this.buf])for(const e of M.values()){const q=by[e.s]||=[0,0];q[0]++;q[1]+=e.b/1048576}
   return{pictures:f(this.tex),surfaces:f(this.buf),shapes:f(this.geo),total:f(this.tex)+f(this.buf),top:Object.entries(by).sort((a,b)=>b[1][1]-a[1][1]).slice(0,9).map(([k,v])=>`${v[0]}x ${k} = ${v[1].toFixed(0)}`)}}}
 const FULL={x:0,y:0,w:1,h:1},LIVE=PH?21:31,UP=new THREE.Vector3(0,1,0);                       // LIVE: metres either side covered by the moving-things shadow map (reaches 49 m ahead of you, 13 m behind; phones: 33 and 9, on a small screen a toy's shadow further off is a few dots)
-const _v2=new THREE.Vector2(),X=new THREE.Vector3(),Y=new THREE.Vector3(),Z=new THREE.Vector3(),c0=new THREE.Vector3();
+const PX1=new Uint8Array(4),PX4=new Float32Array(4),_v2=new THREE.Vector2(),X=new THREE.Vector3(),Y=new THREE.Vector3(),Z=new THREE.Vector3(),c0=new THREE.Vector3();
 
 /** Solid things are drawn from near to far in five rough steps, and only within a step sorted by material (three.js sorts by material first): what a wall or your gun hides is then never shaded. Same picture, a fifth to two fifths less work for the graphics card in this pass. */
 const step5=z=>z<3?0:z<9?1:z<20?2:z<45?3:4,nearFirst=(a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||step5(a.z)-step5(b.z)||a.material.id-b.material.id||a.z-b.z||a.id-b.id;
@@ -199,7 +199,7 @@ const shown=o=>{for(;o;o=o.parent){if(!o.visible)return false;if(o.isScene)retur
 
 export class Engine{
  constructor(canvas){
-  const r=this.renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false,alpha:false});this.canvas=canvas;if(navigator.webdriver||/[?&](phone|memory|bench)=/.test(location.search)){this.ledger=new Ledger(r.getContext());r.resetState()}
+  const r=this.renderer=new THREE.WebGLRenderer({canvas,antialias:false,depth:false,powerPreference:'high-performance',stencil:false,alpha:false});this.canvas=canvas;if(navigator.webdriver||/[?&](phone|memory|bench)=/.test(location.search)){this.ledger=new Ledger(r.getContext());r.resetState()}
   r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;      // only for scenes others draw straight to the screen (menu stage, card pictures)
   r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.setOpaqueSort(nearFirst);
   const S=this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(75,1,.03,900);this.camera.rotation.order='YXZ';S.add(this.camera);
@@ -242,12 +242,12 @@ export class Engine{
  /** The night breathes (zombies/night.js, every step): moonlight and the light that is everywhere, as shares of what the map's sky asks for. */
  nightMood(moon,all){if(this._calm){this.sun.intensity=this._calm.sun*moon;this.hemi.intensity=this._calm.hemi*all}}
  /** What shiny things reflect: the sky as it is now. Drawn again when the clouds are ready. */
- _env(){const old=this.env;this.env=this.pmrem.fromScene(this.sky.envScene,.025,1,900);this.scene.environment=this.env.texture;this.scene.environmentIntensity=this.envK;old?.dispose()}
+ _env(){const old=this.env;this.env=this.pmrem.fromScene(this.sky.envScene,.025,1,900);this.scene.environment=this.env.texture;this.scene.environmentIntensity=this.envK;old?.dispose();const t=this.renderer.getRenderTarget();this._depthless(this.env);this.renderer.setRenderTarget(t)}
  /** Phones close a page that grows too fat. So the pictures of the arena we leave come off the card (three.js puts them back by itself when somebody returns), and once shaders have piled up, every one that was made for the lamps of older arenas goes too: the new arena makes its own behind the loading picture. */
  _letGo(root){const T=new Set(),M=new Set(),see=(o,pics)=>{for(const m of[].concat(o.material||[])){M.add(m);if(pics)for(const k in m){const t=m[k];if(t?.isTexture&&!t.isRenderTargetTexture)T.add(t)}}};root?.traverse(o=>see(o,true));for(const t of T)t.dispose();
   if(this.renderer.info.programs.length>240){this.scene.traverse(o=>see(o,false));for(const m of M)m.dispose()}}
  /** Called once per map, after Level.finish(): takes the map's sky and bakes the shadows of everything that never moves. */
- setLevel(L){if(!L)return;this.pacer.forget();const old=this.level;if(old&&old!==L&&old.root?.parent===this.scene)this.scene.remove(old.root);if(PH&&old&&old!==L)this._letGo(old.root);this.level=L;if(L.root&&!L.root.parent)this.scene.add(L.root);
+ setLevel(L){if(!L)return;this.pacer.forget();this._dark();const old=this.level;if(old&&old!==L&&old.root?.parent===this.scene)this.scene.remove(old.root);if(PH&&old&&old!==L)this._letGo(old.root);this.level=L;if(L.root&&!L.root.parent)this.scene.add(L.root);
   this.setSky(L.sky||{},L.map?.id);
   // the part people play in: spawns and pick-ups plus a margin, not the hills behind it
   const b=this.area=new THREE.Box3();for(const p of[...L.spawns||[],...L.pads||[],...L.shrines||[],...L.healths||[]])b.expandByPoint(X.set(p.x,p.y,p.z));if(b.isEmpty())b.set(X.set(-22,0,-22),Y.set(22,6,22));
@@ -257,8 +257,10 @@ export class Engine{
   base?.traverse(m=>{if(m.isMesh&&m.castShadow)this._statics.push(m)});for(const m of L.dynamic?.children||[])if(m.isInstancedMesh&&m.castShadow)this._statics.push(m);
   this._bakeSun();this._bakeHeight();this.blur.setLevel(L,G.nav,this.area);
   this._fx=null;L.root.traverse(o=>{if(o.isLight)o.layers.mask|=6})}                                    // the map's own lamps in both passes from the first picture on, or every effect would need a second set of shaders
+ /** The menu's scenes throw shadows too (32 MB on the card). A match needs none of that: the maps go, and three.js makes new ones when the menu draws again. */
+ _dark(){for(const s of this._sets||[])s.traverse(o=>{const h=o.isLight&&o.shadow;if(h?.map){h.map.dispose();h.map=null}})}
  /** The menu's toy studio draws itself (ui/stage.js) into its own picture, then grades it. Slip in between the two: give that picture a depth map and blur its background. */
- _studio(){const r=this.renderer,draw=r.render;r.render=(s,c)=>{const t=G.phase==='menu'&&c.isPerspectiveCamera&&G.settings?.dof!==false?r.getRenderTarget():null,on=t&&t.samples>0&&t.texture.generateMipmaps&&t.width===r.domElement.width&&t.height===r.domElement.height;   // only the stage itself, not the card and gun photos
+ _studio(){const r=this.renderer,draw=r.render;r.render=(s,c)=>{if(G.phase==='menu'&&s!==this.scene&&c.isPerspectiveCamera)(this._sets||=new Set()).add(s);const t=G.phase==='menu'&&c.isPerspectiveCamera&&G.settings?.dof!==false?r.getRenderTarget():null,on=t&&t.samples>0&&t.texture.generateMipmaps&&t.width===r.domElement.width&&t.height===r.domElement.height;   // only the stage itself, not the card and gun photos
   
    if(on&&!t.depthTexture){t.dispose();t.depthTexture=new THREE.DepthTexture(t.width,t.height,THREE.UnsignedIntType);r.setRenderTarget(t)}
    draw.call(r,s,c);if(on){try{this.blur.stage(r,t,c,this.dof)}catch(e){if(!this._bad){this._bad=1;console.error('menu blur',e)}}r.setRenderTarget(t)}}}
@@ -276,8 +278,9 @@ export class Engine{
   const r=this.renderer,rt=this._tiny||=new THREE.WebGLRenderTarget(4,4),ac=r.autoClear;this._topCam.updateMatrixWorld();r.setRenderTarget(rt);this.scene.overrideMaterial=this._flat||=new THREE.MeshBasicMaterial({fog:false,toneMapped:false});r.render(this.scene,this._topCam);this.scene.overrideMaterial=null;this._depthless(sun.shadow.map);r.setRenderTarget(null);r.autoClear=ac;   // only the shadow map matters: one plain material instead of a set of throwaway shaders
  
   for(const o of hid)o.visible=true;for(const m of this._statics)m.castShadow=false}
- /** This map is drawn once and then only read: its depth buffer (144 MB on ultra) can go. Every byte counts: at about 1.9 GB for the whole page Safari was seen compiling the game's code anew every 30 seconds, with a late picture each time (most likely its memory guard). A new bake starts with a new map. */
- _depthless(t){const r=this.renderer,g=r.getContext(),p=t&&r.properties.get(t),b=p?.__webglDepthbuffer;if(!b||Array.isArray(b)||Array.isArray(p.__webglFramebuffer))return;r.setRenderTarget(t);g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.RENDERBUFFER,null);g.deleteRenderbuffer(b);p.__webglDepthbuffer=undefined}
+ /** This map is drawn once and then only read: its depth buffer (144 MB on ultra) can go. Every byte counts: at about 1.9 GB for the whole page Safari was seen compiling the game's code anew every 30 seconds, with a late picture each time (its memory guard looks every 30 s, from about 1.55 GB on). A new bake starts with a new map. */
+ _depthless(t){const r=this.renderer,g=r.getContext(),p=t&&r.properties.get(t),b=p?.__webglDepthbuffer;if(!b||Array.isArray(b)||Array.isArray(p.__webglFramebuffer))return;r.setRenderTarget(t);g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.RENDERBUFFER,null);g.deleteRenderbuffer(b);p.__webglDepthbuffer=undefined;
+  const pb=g.getParameter(g.PIXEL_PACK_BUFFER_BINDING);if(pb)g.bindBuffer(g.PIXEL_PACK_BUFFER,null);t.texture.type===THREE.HalfFloatType?g.readPixels(0,0,1,1,g.RGBA,g.FLOAT,PX4):g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,PX1);if(pb)g.bindBuffer(g.PIXEL_PACK_BUFFER,pb)}      // Safari's driver keeps what was hung off until the frame is used once more: without this one dot the 144 MB stayed (seen with vmmap)
  /** Shadows off: every point lies outside both maps, so the shader leaves at its first line. No new shaders, no stutter. */
  _noSun(){const z=l=>{l.shadow.needsUpdate=false;l.shadow.matrix.elements.fill(0)};z(this.sun);z(this.sunLive)}
  _heightRig(){const o={type:THREE.HalfFloatType,format:THREE.RGBAFormat,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:false};
@@ -313,7 +316,8 @@ export class Engine{
   const ao=Math.max(0,Math.min({off:0,low:1,high:2}[o.ao]??2,PH?1:2,k.ao)-R*2),aoMode=ao>1?'Medium':'Performance';if(ao!==this._ao){this._ao=ao;this.ao.enabled=ao>0;if(ao&&aoMode!==this._aoMode){this._aoMode=aoMode;this.ao.configuration.halfRes=true;this.ao.setQualityMode(aoMode)}}      // worked out at half size, laid on with the full-size outlines (HazeEffect): at 100 % nobody can tell it from full size, and it costs a third
   if(PH&&R)q.every=R+1;this.dof=o.dof!==false&&k.dof&&R<2?PH?'medium':(this.base==='ultra'?'ultra':this.base==='high'?'high':'medium'):'';
   const aa=o.aa==='off'?'':o.aa==='fxaa'||PH&&R?'fxaa':PH?'low':o.aa==='smaaultra'&&n<3?'ultra':this.base==='medium'&&this.wanted!=='custom'?'low':'medium';
-  this.aa=aa?this._smooth(aa):null;
+  {const was=this.aa;this.aa=aa?this._smooth(aa):null;if(was!==this.aa)this.views=0}      // _fit gives it full-size pictures
+
   const glow=clamp(num(o.bloom,1),0,1.5);this.bloom.blendMode.opacity.value=1;this.bloom.intensity=.75*glow;this.glow=glow>0;if(this.bloom.mipmapBlurPass.levels!==k.glow){this.bloom.mipmapBlurPass.levels=k.glow;this.views=0}const br=o.shadows==='low'||o.shadows==='off'?.35:.5;if(this.bloom.resolution.scale!==br){this.bloom.resolution.scale=br;this.views=0}
   this.rush=k.rush*clamp(num(o.speedBlur,o.shake??1),0,1);this.lens.uniforms.get('uSharp').value=clamp(num(o.sharpen,.4),0,1)*.875;this.lens.uniforms.get('uVig').value=clamp(num(o.vignette,.5),0,1)*.6;
   this.film.uniforms.get('uTune').value.set(clamp(num(o.brightness,1),.5,1.6),clamp(num(o.contrast,1),.6,1.4),clamp(num(o.saturation,1),0,1.6));
@@ -335,7 +339,8 @@ export class Engine{
  /** Size of one view and of all pictures behind it. Cheap when nothing changed. */
  _fit(n,v){const r=this.renderer,s=this.pacer.scale;r.getDrawingBufferSize(_v2);const W=_v2.x,H=_v2.y;if(n===this.views&&s===this._s&&W===this._W&&H===this._H)return;if(n!==this._nv){this._nv=n;this._apply(n)}
   this.views=n;this._s=s;this._W=W;this._H=H;const cols=Math.round(1/v.w),rows=Math.round(1/v.h),gap=n>1?Math.max(2,Math.round(H/540)):0,cw=Math.floor((W-gap*(cols-1))/cols),ch=Math.floor((H-gap*(rows-1))/rows);this.cell.set(cw,ch);
-  const k=s*(n>1?SPLIT(n).sharp:1),x=Math.max(2,Math.round(cw*k)),y=Math.max(2,Math.round(ch*k)),C=this.composer;for(const t of[C.inputBuffer,this.mid,...this.fin])t.setSize(x,y);C.outputBuffer.setSize(1,1);for(const q of C.passes)q.setSize(x,y);
+  const k=s*(n>1?SPLIT(n).sharp:1),x=Math.max(2,Math.round(cw*k)),y=Math.max(2,Math.round(ch*k)),C=this.composer;for(const t of[C.inputBuffer,this.mid,...this.fin])t.setSize(x,y);C.outputBuffer.setSize(1,1);const idle=Object.values(this.aaPasses).filter(p=>p!==this.aa);for(const q of C.passes)idle.includes(q)?q.setSize(4,4):q.setSize(x,y);      // the ways of smoothing nobody uses now stay ready, but small (28 MB at 1440 lines)
+
   this.camera.aspect=cw/ch;this.camera.updateProjectionMatrix()}
  /** Compile the materials of things that are hidden or not in the scene yet (weapons, effects), so their first appearance does not stutter.
   *  Same target and tone mapping as the real picture, or three.js would build a different shader and compile again later. */
