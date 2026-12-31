@@ -10,6 +10,8 @@ export const woolRing=(k,R,r,n=6)=>{const g=new k.THREE.TorusGeometry(R,r,5,n*3)
 export function soft(k,pts,{sx=1,sz=1,n=20,seg=16,f}={}){n=Math.max(8,n*.75|0);seg=Math.max(2,seg*.7|0);const T=k.THREE,c=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(p[0],p[1],0)),false,'centripetal'),g=new T.LatheGeometry(c.getPoints(seg).map(p=>new T.Vector2(Math.max(p.x,.0001),p.y)),n),P=g.attributes.position,v=new T.Vector3();
  for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i);v.x*=sx;v.z*=sz;f?.(v);P.setXYZ(i,v.x,v.y,v.z)}g.computeVertexNormals();const N=g.attributes.normal,L=n*(seg+1);
  for(let i=0;i<=seg;i++){const a=i,b=L+i;v.set(N.getX(a)+N.getX(b),N.getY(a)+N.getY(b),N.getZ(a)+N.getZ(b)).normalize();N.setXYZ(a,v.x,v.y,v.z);N.setXYZ(b,v.x,v.y,v.z)}return g}
+/** A thin arm or leg from y0 down to y1 with a knob where it bends (at): rings close together there, so that horde.js can bend it like a hose. */
+export const limb=(k,r,y0,y1,at)=>soft(k,[[.001,y1],[r*.9,y1+r*.8],[r,(y1+at-.1)/2],[r*1.02,at-.1],[r*1.12,at-.05],[r*1.22,at],[r*1.12,at+.05],[r*1.02,at+.1],[r,(y0+at+.1)/2],[r*.9,y0-r*.8],[.001,y0]],{n:12,seg:29});
 /** The same outline cut into coloured bands: [[color,y0,y1],…] of matte cloth.  */
 export function bands(k,pts,list,o={}){const T=k.THREE,c=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(p[0],p[1],0)),false,'centripetal').getPoints(60);
  return k.group(list.map(([col,a,b])=>{const at=y=>{let i=1;while(i<c.length-1&&c[i].y<y)i++;const A=c[i-1],B=c[i];return[A.x+(B.x-A.x)*Math.min(1,Math.max(0,(y-A.y)/((B.y-A.y)||1))),y]},q=[at(a),at((a+b)/2),at(b)];return k.mesh(soft(k,q,{...o,seg:o.seg||2}),k.matte(col))}))}
@@ -50,10 +52,10 @@ export default {id:'runner',name:'Lolly Legs',hp:.6,damage:.7,tickets:1,speed:[8
   const disc=[m(k.cyl(.122,.122,.045,20),k.plastic(CREAM),0,.2,0,Math.PI/2),m(k.torus(.12,.024,20),k.plastic(0xef4b3f),0,.2,0),m(k.tube(sw,.014,40),k.plastic(0xef4b3f),0,.2,-.022),m(k.tube(sw,.014,40),k.plastic(0xef4b3f),0,.2,.022,0,Math.PI),m(k.cap(.013,.26,8),k.matte(0xfafafa),0,-.01,0)];
   J('lolly',.1,.31,.01,disc,'head').rotation.set(.1,.25,-.55);
   // long arms with big sticky hands
-  for(const[s,n]of[[-1,'armL'],[1,'armR']])J(n,s*.15,.42,-.075,[m(k.ball(.058,12),k.matte(PINK),0,0,0),m(soft(k,[[.05,-.13],[.054,-.06],[.05,.01]],{n:14,seg:6}),k.matte(PINK)),m(k.torus(.05,.012,14),k.matte(CREAM),0,-.13,0,Math.PI/2),m(k.cap(.03,.4,10),skin,0,-.3,0),m(k.ball(.036,10),skin,0,-.29,.004),
+  for(const[s,n]of[[-1,'armL'],[1,'armR']])J(n,s*.15,.42,-.075,[m(k.ball(.058,12),k.matte(PINK),0,0,0),m(soft(k,[[.05,-.13],[.054,-.06],[.05,.01]],{n:14,seg:6}),k.matte(PINK)),m(k.torus(.05,.012,14),k.matte(CREAM),0,-.13,0,Math.PI/2),m(limb(k,.031,-.07,-.54,-.29),skin),
     m(k.ball(.05,12),skin,0,-.56,0,0,0,0,[.8,1.1,1]),...[-.034,0,.034].map(z=>m(k.cap(.017,.06,8),skin,-s*.008,-.635,z,z*-7)),m(k.cap(.017,.045,8),skin,-s*.02,-.57,-.055,-.9),m(k.ball(.024,8),k.plastic(s<0?0xff7fb6:0x4db8ff),-s*.035,-.575,.01)],'body');
   // long legs: wide shorts, one sneaker lost, only a striped sock left
-  for(const[s,n]of[[-1,'legL'],[1,'legR']]){const q=[m(soft(k,[[.1,-.27],[.098,-.2],[.088,-.05],[.05,.03],[.001,.04]],{n:16,seg:8}),k.matte(TEAL)),m(k.torus(.098,.013,18),k.matte(CREAM),0,-.27,0,Math.PI/2),m(k.cap(.038,.4,10),skin,0,-.46,0),m(k.ball(.047,10),skin,0,-.44,-.008)];
+  for(const[s,n]of[[-1,'legL'],[1,'legR']]){const q=[m(soft(k,[[.1,-.27],[.098,-.2],[.088,-.05],[.05,.03],[.001,.04]],{n:16,seg:8}),k.matte(TEAL)),m(k.torus(.098,.013,18),k.matte(CREAM),0,-.27,0,Math.PI/2),m(limb(k,.039,-.2,-.72,-.44),skin)];
    if(s<0)q.push(m(k.rbox(.125,.045,.29,.022),k.plastic(0xfafafa),0,-.777,-.05),m(soft(k,[[.001,.1],[.045,.095],[.058,.05],[.062,0]],{sz:2,n:16,seg:8,f:v=>{if(v.z<0)v.y*=1+v.z*3.4}}),k.plastic(0xef4b3f),0,-.758,-.045),m(k.torus(.046,.018,14),k.matte(CREAM),0,-.655,.01,Math.PI/2),...[0,1].map(i=>m(k.cap(.009,.05,6),k.matte(CREAM),0,-.69-i*.022,-.085-i*.04,0,0,Math.PI/2)));
    else q.push(bands(k,[[.04,-.8],[.05,-.77],[.047,-.7],[.045,-.62],[.05,-.54]],[0,1,2,3,4].map(i=>[i%2?PINK:CREAM,-.8+i*.052,-.748+i*.052]),{n:14}),m(k.cap(.05,.11,12),k.matte(CREAM),0,-.752,-.06,Math.PI/2,0,0,[1,1,.85]),m(k.ball(.049,10),k.matte(PINK),0,-.752,-.13),m(k.ball(.021,8),skin,.022,-.742,-.172));
    J(n,s*.08,.8,0,q)}

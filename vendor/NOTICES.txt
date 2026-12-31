@@ -4,6 +4,8 @@ The game uses these libraries. Each has its own licence file in this folder.
 
   three.js 0.180.0          MIT      LICENSE-three.txt             https://threejs.org
     (three.core.js, three.module.js and everything in addons/)
+    (three.module.js is changed for Slop Party: it remembers which program a material uses for each
+    kind of object. The changes are marked "Slop Party"; as a diff: tools/vendor/three-variants.diff)
   three-mesh-bvh 0.9        MIT      LICENSE-three-mesh-bvh.txt    https://github.com/gkjohnson/three-mesh-bvh
   postprocessing 6.37.8     Zlib     LICENSE-postprocessing.txt    https://github.com/pmndrs/postprocessing
   n8ao 2.1                  CC0 1.0  LICENSE-n8ao.txt              https://github.com/N8python/n8ao

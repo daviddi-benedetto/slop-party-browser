@@ -45,7 +45,7 @@ export default {id:'FrostStaff',name:"Snowman's Arm",desc:'Ice shards that seek 
   build(k){const {THREE,group,mesh,bake}=k,M=shotMat||=iceMat(THREE,.5),g=group(mesh(crystal(THREE,[[-.15,0],[-.05,.07],[.03,.075],[.24,0]]),M));
    for(let i=0;i<3;i++){const a=i/3*TAU+.4;g.add(mesh(crystal(THREE,[[-.07,0],[-.01,.026],[.09,0]],5),M,Math.cos(a)*.085,Math.sin(a)*.085,.085,-Math.sin(a)*.4,Math.cos(a)*.4))}
    return bake(g)}},
- hip:[.225,-.262,-.29],hipRot:[.5,.13,-.1],adsDist:.62,zoom:.8,kick:1.2,
+ hip:[.225,-.262,-.29],hipRot:[.5,.13,-.1],adsDist:.62,zoom:.8,kick:1.7,
  build(k){const {C,THREE,rbox,ball,torus,lathe,mesh,group,matte,mat,bake,canvasTex}=k,V=THREE.Vector3,s=new THREE.Group(),PI=Math.PI,add=(...o)=>s.add(...o);
   // painted wood grain: long soft streaks and a few knots
   if(!woodMat){const t=canvasTex(256,512,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);let q=7;const R=()=>(q=q*16807%2147483647)/2147483647;g.lineCap='round';

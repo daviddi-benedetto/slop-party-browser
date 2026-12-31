@@ -19,7 +19,7 @@ const T={
  heaveBack:.03,                                                        // slow second push of big guns, per point above 1
  climbIn:38, climbOut:7, climbKeep:.1, climbMax:7,                     // recoil: how fast it hits, how fast it settles, the part that stays, where a long burst stops climbing (deg)
  shakePitch:.8, shakeRoll:3.6, shakePos:.075, shakeRate:15, shakeFade:1.7,
- koStop:.05, heavyStop:.025, clashStop:.05, wallStop:.03, slashStop:.045, slamStop:.06, meleeKoStop:.06, heavyDmg:60,
+ koStop:.05, heavyStop:.025, clashStop:.05, wallStop:.03, slashStop:.045, slamStop:.06, meleeKoStop:.06, heavyDmg:60, magicDmg:40,
  deadDist:4.3, deadNear:2.5, winDist:5, winFit:.84, winSpan:66,          // deadNear: the lens never comes closer to your own toy than this; winFit: how much of the free part of the picture a standing winner fills, winSpan: deg across
   lastDist:3.3, lastRise:.24,                 // lastDist: behind the shoulder of whoever made the last knockout
  manyFov:8,                                                            // from three views on: this much tighter (deg across), so a rival is not a dot on a quarter of a television
@@ -53,6 +53,11 @@ export const stand={top:.26,bottom:.95};
 /** How tall a toy really is on screen, with ears, hair and hat (its height for collisions ends at the head): some points of every mesh, only once per podium. */
 export function tall(a){const s=a.scale||1,root=a.puppet?.root;let top=1.8*s;try{root?.updateMatrixWorld(true);root?.traverseVisible(o=>{const n=o.isMesh&&o.geometry?.attributes?.position?.count;if(!n||o.material?.transparent)return;for(let i=0;i<n;i+=Math.max(1,n/300|0)){o.getVertexPosition(i,v1).applyMatrix4(o.matrixWorld);if(Math.hypot(v1.x-a.pos.x,v1.z-a.pos.z)<.45*s)top=Math.max(top,v1.y-a.pos.y)}})}catch{}
  return Math.min(top+.06,2.75*s)}
+
+/** The points that can be the upper edge of a toy, whatever it does: of every mesh above the shoulders the outermost ones upwards and to four sides (hat, ears, hair). Asked once per podium; the camera then follows these few. */
+const TIPS=[[0,1,0],[.6,.8,0],[-.6,.8,0],[0,.8,.6],[0,.8,-.6]];
+export function tips(a){const s=a.scale||1,P=a.puppet,out=[];out.rig=P?.rig;try{P.root.updateMatrixWorld(true);P.root.traverseVisible(o=>{const n=o.isMesh&&o.geometry?.attributes?.position?.count;if(!n||o.material?.transparent||P.rig?.gunM?.includes(o))return;const best=[];for(let i=0;i<n;i+=Math.max(1,n/500|0)){o.getVertexPosition(i,v1).applyMatrix4(o.matrixWorld);const x=v1.x-a.pos.x,y=v1.y-a.pos.y,z=v1.z-a.pos.z;if(y>1.2*s&&Math.hypot(x,z)<s)TIPS.forEach((t,k)=>{const q=x*t[0]+y*t[1]+z*t[2];if(!best[k]||q>best[k][0])best[k]=[q,i]})}
+  for(const i of new Set(best.filter(Boolean).map(b=>b[1])))out.push({o,g:o.geometry,i})})}catch{}return out}
 
 const rigs=[],first=()=>rigs.find(r=>r.seat===G.seats[0]);
 /** Shake the view: .2 a nudge, .5 a close bang, 1 the most. Everybody at the screen, or only one toy's view. */
@@ -105,7 +110,7 @@ export class CameraRig{
    if(!me(e.a)||me(e.v))return;const d=e.dmg||0;
    if(e.killed){this.kf.to(-3);return}                                 // the ko event does the freeze
    if(e.melee){this.hitstop(e.def?.melee?.style==='slam'?T.slamStop:T.slashStop);this.shake(.16);this.kr.to(1.1*this.side*DEG);this.kf.to(-1.6)}
-   else if(d>=T.heavyDmg&&e.kind!=='burn'&&e.kind!=='poison'){this.hitstop(T.heavyStop,.08);this.shake(.08)}});
+   else if((d>=T.heavyDmg||e.def?.tier===4&&d>=T.magicDmg&&e.kind!=='chain')&&e.kind!=='burn'&&e.kind!=='poison'){this.hitstop(T.heavyStop,.08);this.shake(.08)}});
   on('ko',e=>{if(me(e.v)){this.killer=e.a&&e.a!==e.v?e.a:null;this.shake(.5);return}
    if(me(e.a)){this.hitstop(e.melee?T.meleeKoStop:T.koStop);this.shake(e.melee?.28:.18)}});
   on('explode',e=>{if(!e.pos||!this.me)return;const r=e.r||3,d=v1.copy(e.pos).sub(this.cam.position).length(),near=clamp(1-(d-r*.4)/(r*2.6+4),0,1);if(near<=0)return;
@@ -273,7 +278,7 @@ export class CameraRig{
      if(q>best){best=q;this.yaw=y+o;this.rise=rise;this.dist=f;this.who=P[i];S.last=P[1-i];this.pivot.copy(p)}}}
    this.trauma=0;for(const c of this.springs)c.set(0)}
   else{                                                                // the podium: a clean cut, then glide in
-   this.rise=.05;this.blend=0;this.max=T.winDist;this.lift(this.pivot);this.tall=tall(who);this.span=0;this.yaw=S.yaw!=null?S.yaw+Math.PI:this.pickYaw(this.pivot,(who.yaw||0)+Math.PI,this.rise,T.winDist);let far=0;for(const r of[.05,.16,.3]){const f=this.free(this.pivot,this.dir(this.yaw,r,v1),T.winDist*1.3);if(f>far+.6){far=f;this.rise=r}}   // low, so the winner stands tall; higher only where something is in the way
+   this.rise=.05;this.blend=0;this.max=T.winDist;this.lift(this.pivot);this.tall=tall(who);this.tips=this.crown=null;this.span=0;this.yaw=S.yaw!=null?S.yaw+Math.PI:this.pickYaw(this.pivot,(who.yaw||0)+Math.PI,this.rise,T.winDist);let far=0;for(const r of[.05,.16,.3]){const f=this.free(this.pivot,this.dir(this.yaw,r,v1),T.winDist*1.3);if(f>far+.6){far=f;this.rise=r}}   // low, so the winner stands tall; higher only where something is in the way
    this.dist=this.free(this.pivot,this.dir(this.yaw,this.rise,v1),T.winDist*1.6*reach(cam.aspect));this.trauma=0;for(const k of this.springs)k.set(0)}
   this.max*=clamp(Math.sqrt(who.scale||1),.75,1.7);this.yaw0=this.yaw}
  /** The middle of what we film: the podium if there is one, else the toy itself. */
@@ -309,11 +314,15 @@ export class CameraRig{
   this.setFov(cam,lerp(this.fromFov,verticalFov(win?T.winSpan:80,cam.aspect),b));
   this.third=this.dist>.75||t>.25||who!==a}
  /** The podium. The winner fills the free part of the picture (stand) and never leaves it: standing, the feet are at its lower edge; in a jump the toy rises until the ears reach the upper edge, then the camera looks up with it. Worked out from where the toy is in this very picture, so nothing lags behind. */
+ /** How high the toy reaches in this picture, as an angle from the eye: in a jump head and hat fly far above the shoulders. Up quickly, down gently. */
+ edge(who,eye,a,dt){if(this.tips?.length){who.puppet.root.updateMatrixWorld(true);const x=-Math.sin(this.yaw),z=-Math.cos(this.yaw);for(const p of this.tips){p.o.getVertexPosition(p.i,v1).applyMatrix4(p.o.matrixWorld);a=Math.max(a,Math.atan2(v1.y-eye.y,Math.max(.5,(v1.x-eye.x)*x+(v1.z-eye.z)*z)))}}return this.crown==null?a:Math.max(a-.02,damp(this.crown,a,a>this.crown?26:5,dt))}
  podium(who,cam,dt){const t=this.t,S=this.show,P=this.pivot.copy(S.at),g=P.y,H=this.tall||1.9,cut=t<=dt*1.5,a=this.top=cut?stand.top:damp(this.top,stand.top,8,dt),b=this.low=cut?stand.bottom:damp(this.low,Math.max(a+.2,stand.bottom),8,dt),D=this.dvec||=V();P.y+=1.05;this.third=true;
+  // your own toy is still hidden in the first picture (you were looking out of its eyes): measure hat and ears once it stands there, and again if it changes its mesh
+  if(t>.05&&(!this.tips||this.tips.rig!==who.puppet?.rig||this.tips.some(p=>p.o.geometry!==p.g))){if(!this.tips)this.tall=tall(who);this.tips=tips(who)}
   const base=Math.tan(verticalFov(T.winSpan,cam.aspect)*DEG/2),need=H/(2*base*T.winFit*(b-a));this.yaw=this.yaw0+.22*Math.sin(Math.max(0,t-.6)*.45);this.dir(this.yaw,this.rise,D);
   const open=this.free(P,D,need*1.5),want=Math.min(open,need*(1+.5*(1-easeOut(clamp(t/2.6,0,1)))));this.dist=cut?want:Math.min(open,damp(this.dist,want,6,dt));
   const air=clamp(who.pos.y-g,0,5),tight=Math.min(2.2,Math.max(1,need/this.dist))*(1+.05*air);this.span=this.span?damp(this.span,tight,8,dt):tight;const k=Math.min(.9,base*this.span);
   cam.position.copy(P).addScaledVector(D,this.dist);const y=cam.position.y,h=Math.max(.5,Math.hypot(cam.position.x-who.pos.x,cam.position.z-who.pos.z));
-  const feet=Math.atan2(g-y,h)+Math.atan((2*b-1)*k),head=Math.atan2(who.pos.y+H-y,h)-Math.atan((1-2*a)*k),d=head-feet,w=.045,up=d<-w?0:d>w?d:(d+w)*(d+w)/(4*w);
+  const feet=Math.atan2(g-y,h)+Math.atan((2*b-1)*k),head=(this.crown=this.edge(who,cam.position,Math.atan2(who.pos.y+(this.tips?.length?.9*H:H)-y,h),dt))-Math.atan((1-2*a)*k),d=head-feet,w=.045,up=d<-w?0:d>w?d:(d+w)*(d+w)/(4*w);
   cam.rotation.set(clamp(feet+up,-1.4,1.4),this.yaw,0);this.setFov(cam,2*Math.atan(k)/DEG)}
 }

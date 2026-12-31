@@ -1,6 +1,6 @@
 // Menu, card, announcer, shrine and health sounds: marimba, wood blocks, toy glockenspiel, timpani, and a muted trumpet that "talks".
 // Everything is in C major pentatonic, so any two of these sounds agree with each other. Stingers queue up instead of piling up.
-import {defSound,play,duck,actx,hear,people} from '../audio.js';import {bus,clamp,rand} from '../util.js';import {G} from '../game/state.js';import {seats,seatOf} from '../game/seats.js';import {WEAPONS} from '../weapons/index.js';
+import {defSound,play,playFn,duck,actx,hear,people} from '../audio.js';import {speak,voiceOf} from './voices.js';import {bus,clamp,rand} from '../util.js';import {G} from '../game/state.js';import {seats,seatOf} from '../game/seats.js';import {WEAPONS} from '../weapons/index.js';
 let cardById=null;import('../game/stats.js').then(m=>cardById=m.cardById).catch(()=>{});
 const N=m=>440*2**((m-69)/12),SCALE=[0,2,4,7,9],P=(i,root=72)=>N(root+12*Math.floor(i/5)+SCALE[(i%5+5)%5]);   // P(i): i-th pentatonic note above C5
 
@@ -130,7 +130,12 @@ defSound('shrine.take',(v,e)=>{const r=clamp(e?.tier??1,0,4);room(v,.2);v.sample
 defSound('shrine.ready',v=>{room(v,.2);for(let i=0;i<3;i++)glock(v,P(i*2,72),i*.09,.12);v.tone({f:N(48),t:.5,g:.2,a:.08})},{vol:.9,min:.3});
 /** Health tin: lid pops, two warm gulps, a friendly major lift. */
 defSound('heal.tin',v=>{room(v,.1);v.noise({f:3400,q:2.5,t:.03,g:.4}).tone({f:1900,f2:2500,t:.05,g:.09}).tone({f:210,f2:520,t:.075,g:.42,delay:.045}).tone({f:250,f2:640,t:.075,g:.4,delay:.145});mar(v,P(0),.1,.28);mar(v,P(2),.18,.3);mar(v,P(5),.27,.36);glock(v,P(5,84),.27,.06)},{vol:.9,min:.15});
-defSound('heal.sip',v=>{v.tone({f:300,f2:560,t:.05,g:.2});mar(v,P(3),.02,.16)},{vol:.55,min:.35});
+/** One sip. n = which one of this rest: health that comes back by itself climbs a scale, and full is the top of it. */
+defSound('heal.sip',(v,e)=>{v.tone({f:300,f2:560,t:.05,g:.2});mar(v,P(e?.n!=null?Math.min(e.n,6)-1:3),.02,.2)},{vol:.55,min:.3});
+/** Healthy again: you can go back in. */
+defSound('heal.full',v=>{room(v,.1);mar(v,P(5),0,.3);mar(v,P(7),.075,.3);mar(v,P(8),.15,.36,1.2);glock(v,P(8,72),.15,.07)},{vol:.34,min:.5});
+/** Snooze Button: you should be knocked out now. An alarm clock with two bells rings, and a paw shuts it up. */
+defSound('heal.snooze',v=>{room(v,.14);for(let i=0;i<9;i++){glock(v,i%2?2637:2093,i*.042,.24,.45);v.noise({f:5200,q:3,t:.007,g:.2,delay:i*.042})}slap(v,.42,1.25);v.sample('wood',{g:.4,rate:.8,delay:.42}).tone({type:'triangle',f:900,f2:620,t:.2,g:.12,delay:.43,fm:{f:31,d:60}})},{vol:.45,min:.4});
 
 // ---------- wiring ----------
 const UI={press:'ui.press',point:'ui.point',hover:'ui.hover',click:'ui.click',back:'ui.back',confirm:'ui.confirm',tick:'ui.tick',slider:'ui.tick',toggle:'ui.toggle',open:'ui.open',close:'ui.close',error:'ui.error',deal:'card.deal',flip:'card.flip',cardhover:'card.hover',pick:'card.pick'};
@@ -140,6 +145,7 @@ const later=(f,s)=>{const id=setTimeout(()=>{timers=timers.filter(x=>x!==id);f()
 function say(name,len,{arg,delay=0,must,dk=.55,seat}={}){const t=now(),w=Math.max(delay,busy-t);if(w>1.2&&!must)return;busy=t+w+len;const go=()=>{play(name,{arg,seat});duck(dk,len)};w>.01?later(go,w):go()}
 bus.on('ui',e=>{if(e?.name==='deal')dealt=now();const s=e?.seat;play((G.draft||s?.busy)&&e?.name==='hover'?'card.hover':UI[e?.name]||'ui.click',{arg:e,seat:many()?s:null})});
 bus.on('join',e=>{const i=e?.seat?.i||0;play('ui.join',{arg:{i,others:seats.filter(s=>s!==e.seat).map(s=>s.i)}})});
+bus.on('padlost',()=>play('ui.error'));bus.on('padback',()=>play('ui.confirm'));                    // a gamepad fell asleep · it is back
 bus.on('leave',e=>play('ui.leave',{arg:{i:e?.seat?.i||0}}));
 bus.on('pause',e=>play(e?.on===false?'ui.close':'ui.open'));
 // Cards of one person among several: on their side, no trumpet, no pause for anybody. Alone it is the little ceremony it was.
@@ -152,11 +158,15 @@ bus.on('matchpoint',e=>say('say.point',1.1,{arg:{me:mine(e?.a)},delay:.4,must:1,
 bus.on('finalko',()=>{hush();busy=now()+1.2;play('say.final');duck(.2,1.6)});
 let led=null;bus.on('lead',e=>{const was=led,solo=!many();led=e?.a||null;if(mine(led)){if(was!==led&&(!solo||!mine(was)))say('say.lead',.6,{delay:.35,seat:seatOf(led)})}else if(solo&&(mine(was)||(G.me?.kos>0&&G.me.kos===led?.kos-1)))say('say.lost',.6,{delay:.35})});   // together, one trumpet for the new leader is enough
 bus.on('streak',e=>{if(mine(e?.a)&&e.n>(people()>2?2:1))say('say.streak',.7,{arg:e,delay:.24,seat:seatOf(e.a)})});
-bus.on('matchend',e=>{hush();led=null;const w=e?.winner,won=mine(w?.actor||w)||(w?.id!=null&&seats.some(s=>s.actor?.id===w.id));busy=now()+3;play(won?'say.win':'say.lose');duck(.15,2.8)});
-const SAID=/^(Bank shot|On a roll|Goal!|Hat trick!|Too late|Slalom!)/;           // these already have a sound of their own
+bus.on('matchend',e=>{hush();led=null;const w=e?.winner;const who=w?.actor||w;if(who?.look)later(()=>{if(G.phase==='over')playFn(v=>speak(v,voiceOf(who),'win'),{bus:'ui',vol:.8})},2.75);const won=mine(w?.actor||w)||(w?.id!=null&&seats.some(s=>s.actor?.id===w.id));busy=now()+3;play(won?'say.win':'say.lose');duck(.15,2.8)});
+const SAID=/^(Bank shot|On a roll|Goal!|Hat trick!|Too late|Slalom!|Snooze!)/;           // these already have a sound of their own
 bus.on('notice',e=>{if(now()>busy&&!SAID.test(e?.text||''))play('ui.notice',{seat:many()?seatOf(e?.a):null})});
 bus.on('menu',()=>{hush();led=null});bus.on('levelready',()=>{led=null;cool.clear()});
-bus.on('heal',e=>{const a=e?.a,n=e?.amount||0,pos=mine(a)?undefined:a?.pos,seat=seatOf(a);if(e?.tin||n>=25)play('heal.tin',{pos,seat,vol:pos?.6:1});else if(n>=2&&!pos)play('heal.sip',{seat})});
+const rests=new WeakMap();                                                       // how many sips this rest had so far
+bus.on('heal',e=>{const a=e?.a,n=e?.amount||0,pos=mine(a)?undefined:a?.pos,seat=seatOf(a);
+ if(e?.wind){play('heal.snooze',{pos,seat,vol:pos?.8:1});if(!pos)duck(.4,.6);return}
+ if(e?.rest){if(pos||!a)return;const k=e.rest==='start'?1:(rests.get(a)||0)+1;rests.set(a,e.rest==='full'?0:k);if(e.rest==='full'){if(k>2)play('heal.full',{seat})}else play('heal.sip',{seat,arg:{n:k}});return}      // a scratch that heals is not worth a fanfare
+ if(e?.tin||n>=25)play('heal.tin',{pos,seat,vol:pos?.6:1});else if(n>=2&&!pos)play('heal.sip',{seat})});
 const cool=new Map(),key=p=>Math.round(p.x)+','+Math.round(p.z);                     // shrine position -> game time it was taken
 bus.on('shrine',e=>{if(!e?.pos)return;const k=key(e.pos);if(e.taken){if(!cool.has(k)||G.time-cool.get(k)>1)play('shrine.take',{pos:e.pos,arg:{tier:e.def?.tier}});cool.set(k,G.time)}else if(cool.has(k)){cool.delete(k);play('shrine.ready',{pos:e.pos})}else play('shrine.swap',{pos:e.pos})});
 setInterval(()=>{const L=G.level;if(G.phase!=='play'||G.paused||G.mode!=='rounds'||!L?.shrines)return;for(const s of L.shrines){const t=cool.get(key(s));if(t!=null&&G.time-t<12.5)continue;const d=hear(s,{}).d;if(d<14)play('shrine.hum',{pos:s,vol:(1-d/14)**.7})}},HUM*1000);

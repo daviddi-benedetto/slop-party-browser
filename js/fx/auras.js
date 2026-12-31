@@ -90,6 +90,10 @@ function crownGeo(){const g=[],put=(q,c,x=0,y=0,z=0,ry=0)=>{q=q.index?q.toNonInd
  for(let i=0;i<5;i++){const t=i*TAU/5;put(new THREE.SphereGeometry(.029,14,10),0xffffff,sin(t)*.187,.222,cos(t)*.187);put(new THREE.SphereGeometry(.024,14,10).scale(1,1,.6),i%2?0x2f8bff:0xe8323c,sin(t+PI/5)*.17,.036,cos(t+PI/5)*.17,t+PI/5)}return mergeGeometries(g)}
 /** For looking at it alone (view.html?kind=obj&file=fx/auras.js&fn=crownModel). */
 export const crownModel=()=>new THREE.Mesh(crownGeo(),gem(0xffc02e,.32,{roughness:.22,metalness:.35,vertexColors:true}));
+/** Healing plus: a fat lime plus with a smaller yellow one on both faces, painted into one shape. */
+function plusGeo(P){const g=[];for(const[s,d,b,c]of[[1,.1,.05,0x7fce1e],[.68,.2,.03,0xffd93b]]){let q=k.extrude(P.map(p=>[p[0]*s,p[1]*s]),d,b,3);q=q.index?q.toNonIndexed():q;for(const n in q.attributes)if(n!=='position'&&n!=='normal')q.deleteAttribute(n);q.computeBoundingBox();q.translate(0,0,-(q.boundingBox.min.z+q.boundingBox.max.z)/2);c1.set(c);const a=new Float32Array(q.attributes.position.count*3);for(let i=0;i<a.length;i+=3){a[i]=c1.r;a[i+1]=c1.g;a[i+2]=c1.b}q.setAttribute('color',new THREE.BufferAttribute(a,3));g.push(q)}return mergeGeometries(g)}
+/** For looking at it alone (view.html?kind=obj&file=fx/auras.js&fn=plusModel). */
+export const plusModel=()=>{const x=.075,y=.24;return new THREE.Mesh(plusGeo([[-x,-y],[x,-y],[x,-x],[y,-x],[y,x],[x,x],[x,y],[-x,y],[-x,x],[-y,x],[-y,-x],[-x,-x]]),gem(0xffffff,.1,{vertexColors:true,emissive:0x7fce1e}))};
 function buildToys(){const x=.075,y=.24,plus=[[-x,-y],[x,-y],[x,-x],[y,-x],[y,x],[x,x],[x,y],[-x,y],[-x,x],[-y,x],[-y,-x],[-x,-x]];
  const bolt=[[.06,.3],[-.16,-.03],[-.02,-.03],[-.08,-.3],[.16,.06],[.02,.06],[.13,.3]];
  const fl=k.lathe([[0,-.2],[.1,-.18],[.165,-.09],[.16,.02],[.11,.13],[.05,.24],[.015,.33],[0,.36]],24),p=fl.attributes.position;for(let i=0;i<p.count;i++){const t=max(0,p.getY(i)+.05);p.setX(i,p.getX(i)+t*t*.55)}fl.computeVertexNormals();
@@ -98,7 +102,7 @@ function buildToys(){const x=.075,y=.24,plus=[[-x,-y],[x,-y],[x,-x],[y,-x],[y,x]
  const cardB=k.bake(k.group(k.mesh(k.rbox(.42,.6,.035,.05),k.matte(0)))).children[0].geometry,face=k.bake(k.group(k.mesh(k.rbox(.34,.52,.05,.035),k.matte(0)))).children[0].geometry;
  const st=k.extrude(k.star(.24,.125),.07,.035,3),cs=k.extrude(k.star(.13,.065),.07,.012,2);
  const crownG=crownGeo(),crownM=gem(0xffc02e,.32,{roughness:.22,metalness:.35,vertexColors:true}),crownX=new THREE.MeshBasicMaterial({color:0xffc84a,transparent:true,opacity:.35,depthWrite:false,depthFunc:THREE.GreaterDepth,fog:false});
- const def={crown:[crownG,crownM],crownX:[crownG.clone(),crownX],plus:[k.extrude(plus,.07,.035,3),gem(0x18a848,.3)],bolt:[k.extrude(bolt,.06,.025,2),gem(0xffb300,.45)],flame:[fl,gem(0xffffff,0,{vertexColors:true})],star:[st,gem(0xffffff,0,{emissiveIntensity:0})],
+ const def={crown:[crownG,crownM],crownX:[crownG.clone(),crownX],plus:[plusGeo(plus),gem(0xffffff,.1,{vertexColors:true,emissive:0x7fce1e})],bolt:[k.extrude(bolt,.06,.025,2),gem(0xffb300,.45)],flame:[fl,gem(0xffffff,0,{vertexColors:true})],star:[st,gem(0xffffff,0,{emissiveIntensity:0})],
   crystal:[cr,new THREE.MeshStandardMaterial({color:0x8fd2ff,roughness:.12,metalness:0,emissive:0x2a8fe0,emissiveIntensity:.55,flatShading:true})],card:[cardB,k.plastic(k.C.cream).clone()],face:[face,new THREE.MeshPhysicalMaterial({roughness:.35,clearcoat:.6})],cstar:[cs,gem(0xffd257,.35)]};
  // flames and stars take their colour per instance and glow in that same colour
  for(const n of['flame','star'])def[n][1].onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`totalEmissiveRadiance+=diffuseColor.rgb*${n==='flame'?'.9':'.25'};`)};

@@ -4,9 +4,9 @@
 //   const cz=create({stage,change(seat,how),close(seat)}); cz.open(seat); cz.close(seat); cz.update(dt)      recall(seat) loads what this person wore last time
 // Unless ?toys=old (the new cast, js/characters/toy/) everybody gets a Closet instead: one kind of panel for one or six people, see `class Closet` below. Without it nothing of that runs.
 // A seat always has seat.look (its race is look.race) and seat.char='Person': that one builder makes every race, and everything that draws a 'Person' draws the look.
-import * as kit from '../kit.js';import {THREE,TEAMS} from '../kit.js';import {G} from '../game/state.js';import {bus,save,load,clamp} from '../util.js';import {playFn} from '../audio.js';
+import * as kit from '../kit.js';import {THREE,TEAMS} from '../kit.js';import {G} from '../game/state.js';import {bus,save,load,clamp,PHONE} from '../util.js';import {playFn} from '../audio.js';import {voice} from '../sfx/voices.js';
 import {OPTIONS,SLOT,PRESETS,NAMES,DEALT,DEFAULT_LOOK,RACES,RACE_IDS,slotsFor,asRace,charOf,defaultOf,hexOf,randomLook,sanitize,lookKey} from '../characters/look.js';export {lookKey};import {RoomEnvironment} from '../../vendor/addons/RoomEnvironment.js';
-import {h,icon,keycap,focusScope,replay,hex,bump} from './kit.js';import {still,knit,order} from '../game/puppet.js';import {fingers} from './cursor.js';
+import {h,icon,keycap,focusScope,replay,hex,bump} from './kit.js';import {still,knit,order} from '../game/puppet.js';import {fingers} from './cursor.js';import {lost} from '../alive.js';
 
 // ---- the photo booth ------------------------------------------------------------------------------------------------------
 const PX=192,BIG=192,pics=new Map(),queue=[];let booth=null,busy=false,turn=0;
@@ -64,13 +64,14 @@ function photo(el,slot,look,team){const s=SHOT[slot](look);s[0]=sanitize(s[0]);c
 // ---- the new cast in the same booth (off: ?toys=old) --------------------------------------------------------------------------------
 // A toy is modelled next door (still() in puppet.js), then photographed, one after the other: the second workshop stays free for whoever just clicked on something. Until a picture is there the old one stands in.
 // The graphics card hands the picture over when it is ready, so no frame waits for it. Finished pictures stay in memory and, away from our own machines, in the browser (300 of them).
-export const NEW=!/[?&]toys=old/.test(globalThis.location?.search||'');
+export const NEW=!/[?&]toys=old/.test(globalThis.location?.search||'')&&lost?.where!=='match';      // lost: the phone closed the last match (puppet.js)
 const wants=[],told=new Map();let snapping=false,hot=null,rush=0;/* rush: how many people wait for the toy they just dressed: their work goes first */
 /** How big a picture has to be for this screen. */
 const dots=()=>clamp(Math.ceil(11.5*(parseFloat(getComputedStyle(document.documentElement).fontSize)||16)*(self.devicePixelRatio||1)/64)*64,192,384);
 const breath=()=>new Promise(r=>requestAnimationFrame(r)),nap=t=>new Promise(r=>setTimeout(r,t));
 /** One photo without a wait: draw now, read when the card is done. */
-async function snap(o,c,s,d,px){const r=G.renderer;if(!booth||booth.r!==r)booth=setUp(r);const B=booth;if(B.px!==px){B.nr?.dispose();B.no?.dispose();B.px=px;B.nr=new THREE.WebGLRenderTarget(px*1.5,px*1.5,{type:THREE.HalfFloatType,samples:4});B.no=new THREE.WebGLRenderTarget(px,px,{depthBuffer:false})}
+let film=Promise.resolve();const snap=(...a)=>{const p=film.then(()=>take(...a));film=p.catch(()=>{});return p};      // one after the other, whoever asks
+async function take(o,c,s,d,px){const r=G.renderer;if(!booth||booth.r!==r)booth=setUp(r);const B=booth;if(B.px!==px){B.nr?.dispose();B.no?.dispose();B.px=px;B.nr=new THREE.WebGLRenderTarget(px*1.5,px*1.5,{type:THREE.HalfFloatType,samples:4});B.no=new THREE.WebGLRenderTarget(px,px,{depthBuffer:false})}
  if(!B.warm){B.warm=true;await Promise.race([flash(B,o,c,s,d,B.nr,B.no,'compile'),nap(9000)]);await breath()}
  const out=B.no;flash(B,o,c,s,d,B.nr,out);const b=new Uint8Array(px*px*4);await r.readRenderTargetPixelsAsync(out,0,0,px,px,b);
  const k=document.createElement('canvas');k.width=k.height=px;const g=k.getContext('2d'),im=g.createImageData(px,px);for(let y=0;y<px;y++)im.data.set(b.subarray((px-1-y)*px*4,(px-y)*px*4),y*px*4);g.putImageData(im,0,0);return k}
@@ -88,7 +89,7 @@ function frameNew(p,[l,how,a,b]){
  const d=a==='back'?[-.8,.3,1]:[-.45,.14,-1];return[p.root,...framed(bounds(p.root),1.02,d),d]}
 /** Which wish comes next: what the hand is on, then what can be seen, then the rest of the list. */
 function pickWish(L=wants){for(let i=L.length;i--;)if(!L[i].el.isConnected&&!L[i].keep)L.splice(i,1);if(!L.length)return null;let i=L.findIndex(j=>hot?.contains(j.el));if(i<0){let box=null,at=null;i=L.findIndex(j=>{const g=j.el.closest('.cz-grid');if(!g)return true;if(g!==at){at=g;box=g.getBoundingClientRect()}const r=j.el.getBoundingClientRect();return r.bottom>box.top&&r.top<box.bottom})}return L.splice(Math.max(0,i),1)[0]}
-async function darkroom(){if(snapping)return;snapping=true;try{for(let j;;){while(rush)await nap(50);if(!(j=pickWish()))break;let c=pics.get(j.key)||await fromShelf(j.key);if(!c){let p=null;try{p=await still(j.spec[0],j.team,mugs.has(j.spec[1])?'head':undefined)}catch(e){console.warn('booth '+j.slot,e.message)}if(!p)continue;
+async function darkroom(){if(snapping)return;snapping=true;try{for(let j;;){while(rush||sitting.length)await nap(50);/* portraits of people who play come before drawers */if(!(j=pickWish()))break;let c=pics.get(j.key)||await fromShelf(j.key);if(!c){let p=null;try{p=await still(j.spec[0],j.team,mugs.has(j.spec[1])?'head':undefined)}catch(e){console.warn('booth '+j.slot,e.message)}if(!p)continue;
    try{while(performance.now()<rest)await nap(40);await breath();c=await snap(...frameNew(p,j.spec),j.px);toShelf(j.key,c)}catch(e){console.warn('booth '+j.slot,e.message)}finally{p.free()}if(!c)continue}
   pics.set(j.key,c);if(pics.size>420)pics.delete(pics.keys().next().value);if(j.el.dataset.n===j.key){const i=queue.findIndex(q=>q.el===j.el);if(i>=0)queue.splice(i,1);put(j.el,c);j.el.classList.add('fresh')}}}finally{snapping=false;if(wants.length)setTimeout(darkroom,60)}}
 /** Nobody looks at these any more. */
@@ -97,17 +98,28 @@ const forget=el=>{for(const L of[queue,wants])for(let i=L.length;i--;)if(el.cont
 function portrait(el,slot,look,team,px=dots()){const s=(POSE[slot]||SHOT[slot])(look);s[0]=sanitize(s[0]);const key='n'+px+slot+lookKey(s[0])+team;if(el.dataset.n===key)return;el.dataset.n=key;const i=wants.findIndex(j=>j.el===el);if(i>=0)wants.splice(i,1);const c=pics.get(key);if(c){const q=queue.findIndex(j=>j.el===el);if(q>=0)queue.splice(q,1);put(el,c);el.classList.add('fresh');return}
  el.classList.remove('fresh');photo(el,slot,look,team);wants.push({el,slot,spec:s,team,key,px});darkroom()}
 // the shelf: pictures of the last visits. Any of it may fail (private windows, full disks): then there is none
-let shelf=null,edition=0;const SHELF=300,openShelf=()=>shelf||=new Promise(ok=>{if(!NEW||/^(localhost|127\.|\[::1|192\.168\.)/.test(location.hostname)&&!/[?&]keep=1/.test(location.search))return ok(null);import('../characters/toy/index.js').then(m=>{edition=m.CODE;const r=indexedDB.open('slop-pics',1);r.onupgradeneeded=()=>r.result.createObjectStore('pics',{keyPath:'k'}).createIndex('at','at');r.onsuccess=()=>{ok(r.result);setTimeout(()=>tidy(r.result),9000)};r.onerror=r.onblocked=()=>ok(null)}).catch(()=>ok(null))});
-const askShelf=f=>openShelf().then(d=>d?new Promise(ok=>{try{const r=f(d);r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch{ok(null)}}):null).catch(()=>null);
+let shelf=null,edition=0;const SHELF=300,openShelf=()=>shelf||=new Promise(ok=>{if(!NEW||/^(localhost|127\.|\[::1|192\.168\.)/.test(location.hostname)&&!/[?&]keep=1/.test(location.search))return ok(null);import('../characters/toy/index.js').then(m=>{edition=m.CODE;const r=indexedDB.open('slop-pics',1);r.onupgradeneeded=()=>r.result.createObjectStore('pics',{keyPath:'k'}).createIndex('at','at');r.onsuccess=()=>{ok(r.result);setTimeout(()=>tidy(r.result),9000)};r.onerror=r.onblocked=()=>ok(null);setTimeout(ok,2000,null)}).catch(()=>ok(null))});      // Safari sometimes never answers: go on without (toy/index.js does the same)
+const askShelf=f=>openShelf().then(d=>d?new Promise(ok=>{try{const r=f(d);r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null);setTimeout(ok,2000,null)}catch{ok(null)}}):null).catch(()=>null);
 const fromShelf=async k=>{const r=await askShelf(d=>d.transaction('pics').objectStore('pics').get(edition+'|'+k));if(!r?.b)return null;try{const m=await createImageBitmap(r.b),c=document.createElement('canvas');c.width=m.width;c.height=m.height;c.getContext('2d').drawImage(m,0,0);m.close?.();return c}catch{return null}};
 const toShelf=(k,c)=>openShelf().then(d=>d&&c.toBlob(b=>b&&askShelf(d=>d.transaction('pics','readwrite').objectStore('pics').put({k:edition+'|'+k,at:Date.now(),b})),'image/webp',.92));
 function tidy(d){try{const s=d.transaction('pics','readwrite').objectStore('pics'),r=s.index('at').openKeyCursor(null,'prev');let n=0;r.onsuccess=()=>{const c=r.result;if(!c)return;if(!String(c.primaryKey).startsWith(edition+'|')||++n>SHELF)s.delete(c.primaryKey);c.continue()}}catch{}}
-/** The face badge of the new toy takes the place of the old one wherever it already hangs. */
-async function rebadge(look,team,k){const p=await still(look,team,'head').catch(()=>null);if(!p){told.delete(k);return}try{const b=bounds(p.parts.head);b.min.y=Math.max(b.min.y,.03);const s=b.getSize(V(0,0,0)),H={tall:s.y>s.x*1.3};if(H.tall)b.max.y=b.min.y+s.x*1.3;const D=[-.24,.08,-1],[c,z]=framed(b,H.tall?1:1.02,D),e=p.parts.eyes,see=async(o,x,l)=>{e.open.visible=o;e.ko.visible=x;e.lids.visible=l;await breath();return(await snap(p.parts.head,c,z,D,160)).toDataURL()};
-  while(snapping)await nap(30);snapping=true;try{H.eo=await see(true,false,false);H.eh=await see(false,true,false);H.ey=await see(true,false,true)}finally{snapping=false;if(wants.length)darkroom()}
-  heads.set(k,H);if(heads.size>90)heads.delete(heads.keys().next().value);const hang=()=>{for(const g of document.querySelectorAll(`g[data-bg="${k}"]`)){if(g.dataset.done)continue;g.dataset.done=1;if(g.hasAttribute('transform'))g.setAttribute('transform',fitBadge(H));g.innerHTML=layers(H)}};hang();for(const t of[150,700,2500])setTimeout(hang,t)      /* text of a badge can be written before and hung up after */}catch(e){console.warn('badge',e.message);told.delete(k)}finally{p.free()}}
-const layers=H=>['eo','eh','ey'].map(k=>`<g class="${k}"><image href="${H[k]||''}" x="1" y="1" width="62" height="62"/></g>`).join('');
-const fitBadge=H=>H.tall?'translate(2.6 .3) scale(.92)':'translate(4 3.4) scale(.875)';
+/* ---- the round portraits of the new cast (HUD, results). Everybody sits for three photos: awake, knocked out, happy. First one of everybody, the people of this match in front, then the other moods: until then the first stands for all three.
+   Whoever has none yet is a plain disc with initials or a paw, never the old character. If there is no new cast here (no workers), the old toys play and it is their faces. */
+const sitting=[];let clicking=false;const pinKey=(look,team)=>'n'+lookKey(look)+(team??''),shots=H=>['eo','eh','ey'].filter(k=>H?.[k]).length;
+async function rebadge(look,team,k){const p=await still(look,team,'head').catch(()=>null);if(!p){const H=headshots(look,lookKey(look));if(H.eo){heads.set(k,H);hang(k,H)}told.delete(k);return}
+ try{const b=bounds(p.parts.head);b.min.y=Math.max(b.min.y,.03);const s=b.getSize(V(0,0,0)),H={tall:s.y>s.x*1.3};if(H.tall)b.max.y=b.min.y+s.x*1.3;const D=[-.24,.08,-1],[c,z]=framed(b,H.tall?1:1.02,D);sitting.push({k,p,H,c,z,D})}catch(e){console.warn('badge',e.message);told.delete(k);p.free();return}
+ if(clicking)return;clicking=true;try{while(sitting.length){const now=new Set((G.actors||[]).map(a=>a.look&&pinKey(sanitize(a.look),a.team))),first=sitting.filter(j=>!j.H.eo),j=first.find(j=>now.has(j.k))||first[0]||sitting.find(j=>now.has(j.k))||sitting[0],{H,p}=j,m=!H.eo?'eo':!H.eh?'eh':'ey',e=p.parts.eyes,done=()=>{sitting.splice(sitting.indexOf(j),1);p.free()};
+   try{await breath();e.ko.visible=m==='eh';e.open.visible=m!=='eh';e.lids.visible=m==='ey';H[m]=(await snap(p.parts.head,j.c,j.z,j.D,160)).toDataURL();if(m==='eo'){heads.set(j.k,H);if(heads.size>90)heads.delete(heads.keys().next().value)}if(m!=='eh')hang(j.k,H);if(m==='ey')done()}catch(e){console.warn('badge',e.message);told.delete(j.k);done()}}}finally{clicking=false}}
+/** Put it wherever this person already hangs; again a little later, because the text of a badge can be written before and hung up after. */
+const walls=()=>[document,...[...document.querySelectorAll('[data-hud]')].map(e=>e.shadowRoot)];      // the HUD lives in closed boxes (shell() in hud.js): a search of the page alone never finds the faces in there
+const hang=(k,H)=>{const f=()=>{const n=String(shots(H));for(const w of walls())for(const g of w.querySelectorAll(`g[data-bg="${k}"]`)){if(g.dataset.done===n)continue;g.dataset.done=n;g.innerHTML=framedIn(H,g.dataset.fit)}};f();for(const t of[150,700,2500])setTimeout(f,t)};
+/** For main.js, behind the loading picture: wait until everybody of this match has a face, but never longer than ms. */
+export async function portraits(ms=1000){const t=performance.now(),all=()=>(G.actors||[]).every(a=>!a.look||shots(heads.get(pinKey(sanitize(a.look),a.team))));if(NEW)for(const a of G.actors||[])if(a.look)badge(a.look,a.team);while(NEW&&!all()&&performance.now()-t<ms)await nap(16);return all()}
+const layers=H=>['eo','eh','ey'].map(k=>`<g class="${k}"><image href="${H[k]||H.eo||''}" x="1" y="1" width="62" height="62"/></g>`).join('');
+const fitBadge=H=>H.tall?'translate(2.6 .3) scale(.92)':'translate(4 3.4) scale(.875)',framedIn=(H,fit)=>fit?`<g transform="${fitBadge(H)}">${layers(H)}</g>`:layers(H);
+/** The stand-in: a big first letter for people, a paw for the animals. (One letter: two of them make silly words.) */
+function initials(look){const t=(/[\p{L}\p{N}]/u.exec(String(look.name||''))?.[0]||'').toUpperCase();return look.race!=='human'||!t?`<g transform="translate(9.500 9) scale(1.42)">${GL.race.replaceAll('currentColor','#2e333d').replaceAll('"1.4"','"4.4"')+GL.race.replaceAll('currentColor','#fff1d6')}</g>`
+ :`<text x="32" y="44" text-anchor="middle" font-family="Lilita One,Fredoka,sans-serif" font-size="35" fill="#fff1d6" stroke="#2e333d" stroke-width="5.5" stroke-linejoin="round" paint-order="stroke">${t}</text>`}
 
 // ---- round badges: the person's real face, with a hurt and a happy one ------------------------------------------------------
 const heads=new Map();
@@ -115,9 +127,9 @@ function headshots(look,key){let H=heads.get(key);if(H)return H;H={};heads.set(k
  try{const p=bust(look,0xfff1d6),e=p.parts.eyes||{},o=headOf(p),E=EARS.map(k=>p.parts[k]).filter(Boolean),full=bounds(o);let b=full;
   if(E.length){for(const x of E)x.visible=false;b=bounds(o);for(const x of E)x.visible=true;H.tall=full.max.y>b.max.y+.17;b.max.y=Math.min(full.max.y,b.max.y+.17);b.min.x=Math.max(full.min.x,b.min.x-.1);b.max.x=Math.min(full.max.x,b.max.x+.1)}   // long ears may leave the picture: the face is what counts
   b.min.y=Math.max(b.min.y,Math.min(CHIN,b.max.y-.2));const D=[-.24,.08,-1],[c,s]=framed(b,H.tall?1:1.02,D),see=(a,b,d)=>{if(e.open)e.open.visible=a;if(e.ko)e.ko.visible=b;if(e.lids)e.lids.visible=d;return expose(o,c,s,D,128).toDataURL()};H.eo=see(true,false,false);H.eh=e.ko?see(false,true,false):H.eo;H.ey=e.lids?see(true,false,true):H.eo;free(o)}catch(er){console.warn('badge',er.message);heads.delete(key)}return H}
-/** SVG text of the face badge of any look, human or animal, with the moods and the size of the drawn ones (hud.js face()). */
-export function badge(look,team){look=sanitize(look);const nk=NEW?'n'+lookKey(look)+(team??''):'';let H=nk&&heads.get(nk);if(!H){H=headshots(look,lookKey(look));if(nk&&!told.has(nk)&&G.renderer){told.set(nk,1);if(told.size>200)told.clear();rebadge(look,team??0xfff1d6,nk)}}const t=team!==undefined;
- return`<svg class="face" viewBox="0 0 64 64" aria-hidden="true">${t?`<circle cx="32" cy="32" r="31" fill="${hex(team)}"/><circle cx="32" cy="32" r="31" fill="url(#hudBall)"/>`:''}<g ${nk?`data-bg="${nk}" `:''}${t?`transform="${fitBadge(H)}"`:''}>${H.eo?layers(H):`<circle cx="32" cy="34" r="20" fill="${hex(hexOf(look,'skin'))}"/>`}</g></svg>`}
+/** SVG text of the face badge of any look, human or animal, with the moods and the size of the drawn ones (hud.js face()). bare = without the disc behind it: the same photo, for places that bring a disc of their own (results.js). */
+export function badge(look,team,bare){look=sanitize(look);const nk=NEW?pinKey(look,team):'';let H=nk&&heads.get(nk);if(!H){if(!nk)H=headshots(look,lookKey(look));else if(!told.has(nk)&&G.renderer){told.set(nk,1);if(told.size>200)told.clear();rebadge(look,team??0xfff1d6,nk)}}const t=team!==undefined&&!bare,fit=t?'data-fit="1" ':'';
+ return`<svg class="face" viewBox="0 0 64 64" aria-hidden="true">${t?`<circle cx="32" cy="32" r="31" fill="${hex(team)}"/><circle cx="32" cy="32" r="31" fill="url(#hudBall)"/>`:''}<g ${nk?`data-bg="${nk}" data-done="${shots(H)}" ${fit}`:''}>${H?.eo?framedIn(H,t):nk?initials(look):`<circle cx="32" cy="34" r="20" fill="${hex(hexOf(look,'skin'))}"/>`}</g></svg>`}
 
 // ---- pictures and sounds ------------------------------------------------------------------------------------------------------
 const S=(d,w)=>`<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}"/>`,F=(d,r='evenodd')=>`<path d="${d}" fill="currentColor" stroke="currentColor" stroke-width="1.4" fill-rule="${r}"/>`,O=(x,y,r)=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0z`;
@@ -135,18 +147,7 @@ const NOISE={hat:v=>v.tone({type:'triangle',f:360,f2:980,t:.06,g:.34}).noise({f:
  glasses:v=>v.noise({f:3800,q:3,t:.012,g:.4}).tone({f:2200,f2:2350,t:.16,g:.1,delay:.02}),top:v=>v.noise({f:700,f2:1900,q:.8,t:.13,g:.4,a:.03}).tone({type:'triangle',f:210,f2:1250,t:.16,g:.12,delay:.06}),legs:v=>v.noise({f:1700,f2:500,q:.8,t:.12,g:.4,a:.02}).thump(.45,140,.1,.08),feet:v=>v.tone({type:'triangle',f:880,f2:1500,t:.06,g:.2}).tone({type:'triangle',f:1000,f2:1720,t:.06,g:.2,delay:.12}).thump(.5,150,.09,.2),
  get back(){return this.top},build:v=>v.tone({f:130,f2:440,t:.22,g:.4,a:.03}).noise({f:500,f2:1400,q:1.2,t:.18,g:.14}),colour:v=>v.tone({f:420,f2:900,t:.05,g:.3}).tone({f:620,f2:1300,t:.05,g:.18,delay:.06}),undo:v=>v.tone({type:'triangle',f:1050,f2:330,t:.17,g:.24}).noise({f:2200,f2:600,q:1,t:.14,g:.16}),
  random:v=>{for(let i=0;i<6;i++)v.noise({f:1500+i*330,q:2.2,t:.02,g:.44,delay:i*.052}).tone({type:'triangle',f:300+i*70,t:.03,g:.12,delay:i*.052});v.tone({type:'triangle',f:420,f2:1500,t:.24,g:.2,delay:.32})}};
-/** Every race has a voice of its own: when you become one, when you press Done, and when the toy on the island is poked (stage.js). */
-const VOICE={human:v=>v.vox([['m','m',1,1,.09],['m','m',1.02,1.5,.17]],{f:165,g:.8,rough:.05,breath:.1}),
- bear:v=>v.vox([['m','o',.95,1.15,.14],['o','m',1.15,.75,.22]],{f:82,g:.6,rough:.85,size:1.35}).tone({f:88,f2:66,t:.3,g:.3,a:.04}),
- cat:v=>v.vox([['i','a',.95,1.5,.14],['a','u',1.5,.85,.2]],{f:500,g:.3,rough:.04,breath:.08,size:.74}).tone({f:520,f2:900,t:.13,g:.07,a:.02}),
- bunny:v=>v.tone({f:1400,f2:1950,t:.055,g:.24,a:.006}).tone({f:1650,f2:2300,t:.06,g:.22,delay:.1,a:.006}).noise({f:5200,q:3,t:.02,g:.12,delay:.19}),
- fox:v=>v.vox([['a','i',1,1.8,.09,.06],['a','i',1.15,2,.08]],{f:540,g:.5,rough:.25,breath:.2,size:.72}).noise({f:2600,q:1.5,t:.03,g:.12}),
- panda:v=>v.noise({f:2700,q:2,t:.028,g:.4}).noise({f:2100,q:2,t:.03,g:.34,delay:.09}).vox([['m','u',1.05,.75,.2]],{f:150,g:.6,rough:.1,breath:.35,size:1.25,delay:.15}),
- frog:v=>v.vox([['o','x',1,1.15,.09,.045],['e','i',1.35,1.9,.11]],{f:104,g:.62,rough:1,size:1.05,a:.006}).tone({type:'square',f:112,f2:150,t:.08,g:.08,lp:900}).tone({type:'square',f:150,f2:215,t:.1,g:.08,delay:.135,lp:1300}),
- duck:v=>v.vox([['A','x',1.25,.9,.11,.05],['A','x',1.15,.75,.15]],{f:300,g:.5,rough:.7,breath:.05,size:.78,a:.006}).tone({type:'sawtooth',f:420,f2:300,t:.11,g:.1,lp:2400}).tone({type:'sawtooth',f:400,f2:255,t:.15,g:.1,delay:.16,lp:2200}),
- croc:v=>v.vox([['x','a',.9,1.1,.2]],{f:62,g:.5,rough:1,breath:.5,size:1.4}).noise({f:420,f2:700,q:.8,t:.2,g:.26,a:.05}).noise({f:2300,q:1,t:.018,g:.6,delay:.23}).thump(.5,190,.07,.23),
- dog:v=>v.vox([['u','a',1.1,1.35,.05],['a','o',1.35,.7,.1]],{f:215,g:.6,rough:.55,breath:.3,size:1.02,a:.006}).noise({f:1100,f2:350,q:.8,t:.06,g:.24}).thump(.3,150,.08)};
-export const voice=(race,vol=.75)=>playFn(VOICE[race]||VOICE.human,{bus:'ui',vol});
+export {voice};                                             // every race has one of its own (js/sfx/voices.js): when you become one, when you press Done, and when the toy on the island is poked (stage.js)
 const ring=k=>playFn(NOISE[k]||NOISE.colour,{bus:'ui',vol:.75});
 
 // ---- what there is to choose ---------------------------------------------------------------------------------------------------
@@ -377,8 +378,9 @@ class Closet extends Panel{
  /** The line at the top: what the hand is on, else what you wear. */
  say(t){if(!this.wordEl)return;const d=this.def(this.slot),k=this.slot;this.wordEl.textContent=t||(k==='race'?raceName(this.look.race):k==='looks'?this.look.name:d?.items.find(i=>i.id===this.look[k])?.name||'')}
  mark(){super.mark();if(this.many===false||this.many)this.say(this.el.classList.contains('keys')?this.sel?.say:'')}
- /** The hand rests on something: have that toy ready before it is pressed. */
- near(c,now_){hot=c.el;clearTimeout(this.hotT);if(!c.next)return;this.hotT=setTimeout(()=>{if(this.on&&!this.making)order([{char:'Person',look:sanitize(this.bare(c.next())),team:this.seat.team}])},now_?0:90)}
+ /** The hand rests on something: have that toy ready before it is pressed, and then the ones to its right and left, unless the hand has moved on by then. */
+ near(c,now_){hot=c.el;clearTimeout(this.hotT);if(!c.next)return;const toy=c=>({char:'Person',look:sanitize(this.bare(c.next())),team:this.seat.team});this.hotT=setTimeout(()=>{if(!this.on||this.making)return;order([toy(c)]);if(now_||PHONE)return;
+  const L=this.rows.find(r=>r.cells.includes(c))?.cells||[],i=L.indexOf(c);order([L[i+1],L[i-1]].filter(q=>q?.next).map(toy),2,()=>hot!==c.el||!this.on)},now_?0:90)}
  ring(){const c=super.ring();if(c&&!this.body?.querySelector('.cz-dabs')?.classList.contains('huge')&&c.el.closest('.cz-dabs,.cz-chips'))c.el.scrollIntoView({block:'nearest',inline:'nearest'});if(c&&this.el.classList.contains('keys'))this.near(c);return c}
  bare(l){const f=!this.many&&this.on&&OFF[this.slot]?.filter(k=>l[k]!=='none');return f?.length?{...l,...Object.fromEntries(f.map(k=>[k,'none']))}:l}
  shown(){return this.many||!this.on?this.look:sanitize(this.bare(this.look))}
@@ -471,7 +473,7 @@ const CSS=`.cz{position:absolute;pointer-events:none;font:600 var(--t2)/1.15 var
 @media (max-height:372px) and (min-aspect-ratio:1/1){.fingers .cz-box{top:6px;bottom:max(6px,env(safe-area-inset-bottom));padding:6px 8px 7px 6px}.fingers .cz-secs{gap:4px}}
 @media (max-aspect-ratio:1/1){.cz.full.fingers{bottom:max(10px,env(safe-area-inset-bottom))}.fingers .cz-box{flex:1;padding:8px 8px 10px;gap:8px}.fingers .cz-body{flex:1;gap:8px}#ui .fingers .cz-sec .sp-ico{font-size:1.35rem}}
 /* ---- the new cast (off: ?toys=old): .cz.new. Pictures instead of words, dabs of paint, three wardrobes ---- */
-.cz.new{--tile:11.2rem;gap:.8rem}.cz.new.full{width:39rem}[data-device=pad] .cz.new.full{width:42rem}
+.cz.new{--tile:11.2rem;gap:.8rem}.cz.new.full{width:39rem;justify-content:flex-start}.cz.new.full:not(.fingers)>.cz-box{flex:1 1 auto}.cz.new.full:not(.fingers) .cz-body{flex:1 1 auto}[data-device=pad] .cz.new.full{width:42rem}
 .new .cz-box{gap:.8rem;padding:1.1rem 1.1rem 1.2rem;border-radius:1.7rem}
 .new .cz-top{align-items:baseline;justify-content:flex-start;gap:.9rem;min-height:var(--t5);padding:0 .3rem}.new .cz-top .cz-big{font:400 calc(var(--t5)*.92)/1 var(--num)}.new .cz-top .cz-word{margin:0;font-size:var(--t3);color:#8a6a34}
 .new .cz-secs{gap:.3rem;padding:.35rem;border-radius:1.2rem}#ui .new .cz-sec{padding:0;height:4.2rem;justify-content:center;border-radius:1rem;color:#8a6d3f}.new .cz-sec .sp-ico{font-size:2.05rem}#ui .new .cz-sec.on{color:#3b2204}#ui .new .cz-sec.on .sp-ico{scale:1.12}
@@ -484,7 +486,7 @@ const CSS=`.cz{position:absolute;pointer-events:none;font:600 var(--t2)/1.15 var
 .new .cz-opt canvas.fresh{animation:cz-fresh .28s var(--pop)}@keyframes cz-fresh{from{scale:.9;opacity:.3}}
 .new .cz-dabs{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:.5rem .45rem;flex:none;padding:.15rem .2rem .3rem}#ui .cz .cz-dab{aspect-ratio:1.12;min-width:0;display:grid;place-items:center;border-radius:58% 42% 55% 45%/52% 60% 40% 48%;background:radial-gradient(ellipse 34% 22% at 34% 26%,rgba(255,255,255,.72),transparent),radial-gradient(circle at 60% 82%,rgba(20,14,40,.2),transparent 62%),var(--c);box-shadow:inset 0 0 0 .07rem rgba(40,30,10,.16),0 .2rem 0 rgba(90,60,20,.24)}
 #ui .cz .cz-dab[style*="--q: 1"]{border-radius:46% 54% 42% 58%/60% 46% 54% 40%}#ui .cz .cz-dab[style*="--q: 2"]{border-radius:54% 46% 60% 40%/44% 56% 44% 56%}#ui .cz .cz-dab[style*="--q: 3"]{border-radius:42% 58% 48% 52%/56% 42% 58% 44%}
-.cz-dab .sp-ico{opacity:0;scale:.4;font-size:1.5rem;color:#fff;transition:.16s var(--pop);filter:drop-shadow(0 0 .08em #1d2129) drop-shadow(0 .05em .05em #1d2129)}.cz-dab.on .sp-ico{opacity:1;scale:1}#ui .cz .cz-dab:hover{transform:scale(1.12) rotate(-4deg)}#ui .cz .cz-dab.on{transform:scale(1.1);box-shadow:0 0 0 .16rem var(--cream-hi),0 0 0 .36rem var(--ink)}.cz-dabs.off,.cz-dab.dim{opacity:.3}
+.cz-dab .sp-ico{opacity:0;scale:.4;font-size:1.5rem;color:#fff;transition:.16s var(--pop);filter:drop-shadow(0 0 .08em #1d2129) drop-shadow(0 .05em .05em #1d2129)}.cz-dab.on .sp-ico{opacity:1;scale:1}#ui .cz .cz-dab:hover{transform:scale(1.12) rotate(-4deg)}#ui .cz .cz-dab.on{transform:scale(.94);box-shadow:0 0 0 .12rem var(--cream-hi),0 0 0 .28rem var(--ink)}.cz-dabs.off,.cz-dab.dim{opacity:.3}
 .new .cz-dabs.huge{grid-template-columns:repeat(5,1fr);gap:1.1rem 1rem;padding:.8rem .6rem 1rem}.new .cz-dabs.huge .sp-ico{font-size:2.4rem}
 .new .cz-foot{gap:.7rem}#ui .cz.new .cz-b{min-height:4rem;border-radius:1.2rem;padding:.3rem 1.1rem}#ui .new .cz-b>.sp-ico{width:2rem;height:2rem}#ui .new .cz-dice.one{gap:.25rem}#ui .new .cz-dice.one>.sp-ico:last-of-type{width:1.7rem;height:1.7rem;color:#8a6a34}.new .cz-done b{font-size:var(--t4)}.new .cz-dice.one.roll .sp-ico:last-of-type{animation:none}
 .new .cz-line{min-height:3.4rem}#ui .new .cz-name input{font:400 var(--t4)/1 var(--num);min-height:3.6rem;border-radius:1rem}

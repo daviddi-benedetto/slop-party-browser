@@ -5,13 +5,13 @@
 //   still     comes back when the toy is finished: within a picture if its look is in memory (the last 24 looks), about 10 ms from the browser's store (the last 40), otherwise it is modelled next door and the page never stops:
 //             a hat, shirt or anything else that was on before 20 to 50 ms; another colour or team 120 to 220; new shoes, trousers or scarf 100 to 200; a new shirt or hat 200 to 330; a suit or a big hat on long hair 300 to 500 (the first few after opening the page up to 800); somebody quite new 800 to 1,600.
 //   order([{char,team,look}, ...])   makes things ready ahead (what the pointer is over, the neighbours in a row): the click itself then shows at once.
-let fadeDt=-1;import * as THREE from 'three';import * as kit from '../kit.js';import {bus,clamp,smooth,wrapPi,TAU} from '../util.js';import {G} from './state.js';import {beatsOf} from './reload.js';import {WEAPONS} from '../weapons/index.js';import {Wobble} from './wobble.js';import {defSound,play} from '../audio.js';import {RACES,hexOf,sanitize,defaultOf} from '../characters/look.js';import {dress,show as standOut} from '../fx/standout.js';
+let fadeDt=-1;import * as THREE from 'three';import * as kit from '../kit.js';import {bus,clamp,smooth,wrapPi,TAU} from '../util.js';import {G} from './state.js';import {beatsOf} from './reload.js';import {WEAPONS} from '../weapons/index.js';import {Wobble} from './wobble.js';import {defSound,play} from '../audio.js';import {RACES,hexOf,sanitize,defaultOf} from '../characters/look.js';import {dress,show as standOut} from '../fx/standout.js';import {lost} from '../alive.js';
 const {sin,cos,abs,min,max,sqrt,PI,exp,atan2,acos,random}=Math,hypot=(x,y)=>sqrt(x*x+y*y),mix=(a,b,t)=>a+(b-a)*t,
  // like damp() in util.js, but the powers for whole numbers are worked out once per picture, not once per toy and limb
  FADE=new Float64Array(32),damp=(a,b,k,dt)=>{if(dt!==fadeDt){fadeDt=dt;for(let i=0;i<32;i++)FADE[i]=exp(-i*dt)}return b+(a-b)*(k<32&&k===(k|0)?FADE[k]:exp(-k*dt))},
  V3=THREE.Vector3,Q4=THREE.Quaternion,GUN=1.35,FAR=12,SOFT=24,THIN=5900,REST=.285,DOLL=3;
-// the new cast (characters/toy/): on for everybody; ?toys=old brings the old one back. It is modelled in workers; as long as a toy is not ready the old one is shown
-const NEW=!/[?&]toys=old/.test(globalThis.location?.search||'');let TOY=null;const clay=NEW?import('../characters/toy/index.js').then(async m=>{await m.begin();samples.add(m.crumb());TOY=m}).catch(e=>console.warn('new toys: '+(e.message||e))):null,h1=new V3(),h2=new V3(),h3=new V3(),h4=new V3(),h5=new V3(),qU=new Q4(),qL=new Q4(),qH=new Q4();
+// the new cast (characters/toy/): on for everybody; ?toys=old brings the old one back. It is modelled in workers; as long as a toy is not ready the old one is shown. A phone that closed the last match for want of room (lost, alive.js) gets the old, lighter one until the next start
+const NEW=!/[?&]toys=old/.test(globalThis.location?.search||'')&&lost?.where!=='match';let TOY=null;const clay=NEW?import('../characters/toy/index.js').then(async m=>{await m.begin();samples.add(m.crumb());TOY=m}).catch(e=>console.warn('new toys: '+(e.message||e))):null,h1=new V3(),h2=new V3(),h3=new V3(),h4=new V3(),h5=new V3(),qU=new Q4(),qL=new Q4(),qH=new Q4();
 const v=new V3(),v2=new V3(),v3=new V3(),d3=new V3(),q=new Q4(),q2=new Q4(),qB=new Q4(),qAim=new Q4(),e=new THREE.Euler(0,0,0,'YXZ'),m4=new THREE.Matrix4(),DOWN=new V3(0,-1,0),XA=new V3(1,0,0),UP=new V3(0,1,0),WHITE=new THREE.Color(1,1,1);
 
 // ---- melting a toy down ------------------------------------------------------------------------------------------------
@@ -220,7 +220,7 @@ class Doll{
    // the whole toy bounces, not just the ball that touched: up from the floor, and it keeps rolling the way it was thrown
    const up=min(6.5,slam*(.62-.07*min(5,this.n))),sp=(random()-.5)*4;v3.copy(x[HIP]).lerp(x[HEAD],.5);v2.crossVectors(this.sn,V[HIP]).setY(0);const l=v2.length();l>.3?v2.multiplyScalar(min(5,l*.9+1.5)/l):v2.set(sp,0,-sp);v2.y=sp;
    for(let i=0;i<NB;i++){const u=V[i].dot(this.sn);if(u<up)V[i].addScaledVector(this.sn,(up-u)*.85);d3.copy(x[i]).sub(v3);V[i].add(v.crossVectors(v2,d3))}
-   play('toysqueak',{pos:x[HIP],vol:min(1,.3+slam*.07),arg:{p:(1.1-.07*this.n++)/sqrt(s),k:min(1,slam/9)}})}
+   play('toysqueak',{pos:x[HIP],vol:min(1,.3+slam*.07)*.75**this.n,arg:{p:(1.1-.07*this.n++)/sqrt(s),k:min(1,slam/9)}})}
   if(slam>3.5&&this.bumps<5&&this.t>.08){this.bumps++;this.rig.w.v[6]-=min(slam,12)*.35;this.sv-=min(slam,14)*.9;burst({pos:this.x[HIP],n:min(4+slam|0,12),colors:DUST,kind:'puff',size:.16*s,size2:.42*s,speed:2.2,dir:UP,spread:1,life:.5,drag:3,jitter:.25*s});if(slam>6)burst({pos:this.x[HIP],n:4,colors:STUFF,kind:'fluff',size:.09*s,speed:3.5,dir:UP,spread:.8,life:.9,gravity:5,drag:1.5})}}
  pose(dt){const {rig,x,s,K}=this,r=rig.root,b=rig.p,rest=rig.rest,W=rig.w;d3.addVectors(x[SL],x[SR]).multiplyScalar(.5).sub(x[HIP]).normalize();v.subVectors(x[SR],x[SL]);v.addScaledVector(d3,-v.dot(d3)).normalize();v2.crossVectors(v,d3);m4.makeBasis(v,d3,v2);r.quaternion.setFromRotationMatrix(m4);
   const end=clamp((this.t-(DOLL-.28))/.28,0,1),swell=1+.38*end*end+.05*end*sin(this.t*70),sy=clamp(1+this.sq,.55,1.36),sw=1/sqrt(sy);r.scale.set(s*sw*swell,s*sy*swell,s*sw*swell);r.position.copy(x[HIP]).addScaledVector(d3,-K.hip*s*sy);rig.flash.value=end*.75;
@@ -246,11 +246,12 @@ class Doll{
   if(!G.fx?.hits)burst({pos:p,n:22,colors:STUFF,kind:'fluff',size:.17*s,size2:.05*s,speed:5,dir:UP,spread:1,life:1.3,gravity:4,drag:2.2,jitter:.3*s});burst({pos:p,n:10,colors:STUFF,kind:'puff',size:.3*s,size2:.8*s,speed:1.8,dir:UP,spread:1,life:.55,drag:3,jitter:.3*s});burst({pos:p,n:10,colors:[...R.A.colors,R.A.team],kind:'chunk',size:.075*s,speed:5.5,dir:UP,spread:.9,life:1.2,gravity:14,drag:.6,bounce:true,jitter:.2*s});bus.emit('pop',{a:this.a,pos:p.clone(),s})}
 }
 // a rubber toy squeezed: up while the air goes out, a wobbly sigh back in
-defSound('toysqueak',(v,{p=1,k=.5}={})=>{v.tone({type:'triangle',f:560*p,f2:1240*p*(1+k*.25),t:.07,g:.2}).tone({type:'square',f:1130*p,f2:1500*p,t:.05,g:.035,lp:3200}).tone({type:'triangle',f:1080*p,f2:640*p,t:.15,g:.12,delay:.075,fm:{f:34,d:55}}).noise({type:'bandpass',f:2600*p,f2:1500,q:1.4,t:.12,g:.07});if(k>.45)v.thump(.35*k,105,.12)},{vol:.75,min:.05});
+defSound('toysqueak',(v,{p=1,k=.5}={})=>{v.tone({type:'triangle',f:560*p,f2:1240*p*(1+k*.25),t:.07,g:.6}).tone({type:'square',f:1130*p,f2:1500*p,t:.05,g:.1,lp:3200}).tone({type:'triangle',f:1080*p,f2:640*p,t:.15,g:.36,delay:.075,fm:{f:34,d:55}}).noise({type:'bandpass',f:2600*p,f2:1500,q:1.4,t:.12,g:.07});if(k>.45)v.thump(.35*k,105,.12)},{vol:.75,min:.05});
 const DUST=[0xf4e6cc,0xe2cfae],STUFF=[0xfffaf0,0xfff1dc,0xf6e6cf],burst=o=>{try{G.fx?.particles?.burst?.(o)}catch{}};
 
 // ---- the living toy ------------------------------------------------------------------------------------------------------
 // How each kind of weapon is carried, in aim space around the chest: at = grip, sup = where the left paw goes along the barrel, up = tilt, twist = shoulder turned in
+const PLAIN={sway:1,bob:1,beat:1,arms:0};
 const HOLD={pistol:{at:[.15,.03,-.42],sup:.0,twist:-.12,up:0},smg:{at:[.17,.0,-.37],sup:.2,twist:-.35,up:0},rifle:{at:[.18,-.01,-.34],sup:.27,twist:-.45,up:0},heavy:{at:[.24,-.1,-.28],sup:.26,twist:-.5,up:0},staff:{at:[.25,-.02,-.38],sup:.2,twist:-.4,up:.42},melee:{at:[.27,-.02,-.36],sup:-1,twist:-.15,up:1.05},thrown:{at:[.33,.12,-.3],sup:-1,twist:-.2,up:.35}};HOLD.sniper=HOLD.shotgun=HOLD.rifle;
 // springs, by slot: position then speed
 const SQ=0,RX=1,RZ=2,HX=3,HZ=4,KZ=5,KP=6,EX=7,EZ=8,TX=9,TZ=10,LX=11,LY=12,LZ=13,AX=14,AY=15,AZ=16,SC=17,NS=18;
@@ -313,10 +314,12 @@ export class Puppet{
   const w=R.w;v.copy(a.vel).sub(this.pv);{const x=v.x*cr2-v.z*sr2,z=v.x*sr2+v.z*cr2,y=ground&&this.gr&&abs(v.y)<2?0:v.y;w.shift(x,y,z);R.L?.shift(x,y,z);this.sv[EX]-=clamp(y,-12,12)*.55+clamp(z,-9,9)*.35;this.sv[EZ]+=clamp(x,-9,9)*.35;this.sv[TX]+=clamp(y,-12,12)*.4;if(R.A.wild){const k=1-min(.8,abs(this.sx[EX])*1.2);this.sv[EX]-=(clamp(z,-9,9)*.5+clamp(y,-12,12)*.25)*k;this.sv[EZ]+=clamp(x,-9,9)*.4*k;this.sv[TX]-=clamp(z,-9,9)*.45;this.sv[TZ]-=clamp(x,-9,9)*.5+clamp(dy,-.3,.3)*2.5}this.gr=ground}w.turn(clamp(dy,-.5,.5));R.L?.turn(clamp(dy,-.5,.5)+(win&&this.spun?this.spun*dt:0));const ill=a.hp/(a.maxHp||100);w.dizzy=damp(w.dizzy,D?.85:ill<.35&&!over?1-ill*1.6:0,2.2,dt);
   v.multiplyScalar(1/dt);this.pv.copy(a.vel);const al=v.length();if(al>90)v.multiplyScalar(90/al);this.ac.lerp(v,1-exp(-9*dt));const gx=this.ac.x*cr2-this.ac.z*sr2,gz=this.ac.x*sr2+this.ac.z*cr2;
   // --- run cycle: a bounding scuttle
-  const step=run*(1-sl),stu=w.stumble*(1-air)*(1-sl),amp=min(1,step*(man?1.6:1.1))+(this.turn?.25:0),
+  const WK=R.A.toy?.walk||PLAIN,rock=max(0,WK.sway-1),step=run*(1-sl),stu=w.stumble*(1-air)*(1-sl),amp=min(1,step*(man?1.6:1.1))+(this.turn?.25:0),
    // people: a foot stands for `du` of the cycle and `A` far to both sides; the beat follows from the speed, so a standing foot stays where it is on the floor
-   du=mix(.5,man<.6?.27:.32,min(1,step*1.2)),A=.47*amp*man/.73*(1-cr*.12)*(1+max(0,run-1)*.5),cyc=man?clamp(h*du/(2*max(.12,A)*max(.3,sx[SC])),1.2/big,4.6/big):(1.5+h*.17)/big;this.ph+=(step>.03?cyc*dir:this.turn?2.4:0)*dt*TAU;const ph=this.ph,s1=sin(ph),c1=cos(ph),bob=(1-abs(c1))*(man?.09:.13)*amp;w.update(dt,a.vel.y,cos(ph*2)*amp*(1-air));
-  const idle=(1-min(1,step*3))*(1-air)*(1-sl),br=sin(t*2.3+this.seed),fz=st.frost>.02?sin(t*61)*.03*min(1,st.frost):0;
+   du=mix(.5,man<.6?.27:.32,min(1,step*1.2)),A=.47*amp*man/.73*(1-cr*.12)*(1+max(0,run-1)*.5)/WK.beat,cyc=man?clamp(h*du/(2*max(.12,A)*max(.3,sx[SC])),1.2/big,4.8/big):(1.5+h*.17)/big;this.ph+=(step>.03?cyc*dir:this.turn?2.4:0)*dt*TAU;const ph=this.ph,s1=sin(ph),c1=cos(ph),bob=(1-abs(c1))*(man?.09:.13)*amp*WK.bob;w.update(dt,a.vel.y,cos(ph*2)*amp*(1-air));
+  const idle=(1-min(1,step*3))*(1-air)*(1-sl),br=sin(t*2.3+this.seed),fz=st.frost>.02?sin(t*61)*.03*min(1,st.frost):0,
+   // each build walks its own way (shape.js, walkOf): the round ones rock over the foot that stands, the broad ones swing their shoulders. Standing still the weight goes slowly from one foot to the other, with a rest on each
+   calm=R.A.toy?idle*(1-dn)*(over&&!win?.5:1)*(win?0:1):0,wt0=sin(t*.62+this.seed*1.7),wt=wt0*1.9/(1+abs(wt0)*.9)*calm,tip=c1*rock*amp*(1-air)*(1-min(.62,run*.6)),aside=.027*wt-tip*.026,air_=R.A.toy?br*idle:0;
   // --- springs
   const vy=clamp(a.vel.y,-22,14),sq=this.spring(SQ,air*clamp(abs(vy)*.013,0,.17)+(dash?.12:0)-(over&&!win?.06:0),300,11,dt),rx=this.spring(RX,0,150,13,dt),rz=this.spring(RZ,0,150,13,dt),hx=this.spring(HX,0,190,12,dt),hz=this.spring(HZ,0,190,12,dt),kz=this.spring(KZ,0,320,21,dt),kp=this.spring(KP,0,260,19,dt),sc=this.spring(SC,a.scale||1,170,13,dt);
   // --- whole toy: tilt, squash, somersault
@@ -334,19 +337,19 @@ export class Puppet{
   const H=HOLD[def?.cls]||HOLD.pistol,sw=this.sw,gunless=!def,low=man?(cr*.35+sl*.43+dn*.44+amp*(.045+cr*-.03)*(1-sl)+clamp(-sq,0,.32)*.6+(.006+br*.004)*idle)*man/.73:cr*.21+sl*.17+dn*.3,pitch=clamp(a.pitch,-1.35,1.35),armed=gunless||win||clap?0:1;
   let tw=H.twist*armed*(1-sl*.3),swg=0,sp=0;if(sw){const mt=a.melee?.t??-1;sw.t=mt>sw.t?mt:sw.t+dt/sw.d;if(sw.t>=1){this.sw=null}else swg=1}
   if(swg){const u=min(1,sw.t*sw.k),k=sin(min(1,u*1.15)*PI);tw+=(sw.style==='slam'?0:sw.style==='stab'?-.7:sw.style==='knife'?-1.05:1.15*(sw.alt?1:-1)*cos(smooth(u*1.4)*PI))*k;sp=sw.style==='slam'?(.42-1.05*smooth((u-.26)/.24))*smooth(u/.15)*(1-smooth((u-.65)/.35)):-.24*k;if(sw.style==='slam'&&u>.45&&!sw.hit){sw.hit=1;this.sv[SQ]-=4.5}}
-  const hp=p.hips;hp.position.y=rest.hips.y+bob-low+air*.02;hp.position.x=rest.hips.x-w.Z[1]*.16;hp.position.z=rest.hips.z+w.X[1]*.16;hp.rotation.set(0,clamp(-off,-1.4,1.4)*.92+tw+s1*.13*amp,-s1*.1*amp);const by=clamp(pitch*.24,-.3,.3)-cr*.3+(over&&!win?clap?-.06:-.2:0)+(a.shield?.on?-.12:0)-dn*(.12+.05*sin(t*1.7));p.body.rotation.set((by+sp)*.6+rx*.6+abs(c1)*.05*amp+w.rx(1),0,rz*.6+sin(t*1.1+this.seed)*.018*idle+w.rz(1));w.chest(p.chest,(by+sp)*.4+w.rx(2),w.twist,w.rz(2)+s1*.05*amp);const bs=1+br*.012*idle;const bq=1-cr*.14;p.body.scale.set(bs*(1+cr*.05),bq,bs*(1+cr*.05));{const y=1+w.crown,x=1/sqrt(y)/(1+cr*.05);p.head.scale.set(x,y/bq,x)}p.head.position.y=rest.head.y+w.neck*.6;
+  const hp=p.hips;hp.position.y=rest.hips.y+bob-low+air*.02;hp.position.x=rest.hips.x-w.Z[1]*.16+aside;hp.position.z=rest.hips.z+w.X[1]*.16;hp.rotation.set(0,clamp(-off,-1.4,1.4)*.92+tw+s1*.13*amp,-s1*.1*amp*min(1,WK.sway)+tip*.1+wt*.045);const by=clamp(pitch*.24,-.3,.3)-cr*.3+(over&&!win?clap?-.06:-.2:0)+(a.shield?.on?-.12:0)-dn*(.12+.05*sin(t*1.7));p.body.rotation.set((by+sp)*.6+rx*.6+abs(c1)*.05*amp+w.rx(1),0,rz*.6+sin(t*1.1+this.seed)*(R.A.toy?.021:.018)*idle-tip*.03-wt*.05+w.rz(1));w.chest(p.chest,(by+sp)*.4+w.rx(2)-air_*.012,w.twist-s1*.2*WK.arms*amp,w.rz(2)+s1*.05*amp-tip*.02-wt*.022);p.chest.position.y+=air_*.009;const bs=1+br*(R.A.toy?.02:.012)*idle;const bq=1-cr*.14;p.body.scale.set(bs*(1+cr*.05),bq,bs*(1+cr*.05));{const y=1+w.crown,x=1/sqrt(y)/(1+cr*.05);p.head.scale.set(x/bs,y/bq,x/bs)}p.head.position.y=rest.head.y+w.neck*.6;
   // --- legs
-  if(man){const u0=ph/TAU-.5+du*.5,C=R.A.toy,A1=C?C.l1:man*.5,A2=C?C.l2:man*.5-.1,cl=cos(r.rotation.x-fx),sl_=sin(r.rotation.x-fx),hy=man+hp.position.y-rest.hips.y,far2=A1+A2-.0005,AH=C?C.ank:.1;
+  if(man){const u0=ph/TAU-.5+du*.5,C=R.A.toy,A1=C?C.l1:man*.5,A2=C?C.l2:man*.5-.1,cl=cos(r.rotation.x-fx),sl_=sin(r.rotation.x-fx),hy=man+hp.position.y-rest.hips.y,far2=A1+A2-.0005,AH=C?C.ank:.1,up0=C?.36*clamp((man-.1)*1.75,.38,1):.36;      // short legs lift their feet less, or the shoes come up through the shirt
    for(let i=0;i<2;i++){const s=i?1:-1,o=i?p.legR:p.legL,R0=i?rest.legR:rest.legL,u=((u0+(i?0:.5))%1+1)%1;let z,y=0,f,roll=s*(.02+air*.1+sl*.07+cr*.13+dn*.12),px=0;
     // first part of a step: the foot stands and the body passes over it, lowest in the middle. The rest: heel up behind, knee through, reach out
-    if(u<du){const g=u/du*.5;z=A*(4*g-1);f=g<.1?.32*(1-g*10):g>.4?(g-.4)*-8.3:0}else{const q=(u-du)/(1-du);z=A*(1-2*smooth(q));y=.36*sin(PI*q**.72);f=mix(-.83,.32,smooth(q))-.5*sin(PI*q)}y*=amp*(1-cr*.4);f*=amp;
+    if(u<du){const g=u/du*.5;z=A*(4*g-1);f=g<.1?.32*(1-g*10):g>.4?(g-.4)*-8.3:0}else{const q=(u-du)/(1-du);z=A*(1-2*smooth(q));y=up0*sin(PI*q**.72);f=mix(-.83,.32,smooth(q))-.5*sin(PI*q)}y*=amp*(1-cr*.4);f*=amp;
     z+=cr*(i?.15:-.11)*(1-amp*.6);if(stu>.02){const k=t*17+i*PI;z+=sin(k)*.2*stu;y+=max(0,cos(k))*.12*stu;roll+=s*.12*stu;px=-w.Z[2]*.1*stu}
     if(sl>.01){z=mix(z,i?-.66:-.2,sl);y=mix(y,i?.03:0,sl);f=mix(f,i?.75:.1,sl)}if(dn>.01){z=mix(z,i?-.44:-.1,dn);y=mix(y,0,dn);f=mix(f,i?.5:.05,dn)}if(win)y+=.02;
     // the floor is level even when the body leans: turn the spot into the body's frame, then hip, knee and ankle bend so that the foot gets there
     y+=AH+.13*sin(max(0,-f));const ty=(y*cl+z*sl_)/ky-hy,tz2=-y*sl_+z*cl-(R0.z+w.X[1]*.16),d=clamp(hypot(ty,tz2),C?far2*.45:.15,far2);let th=atan2(-tz2,-ty)+acos(clamp((A1*A1+d*d-A2*A2)/(2*A1*d),-1,1)),kn=acos(clamp((A1*A1+A2*A2-d*d)/(2*A1*A2),-1,1))-PI,ft=f-(r.rotation.x-fx)-th-kn;
     const fly=max(air,win?min(1,hop*4):0)*(1-dn);if(fly>.01){const k=vy<-7||blown>.3?1:0,fl=sin(t*(k?19:9)+i*PI)*(k?.45:.12),up=smooth(vy*.25+.5);th=mix(th,mix(i?.75:.2,i?1.15:-.15,up)+fl,fly);kn=mix(kn,mix(i?-.95:-.6,i?-1.45:-.75,up)-abs(fl)*.5,fly);ft=mix(ft,-.35,fly)}
     if(flip){const k=sin(PI*min(1,this.flipT*1.1));th=mix(th,1.95,k);kn=mix(kn,-2.05,k)}if(slm>.02){th=mix(th,1.25,slm);kn=mix(kn,-.35,slm);ft=mix(ft,.4,slm)}
-    o.position.set(R0.x+hp.position.x-rest.hips.x+px,hy,R0.z+w.X[1]*.16);o.rotation.set(0,clamp(-off*.1,-.2,.2),roll);R.leg(i,th,kn,clamp(ft,-1.2,1.6))}}
+    o.position.set(R0.x+hp.position.x-rest.hips.x+px,hy,R0.z+w.X[1]*.16);o.rotation.set(0,clamp(-off*.1,-.2,.2),roll-aside*(1-air)/max(.2,hy));R.leg(i,th,kn,clamp(ft,-1.2,1.6))}}
   else for(let i=0;i<2;i++){const s=i?1:-1,o=i?p.legR:p.legL,R0=i?rest.legR:rest.legL,sn=s*s1,lift=max(0,s*c1*dir);let x=sn*1.02*min(1,.48/R0.y)*amp,y=lift*.09*amp,z=0,l=1-low*.65/R0.y-lift*.1*amp;
    x=x*(1-air)+air*(vy>0?(i?.75:-.55):(i?.35:-.25)+sin(t*(vy<-7?21:15)+i*PI)*(vy<-7?.5:.34));x=x*(1-sl)+sl*(i?1.12:.78);z=s*(.05+air*.16+sl*.12+cr*.16);if(flip){x=1.25;l=.8}if(slm>.02){x+=(1.35-x)*slm;l+=(.9-l)*slm}if(win)x+=sin(t*7.5+i*PI)*.35;let px=0,pz=0;if(stu>.02){const u=t*17+i*PI,k=max(0,cos(u))*stu;x+=sin(u)*.55*stu;z+=s*.2*stu;y+=k*.1;l-=k*.12;px=-w.Z[2]*.1*stu;pz=w.X[2]*.1*stu}
    o.position.set(R0.x*(1-amp*.12)+px,R0.y+bob+y-low*.62,R0.z+pz);o.rotation.set(x,clamp(-off*.1,-.2,.2),z);o.scale.set(1,max(.55,l),1)}
@@ -354,12 +357,13 @@ export class Puppet{
   const near=far<SOFT;let look=idle*sin(t*.63+this.seed*3)*max(0,sin(t*.37+this.seed))*.35,lookP=0,eyeX=look,eyeUp=0;
   if(near){if((this.lookT-=dt)<0){this.lookT=.3;this.eye=win?null:this.whom(over)}const B=this.eye;let y=0,u=0;if(B){const dx=B.pos.x-a.pos.x,dz=B.pos.z-a.pos.z;y=wrapPi(atan2(-dx,-dz)-a.yaw);u=clamp(atan2(B.pos.y+(B.eye||1.5)-a.pos.y-(a.eye||1.5),hypot(dx,dz))-pitch,-.5,.5)}
    const free=B&&idle>.5&&!swg&&!(a.weapon?.fireT>0)&&!(a.ads>.3)&&!slump&&!D?1:0;this.lookK=damp(this.lookK||0,free,6,dt);this.lookY=damp(this.lookY,clamp(y,-.6,.6)*free,7,dt);this.lookP=damp(this.lookP,clamp(u,-.35,.35)*free,7,dt);look=look*(1-this.lookK)+this.lookY;lookP=this.lookP;if(B){eyeX=abs(y)<2.4?clamp((y-this.lookY)*1.5,-1,1):0;eyeUp=clamp((u-lookP)*2,-1,1)}else eyeX=clamp(eyeX*3,-1,1)}
-  e.set(clamp(pitch*.72,-.6,.62)+lookP-(by+sp)*.6-(tx-sl*.1)*.7+hx*.9-abs(c1)*.05*amp+(a.ads||0)*-.06+(over&&!win?clap?.05:-.34:0)+(win?.2:0)+dn*(.1+.12*sin(t*1.3))+w.rx(3),clamp(-off,-1.4,1.4)*.08-tw*.95+look-s1*.1*amp+w.headTwist,hz*.9+w.rz(3)-tz*.55+s1*.05*amp+(a.ads||0)*-.13*armed+(win?sin(t*7.5)*.2:0),'YXZ');p.head.rotation.copy(e);
+  e.set(clamp(pitch*.72,-.6,.62)+lookP-(by+sp)*.6-(tx-sl*.1)*.7+hx*.9-abs(c1)*.05*amp+(a.ads||0)*-.06+(over&&!win?clap?.05:-.34:0)+(win?.2:0)+dn*(.1+.12*sin(t*1.3))+w.rx(3),clamp(-off,-1.4,1.4)*.08-tw*.95+look-s1*.1*amp+s1*.2*WK.arms*amp+w.headTwist,hz*.9+w.rz(3)-tz*.55+s1*.05*amp-tip*.03+wt*.02+(a.ads||0)*-.13*armed+(win?sin(t*7.5)*.2:0),'YXZ');p.head.rotation.copy(e);
   // where the head is drawn, for the shots of others (physics.js): how far the middle of the eyes is from the straight column over the feet
   {const H=a.headAt||=new V3(),s=a.scale||1;v.set(0,R.A.eyeY??=eyeY(R),0);for(let o=p.head;o&&o!==this.root;o=o.parent)v.multiply(o.scale).applyQuaternion(o.quaternion).add(o.position);H.set(v.x-a.pos.x,v.y-a.pos.y-min(a.height,(a.eye||1.5)+.23*s)+.17*s,v.z-a.pos.z)}
   // --- the gun: always along the aim, whatever the body does
   qB.copy(r.quaternion).multiply(hp.quaternion).multiply(p.body.quaternion).multiply(p.chest.quaternion).invert();e.set(pitch,a.yaw+spin,0,'YXZ');qAim.setFromEuler(e);q.copy(qB).multiply(qAim);if(flip)q.slerp(q2.identity(),.7);const rl=a.weapon?.reload??-1,eq=clamp(a.weapon?.equip??1,0,1);
-  let gx2=H.at[0],gy=H.at[1],gz2=H.at[2],up=H.up,gyaw=0,roll=0,la=H.sup;const sway=s1*.02*amp;gy+=(a.ads||0)*.06*(H.up?0:1)+abs(c1)*.03*amp+br*.006;gx2+=sway;gz2+=kz*.05*GUN-R.A.push;up+=kp*.055;
+  let gx2=H.at[0],gy=H.at[1],gz2=H.at[2],up=H.up,gyaw=0,roll=0,la=H.sup;const sway=s1*.02*amp;gy+=(a.ads||0)*.06*(H.up?0:1)+abs(c1)*.03*amp+br*.006-air_*.009;gx2+=sway-.03*wt;gz2+=kz*.05*GUN-R.A.push;up+=kp*.055;
+  if(R.A.toy&&la>0&&R.gunT){const k=clamp(R.gunT.back-.12,0,.24);gx2+=k*.38;gy+=k*.28;gz2-=k*.3}      // a long stock goes to the shoulder, not into the chest
   if(a.sprint&&step>.8&&!H.up&&!(a.weapon?.fireT>0)){up-=.28;gyaw=.35;gx2-=.02}
   if(rl>=0&&rl<=1){const u=clamp((rl-.1)/.8,0,1),k=smooth(u/.25)*(1-smooth((u-.72)/.28));let j=0,n=1;if(def)for(const b of beatsOf(def).list){const q=(rl-b.t)/.13;if(q>=0&&q<1)j+=b.w*(1-q)*(1-q)*n;n=-n}   // held up to the chest and busy: it jolts on every beat of its own act (reload.js), left and right in turn
    gy+=k*.36+abs(j)*.05;gz2-=k*.14;gx2+=k*.1;roll=k*.45+j*.3;gyaw+=k*.5+j*.12;up+=k*.42+abs(j)*.16-(rl<.1?rl*3:0)}
@@ -368,8 +372,11 @@ export class Puppet{
   if(eq<1){up-=(1-eq)*1.3;gy-=(1-eq)*.12}
   if(a.shield?.on){gx2+=.08;gy-=.1;up+=.7*(H.up?0:1)}
   if(swg&&sw.style!=='knife'){const u=min(1,sw.t*(sw.style==='slam'?sw.k:1)),w=smooth(u/.22)*(1-smooth((u-.7)/.3)),f=sw.style==='slam'?smooth((u-.26)/.26):smooth((u-.12)/.36);if(sw.style==='slam'){up+=w*(1.35-f*2.75);gy+=w*(.45-f*.55);gz2-=w*f*.14}else if(sw.style==='stab'){up-=w*1.05;gz2+=w*(.2-f*.5);gx2-=w*.1}else{const s=sw.alt?1:-1;up-=w*.95;gyaw+=w*s*(1.5-f*3);roll+=w*s*1.2;gx2+=w*s*(-.12+f*.05)-(w*.12);gz2-=w*.1;gy+=w*.08}}
-  v.set(gx2,gy,gz2).applyQuaternion(q);v.y+=.29;if(pitch<0)v.z-=min(.12,-pitch*.12);const hand=p.hand;if(win)v.set(.34+wide*.12+(R.A.toy?.16:0),.56-.2*pump-wide*.12,-.12-.1*max(0,-pump));      // new toys have wider heads
-  const C=R.A.toy;if(C){const r=rest.armR,x=v.x-r.x,y=v.y+C.rack.y-r.y,z=v.z+C.rack.z-r.z,l=sqrt(x*x+y*y+z*z),m=C.reach+.045;if(l>m){const k=m/l;v.set(r.x+x*k,r.y+y*k-C.rack.y,r.z+z*k-C.rack.z)}}hand.position.copy(v);q.multiply(q2.setFromEuler(e.set(up,gyaw,roll,'YXZ')));hand.quaternion.copy(q);R.gun.scale.setScalar(armed||win?max(.01,smooth(eq*2.2)):.01);R.gun.visible=!gunless;
+  v.set(gx2,gy,gz2).applyQuaternion(q);v.y+=.29;if(pitch<0)v.z-=min(.12,-pitch*.12);const hand=p.hand;const C=R.A.toy;let hiR=0,hiL=0;
+  // the winner: fists up beside the face, never in front of it. The wider the head, the further out they go (C.cheek); a little behind the face, and the gun points to the sky
+  if(win&&C){const m=C.reach*.96,top=clamp(acos(clamp((C.cheek+.15-rest.armR.x)/m,0,1)),.6,1.12),far3=.08+wide*.1;hiR=mix(top-.6*(.5+.5*pump),.12,wide);hiL=mix(top-.6*(.5-.5*pump),.12,wide);v.set(rest.armR.x+m*cos(hiR),rest.armR.y-C.rack.y+m*sin(hiR),rest.armR.z-C.rack.z+far3);up=1.2-.25*pump;gyaw=0;roll=-.3}
+  else if(win)v.set(.34+wide*.12,.56-.2*pump-wide*.12,-.12-.1*max(0,-pump));
+  if(C){const r=rest.armR,x=v.x-r.x,y=v.y+C.rack.y-r.y,z=v.z+C.rack.z-r.z,l=sqrt(x*x+y*y+z*z),m=C.reach+.045;if(l>m){const k=m/l;v.set(r.x+x*k,r.y+y*k-C.rack.y,r.z+z*k-C.rack.z)}}hand.position.copy(v);q.multiply(q2.setFromEuler(e.set(up,gyaw,roll,'YXZ')));hand.quaternion.copy(q);R.gun.scale.setScalar(armed||win?max(.01,smooth(eq*2.2)):.01);R.gun.visible=!gunless;
   if(R.gunT!==(def?guns.get(def.id):null)||def&&!R.gunT)R.setGun(def);
   // --- paws: on the weapon, or doing what the body does
   let lx,ly,lz,ax,ay,az;v.set(0,-.03,.015).applyQuaternion(q).add(hand.position);ax=v.x;ay=v.y;az=v.z;
@@ -378,7 +385,7 @@ export class Puppet{
   if(gunless){ax=.4;ay=.13+abs(back)*.35;az=-.12-back}
   if(!ground&&!wall&&(la<=0||gunless)){const f=air*.9;lx+=(-.5-lx)*f;ly+=(.48+sin(t*17)*.07-ly)*f;lz+=(-.05-lz)*f}
   if(sl>.1&&la<.21){lx+=(-.42-lx)*sl;ly+=(.42-ly)*sl;lz+=(.18-lz)*sl}if(wr>.1&&la<.21){lx+=(-.5-lx)*wr;ly+=(.4-ly)*wr;lz+=(-.02-lz)*wr}
-  const fl=max(slm,stg*.8,min(.85,stu*1.3),blown);if(fl>.05&&la<.21){lx+=(-.48-lx)*fl;ly+=(.6+sin(t*22)*.05-ly)*fl;lz+=(-.02-lz)*fl}if(a.shield?.on){lx=-.1;ly=.4;lz=-.42}if(win){lx=-.42-wide*.12;ly=.58+.2*pump-wide*.12;lz=-.06-.1*max(0,pump);ax=.36+wide*.12;ay=.58-.2*pump-wide*.12;az=-.1-.1*max(0,-pump)}
+  const fl=max(slm,stg*.8,min(.85,stu*1.3),blown);if(fl>.05&&la<.21){lx+=(-.48-lx)*fl;ly+=(.6+sin(t*22)*.05-ly)*fl;lz+=(-.02-lz)*fl}if(a.shield?.on){lx=-.1;ly=.4;lz=-.42}if(win){lx=-.42-wide*.12;ly=.58+.2*pump-wide*.12;lz=-.06-.1*max(0,pump);if(C){const m=C.reach*.98;lx=rest.armL.x-m*cos(hiL);ly=rest.armL.y-C.rack.y+m*sin(hiL);lz=rest.armL.z-C.rack.z+.08+wide*.1}else{ax=.36+wide*.12;ay=.58-.2*pump-wide*.12;az=-.1-.1*max(0,-pump)}}
   if(clap){const c=.5+.5*cos(t*13.8);lx=-.04-.16*c;ax=-lx;ly=ay=.27+.03*c;lz=az=-.4}else if(slump){lx=-.36;ly=.06;lz=.17*sin(t*1.9+this.seed)}      // losers: some clap for the winner, some hang their arms
   const kn=swg&&sw.style==='knife';R.knife.visible=!!kn;if(kn){const u=sw.t,f=smooth((u-.06)/.28),w=1-smooth((u-.65)/.35);lx=-.52+f*.66*w;ly=.42-f*.08;lz=-.08-sin(min(1,f*1.1)*PI*.6)*.62*w}
   // a hand on a gun is ON the gun: no spring in between, and it lies on it like a hand
@@ -387,7 +394,7 @@ export class Puppet{
   // --- soft bits, face, flash
   if(near){const k=1/big,ex=this.spring(EX,clamp(gz*.012+vy*.02*air+c1*c1*.22*amp+hx,-1,1),130*k,5.2,dt)+(vy<-7?sin(t*33)*.14:0),ez=this.spring(EZ,clamp(-gx*.012+s1*.12*amp+hz,-.8,.8),130*k,5.2,dt),tX=this.spring(TX,clamp(gz*.014-vy*.03*air+abs(c1)*.3*amp,-.9,.9),90*k,6,dt),tZ=this.spring(TZ,clamp(-gx*.02-s1*.45*amp+sin(t*(win?16:5))*(idle*.22+(win?.4:0)),-1,1),90*k,6,dt);
    const fl=R.A.flop,wg=R.A.wag,sw_=x=>x/(1+abs(x)*.55);if(p.earL)p.earL.rotation.set(rest.earL.r.x+sw_(ex*1.15*fl),rest.earL.r.y,rest.earL.r.z+sw_(ez*.6*fl)+(sin(t*.9+this.seed)>.97?.25*sin(t*40):0));if(p.earR)p.earR.rotation.set(rest.earR.r.x+sw_(ex*1.05*fl),rest.earR.r.y,rest.earR.r.z+sw_(ez*.7*fl));if(p.tail)p.tail.rotation.set(rest.tail.r.x+sw_(tX*.7*wg),rest.tail.r.y+sw_(tZ*.8*wg),rest.tail.r.z+tZ*.2);
-   w.soft(p,rest);if(C)jelly(p,rest,C.jelly);
+   w.soft(p,rest);if(C){jelly(p,rest,C.jelly);if(p.belly)p.belly.scale.multiplyScalar(1+air_*.022)}
    if((this.blink-=dt)<0){this.shut=.11;this.blink=random()<.2?.22:1.6+random()*3.6}}
   this.shut-=dt;this.hurt-=dt;this.joy-=dt;const glad=win||this.joy>0&&!D;R.face(this.hurt>0||this.shut>0&&!glad||D&&sin(t*1.1)>.6&&!wv?'shut':glad?'happy':'open');this.goo-=dt;R.mouth(this.hurt>0||D||this.goo>0||(vy<-9||blown>.5)&&!ground?'oh':glad||def?.cls==='heavy'&&a.weapon?.fireT>0?'grin':'calm');
   if(p.eyeOpen&&near){const b=rest.eyeOpen,X=this.eyeX=damp(this.eyeX||0,eyeX,16,dt),Y=this.eyeU=damp(this.eyeU||0,eyeUp,16,dt);p.eyeOpen.position.x=b.x-X*.012;p.eyeOpen.position.y=b.y+Y*.006;if(R.f==='open')p.eyeOpen.scale.set(1,vy<-9||this.goo>0||blown>.5?1.12:1,1)}R.flash.value=R.flash.value>.02?R.flash.value*exp(-13*dt):0;
@@ -410,8 +417,10 @@ on('explode',ev=>{for(const a of G.actors){const p=pu(a);if(p?.doll.on&&p.doll.t
 const within=(p,ms)=>Promise.race([p,new Promise(f=>setTimeout(f,ms,null))]);let slow=false;
 export async function knit({char,team,look}={},gentle){if(NEW){await within(clay,gentle?20000:slow?2500:12000);const l=TOY&&dressed(char,look);if(l){const A=await within(TOY.get(l,team),gentle?20000:slow?2500:12000);slow=!A;if(A)return}else slow=true}      // the new cast is modelled next door; if that takes too long or fails, the old toy stands in
  const n=animals.made,nap=t=>new Promise(f=>setTimeout(f,t));try{const g=sewing(char,team,look);let r;for(;;){r=g.next();if(r.done)break;if(gentle)await nap(24)}const A=r.value;if(!A)return;A.parts[0].far;if(gentle)await nap(24);A.whole;if(animals.made===n)return}catch(e){console.error('knit '+char,e)}await nap(0)}
-/** Everybody of a match at once, before they are sewn one by one: two workers get further than one. */
-export function order(list){if(NEW)clay.then(()=>{if(TOY)for(const a of list||[]){const l=dressed(a.char,a.look);if(l)TOY.get(l,a.team)}})}
+/** Everybody of a match at once, before they are sewn one by one: two workers get further than one. rank: 0 a match waits, 1 somebody looks, 2 for later. late(a) = that one is not wanted any more: then it is not made. A rival who is not coming after all (on = false) is let go again. */
+export function order(list,rank=1,late){if(NEW)clay.then(()=>{if(TOY)for(const a of list||[]){const l=dressed(a.char,a.look);if(l)TOY.get(l,a.team,late&&(()=>late(a)),rank).then(A=>{if(A&&a.on===false)TOY.drop(l,a.team)})}})}
+/** An invited rival who does not come. */
+export function dismiss(a){const l=NEW&&TOY&&dressed(a.char,a.look);if(l)TOY.drop(l,a.team)}
 /** Load-time warm-up: melt the guns before the fight so nobody hitches when a new one appears. */
 export function warm(ids=Object.keys(WEAPONS)){for(const id of ids)if(WEAPONS[id])gunOf(WEAPONS[id])}
 /** A soft toy for menus: like a character's build(), but one melted, springy body. {root, parts (also chest, eyes, jiggle), wob}. Set the rotation of body and head every frame, then call wob.update(dt,{spin,vy}):

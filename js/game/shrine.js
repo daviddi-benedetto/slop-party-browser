@@ -107,9 +107,8 @@ function shadowBody(root,n=30,pick=()=>true){root.updateMatrixWorld(true);const 
 const thrift=(g,n,pick)=>{const b=shadowBody(g,n,pick);if(pick)dim(g);if(b)g.add(b);return g};const dim=g=>{for(const m of g.children)m.castShadow=false;return g};
 
 // ---------- summoning circle model ----------
-// Rune strokes on a small grid: [x1,y1,x2,y2]…
-const GLYPH=[[0,-2,0,2,0,2,1,1,0,.6,1,-.4],[-1,-2,-1,2,1,-2,1,2,-1,.8,1,-.8],[0,-2,0,.2,0,.2,-1,2,0,.2,1,2],[-1,2,1,2,1,2,-1,-2,-1,-2,1,-2],[0,-2,0,2,-1,0,0,1.2,0,1.2,1,0],[-1,-2,-1,2,-1,2,1,.8,1,.8,-1,-.4],
- [0,2,1,0,1,0,0,-2,0,-2,-1,0,-1,0,0,2],[-1,2,1,-2,-1,-2,1,2],[-1,-2,-1,2,-1,1.6,1,.2,-1,-.2,1,-1.6],[0,-2,0,2,-1,1.4,1,1.4,-1,-1.4,1,-1.4],[-1,-2,0,2,0,2,1,-2,-.5,-.4,.5,-.4],[-1,-1,0,0,0,0,1,-1,-1,1,0,2,0,2,1,1]];
+// The signs on the ring, as strokes on a small grid: [x1,y1,x2,y2]… Paw, star, spring, cake, duck, bolt, twice round
+const TOYS=[[-.7,-1.4,.7,-1.4,-.35,-.8,.35,-.8,-1.4,-.1,-1.4,.25,-.5,.9,-.5,1.3,.5,.9,.5,1.3,1.4,-.1,1.4,.25],[0,1.9,1.05,-1.45,1.05,-1.45,-1.7,.62,-1.7,.62,1.7,.62,1.7,.62,-1.05,-1.45,-1.05,-1.45,0,1.9],[-1.1,-1.9,1.1,-1.9,1.1,-1.9,-1.1,-.6,-1.1,-.6,1.1,.6,1.1,.6,-1.1,1.9,-1.1,1.9,1.1,1.9],[-1.4,-1.8,1.4,-1.8,1.4,-1.8,1.4,-.2,1.4,-.2,-1.4,-.2,-1.4,-.2,-1.4,-1.8,0,.4,0,1.1,0,1.95,0,1.95],[-1,-1.5,.7,-1.5,-1,-1.5,-1.65,0,-1.65,0,-.1,-.2,-.1,-.2,-.1,1.4,-.1,1.4,.9,1.4,.9,1.4,.7,-1.5,.9,.7,1.75,.7],[.8,2,-.8,.1,-.8,.1,.8,.1,.8,.1,-.8,-2]],GLYPH=[...TOYS,...TOYS];
 function strokes(gl,th,h,box){const out=[],k=.062;for(let i=0;i<gl.length;i+=4){const [a,b,c,d]=gl.slice(i,i+4).map(v=>v*k),L=Math.hypot(c-a,d-b),g=box?new THREE.BoxGeometry(th,h,L+th):rbox(th,h,L+th,th*.3,1);g.rotateY(Math.atan2(c-a,-(d-b)));g.translate((a+c)/2,0,-(b+d)/2);out.push(g)}return out}
 let protos=null;
 function buildProtos(){if(protos)return protos;
@@ -118,7 +117,7 @@ function buildProtos(){if(protos)return protos;
  const st=group(mesh(uvm(lathe([[0,0],[1.72,0],[1.72,.035],[1.66,.068],[1.5,.074],[0,.074]],64)),dark)),runes=[],runes2=[],R=1.24,step=TAU/RUNES;
  for(let i=0;i<RUNES;i++){const a=i*step,g=new THREE.Group();g.rotation.y=-a;const h=.085+(i*7%5)*.004;
   const w=mesh(uvm(wedge(.98,1.56,step*.965,h,.022)),i%2?stone:pale);w.rotation.y=Math.PI/2;g.add(w);
-  g.add(mesh(rbox(.3,.012,.4,.05,2),slate,0,h-.001,-R-.03));for(const s of strokes(GLYPH[i],.06,.016))g.add(mesh(s,pit,0,h+.001,-R-.03));
+  g.add(mesh(rbox(.3,.012,.4,.05,2),slate,0,h-.001,-R-.03));for(const s of strokes(GLYPH[i],.06,.016,1))g.add(mesh(s,pit,0,h+.001,-R-.03));
   st.add(g);for(const box of[0,1])for(const s of strokes(GLYPH[i],.036,.03,box)){s.translate(0,h+.006,-R-.03);s.rotateY(-a);(box?runes2:runes).push(tag(s,i))}}
  st.add(mesh(cyl(.98,.98,.05,48),slate,0,.052),mesh(torus(.93,.028,64),brass,0,.079,0,Math.PI/2,0,0,[1,1,.55]),mesh(torus(.5,.02,48),brass,0,.079,0,Math.PI/2,0,0,[1,1,.6]));
  st.add(...around(12,.715,i=>mesh(rbox(i%3?.022:.05,.02,i%3?.3:.36,.008,2),brass,0,.08,0)));
@@ -285,7 +284,7 @@ function stepShrine(s,dt,t){if(s.off)return;let who=null,best=1e9,meIn=false,gue
  // the gun on show
  const o=s.obj;if(o){s.pop=Math.min(1,s.pop+dt*5);s.yaw+=dt*(1.1-.6*s.inn+(1-s.pop)*14);if(ready){const y=eyesAt(s.pos),dx=y?y.x-s.pos.x:0,dz=y?y.z-s.pos.z:0,h=Math.hypot(dx,dz),w=h>.3?s.inn*(.08+.06*gun)/h:0;      // in reach the gun leans over to you
    s.hold.position.set(s.pos.x+dx*w,s.pos.y+1.25+Math.sin(t*2+s.i)*.05,s.pos.z+dz*w);const e=easeOutBack(s.pop)*(1+gun*.07);o.visible=true;o.scale.set(e,.4*e+.6*e*e,e)}
-  else if(s.fly&&s.fly.t<.2){const f=s.fly;f.t+=dt;const q=clamp(f.t/.2,0,1),z=q*q;s.hold.position.set(lerp(s.pos.x,f.a.pos.x,z),lerp(s.pos.y+1.25,f.a.pos.y+1,z),lerp(s.pos.z,f.a.pos.z,z));o.scale.setScalar(Math.max(.01,1-z))}else o.visible=false;
+  else if(s.fly&&s.fly.t<.2){const f=s.fly;f.t+=dt;const q=clamp(f.t/.2,0,1),z=q*q;s.hold.position.set(lerp(s.pos.x,f.a.pos.x,z),lerp(s.pos.y+1.25,f.a.pos.y+.6*(f.a.scale||1),z),lerp(s.pos.z,f.a.pos.z,z));o.scale.setScalar(Math.max(.01,(1-q)**2))}else o.visible=false;   // small long before it is near: it never stands in front of your eyes
   if(o.visible){E.set(.2,s.yaw,0,'YXZ');s.hold.quaternion.setFromEuler(E);const d=o.userData,e=eyesAt(s.pos);if(d.d.anim&&(!e||(e.x-s.pos.x)**2+(e.z-s.pos.z)**2<(GUNFAR+6)**2))try{d.d.anim(d.g,ANIM(t),dt)}catch{d.d=Object.create(d.d,{anim:{value:null}})}}}}
 const as={t:0,fire:0,spin:0,reload:-1,ammo:1,charge:0},ANIM=t=>(as.t=t,as);
 function stepPad(s,dt,t){const cam=eyesAt(s.pos),dc=cam?Math.hypot(cam.x-s.pos.x,cam.z-s.pos.z):9;

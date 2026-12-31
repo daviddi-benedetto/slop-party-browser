@@ -2,8 +2,8 @@
 // Zombies: no 'who got you', no leader, no winner. A friend goes down, gets up or is out; the last one standing; many at once with one shot; and at the end the night won.
 // And the loading picture: the same blue sky as the boot screen and the menu. It moves with CSS animations of transform and opacity only, which run beside the main thread, so it stays even while the map is built.
 // Every class here starts with wd- or wl-: an older name, 'st', was also the settings screen's, and every double knockout borrowed its dark backdrop.
-import {bus,clamp,pick,save,load} from '../util.js';import {G} from '../game/state.js';import {h,hex,icon,iconSVG} from './kit.js';import {weaponImage,copyPicture} from './cardpics.js';import {WEAPONS} from '../weapons/index.js';
-import {seatOf,layout,join,grid} from '../game/seats.js';import {modeOf,MODES} from '../game/modes.js';import {pick as joke,fill} from './jokes.js';import {hudFor,thumbs} from './hud.js';
+import {bus,clamp,save,load} from '../util.js';import {G} from '../game/state.js';import {h,hex,icon,iconSVG} from './kit.js';import {weaponImage,copyPicture} from './cardpics.js';import {WEAPONS} from '../weapons/index.js';
+import {seatOf,layout,join,grid} from '../game/seats.js';import {modeOf,MODES} from '../game/modes.js';import {pick as joke,fill} from './jokes.js';import {verb,deed,trick,feats,between,lead} from './words.js';import {hudFor,thumbs} from './hud.js';
 const reach=(r,y,c,n=14)=>Array.from({length:n},(_,i)=>`${(r*Math.cos(i*6.2832/n)).toFixed(3)}em ${(y+r*Math.sin(i*6.2832/n)).toFixed(3)}em 0 ${c}`).join(',');
 const edge=n=>`text-shadow:0 .025em 0 var(--bs),0 .05em 0 var(--bs),0 .075em 0 var(--bs),${reach(.085,0,'#1d2129',n)},${reach(.085,.075,'#1d2129',n)}`;   // no soft shadow behind the letters: nothing may darken the view
 const CSS=`
@@ -42,10 +42,10 @@ const CSS=`
 .wd-pic{width:3.5em;height:3.5em;margin:-.3em .1em -.25em .4em}.wd-pic canvas{width:100%;height:100%;display:block}.wd-pic svg{width:62%;height:62%;margin:19%}
 .wd-got b{display:block;font:400 1.5em/1.1 var(--num);color:var(--cream-hi)}.wd-got b i{font-style:normal;color:color-mix(in srgb,var(--c),#fff 34%)}.wd-got em{display:block;font:600 1em/1.2 var(--font);font-style:normal;color:#e6dcc9}
 /* the feed */
-.wd-feed{right:max(4.2vw,calc(env(safe-area-inset-right) + .6rem));top:5vh;width:0;height:0;font-size:calc(var(--t2)*1.17);transition:opacity .16s}.wd.race .wd-feed{top:calc(var(--ry) + var(--rp)*52 + 1vh)}.wd[data-n="3"] .wd-feed,.wd[data-n="4"] .wd-feed,.wd[data-n="5"] .wd-feed,.wd[data-n="6"] .wd-feed{font-size:var(--t2);right:1.2vw;top:1.6vh}
+.wd-feed{right:max(4.2vw,calc(env(safe-area-inset-right) + .6rem));top:5vh;width:0;height:0;font-size:calc(var(--t2)*1.17);transition:opacity .16s}.wd.race .wd-feed{top:calc(var(--ry) + var(--rp)*52 + 1vh)}.wd.zom .wd-feed{top:23vh}.wd[data-n="3"] .wd-feed,.wd[data-n="4"] .wd-feed,.wd[data-n="5"] .wd-feed,.wd[data-n="6"] .wd-feed{font-size:var(--t2);right:1.2vw;top:1.6vh}
 .wd-fr{position:absolute;right:0;top:0;height:2em;display:flex;align-items:center;gap:.15em;padding:0 .8em .1em;border-radius:.75em;white-space:nowrap;font:600 1em/1 var(--font);color:var(--cream-hi);background:linear-gradient(rgba(74,81,95,.9),rgba(43,48,57,.9) 48%);box-shadow:inset 0 .09em 0 rgba(255,255,255,.2),0 .15em 0 rgba(20,22,28,.85);transition:transform .22s var(--out),opacity .16s;will-change:transform}
 .wd-fr.me{color:var(--ink);background:linear-gradient(#fffaf0,#ffe9bd 48%);box-shadow:inset 0 .1em 0 #fff,0 .16em 0 var(--amber-side)}
-.wd-fr span{max-width:8.8em;overflow:hidden;text-overflow:ellipsis;line-height:1.3;color:color-mix(in srgb,var(--c),#fff 42%)}.wd-fr.me span{color:color-mix(in srgb,var(--c),#1d2129 42%)}.wd-fr canvas{width:3em;height:3em;margin:-.6em -.05em}.wd-fr .sp-ico{font-size:1em;margin:0 .22em}.wd-fr em{font-style:normal;margin-left:.3em}.wd-fr [hidden]{display:none!important}
+.wd-fr span{max-width:8.8em;overflow:hidden;text-overflow:ellipsis;line-height:1.3;color:color-mix(in srgb,var(--c),#fff 42%)}.wd-fr.me span{color:color-mix(in srgb,var(--c),#1d2129 42%)}.wd-fr canvas{width:2.7em;height:2.7em;margin:-.4em .16em}.wd-fr .sp-ico{font-size:1em;margin:0 .22em}.wd-fr em{font-style:normal;margin-left:.3em}.wd-fr [hidden]{display:none!important}
 .wd-fr u{text-decoration:none;font:400 .92em/1.4 var(--num);padding:0 .42em;margin:0 .1em;border-radius:.55em;color:var(--ink);background:var(--amber)}
 /* cards fill the view: nothing of ours lies on them */
 .drafting .wd-seat,.drafting .wd-feed,.drafting .wd-note{opacity:0!important}
@@ -84,10 +84,9 @@ body.touch .wd-mid .wd-t{font-size:min(10rem,28vh)}body.touch .wd-mid .wd-pill{t
 @media (prefers-reduced-motion:reduce){.wl-own b,.wl-load h1 i{animation:none}}`;
 
 const STREAK=[,,'DOUBLE KO','TRIPLE KO','FOURPLAY','HIGH FIVE','SIX APPEAL','OH SHIP','GET A ROOM'],POLITE={4:'FOUR KO',6:'SIX KO',8:'EIGHT KO'},HUE=[,,'#ffb52e','#ff8a2b','#ff6a4a','#ff5fa8','#b06be8','#3b9df0','#35c46a'];
-const VERB={melee:['You whacked','You shanked','You slapped'],head:['Right in the face,','You dented','You unscrewed'],explode:['You blew up','You redecorated with','You launched'],burn:['You roasted','You toasted'],stomp:['You sat on','You squashed'],fall:['You yeeted','You dropped'],poison:['You sickened'],chain:['You fried'],any:['You flattened','You spanked','You wrecked','You folded','You clapped','You binned']};
 const KIND={burn:'flame',poison:'poison',thorns:'target',stomp:'down',fall:'down',chain:'bolt',drone:'bot'};
 const WAY={burn:'by burning you',poison:'with something nasty',thorns:'You hit them. It hurt you',stomp:'by sitting on your head',fall:'You had help falling',chain:'with a nasty shock'};
-let E=null,M={led:null,chain:new Map(),feed:[],lastV:''};
+let E=null,M={led:null,chain:new Map(),feed:[]};
 const alone=()=>G.seats.length<2,called=a=>a.isMe&&alone()?'You':a.name;   // several people here: nobody is just 'you'
 const css=(c,p,w='#fff')=>`color-mix(in srgb,${c},${w} ${p}%)`;
 /** Moulded letters; each one can move by itself. */
@@ -137,17 +136,18 @@ function close(L,o,ms=150){drop(o.tm);if(L.now===o)L.now=null;o.el.style.positio
 // ---- your knockout: a medal slams down, the name comes out from behind it. Two and more: the medal takes the streak's colour, the word hops in on an arc, stars fly
 const BURST=(()=>{let d='';for(let i=0;i<28;i++){const r=i%2?39:48,a=i*Math.PI/14;d+=(i?'L':'M')+(50+r*Math.cos(a)).toFixed(1)+' '+(50+r*Math.sin(a)).toFixed(1)}return d+'z'})();
 const MEDAL=`<svg viewBox="0 0 100 100"><g stroke-linejoin="round"><path d="${BURST}" transform="translate(0 7)" fill="color-mix(in srgb,var(--m),#1d0a04 45%)" stroke="#1d2129" stroke-width="9"/><path d="${BURST}" fill="var(--m)" stroke="#1d2129" stroke-width="9"/><path d="${BURST}" fill="var(--m)" stroke="color-mix(in srgb,var(--m),#fff 40%)" stroke-width="2.500"/><circle cx="50" cy="50" r="31" fill="color-mix(in srgb,var(--m),#3a0a04 18%)"/><circle cx="50" cy="51.500" r="31" fill="none" stroke="color-mix(in srgb,var(--m),#fff 45%)" stroke-width="2"/></g></svg>`;
-function stamp(P,e,n){const c=cause(e),v=e.v;let verbs=VERB[c[2]]||VERB.any,verb=pick(verbs);if(verb===M.lastV)verb=verbs[(verbs.indexOf(verb)+1)%verbs.length];M.lastV=verb;
+function stamp(P,e,n,L){const c=cause(e),v=e.v,did=verb(deed(e),G.settings?.rude===false),way=trick(L||[]),us=between(e.a,v);
  const k=Math.min(n,8),hue=HUE[k]||'#ef4b3f';const tight=G.seats.length>2||thumbs();P.ko.replaceChildren();P.el.classList.toggle('offer',!!(e.a?.isMe&&(P.seat?.near?.ready||P.seat?.prompt)));free(P.ko);P.ko.classList.toggle('tight',tight);drop(P.koT);const medal=h('div.wd-medal',{html:MEDAL,style:{'--m':hue}},toy('KO','#fff1d6')),name=toy(v.name,v.team);
  const held=c[0]&&c[0]===e.a?.weapon?.def?.id;                       // the gun in your hands needs no caption
- const wall=e.bank>0&&(e.bank>1?`off ${e.bank} walls`:'off the wall'),how=wall||(held?'':c[0]?'with '+gun(WEAPONS[c[0]].name):c[2]==='melee'?'with a knife':c[2]==='fall'?'off the map':''),who=h('div.wd-who',!(tight&&(n>1||G.seats.length>4))&&h('em',verb),name,!tight&&how&&h('em',how)),row=h('div.wd-row',medal,who);
+ // the third line: how you did it; else another gun than the one in your hands; else, now and then from the third time on, how it stands between you two
+ const how=way||(held?'':c[0]?'with '+gun(WEAPONS[c[0]].name):c[2]==='melee'?'with a knife':c[2]==='fall'?'off the map':'')||(us.news?us.up:''),who=h('div.wd-who',!(tight&&(n>1||G.seats.length>4))&&h('em',tight&&way?lead(way):did),name,!tight&&how&&h('em',how)),row=h('div.wd-row',medal,who);
  if(n>=2){const st=toy((G.settings?.rude===false&&POLITE[k]||STREAK[k])+(n>8?' x'+n:'')+'!',hue,'wd-word'),L=[...st.children],m=(L.length-1)/2;if(!tight)st.style.setProperty('--sz',1.95+.13*k+'em');L.forEach((b,i)=>{const q=(i-m)/m;if(tight)return;b.style.setProperty('--y',(q*q*.3).toFixed(3)+'em');b.style.setProperty('--r',(q*9).toFixed(1)+'deg')});tight?who.prepend(st):P.ko.append(st);hop(st,22);
   medal.prepend(h('div.wd-bits',P.bits));P.bits.forEach((b,i)=>{b.style.setProperty('--c',i%3===1?'#fff1d6':hue);if(!i){an(b,[{transform:'scale(.5)',opacity:1},{transform:`scale(${1.5+.12*k})`,opacity:0}],{duration:420,delay:80});return}if(i>4+k){b.getAnimations().forEach(x=>x.cancel());return}
    const a=i/(4+k)*6.283+.4,r=4.2+1.1*(i%2)+.2*k,x=Math.cos(a)*r*1.25,y=Math.sin(a)*r*.62;an(b,[{transform:'scale(.2)',opacity:0},{transform:`translate(${x*.7}em,${y*.7-.9}em) rotate(${i*50}deg) scale(1.15)`,opacity:1,offset:.4,easing:'ease-in'},{transform:`translate(${x}em,${y+1}em) rotate(${i*120}deg) scale(.3)`,opacity:0}],{duration:620,delay:90})})}
  P.ko.append(row);slam(medal,210,1.9);an(who,[{transform:'translateX(-2.4em) scaleX(.5)',opacity:0},{transform:'translateX(.3em) scaleX(1.05)',opacity:1,offset:.6},{transform:'none',opacity:1}],{duration:230,delay:70});
  const all=[...P.ko.children];P.koT=after(n>=2?1650:1250,()=>all.forEach(x=>gone(x,160)))}
-function gotMe(P,e){const a=e.a&&e.a!==e.v?e.a:null,c=cause(e),g=P.got;let t,s;
- if(a){t=[h('i',a.name),' got you'];s=c[0]?'with '+gun(WEAPONS[c[0]].name)+(e.head?', right in the face':''):c[2]==='melee'?'with a knife. Rude':WAY[c[2]]||'somehow'}
+function gotMe(P,e){const a=e.a&&e.a!==e.v?e.a:null,c=cause(e),g=P.got,us=a&&between(e.v,a);let t,s;
+ if(a){t=[h('i',a.name),' got you'];s=c[0]?'with '+gun(WEAPONS[c[0]].name)+(e.head?', right in the face':''):c[2]==='melee'?'with a knife. Rude':WAY[c[2]]||'somehow';if(us.them>1)s=G.seats.length>2||thumbs()?us.down:s.replace(', right in the face','')+'. '+us.down}      // a phone and small views have room for one of the two
  else if(c[2]==='fall'){t=['You fell off'];s='The floor was right there'}else{t=['You got yourself'];s='Nobody else to blame'}
  g.style.setProperty('--c',hex(a?a.team:0xffb52e));g.replaceChildren(picture(c),h('span',h('b',t),h('em',s)));free(g);g.hidden=false;
  an(g,[{scale:'1.3',opacity:0},{scale:'.94 1.04',opacity:1,offset:.6},{scale:'1',opacity:1}],220);drop(P.gotT);P.gotT=after(3400,()=>ungot(P))}
@@ -214,7 +214,7 @@ export function init(root){if(E)return;import('./draft.js').then(m=>{card=m.card
  bus.on('ko',e=>{if(!e?.v)return;const ch=M.chain.get(e.a),n=ch&&performance.now()-ch.at<40?ch.n:1,v=seatOf(e.v),a=e.a!==e.v&&seatOf(e.a);if(e.v.isMe&&G.mode==='practice')return;
   if(G.mode==='zombies'){if(e.v.horde&&a)many(panel(a));return}                                          // a horde falls by the dozen: only many at once are news; people go down, see below
   feed(e,n);
-  if(v){const P=panel(v);P.pend=null;P.ko.replaceChildren();gotMe(P,e)}if(a)panel(a).pend={e,n}});
+  if(v){const P=panel(v);P.pend=null;P.ko.replaceChildren();gotMe(P,e)}if(a)panel(a).pend={e,n,L:feats(e)}});
  zombies();
  bus.on('matchpoint',e=>{if(G.mode==='zombies')return;const you=e.a.isMe&&alone();news(E,{big:1,text:e.text||'MATCH POINT',color:e.a.team,sub:e.sub||(you?'One more and you win':`Stop ${e.a.name}!`),time:2.3})});
  bus.on('lead',e=>{if(G.mode==='zombies')return;const was=M.led;M.led=e.a;const you=e.a.isMe&&alone();news(E,e.text?{big:e.big?1:0,text:e.big?e.text.toUpperCase():e.text,sub:e.sub||'',color:e.a.team,time:2.2,keep:1}:you?{big:1,text:'YOU LEAD',color:e.a.team,time:1.4}:{text:`${e.a.name} took the lead`,sub:was?.isMe&&alone()?'From you. Take it back':'',color:e.a.team})});
@@ -226,7 +226,7 @@ export function init(root){if(E)return;import('./draft.js').then(m=>{card=m.card
 /** The person whose view holds the top right corner, where the feed is: while cards fill that view, the feed steps aside. */
 const corner=()=>G.seats[Math.min(G.seats.length,grid(G.seats.length)[0])-1];
 export function update(dt){if(!E)return;raced();const aside=!!corner()?.draft;if(aside!==E.aside)E.feed.style.opacity=(E.aside=aside)?0:1;
- for(const s of G.seats){const P=s._words,q=P?.pend;if(q){P.pend=null;stamp(P,q.e,q.n)}if(P?.sum&&(P.sumT-=dt)<=0)atOnce(P);if(P&&E.tips.length)dodge(s,P)}
+ for(const s of G.seats){const P=s._words,q=P?.pend;if(q){P.pend=null;stamp(P,q.e,q.n,q.L)}if(P?.sum&&(P.sumT-=dt)<=0)atOnce(P);if(P&&E.tips.length)dodge(s,P)}
  for(let i=M.feed.length-1;i>=0;i--){const r=M.feed[i];if((r.t-=dt)<=0){r.el.hidden=true;M.feed.splice(i,1)}else if(r.t<.25)r.el.style.opacity=0}
  if(waiting.size)for(const[cv,id]of waiting)if(SRC[id].classList.contains('ready')||!cv.isConnected){if(cv.isConnected)photo(cv,id);else waiting.delete(cv)}}
 
@@ -265,14 +265,14 @@ export function loaded(){clearInterval(L.watch);if(!L.on)return;L.on=false;const
  bye(L.logo,[{transform:'none',opacity:1},{transform:'translate3d(0,3%,0) scale(1.05,.93)',opacity:1,offset:.3,easing:'cubic-bezier(.5,0,.9,.5)'},{transform:'translate3d(0,-60%,0) scale(.9,1.08)',opacity:0}],{duration:380,delay:90});
  bye(L.sky,[{opacity:1},{opacity:0}],{duration:420,delay:200,easing:'ease-in-out'}).onfinish=()=>{if(!L.on){L.el.classList.remove('on');L.el.style.pointerEvents='';L.run?.cancel()}}}
 
-// ---------------------------------------------------------------- view.html?kind=ui&file=banners&state=ko|streak|got|count|fight|point|lead|notice|half|back|card|win|loading|down|up|out|last|crowd|over (Zombies)[&players=4]
+// ---------------------------------------------------------------- view.html?kind=ui&file=banners&state=ko|trick|duel|again|streak|got|count|fight|point|lead|notice|half|back|card|win|loading|down|up|out|last|crowd|over (Zombies)[&players=4]
 export async function preview(state='ko'){hold=1;const T=[0xef4b3f,0x2f8bff,0xffc629,0x3fb950,0x9a5bd6],mk=(name,i,isMe)=>({name,team:T[i],isMe:!!isMe}),A=['Kenneth','Linda','Dumpling','Admiral'].map((n,i)=>mk(n,(i+1)%5)),many=+(new URLSearchParams(location.search).get('players')||1);
  const box=h('div',{style:{position:'absolute',inset:0}});E.el.parentNode.prepend(box);for(let i=1;i<many;i++)join({kind:'pad',pad:-1});layout(box);G.seats.forEach((s,i)=>{s.actor=mk(['Ada','Kofi','Noodle','Bea','Greta','Zuri'][i],i%5,1);if(many>1)s.el.style.outline='1px solid #fff8'});seated();
- G.phase='play';G.mode='rounds';G.match={target:10};const me=G.me=G.seats[0].actor,last=G.seats.at(-1).actor,ids=Object.keys(WEAPONS),d=i=>WEAPONS[ids[i%ids.length]];await new Promise(r=>setTimeout(r,300));
+ if(/[?&]phone=1/.test(location.search)){G.input||={device:'touch'};document.body.classList.add('touch')}G.phase='play';G.mode='rounds';G.match={target:10};const me=G.me=G.seats[0].actor,last=G.seats.at(-1).actor,ids=Object.keys(WEAPONS),d=i=>WEAPONS[ids[i%ids.length]];await new Promise(r=>setTimeout(r,300));
  const ko=(a,v,i,o={})=>bus.emit('ko',{a,v,def:d(i),kind:'bullet',...o}),loop=()=>{update(0);requestAnimationFrame(loop)};loop();const freeze=ms=>setTimeout(()=>document.getAnimations().forEach(x=>x.pause()),ms);
  if(state==='loading')return loading(.05,'Castle','Worse Luck');
  if(/^(down|up|out|last|crowd|over)$/.test(state)){G.mode='zombies';G.Z={round:12};G.actors=[...G.seats.map(s=>s.actor),...A.slice(0,2)];for(const a of G.actors){a.side='sofa';a.alive=true}bus.emit('z:start',{});const go=(n,a,o)=>{if(n==='z:down')a.down={};if(n==='z:up')a.down=null;bus.emit(n,{a,...o})};
   if(state==='down')go('z:down',A[0]);if(state==='up'){me.down={};go('z:up',me,{by:A[1]})}if(state==='out'){me.out=true;go('z:out',me)}if(state==='last')for(const a of G.actors)if(a!==me)go('z:down',a);if(state==='crowd'){for(let i=0;i<11;i++)bus.emit('ko',{a:me,v:{horde:true,name:'Party guest'},def:d(0),kind:'explode'});update(.4)}if(state==='over')bus.emit('z:over',{n:12});return}
  ko(A[0],A[1],1,{head:true});ko(null,A[2],0,{fall:true,kind:'fall'});ko(A[3],A[0],2,{melee:true,kind:'melee'});
- if(state==='ko')ko(me,A[1],0);if(state==='streak'){ko(me,A[2],3);bus.emit('streak',{a:me,n:3});if(many>1){ko(A[1],last,1);bus.emit('streak',{a:G.seats[1].actor,n:2});ko(G.seats[1].actor,A[0],4);bus.emit('streak',{a:G.seats[1].actor,n:2})}}if(state==='got')ko(A[1],me,1,{head:true});
+ if(state==='ko')ko(me,A[1],0);if(/^(trick|duel|again)$/.test(state)){const f=A[3],s=G.seats[0].actor;f.name='Detective Gravy';s.id='me';f.id='foe';s.fun={by:{foe:state==='again'?3:1}};f.fun={by:{me:state==='again'?1:4}};if(state==='trick'){Object.assign(s,{pos:{x:0,y:0,z:0},alive:true,hp:100,maxHp:100,airTime:.8});f.pos={x:6,y:0,z:0};f.onGround=true}else s.weapon={def:d(0)};if(state==='trick')s.weapon={def:d(0)};state==='again'?ko(f,s,0,{def:WEAPONS.NosyNeighbour}):ko(s,f,0)}if(state==='streak'){ko(me,A[2],3);bus.emit('streak',{a:me,n:3});if(many>1){ko(A[1],last,1);bus.emit('streak',{a:G.seats[1].actor,n:2});ko(G.seats[1].actor,A[0],4);bus.emit('streak',{a:G.seats[1].actor,n:2})}}if(state==='got')ko(A[1],me,1,{head:true});
  if(state==='count')count(3);if(state==='fight'){count(0);freeze(300)}if(state==='point')bus.emit('matchpoint',{a:A[1]});if(state==='lead')bus.emit('lead',{a:me});if(state==='notice')bus.emit('notice',{a:me,text:'Payback!',sub:'Linda had it coming',color:T[0]});if(state==='win')bus.emit('finalko',{a:A[2],v:me});if(state==='card'){me.cards=['BiggerMag','BiggerMag'];setTimeout(()=>bus.emit('card',{a:me,id:'BiggerMag'}),400)}if(state==='half')bus.emit('notice',{text:'Halfway',sub:'Admiral leads with 10',color:T[4]});if(state==='back')bus.emit('lead',{a:me,text:'From last to first',sub:'What a comeback',big:true})}

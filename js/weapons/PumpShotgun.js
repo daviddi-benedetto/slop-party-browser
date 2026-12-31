@@ -26,7 +26,7 @@ function skin(geo,su=6,sv=3,up){const g=soft(geo),p=g.attributes.position,N=g.at
   for(let j=i;j<i+3;j++){const x=p.getX(j),y=p.getY(j),z=p.getZ(j),lean=z+y*.45;a[j*2]=(up?(nx>nz?lean:x+.11):nx>ny&&nx>nz?y:x+.13)*su+.37;a[j*2+1]=(up?y:nx>ny&&nx>nz?z:z-y)*sv}}
  g.setAttribute('uv',new p.constructor(a,2));return g}
 // the reload: it shows its cheek and is fed like a pub hero with peanuts: shell after shell hops up from below, it nods at each. Then it throws its nose up, hauls its own pump back and slams it.
-const MOVE={x:[[0,0],[.12,.02],[.74,.01],[.86,.05,'back'],[1,0,'in']],y:[[0,0],[.05,-.025,'out'],[.115,.085,'snap'],[.72,.095],[.78,.06],[.86,.14,'out'],[.93,.135],[1,0,'hard']],z:[[0,0],[.12,-.06,'out'],[.74,-.06],[.86,.0,'back'],[1,0]],
+const MOVE={x:[[0,0],[.12,.055],[.74,.05],[.86,.06,'back'],[1,0,'in']],y:[[0,0],[.05,-.025,'out'],[.115,.085,'snap'],[.72,.095],[.78,.06],[.86,.14,'out'],[.93,.135],[1,0,'hard']],z:[[0,0],[.12,-.06,'out'],[.74,-.06],[.86,.0,'back'],[1,0]],
   rx:[[0,0],[.05,-.08],[.12,.2,'back'],[.72,.12],[.78,-.02],[.86,.62,'back'],[.93,.58],[1,-.03,'hard']],ry:[[0,0],[.12,.72,'back'],[.72,.66],[.86,.34],[1,0]],rz:[[0,0],[.12,-.34,'back'],[.74,-.3],[.86,.1],[1,0]]},
  PUMP=[[0,0],[.79,0],[.85,1,'snap'],[.94,1],[1,0,'hard']],RISE=[[0,1],[.79,1],[.8,0],[.87,0],[.94,1,'back']],LEAD=.125;
 export default {id:'PumpShotgun',name:'Shawty',desc:'Nine roaring pellets a blast\nfor people who hug first',tier:2,cls:'shotgun',

@@ -72,7 +72,7 @@ export class Room{
  setMine(){const L=mySeats();if(this.host){this.people[0].seats=L.map(cleanSeat);this.who()}else if(this.me>=0)this.link.word(['me',L])}
  send(m){if(this.host)this.all(m);else this.link?.word(m)}
  pulse(){if(this.gone)return;const t=performance.now(),nap=t-(this.woke??t),links=[this.link,...[...this.guests.values()].map(g=>g.link)].filter(Boolean),dead=k=>k.open&&t-k.heard>(document.hidden?60000:20000);this.woke=t;this.n=(this.n||0)+1;
-  if(nap>4000)for(const k of links)k.heard+=nap;   // our own page stood still (a map being built): the letters of that time are still in the box, nobody else is silent
+  if(nap>4000)for(const k of links)k.heard=Math.min(t,k.heard+nap);   // our own page stood still (a map being built): the letters of that time are still in the box, nobody else is silent
   if(this.host){for(const g of[...this.guests.values()]){g.link.word(['p',t]);if(dead(g.link))g.link.end('silent')}if(this.n%3===0&&this.people.length>1)this.who()}
   else if(this.link?.open){this.link.word(['p',t]);if(dead(this.link))this.link.end('silent')}}
  /** why = a word of the list above, or nothing when you left by yourself. */

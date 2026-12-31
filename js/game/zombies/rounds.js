@@ -8,7 +8,7 @@ import {rand,pick,clamp} from '../../util.js';import {seatOf} from '../seats.js'
 /** The rhythm in numbers: seconds and metres (how many zombies and how strong stands in RULES). */
 export const BEAT={NEAR:6,CLEAR:15,BEST:20,FAR:45,             // never closer than NEAR (behind a window), out of the ground CLEAR and more if there is such a place, best walk to the people, further away than FAR = left behind
  LAST:3,AGAIN:8,WAIT:20,                                        // the last LAST zombies run and hunt: out of touch for AGAIN s = comes in again close by, for WAIT s = bursts, so no round waits longer for one zombie
- QUIET:n=>n<2?5:2.6,GROUP:(n,p)=>p<3?clamp(Math.round(1+n*.5+p*.7),2,12):clamp(Math.round(1+n*.5+p*1.2),2,8+p*2),GAP:n=>Math.max(.22,.95-n*.06),BREATH:n=>n<3?12:Math.max(2.4,8-n*.4),REST:n=>n<2?9:n<3?6:Math.max(1.6,4.6-n*.4),   // before the first one, size of a group, seconds between two of them, longest breath, shortest breath (FULL: the longest one when the house is full)
+ QUIET:n=>n<2?1.5:2.6,GROUP:(n,p)=>p<3?clamp(Math.round(1+n*.5+p*.7),2,12):clamp(Math.round(1+n*.5+p*1.2),2,8+p*2),GAP:n=>Math.max(.22,.95-n*.06),BREATH:n=>n<3?12:Math.max(2.4,8-n*.4),REST:n=>n<2?9:n<3?6:Math.max(1.6,4.6-n*.4),   // before the first one, size of a group, seconds between two of them, longest breath, shortest breath (FULL: the longest one when the house is full)
  FULL:11,STUCK:12,AMBUSH:22,AMBUSH_REST:38,CARD:8,
  PACK:p=>2+Math.round(p*.6),PINATAS:(n,p)=>Math.min(Math.max(36,24+4*p),Math.round((8+n*.6)*(1+(p<3?.4:.7)*(p-1)))),BOSSES:(n,p)=>1+Math.floor(Math.max(0,n-5)/(p<2?20:p<3?15:10)),       // alone the second boss waits until round 25, two people meet it in round 20, more in round 15
  BOSS_AIR:14,SILL:4,GUARD:1.6,                                  // the boss never comes in nearer than this · an open window needs only this much: they still have to get out of the ground and over the sill, 3 s · how much a window with somebody behind it draws them: they come where you chose to stand
@@ -64,7 +64,7 @@ export function step(dt){hands(dt);if(R.over)return;R.rest-=dt;R.calm+=dt;R.hurt
 /** Whose turn is it to be hunted? The one with the fewest zombies around. */
 function lonely(){let best=up[0],low=1e9;for(const a of up){let n=rand(1.5);for(const z of Z.horde)if(z.alive&&flat(z.pos,a.pos)<14)n++;if(n<low){low=n;best=a}}return best}
 /** One more zombie walks in. From three people on everybody gets their own share of a group; only an ambush is meant for one. */
-function one(){const kind=which();if(!kind)return false;const s=place(R.focus&&standing(R.focus)&&(R.behind||team().length<3)?R.focus:lonely(),R.behind,false,kind==='pinata');if(!s)return false;const z=bring(kind,s);if(!z)return false;R.todo--;if(R.behind||R.gang||Z.twist==='run')z.run=true;return true}
+function one(){const kind=which();if(!kind)return false;const s=place(R.focus&&standing(R.focus)&&(R.behind||team().length<3)?R.focus:lonely(),R.behind,false,kind==='pinata');if(!s)return false;const z=bring(kind,s);if(!z)return false;if(R.behind||R.gang||Z.twist==='run'||Z.round===1&&R.todo>R.total-2)z.run=true;R.todo--;return true}      // the first two of the night run: somebody bangs on a window early
 function bring(kind,s){const z=spawn(kind,s,s.how,s.win);if(!z)return null;s.used=G.time;
  if(s.win&&z.mode!=='window'&&z.mode!=='climb'&&z.mode!=='rise'){const w=s.win;z.pos.set(w.x-Math.sin(w.ry)*1.3,s.y,w.z-Math.cos(w.ry)*1.3)}      // a brain that knows no windows: put it inside, or it would stand outside for ever
  z.mark={x:z.pos.x,z:z.pos.z,t:0};return z}
@@ -132,7 +132,7 @@ function drop(a){if(a.offer){a.offer.ui?.away();a.offer=null}}
 function calm(a,o,dt){o.wait=(o.wait||0)+dt;const I=a.intent||{};if(I.fire||a.weapon?.fireT>0)o.shot=0;else o.shot=(o.shot||0)+dt;
  if(a.down||a.out||o.wait<HAND.AFTER)return false;for(const z of Z.horde)if(z.alive&&flat(z.pos,a.pos)<14)return false;
  return a.onGround&&(o.wait>6||o.shot>.6&&!I.use&&!I.useHeld&&!seatOf(a)?.busy)}
-const HAND={AFTER:2.6,SHOP:6};                                                      // seconds after the last zombie (zhud.js says 'Round n done' for that long, the hand comes when the words go), seconds that are left to shop after the last card
+const HAND={AFTER:2.6,SHOP:4};                                                      // seconds after the last zombie (zhud.js says 'Round n done' for that long, the hand comes when the words go), seconds that are left to shop after the last card
 function hands(dt){for(const a of G.actors){const o=a.offer;if(!o||!a.alive)continue;const s=seatOf(a),person=s&&!s.auto;
   if(!o.hand){const late=person&&Z.phase!=='break';if(person&&!late&&!calm(a,o,dt)){if(Z.phase==='break'&&!a.down&&!a.out)R.wait=Math.max(R.wait,HAND.SHOP);continue}o.hand=draw(a);if(!o.hand.length){a.offer=null;continue}o.at=late?0:person?1e9:rand(1.2,4);if(person&&!late&&s.el)lay(s,o);bus.emit('z:cards',{a,hand:o.hand})}
   if(person){a.protect=Math.max(a.protect||0,.3);if(Z.phase==='break')R.wait=Math.max(R.wait,HAND.SHOP)}else if(o.ui){o.ui.away();o.ui=null;o.at=o.t+1}                 // a bot took over these hands

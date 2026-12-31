@@ -27,6 +27,7 @@ VERT1=`#include <beginnormal_vertex>
    // the edge of a lid as an angle over the eye: 1.12 = wide open above, -1.12 = wide open below
    float aU=mix(1.12,-.32,l.x)+t*x*sd*.62,aL=mix(-1.12,.28,l.y)+t*x*sd*.25,mt=smoothstep(.2,.04,aU-aL),mi=.5*(aU+aL),a=lo<.5?mix(aU,min(aU,mi)-.03,mt):mix(aL,max(aL,mi)+.03,mt); // lids that nearly touch, touch
    float back=lo<.5?2.1:-2.0,g=clamp(v/.8,0.,1.),e=clamp((v-.8)/.2,0.,1.),b=mix(back,v>1.001?min(a,mix(.50,.74,uEyeS.w)):a,g)-(lo<.5?mix(.12,.03,uEyeS.w):-.03)*e,grow=mix(mix(mix(lo<.5?1.2:1.1,1.12,uEyeS.w),1.0,e*e),.9,smoothstep(.1,.0,lo<.5?l.x:l.y)); // a wide open lid sinks into the eye
+   grow=mix(grow,1.02,(1.-uEyeS.w)*x*x*x*x); // people: the lid closes in at the corners, no points beyond the ball
 
    vec3 q=vec3(x*1.02,w*sin(b),w*cos(b));toyL=q;vec3 o=q*vec3(grow,grow,grow*1.02);if(v>1.001)o=q*1.05+normalize(vec3(x*.8,.5,.75))*(v-1.);toyP=c+toyM*(o*uEyeR.xyz*s);objectNormal=normalize(toyM*mix(q/uEyeR.xyz*uEyeR.y,vec3(0.,lo<.5?-1.:1.,.2),e*.8));}
   else{toyL=(toyP-c)*toyM/uEyeR.xyz;toyP=c+toyM*(toyL*uEyeR.xyz*s);}}
@@ -50,7 +51,8 @@ mat3 M3=mat3(modelViewMatrix);
 vB=-w*M3;if(toyKind==11.)vB=vB*toyM/uEyeR.xyz*uEyeR.y;}
 vT=vec4(aTint.rgb*aTint.rgb,aShell);vP=position;vN=toyKind==11.?toyL:normal;vU=uv;vS=vec4(toyKind,aSurf.y/255.,aSurf.z,aTint.a);
 #ifndef PILE
-if(toyKind==2.&&uEyeS.w<.5){ // people: a little red at nose, ears, cheeks and fingers. Worked out at the corners, costs nothing per dot
+if(toyKind==2.&&uEyeS.w<.5){vT.rgb*=mix(vec3(1.),vec3(1.,.93,.86),smoothstep(.55,.78,dot(vT.rgb,vec3(.3,.6,.1)))); // the palest skins get a little peach
+ // people: a little red at nose, ears, cheeks and fingers. Worked out at the corners, costs nothing per dot
  vec3 n3=position-uNose.xyz;vec2 c=vec2(abs(position.x)-uCheek.x,position.y-uCheek.y)/uCheek.z;float fl=aSurf.w*(.55/255.);if(position.z<-.02&&position.y>uMouthAt.y-.2)fl+=exp(-dot(n3,n3)*900.)*.6+exp(-dot(c,c)*.75)*.62;
  vT.rgb*=mix(vec3(1.),mix(vec3(1.04,.77,.72),vec3(1.24,.92,.86),1.-smoothstep(.05,.30,dot(vT.rgb,vec3(.3,.6,.1)))),min(fl,1.));}
 #endif
@@ -64,7 +66,7 @@ const VERT4=`#include <project_vertex>
 if(uEyeS.z>0.&&(aSurf.x>19.||toyKind==11.)){vec4 e=projectionMatrix*vec4(mvPosition.xyz*(1.-uEyeS.z/length(mvPosition.xyz)),1.);gl_Position.z=e.z/e.w*gl_Position.w;}`;
 const FRAG0=`#include <common>
 precision highp sampler2DArray;
-uniform sampler2DArray uSheet;uniform float uGap,uFlash,uFull,uTime,uSwirl,uKo,uDetail;uniform vec2 uOwn;uniform vec4 uEyeC,uEyeR,uEyeS,uLid,uGaze,uMouth,uMouth2,uMouth3,uMouth4,uMouthAt,uEyeD,uCheek,uNose;uniform vec2 uTilt;uniform vec3 uInk,uWhite;
+uniform sampler2DArray uSheet;uniform float uGap,uFlash,uFull,uTime,uSwirl,uKo,uDetail;uniform vec2 uOwn;uniform vec4 uEyeC,uEyeR,uEyeS,uLid,uGaze,uMouth,uMouth2,uMouth3,uMouth4,uMouthAt,uEyeD,uCheek,uNose,uStub;uniform vec2 uTilt;uniform vec3 uInk,uWhite;
 centroid varying vec4 vT;varying vec3 vP;varying vec3 vN;varying vec3 vB;varying vec2 vU;centroid varying vec4 vS;
 float tRough,tMetal,tFuzz,tAO,tThin,tGlow,tHx,tHy,tWarm,sEye=1.;vec3 tBend,tEmit;bool tEye;
 float rbox(vec2 p,vec2 b,float r){p=abs(p)-b+r;return length(max(p,0.))+min(max(p.x,p.y),0.)-r;}
@@ -74,21 +76,21 @@ vec3 mouthCol,mLip;vec4 mouth(vec2 q,vec3 v,bool fur){float w=uMouth.x,op=uMouth
  {float ro=smoothstep(.5,.8,uMouth2.y)*smoothstep(.15,.35,op);if(ro>0.){vec2 R=vec2(w,op*(dy>0.?mix(.18,1.,uMouth2.y*uMouth2.y):1.)),P=vec2(q.x,dy)/R;float f=length(P);d=mix(d,f*(f-1.)/max(length(P/R),1e-3),ro);}} // a round mouth: an egg without corners
 
  float aa=max(fwidth(q.y),.004)*.9,r=max(uEyeD.w*(1.-mix(.7,.35,uEyeS.w)*a*a),aa*.85);mLip=vec3(a,(dy-up)*sk,(-dy-lo)*sk);if(fur&&dy>up){float ph=max(abs(q.x+sin(q.y*9.)*.01)+r*.25,q.y-.40);d=min(d,ph);}{vec3 N=normalize(vN);vec2 g=normalize(vec2(-k,1.)*(1.-smoothstep(0.,.1,ox))*.1+vec2(sign(q.x)*ox,abs(dy*sk)+1e-4)*sign(dy+1e-5)*vec2(1.,sign(dy+1e-5))*smoothstep(0.,.1,ox));float f=dot(vec3(g,0.),N);d*=d>0.?1./sqrt(max(.1,1.-f*f)):1.;}vec4 o=vec4((1.-smoothstep(r-aa,r+aa,d))*smoothstep(0.,.015,uEyeD.w),0.,d,0.);
- vec3 ivory=vec3(1.,.95,.83);
+ vec3 ivory=mix(vec3(.76,.66,.51),vec3(1.,.95,.83),uEyeS.w);
  if(op>.02&&d<0.){o.y=1.-smoothstep(-r*.4-aa,-r*.4+aa,d);
   // teeth and tongue lie behind the lips: they move the other way when you look from the side
   vec2 p=q-v.xy/max(.35,v.z)*.14;float ay=clamp(p.x/w,-1.,1.),yb=uMouth.y*(ay*ay-.45)*.9+uMouth.w*(-ay*.5+.18*ay*ay),es=sqrt(max(0.,1.-pow(abs(ay),2.6))),yu=yb+op*mix(.18,1.,uMouth2.y*uMouth2.y)*es,yl=yb-op*es;
-  mouthCol=mix(vec3(.085,.008,.014),vec3(.36,.035,.045),smoothstep(yu,yl,p.y));float T=clamp(uMouth2.x,0.,1.),clench=clamp(uMouth2.x-1.,0.,1.);
-  {vec2 c=(p-vec2(-uMouth.w*.25,yl+op*.12))/vec2(w*.6,max(.05,op*.62*uMouth2.w));float t=dot(c,c);if(uMouth2.w>.02&&t<1.){float g=1.-exp(-c.x*c.x*90.)*.3*smoothstep(1.,.3,t);mouthCol=mix(mouthCol,vec3(.88,.20,.21)*g*(.62+.5*(1.-t)),smoothstep(1.,1.-aa*9.,t));}}
-  if(T>.02){float h=mix(min(.22,op*.6)*T,(yu-yl)*1.05,clench),yt=mix(yu,uMouth.y*-.405+op*mix(.18,1.,uMouth2.y*uMouth2.y),uMouth2.y*uMouth2.y*(1.-clench))-p.y,in1=smoothstep(h+aa,h-aa,yt)*step(-.02,yt);in1*=1.-uMouth4.x*(1.-smoothstep(.075-aa,.075+aa,abs(p.x+.01)));float gx=abs(fract(p.x*mix(2.7,4.2,clench)+.5)-.5),gap=1.-mix(.13,.32,uEyeS.w)*(1.-smoothstep(.0,.05,gx));gap*=1.-mix(.42,.5,uEyeS.w)*clench*(1.-smoothstep(.012,.03+aa,abs(p.y-(yu+yl)*.5)));mouthCol=mix(mouthCol,ivory*gap*(.74+.26*smoothstep(-.02,.09,yt)),in1);tEmit+=ivory*gap*in1*.07;}
+  mouthCol=mix(mix(vec3(.10,.022,.016),vec3(.085,.008,.014),uEyeS.w),mix(vec3(.20,.045,.035),vec3(.36,.035,.045),uEyeS.w),smoothstep(yu,yl,p.y));float T=clamp(uMouth2.x,0.,1.),clench=clamp(uMouth2.x-1.,0.,1.);
+  {vec2 c=(p-vec2(-uMouth.w*.25,yl+op*.12))/vec2(w*.6,max(.05,op*.62*uMouth2.w));float t=dot(c,c);if(uMouth2.w>.02&&t<1.){float g=1.-exp(-c.x*c.x*90.)*.3*smoothstep(1.,.3,t);mouthCol=mix(mouthCol,mix(vec3(.70,.27,.22),vec3(.88,.20,.21),uEyeS.w)*g*(.62+.5*(1.-t)),smoothstep(1.,1.-aa*9.,t));}}
+  if(T>.02){float h=mix(min(.22,op*.6)*T,(yu-yl)*1.05,clench),yt=mix(yu,uMouth.y*-.405+op*mix(.18,1.,uMouth2.y*uMouth2.y),uMouth2.y*uMouth2.y*(1.-clench))-p.y,in1=smoothstep(h+aa,h-aa,yt)*step(-.02,yt)*mix(smoothstep(1.,.90,abs(ay)),1.,uEyeS.w);in1*=1.-uMouth4.x*(1.-smoothstep(.075-aa,.075+aa,abs(p.x+.01)));float gx=abs(fract(p.x*mix(2.7,4.2,clench)+.5)-.5),gap=1.-mix(.13,.32,uEyeS.w)*(1.-smoothstep(.0,.05,gx));gap*=1.-mix(.42,.5,uEyeS.w)*clench*(1.-smoothstep(.012,.03+aa,abs(p.y-(yu+yl)*.5)));mouthCol=mix(mouthCol,ivory*gap*(.74+.26*smoothstep(-.02,.09,yt)),in1);tEmit+=ivory*gap*in1*.07;}
   mouthCol*=.42+.58*smoothstep(0.,.17,-d);}
  // tongue hanging out over the lip
  if(uMouth3.z>.02){float L=.40*uMouth3.z,y0=yc-lo*.55;vec2 c=vec2(q.x-w*.12,q.y-y0+L*.5);float tw=clamp(w*.40,.12,.22),t=rbox(c,vec2(tw*(1.-.12*smoothstep(0.,L*.5,c.y)),L*.5+.05),tw*.96);if(t<r+aa){o.x=max(o.x*step(0.,t),1.-smoothstep(r*.7-aa,r*.7+aa,abs(t)));if(t<0.){float in1=1.-smoothstep(-r*.7-aa,-r*.7+aa,t);mouthCol=mix(mouthCol,vec3(.90,.24,.25)*(1.-.34*exp(-c.x*c.x*900.)*smoothstep(-L*.5,L*.2,c.y+.05))*(.7+.4*smoothstep(0.,.12,-t))*(.72+.28*smoothstep(L*.6,-.05,c.y)),in1);o.y=max(o.y,in1);o.z=-.2;}}}
  // the one tooth that shows (toward the bigger eye), or two big ones
- {float n=step(uMouth3.x,uMouth3.y),len=mix(uMouth3.x*.165*(1.-min(1.,uMouth2.x*1.6)),uMouth3.y*.30,n),xc=mix(-w*.42,0.,n);if(len>.02){float x=q.x-xc,ac=n>.5?0.:xc/w,yt=uMouth.y*(ac*ac-.45)*.9+uMouth.w*(-ac*.5+.18*ac*ac)+op*mix(.18,1.,uMouth2.y*uMouth2.y)*sqrt(max(0.,1.-pow(abs(ac),2.6)));float px=n>.5?abs(x)-.088:x;float t=rbox(vec2(px,q.y-yt+len*.5-.02),vec2(mix(.068,.084,n)*(1.+.25*(q.y-yt)/len),len*.5+.02),.05);
+ {float n=step(uMouth3.x,uMouth3.y),len=mix(uMouth3.x*.165*(1.-min(1.,uMouth2.x*1.6)),uMouth3.y*.30,n),xc=mix(-w*.42,0.,n);if(len>.02&&vP.z<uMouth4.z){float x=q.x-xc,ac=n>.5?0.:xc/w,yt=uMouth.y*(ac*ac-.45)*.9+uMouth.w*(-ac*.5+.18*ac*ac)+op*mix(.18,1.,uMouth2.y*uMouth2.y)*sqrt(max(0.,1.-pow(abs(ac),2.6)));float px=n>.5?abs(x)-.088:x;float t=rbox(vec2(px,q.y-yt+len*.5-.02),vec2(mix(.068,.084,n)*(1.+.25*(q.y-yt)/len),len*.5+.02),.05);
    float ed=r*.6;if(t<ed+aa&&q.y<yt+.02){float ln=1.-smoothstep(ed-aa,ed+aa,t),in1=1.-smoothstep(-aa,aa,t);o.x=max(o.x,ln*.85)*(1.-in1);mouthCol=mix(mouthCol,ivory*(.80+.24*smoothstep(yt-len,yt,q.y)),max(in1,step(o.y,.01)));o.y=max(o.y,in1);if(in1>.5)o.z=-.2;}}}
  return o;}
-void toy(inout vec3 col){int k=int(vS.x+.5);float sh=vT.w,ao=vS.w;tRough=vS.y;tMetal=0.;tFuzz=0.;tAO=ao;tThin=0.;tGlow=0.;tHx=tHy=0.;tBend=vec3(0.);tEmit=vec3(0.);tWarm=0.;tEye=false;col=vT.rgb;
+void toy(inout vec3 col){int k=int(vS.x+.5);float sh=vT.w,ao=vS.w,lt=smoothstep(.34,.72,dot(vT.rgb,vec3(.3,.6,.1)));/* a light coat: light goes through white hair, so the ground between the hairs is cream and not grey */tRough=vS.y;tMetal=0.;tFuzz=0.;tAO=ao;tThin=0.;tGlow=0.;tHx=tHy=0.;tBend=vec3(0.);tEmit=vec3(0.);tWarm=0.;tEye=false;col=vT.rgb;
  vec3 dx=dFdx(vP),dy=dFdy(vP);float px=sqrt(max(dot(dx,dx),dot(dy,dy)));vec4 M=vec4(0.);bool face=false;vec2 q=vec2(9.);float lipB=0.;
  // the one look into the sheet: which layer, how many tiles to the metre, and from which side
  #ifdef PILE
@@ -107,13 +109,13 @@ void toy(inout vec3 col){int k=int(vS.x+.5);float sh=vT.w,ao=vS.w;tRough=vS.y;tM
 #endif
  if((k==1||k==2||k==8||k==0&&vS.y>.2)&&vP.z<uMouthAt.z){q=(vP.xy-uMouthAt.xy)/uMouthAt.w;if(abs(q.x)<uMouth.x+.45&&q.y<.8&&q.y>-1.3){face=true;M=mouth(q,normalize(vec3(vB.x,vB.y,-vB.z)),k==1);}}
 #ifdef PILE
- if(face){if(h*smoothstep(.0,.13,M.z)*1.2<sh)discard;if(M.y>.01)discard;}
- {float calm=smoothstep(.0014,.0052,px),top=mix(sh,.62,calm*.7),deep=mix(.5,1.,smoothstep(-.05,.7,top));col=mix(col,mix(col,vec3(1.),.2),smoothstep(.35,1.,top)*.5);col=pow(col,vec3(1.28-.3*top))*deep*(.9+.2*t.a)*(.95+.1*t.b);float nap=sin(vP.x*17.+2.3*sin(vP.y*11.+1.))*sin(vP.y*14.+2.*sin(vP.z*15.));col*=1.+.05*nap;tFuzz=1.05;tRough=.95;tAO*=.55+.45*top;}
+ if(face){/* the hair starts beside the yarn, not in it: the edge of the mouth is drawn smooth on the body below */if(h*smoothstep(uEyeD.w*.9,uEyeD.w+.16,M.z)*1.2<sh)discard;if(M.y>.01)discard;}
+ {float calm=smoothstep(.0014,.0052,px),top=mix(sh,.62,calm*.7),deep=smoothstep(-.05,.7,top);col=mix(col,mix(col,vec3(1.),.2),smoothstep(.35,1.,top)*.5);col=pow(col,vec3(1.28-.3*top))*mix(mix(vec3(.5),vec3(.90,.85,.79),lt),vec3(1.),deep)*mix(.9+.2*t.a,1.,.5*lt)*(.95+.1*t.b);float nap=sin(vP.x*17.+2.3*sin(vP.y*11.+1.))*sin(vP.y*14.+2.*sin(vP.z*15.));col*=1.+.05*nap;tFuzz=1.05;tRough=.95;tAO*=mix(mix(.55,.84,lt),1.,top);}
 #else
  if(k==1){ // short fur without its pile: felted, with tufts and the way it was stroked
-  float calm=smoothstep(.0014,.0052,px),h=t.b*(.56+.44*t.a),top=mix(.35+.5*h,.3*h,uFull*step(.02,vU.x));top=mix(top,.62,calm*.7);col=pow(col,vec3(1.28-.3*top))*mix(.6,1.,smoothstep(-.05,.7,top))*(.9+.2*t.a);float nap=sin(vP.x*17.+2.3*sin(vP.y*11.+1.))*sin(vP.y*14.+2.*sin(vP.z*15.));col*=1.03+.05*nap;tHx*=1.9*(1.-.7*calm);tHy*=1.9*(1.-.7*calm);tFuzz=1.;tRough=.95;}
+  float calm=smoothstep(.0014,.0052,px),h=t.b*(.56+.44*t.a),top=mix(.35+.5*h,.3*h,uFull*step(.02,vU.x)*(face?smoothstep(uEyeD.w+.02,uEyeD.w+.17,M.z):1.));top=mix(top,.62,calm*.7);col=pow(col,vec3(1.28-.3*top))*mix(mix(vec3(.6),vec3(.92,.87,.81),lt),vec3(1.),smoothstep(-.05,.7,top))*mix(.9+.2*t.a,1.,.5*lt);float nap=sin(vP.x*17.+2.3*sin(vP.y*11.+1.))*sin(vP.y*14.+2.*sin(vP.z*15.));col*=1.03+.05*nap;{float b=(1.9-.8*lt)*(1.-.7*calm);tHx*=b;tHy*=b;}tFuzz=1.;tRough=.95;}
  else if(k==2){ // soft vinyl skin, painted by hand
-  float fade=1.-smoothstep(.0012,.0045,px);col*=1.+(t.a-.5)*vec3(.05,.12,.13);tHx*=.32*fade;tHy*=.32*fade;if(uEyeS.w<.5)ao=mix(ao,1.,.42);tAO=ao;tThin=vU.x;tRough=.50+.14*t.b;tFuzz=.3;tWarm=1.;
+  float fade=1.-smoothstep(.0012,.0045,px);col*=1.+(t.a-.5)*vec3(.05,.12,.13);tHx*=.32*fade;tHy*=.32*fade;if(uEyeS.w<.5)ao=mix(ao,1.,.42);tAO=ao;tThin=vU.x;tRough=.50+.14*t.b;tFuzz=.3;tWarm=1.+.9*smoothstep(.45,.75,dot(vT.rgb,vec3(.3,.6,.1)));
   if(uEyeS.w<.5){bool hd=vP.z<-.02&&vP.y>uMouthAt.y-.2;
    // the fold above the eye, a warm lid under it, a breath of shade below
    float sz=vP.x<0.?uEyeS.x:uEyeS.y;vec2 e=vec2(abs(vP.x)-uEyeC.x,vP.y-uEyeC.y)/(uEyeR.xy*sz);if(hd&&dot(e,e)<3.6){float r=length((e-vec2(.05,-.30))*vec2(.92,1.)),w=smoothstep(.35,.85,e.y),A=max(fwidth(r),.012);float cr=(1.-smoothstep(.02,.02+A+.05,abs(r-1.46)))*w;
@@ -163,7 +165,9 @@ void toy(inout vec3 col){int k=int(vS.x+.5);float sh=vT.w,ao=vS.w;tRough=vS.y;tM
    if(uEyeS.w>.5){vec3 lip=mix(col*vec3(1.05,.62,.58)+vec3(.05,.0,.0),col*vec3(1.75,1.35,1.3)+vec3(.03,.006,.005),dk);col=mix(col,lip,max(uMouth3.w*(1.-smoothstep(.10,.17,z)),(.22+.45*dk)*lp*smoothstep(.1,-.1,q.y)));}
    else{ // people have lips: a thin bow above, a fuller one below, only a little redder than the skin
     float a2=mLip.x*mLip.x,en=sqrt(max(0.,1.-a2)),hu=(.10+.05*uMouth3.w)*en*(1.-.38*exp(-a2*50.))+.001,hl=(.165+.05*uMouth3.w)*(1.-.5*smoothstep(.1,.35,uMouth.z)*(1.-uMouth3.w))*en*en+.001,aL=.02+px/uMouthAt.w,up=(1.-smoothstep(hu-aL,hu+aL*.6,mLip.y))*step(0.,mLip.y),lo=(1.-smoothstep(hl-aL*1.6,hl+aL,mLip.z))*step(0.,mLip.z),L=max(up,lo)*smoothstep(1.,.86,abs(mLip.x));
-    vec3 lip=mix(mix(col,vec3(.74,.15,.14),.55),col*vec3(1.42,.98,.98)+vec3(.045,.008,.012),dk)*(1.-.16*up)*(1.+.2*lo*exp(-pow((mLip.z-hl*.5)/(hl*.3),2.)-a2*3.));col=mix(col,lip,L*(.8+.2*uMouth3.w));tRough=mix(tRough,.34,L*.8);col*=1.-.16*exp(-pow((mLip.z-hl-.05)/.05,2.))*en;}
+    vec3 lip=mix(mix(col,vec3(.74,.15,.14),.55),col*vec3(1.42,.98,.98)+vec3(.045,.008,.012),dk)*(1.-.16*up)*(1.+.2*lo*exp(-pow((mLip.z-hl*.5)/(hl*.3),2.)-a2*3.));col=mix(col,lip,L*(.8+.2*uMouth3.w));tRough=mix(tRough,.34,L*.8);col*=1.-.16*exp(-pow((mLip.z-hl-.05)/.05,2.))*en;
+    ic=mix(ic,col*vec3(.42,.27,.25),mix(.55,1.,smoothstep(-.02,.03,mLip.z))*smoothstep(.06,.2,uMouth.z)); // round an open mouth the line is skin in the shade, no black rim
+    if(uStub.w>.5){float hr=max(max(smoothstep(.05,.15,mLip.y),uStub.w>1.5?0.:smoothstep(.12,.21,mLip.z)),smoothstep(.62,1.05,abs(q.x)/uMouth.x)*(uStub.w>1.5?step(0.,mLip.y):1.))*(1.-smoothstep(.30,.46,q.y))*(1.-smoothstep(.56,.74,abs(q.x)));col=mix(col,uStub.rgb*(.75+.5*t.b)*mix(1.,uStub.w>1.5?.42:.7,step(0.,mLip.y)),hr*.92);tWarm*=1.-hr;}}
    lipB=(.10-z)/.0028*lp*(.0035+.004*uMouth3.w)*uMouthAt.w*10.*(1.-smoothstep(.002,.006,px))*smoothstep(.8,.5,q.y);}
   col=mix(col,ic,ink);tFuzz*=1.-ink;tRough=mix(tRough,.6,ink);if(M.y>0.){col=mix(col,mouthCol,M.y);tFuzz*=1.-M.y;tRough=mix(tRough,.36,M.y);tHx*=1.-M.y;tHy*=1.-M.y;tWarm*=1.-M.y;tAO=mix(tAO,.9,M.y);}}
  {float a=dFdx(M.z),b=dFdy(M.z),m=px/uMouthAt.w*1.3;if(k==2&&M.y<=0.){tHx+=clamp(a,-m,m)*lipB;tHy+=clamp(b,-m,m)*lipB;}} // the swell of the lip: its slope is worked out, not measured from dot to dot (that gave a comb)
@@ -187,7 +191,9 @@ FL=`#include <lights_fragment_end>
 FE=`#include <emissivemap_fragment>
 totalEmissiveRadiance+=tEmit+vT.rgb*tGlow*.75;`,
 FO=`{float f=1.-saturate(dot(nonPerturbedNormal,normalize(vViewPosition)));f*=f;outgoingLight+=diffuseColor.rgb*uOwn.y+mix(diffuseColor.rgb,vec3(1.),.55)*f*f*uOwn.x;}
-outgoingLight=mix(clamp(outgoingLight,0.,6.)/* no spark ever reaches the glow */,vec3(1.35,1.3,1.2),uFlash);
+outgoingLight=clamp(outgoingLight,0.,6.);/* no spark ever reaches the glow */
+// a hit: white along the edge, in the middle its own colours light up, so face and team stay. Farther off the white reaches in deeper, and the smallest level (uEyeS.z, see dress) goes white all over, or nobody sees it at 20 m
+if(uFlash>0.){float r=1.-saturate(dot(nonPerturbedNormal,normalize(vViewPosition)));r=uEyeS.z>.025?1.:uEyeS.z>.01?r*sqrt(r):r*r;outgoingLight=mix(outgoingLight,mix(max(outgoingLight,diffuseColor.rgb)*1.7+(tEye?.02:.09),vec3(1.35,1.3,1.2),r),uFlash);}
 #ifdef COUNT_DOTS
 outgoingLight=vec3(1./255.);
 #endif
@@ -196,7 +202,7 @@ let tex;/** The shared sheet as a texture. data = sheetData() made somewhere els
 export function sheetTex(data){if(tex)return tex;tex=new THREE.DataArrayTexture(data||sheetData(),256,256,16);tex.format=THREE.RGBAFormat;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true;return tex}
 const v4=(x=0,y=0,z=0,w=0)=>({value:new THREE.Vector4(x,y,z,w)}),v3=(x=0,y=0,z=0)=>({value:new THREE.Vector3(x,y,z)}),v2=(x=0,y=0)=>({value:new THREE.Vector2(x,y)}),f1=x=>({value:x});
 /** Everything about one toy that changes from picture to picture. The material reads it, face.js writes it. */
-export const knobs=()=>({uSheet:f1(sheetTex()),uDetail:f1(1),uFlash:f1(0),uOwn:v2(),uFull:f1(0),uPile:f1(1),uGap:f1(0),uLean:v3(),uTime:f1(0),uSwirl:f1(0),uKo:f1(0),uEyeC:v4(0,-9,0,1),uEyeR:v4(1,1,1,1),uEyeS:v4(1,1,0,0),uEyeD:v4(.74,.3,0,.08),uLid:v4(),uTilt:v2(),uGaze:v4(),uBrowL:v3(),uBrowR:v3(),uBrowUp:v4(0,1,0,0),uMouth:v4(.6,.3,0,0),uMouth2:v4(),uMouth3:v4(),uMouth4:v4(),uNose:v4(0,-9,0,0),uFarEye:f1(.07),uMouthAt:v4(0,-9,-99,1),uCheek:v4(0,-9,1,0),uInk:v3(.02,.012,.012),uWhite:v3(.9,.85,.75)});
+export const knobs=()=>({uSheet:f1(sheetTex()),uDetail:f1(1),uFlash:f1(0),uOwn:v2(),uFull:f1(0),uPile:f1(1),uGap:f1(0),uLean:v3(),uTime:f1(0),uSwirl:f1(0),uKo:f1(0),uEyeC:v4(0,-9,0,1),uEyeR:v4(1,1,1,1),uEyeS:v4(1,1,0,0),uEyeD:v4(.74,.3,0,.08),uLid:v4(),uTilt:v2(),uGaze:v4(),uBrowL:v3(),uBrowR:v3(),uBrowUp:v4(0,1,0,0),uMouth:v4(.6,.3,0,0),uMouth2:v4(),uMouth3:v4(),uMouth4:v4(),uNose:v4(0,-9,0,0),uStub:v4(),uFarEye:f1(.07),uMouthAt:v4(0,-9,-99,1),uCheek:v4(0,-9,1,0),uInk:v3(.02,.012,.012),uWhite:v3(.9,.85,.75)});
 /** The one toy material. All toys, all parts: the same program (pile = the second one). count is for tools/ only. */
 export function toyMaterial(U,pile,count){const m=new THREE.MeshStandardMaterial({roughness:1,metalness:1});if(pile)m.defines.PILE='';if(count)m.defines.COUNT_DOTS='';if(count==='looks')m.defines.discard='{}';m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);const V=(a,b)=>s.vertexShader=s.vertexShader.replace(a,b),F=(a,b)=>s.fragmentShader=s.fragmentShader.replace(a,b);
   V('#include <common>',VERT0);V('#include <beginnormal_vertex>',VERT1);V('#include <begin_vertex>',VERT2);V('#include <skinning_vertex>',VERT3);V('#include <project_vertex>',VERT4);

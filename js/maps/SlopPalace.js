@@ -38,7 +38,13 @@ const MAP={id:'SlopPalace',name:'Slop Palace',blurb:'The birthday party that nev
   L.floor(0,-.02,0,150,130,S('asphalt',0x565b6b));
   const layer=(s,off,th,list,y,m,solid)=>{for(const[p,q,l,h]of list)s.x?L.box((p+q)/2,y+l,s.at+off,q-p,h-l,th,m,{r:0,collide:solid}):L.box(s.at+off,y+l,(p+q)/2,th,h-l,q-p,m,{r:0,collide:solid})};
   const strip=(s,y,h,dep,m,a=s.a+.1,b=s.b-.1)=>{for(const[p,q,l,t]of cut(a,b,y,y+h,openings(s.x,s.at,s.a,s.b).map(o=>({...o,w:o.w+.5}))))if(t-l>h*.6){const o=s.at+s.d*(T+dep/2-.01);s.x?deco((p+q)/2,l,o,q-p,t-l,dep,m):deco(o,l,(p+q)/2,dep,t-l,q-p,m)}};
-  for(const q of HOUSE){const W=wear[q.id];for(const s of SIDES(q)){const ops=openings(s.x,s.at,s.a,s.b);
+  // paint on the plaster: flat strips [from,to,bottom,top], 15 mm in front of the wall, with the wall's own grain. Stripes in the lobby and the hall, three racing bands round the arcade; doors and windows keep their frames free
+  const paint=(s,list,m)=>{const o=s.at+s.d*(T+.015),p=[],n=[],u=[],I=[],back=s.x?s.d<0:s.d>0;for(const[a,b,l,h]of list){const k=p.length/3;for(const[q,y]of[[a,l],[b,l],[b,h],[a,h]]){s.x?p.push(q,y,o):p.push(o,y,q);n.push(s.x?0:s.d,0,s.x?s.d:0);u.push(q,y)}back?I.push(k,k+2,k+1,k,k+3,k+2):I.push(k,k+1,k+2,k,k+2,k+3)}
+   if(!I.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setIndex(I);const e=mesh(g,m);e.castShadow=false;root.add(e)};
+  const deck={lobby:{m:S('plaster',0xd8c8a6),w:.42,gap:1.05},hall:{m:S('plaster',0x6c8abf),w:.5,gap:1.25},arcade:{bands:[[2.98,S('plaster',0xd9a04c)],[3.26,S('plaster',0xc7604f)],[3.54,S('plaster',0x4aa39f)]]}};
+  const dress=(q,s,W,ops)=>{const d=deck[q.id];if(!d)return;const a=s.a+T+.02,b=s.b-T-.02,free=ops.map(o=>({c:o.c,w:o.w+.66,y0:o.y0-.1,y1:o.y1+.36}));if(d.bands){for(const[y,m]of d.bands)paint(s,cut(a,b,y,y+.2,free),m);return}
+   const n=Math.floor((b-a)/d.gap),x0=(a+b)/2-(n-1)*d.gap/2,l=[];for(let i=0;i<n;i++){const x=x0+i*d.gap;l.push(...cut(x-d.w/2,x+d.w/2,W.low+.08,q.h-.44,free.filter(o=>Math.abs(o.c-x)<(o.w+d.w)/2)))}paint(s,l,d.m)};
+  for(const q of HOUSE){const W=wear[q.id];for(const s of SIDES(q)){const ops=openings(s.x,s.at,s.a,s.b);dress(q,s,W,ops);
     layer(s,s.d*T/2,T,cut(s.a,s.b,0,W.low,ops),0,W.a,true);layer(s,s.d*T/2,T,cut(s.a,s.b,W.low,q.h,ops),0,W.b,true);
     strip(s,0,.26,.09,q.id==='kitchen'?navy:W.t);strip(s,W.low-.07,.15,.08,W.t);strip(s,q.h-.3,.3,.16,W.t);strip(s,q.h-.44,.16,.08,W.t);
     // where no other room stands behind it: the outside skin, a plinth and a coping

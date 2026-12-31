@@ -144,7 +144,7 @@ function build(seat){
  const padOf=()=>G.seats.length>1?seat.device.kind==='pad':G.input?.device==='pad';
  function prompt(a){const q=!a.alive||a.down||seat.draft?null:seat.prompt;cls(E.pr,'on',!!q);if(!q){if(seat._glass)put('spot','',()=>glass(seat,'use',null));return}const no=q.ok===false,poor=no&&(q.why==='tickets'||!q.why&&q.cost>(a.tickets||0)),k=padOf()?key('use','X',seat):key('use','F',seat);
   put('kk',k+padOf()+(G.input?.kind||''),()=>{E.kk.innerHTML=PADS[k]?`<svg viewBox="0 0 24 24">${PADS[k]}</svg>`:'';if(!PADS[k])E.kk.textContent=k;E.kb.classList.toggle('pad',padOf());E.kb.style.setProperty('--kc',padOf()&&G.input?.kind!=='nintendo'&&PADC[k]||INK)});
-  text(E.pt,(th&&q.need>0&&!no?'Hold: ':'')+(q.text||''));cls(E.pr,'no',no);text(E.pw,!no?'':poor?'Need '+num(Math.max(1,Math.ceil(q.cost-(a.tickets||0))))+' more':WHY[q.why]??q.why??'');put('pc',q.cost||0,x=>{E.co.style.display=x?'':'none';E.pc.textContent=num(x)});
+  text(E.pt,(th&&q.need>0&&!no?'Hold: ':'')+(q.text||''));cls(E.pr,'no',no);text(E.pw,!no?'':poor?'Need '+num(Math.max(1,Math.ceil(q.cost-(a.tickets||0))))+' more':q.why==='power'&&Z.plan?.power&&roomAt(Z.plan.power)?'The big switch: '+roomAt(Z.plan.power).name:WHY[q.why]??q.why??'');put('pc',q.cost||0,x=>{E.co.style.display=x?'':'none';E.pc.textContent=num(x)});
   put('half',(q.text||'')+q.cost+no+(q.why||'')+P,()=>{M.half=E.pr.offsetWidth/2});if(th)put('spot',mem.m.get('half')+'|'+low,()=>glass(seat,'use',E.pr));
   put('kr',Math.round(clamp(q.hold||0,0,1)*40),x=>{E.kr.setAttribute('stroke-dasharray',x*2.500+' 200');E.kb.classList.toggle('dn',x>0);if(th)E.pr.style.setProperty('--h',x*2.500+'%')})}
 

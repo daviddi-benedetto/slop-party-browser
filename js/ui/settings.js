@@ -132,7 +132,7 @@ const keyName=(c=settings.pauseKey)=>(G.input?.layout?.get(c)||c.slice(3)).toUpp
 function sure(o,ask){let t=0;const b=button({...o,onClick(){if(G.mode==='practice'||t){clearTimeout(t);t=0;o.onClick();return}
  b.set({label:ask});replay(b,'sp-no');t=setTimeout(()=>{t=0;b.set({label:o.label})},2600)}});return b}
 const TH=['','1st','2nd','3rd'];
-function place(){if(G.mode!=='rounds'||!G.me||G.seats?.length>1)return null;const t=G.match?.table?.()||[],r=t.find(x=>x.isMe)?.rank||1,n=G.match?.target;
+function place(){if(G.mode!=='rounds'||!G.me||G.seats?.length>1)return null;const t=G.match?.table?.()||[],r=t.find(x=>x.isMe)?.rank||1,n=G.match?.target;if(!t.some(x=>x.kos>0))return null;      // nobody has a point yet: no places either
  return h('div.st-place',icon('trophy'),h('b',TH[r]||r+'th'),h('span',(G.me.kos||0)+(n>0?` of ${n}`:''),h('span.st-w',' knockouts')))}
 /** With several people: whose button was it? */
 const paused=s=>s&&G.seats?.length>1?h('div.st-by-who',h('i',{style:{'--c':hex(s.team)}}),h('span',(s.name||'Player '+(s.i+1))+' stopped the game')):null;

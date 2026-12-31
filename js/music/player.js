@@ -9,6 +9,7 @@ import {bus} from '../util.js';import {actx,musicBus,startAudio,volumes,hear} fr
 export const SONGS={lobby:'Lobby Time',raving:'Raving Energy',shiny:'Shiny Tech',brain:'Brain Dance'},ARTIST='Kevin MacLeod';
 const FIGHTS=['raving','shiny','brain'],url=id=>'./audio/music/'+SONGS[id].toLowerCase().replace(' ','-')+'.mp3';
 const FADE=1,LEVEL=1.75;   // seconds from song to song; the files sit at -16 LUFS, this puts them under the guns at the default slider
+const SKIP={brain:1};   // seconds at its start that a song leaves out: this one breathes in for a second and a half. Where the host cannot jump into a file, the old song simply stays that much longer
 const LEAVE={lobby:2.2,raving:1.6,shiny:1.1,brain:3.2};   // seconds before its end that a song hands over: its last ring melts into the next first beat, no hole
 const RUSH=2**(1/12),LIFT=1.4;   // match point: half a tone up, 3 dB up
 let back=null,want='',decks=null,cur=null,bag=[],last='',lp,out,feel='',rate=1,armed=false;
@@ -20,6 +21,7 @@ function draw(){if(!bag.length){bag=FIGHTS.slice();for(let i=2;i>0;i--){const j=
 const HUSH='data:audio/wav;base64,'+btoa('RIFF\x44\x03\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x20\x03\0\0'+'\x80'.repeat(800));
 function deck(c){const el=new Audio();el.crossOrigin='anonymous';el.preload='auto';const g=c.createGain(),d={el,g,id:'',live:false,stop:0,blob:'',blessed:false};g.gain.value=0;c.createMediaElementSource(el).connect(g);g.connect(lp);
  el.addEventListener('playing',()=>{if(d.id)d.blessed=true;if(cur===d&&!d.live)rise(d)});
+ el.addEventListener('loadedmetadata',()=>{const s=SKIP[d.id];if(s&&el.currentTime<s)el.currentTime=s});
  el.addEventListener('ended',()=>{if(cur===d&&d.live)turn()});
  el.addEventListener('error',()=>{const id=d.id;if(!id||d.blob===id)return;d.blob=id;   // a host that cannot stream still can fetch
   fetch(url(id)).then(r=>r.ok?r.blob():Promise.reject(Error(r.status))).then(b=>{if(d.id!==id)return;d.src=URL.createObjectURL(b);el.src=d.src;if(cur===d)go(d)}).catch(e=>{console.warn('music '+id,e.message);if(cur===d){d.id='';cur=null}})});
@@ -31,7 +33,7 @@ function load(d,id){if(d.id===id&&!d.stop)return;clearTimeout(d.stop);d.stop=0;i
 /** The speed of the record. Pitch goes with it, like a real one: that is what the ear notices. */
 function turnAt(d){const e=d.el;e.preservesPitch=e.webkitPreservesPitch=false;e.defaultPlaybackRate=rate;if(e.playbackRate!==rate)e.playbackRate=rate}
 /** The new song is really sounding now: only then the old one goes, so a slow line never leaves a hole. */
-function rise(d){d.live=true;ramp(d.g.gain,1,FADE*.2);for(const o of decks)if(o!==d&&o.live){o.live=false;ramp(o.g.gain,0,FADE*.3);o.stop=setTimeout(()=>{o.stop=0;o.el.pause();o.id=''},FADE*1700)}
+function rise(d){d.live=true;ramp(d.g.gain,1,FADE*.2);const wait=Math.max(0,(SKIP[d.id]||0)-d.el.currentTime);for(const o of decks)if(o!==d&&o.live){o.live=false;const p=o.g.gain,t=actx().currentTime;p.cancelScheduledValues(t);p.setTargetAtTime(0,t+wait,FADE*.3);o.stop=setTimeout(()=>{o.stop=0;o.el.pause();o.id=''},FADE*1700+wait*1000)}
  const s=navigator.mediaSession;if(s&&self.MediaMetadata)s.metadata=new MediaMetadata({title:SONGS[d.id],artist:ARTIST,album:'incompetech.com, CC BY 4.0'});
  if(want==='match')note(SONGS[d.id])}
 const spare=()=>decks.find(d=>d!==cur);
@@ -85,9 +87,9 @@ export const next=()=>{if(decks&&want==='match')turn()};
 export const playing=()=>cur&&{song:SONGS[cur.id],at:cur.el.currentTime,of:cur.el.duration,live:cur.live,paused:cur.el.paused,feel,rate:cur.el.playbackRate,decks:decks.map(d=>[d.id,d.live,+d.g.gain.value.toFixed(2)])};
 
 // ---------------------------------------------------------------- "Now playing": a little record slides in for four seconds
-const CSS=`.np{position:absolute;left:calc(1.5rem + env(safe-area-inset-left));top:5.2rem;z-index:20;display:flex;align-items:center;gap:.7rem;padding:.3rem 1.1rem .35rem .4rem;border-radius:1.7rem;pointer-events:none;color:#fff1d6;background:linear-gradient(rgba(72,80,94,.92),rgba(44,49,59,.92) 45%);box-shadow:inset 0 .1rem 0 rgba(255,255,255,.2),0 .2rem 0 rgba(20,22,28,.9),0 .5rem .8rem rgba(20,14,6,.3);transform:translateX(-24rem);transition:transform .4s cubic-bezier(.5,0,.8,.4)}
+const CSS=`.np{position:absolute;left:max(var(--mx,1.5rem),env(safe-area-inset-left));top:5.2rem;z-index:20;display:flex;align-items:center;gap:.7rem;padding:.3rem 1.1rem .35rem .4rem;border-radius:1.7rem;pointer-events:none;color:#fff1d6;background:linear-gradient(rgba(72,80,94,.92),rgba(44,49,59,.92) 45%);box-shadow:inset 0 .1rem 0 rgba(255,255,255,.2),0 .2rem 0 rgba(20,22,28,.9),0 .5rem .8rem rgba(20,14,6,.3);transform:translateX(calc(-100% - 9rem));transition:transform .4s cubic-bezier(.5,0,.8,.4)}
 .np.on{transform:none;transition:transform .5s cubic-bezier(.2,1.4,.4,1)}.np i{width:2.7rem;height:2.7rem;border-radius:50%;background:radial-gradient(circle,#2e333d 0 8%,#ffb52e 9% 34%,#c9831a 35% 37%,transparent 38%),conic-gradient(from 20deg,#fff3 0 6%,transparent 12% 50%,#fff3 56%,transparent 62%),repeating-radial-gradient(circle,#23272f 0 .09rem,#363c48 .1rem .17rem);box-shadow:0 .12rem 0 #14161c;animation:np-turn 1.8s linear infinite}
-.np b{display:block;font:400 1.15rem/1.15 var(--num)}.np small{display:block;font:500 .82rem/1.1 var(--font);opacity:.8}
+.np span{min-width:0;max-width:min(24vw,19rem)}.np[data-n='2'] span,.np[data-n='3'] span{max-width:19rem}.np b,.np small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.np b{font:400 var(--t2)/1.2 var(--num)}.np small{font:500 var(--t1)/1.15 var(--font);opacity:.85}
 .np[data-n='2'],.np[data-n='3']{left:50%;top:1.2rem;font-size:80%;transform:translate(-50%,-8rem)}.np[data-n='3']{top:50%;opacity:0;transform:translate(-50%,-50%) scale(.7);transition:transform .4s,opacity .4s}.np[data-n='2'].on{transform:translateX(-50%) scale(.85)}.np[data-n='3'].on{opacity:1;transform:translate(-50%,-50%) scale(.85)}   /* shared: on the seam between the views */
 @keyframes np-turn{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){.np i{animation:none}.np{transition:none!important}}`;
 let box,boxT=0;

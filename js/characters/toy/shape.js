@@ -39,4 +39,7 @@ const KEEP=.8,AGAINST=.4,SOFT=.9,bend=(race,b)=>{const I=IDEA[race],A=BUILD[I.of
 export const BUILDS=Object.keys(BUILD),SHAPE=Object.fromEntries(Object.keys(IDEA).map(r=>[r,Object.fromEntries(BUILDS.map(b=>[b,bend(r,b)]))]));
 /** The build each race starts with (look.js says the same). */
 export const START=Object.fromEntries(Object.keys(IDEA).map(r=>[r,IDEA[r].of]));
+/** How a build walks (puppet.js): sway = how far it rocks from foot to foot, bob = how high it bounces, beat = how many steps for the same way (short quick ones or long lazy ones; the feet never slide), arms = how much the shoulders swing against the hips. 1, 1, 1, 0 = nothing special. The race adds its own on top. */
+const GAIT={regular:[1.1,1,1,.25],slim:[.6,1.25,.93,.35],round:[2.2,.85,1.05,0],chunky:[1.7,.75,.96,.5],pear:[2.3,1,1,0],buff:[.8,.75,.94,1],tiny:[1.3,1.35,1.1,.1]},OWN={duck:[1.2,1,1],bear:[1.15,.95,.97],panda:[1.15,1,1],croc:[1.25,.85,.97],frog:[1.1,1.3,1],bunny:[.9,1.4,1],dog:[1,1.2,1.03],cat:[.75,.85,.97],fox:[.8,1.05,1.03]};
+export const walkOf=(race,build)=>{const g=GAIT[build]||GAIT.regular,o=OWN[race]||[1,1,1];return{sway:Math.min(2.6,g[0]*o[0]),bob:Math.min(1.6,g[1]*o[1]),beat:g[2]*o[2],arms:g[3]}};
 export default SHAPE;

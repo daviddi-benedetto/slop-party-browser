@@ -35,7 +35,7 @@ function cover(head,text,press){if(!head){const s=sheet;if(!s)return;sheet=null;
  if(!sheet){const c=document.createElement('style');c.textContent=CSS;sheet=document.createElement('div');sheet.className='al';sheet.setAttribute('role','status');sheet.append(c,document.createElement('div'));document.body.append(sheet)}
  const b=sheet.lastChild,h=document.createElement('h1'),p=document.createElement('p');h.textContent=head;p.textContent=text;b.replaceChildren(h,p);if(press){const k=document.createElement('button');k.type='button';k.textContent=press[0];k.onclick=press[1];b.append(k)}}
 /** The version. Friends in an online room need the same one (js/net/room.js). */
-export const build='1.7.0';
+export const build='1.7.1';
 /** The last match was closed by the phone: say so once, with the numbers somebody needs to repair it (one screenshot is enough). */
 export function report(){const r=lost;if(!r)return;const [a,b,c]=r.k||[];cover('The phone stopped that match','It ran out of room, so the picture is simpler now. Please try again. If it stops once more, a screenshot of this page helps us fix it.',['OK',()=>cover()]);
  const p=document.createElement('p');p.style.cssText='font-size:14px;opacity:.75;margin-top:.8em';p.textContent=[`Report ${build}: ${r.part||r.where} after ${r.s||0} s`,a?`${a} shaders, ${b} pictures, ${c} shapes`:'',`${innerWidth}x${innerHeight} at ${devicePixelRatio}`,load('phoneTier','medium')].filter(Boolean).join(' · ');sheet.lastChild.append(p)}

@@ -1,0 +1,68 @@
+--- a/vendor/three.module.js
++++ b/vendor/three.module.js
+@@ -16851,12 +16851,10 @@
+ 
+ 			if ( material.transparent === true && material.side === DoubleSide && material.forceSinglePass === false ) {
+ 
+-				material.side = BackSide;
+-				material.needsUpdate = true;
++				material.side = BackSide; // Slop Party: no needsUpdate here and below, setProgram looks at the side itself
+ 				_this.renderBufferDirect( camera, scene, geometry, material, object, group );
+ 
+ 				material.side = FrontSide;
+-				material.needsUpdate = true;
+ 				_this.renderBufferDirect( camera, scene, geometry, material, object, group );
+ 
+ 				material.side = DoubleSide;
+@@ -16982,6 +16980,31 @@
+ 
+ 		}
+ 
++		// Slop Party (changed 2026-12-31, not part of three.js): one material on many kinds of objects (single, instanced, skinned; front and back) changes its program several times in every frame.
++		// Remember each kind instead of working out its parameters and its key again. Everything a program depends on is either in the number k or compared.
++		function variantOf( material, scene, object, envMap, fog, colorSpace, toneMapping, va, vt, mt, mn, mc, mtc ) {
++
++			const P = properties.get( material ), lv = currentRenderState.state.lights.state.version; P.side = material.side;
++			if ( object.isBatchedMesh || clipping.numPlanes > 0 ) return getProgram( material, scene, object );
++			const inst = object.isInstancedMesh === true, ic = inst && object.instanceColor !== null, im = inst && object.morphTexture !== null, sk = object.isSkinnedMesh === true;
++			const k = material.side | ( inst ? 4 : 0 ) | ( ic ? 8 : 0 ) | ( im ? 16 : 0 ) | ( sk ? 32 : 0 ) | ( va ? 64 : 0 ) | ( vt ? 128 : 0 ) | ( mt ? 256 : 0 ) | ( mn ? 512 : 0 ) | ( mc ? 1024 : 0 ) | ( colorSpace === LinearSRGBColorSpace ? 2048 : 0 ) | ( toneMapping << 12 ) | ( mtc << 16 );
++			const K = P.kinds || ( P.kinds = new Map() ); let e = K.get( k );
++			if ( e !== undefined && e.version === material.version && e.lights === lv && e.envMap === envMap && e.fog === fog && e.uniforms === P.uniforms ) {
++
++				P.batching = false; P.instancing = inst; P.instancingColor = ic; P.instancingMorph = im; P.skinning = sk; P.vertexAlphas = va; P.vertexTangents = vt;
++				P.morphTargets = mt; P.morphNormals = mn; P.morphColors = mc; P.morphTargetsCount = mtc; P.outputColorSpace = colorSpace; P.toneMapping = toneMapping; P.side = material.side;
++				P.envMap = envMap; P.fog = fog; P.lightsStateVersion = lv; P.currentProgram = e.program; P.uniformsList = e.list;
++				return e.program;
++
++			}
++
++			const program = getProgram( material, scene, object );
++			if ( e === undefined ) K.set( k, e = {} );
++			e.version = material.version; e.lights = lv; e.envMap = envMap; e.fog = fog; e.uniforms = P.uniforms; e.program = program; P.uniformsList = null; e.list = getUniformList( P );
++			return program;
++
++		}
++
+ 		function getUniformList( materialProperties ) {
+ 
+ 			if ( materialProperties.uniformsList === null ) {
+@@ -17145,6 +17168,10 @@
+ 
+ 					needsProgramChange = true;
+ 
++				} else if ( materialProperties.side !== material.side ) { // Slop Party: instead of needsUpdate in renderObject
++
++					needsProgramChange = true;
++
+ 				} else if ( materialProperties.vertexAlphas !== vertexAlphas ) {
+ 
+ 					needsProgramChange = true;
+@@ -17188,7 +17215,7 @@
+ 
+ 			if ( needsProgramChange === true ) {
+ 
+-				program = getProgram( material, scene, object );
++				program = variantOf( material, scene, object, envMap, fog, colorSpace, toneMapping, vertexAlphas, vertexTangents, morphTargets, morphNormals, morphColors, morphTargetsCount );
+ 
+ 			}
+ 

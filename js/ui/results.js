@@ -68,7 +68,7 @@ const CSS=`
 .rs-ros .rs-face{position:absolute;left:50%;top:44%;translate:-50% -50%;font-size:2.8rem;width:1em;background:radial-gradient(circle at 34% 22%,#fff,transparent 46%),#f6dfb2;box-shadow:0 0 0 .05em #fff8,inset 0 .06em .08em rgba(90,50,0,.35)}
 .rs-aw b{display:block;font:400 min(var(--t3),calc(var(--cw)/18.5))/1.12 var(--num)}.rs-aw p{margin:.1rem 0 0;font-size:max(var(--t1),min(var(--t2),calc(var(--cw)/22)));font-weight:600;line-height:1.14;color:#5d5344;text-wrap:balance}
 .rs-who{display:inline-block;margin-left:.5rem;padding:.12rem .55rem .18rem;border-radius:.6rem;vertical-align:.14em;font:600 var(--t1)/1.1 var(--font);color:#fff;background:linear-gradient(var(--t),var(--tm));box-shadow:inset 0 .06rem 0 #fff6,0 .1rem 0 var(--td);text-shadow:0 .06em .05em rgba(0,0,0,.55)}
-.rs-btns{display:flex;gap:.8rem;animation:rs-inr .5s .16s cubic-bezier(.2,1.1,.4,1) backwards}.rs-btns.lock{pointer-events:none}.rs-btns .sp-btn:first-child{flex:none}.rs-btns .sp-btn:last-child{flex:1}.rs-btns .rs-wait .sp-cap{font-size:var(--t2)!important}.rs-btns .rs-wait[aria-disabled=true]{opacity:1;filter:none}.rs-btns .sp-cap{font-size:min(var(--t4),calc(var(--cw)/15.5))!important;min-height:4rem!important;padding:.3rem .8rem!important}
+.rs-btns{display:flex;gap:.8rem;animation:rs-inr .5s .16s cubic-bezier(.2,1.1,.4,1) backwards}.rs-btns.lock{pointer-events:none}.rs-btns .sp-btn:first-child{flex:none}.rs-btns .sp-btn:last-child{flex:1}.rs-btns .rs-wait .sp-cap{font-size:var(--t2)!important}.rs-btns .rs-wait[aria-disabled=true]{--c:var(--cream);--hi:var(--cream-hi);--side:var(--cream-side);opacity:1;filter:none}.rs-btns .sp-cap{font-size:min(var(--t4),calc(var(--cw)/15.5))!important;min-height:4rem!important;padding:.3rem .8rem!important}
 /* how it went, and the score against somebody you meet again */
 .rs-tale{display:flex;flex-direction:column;align-items:center;gap:.65rem;margin-top:1.5rem;width:calc(33.3vw - 1rem);font-size:var(--t2)}.rs-tale>*{animation:sp-in .35s .12s var(--pop) backwards;max-width:100%;text-align:center;line-height:1.18;text-wrap:balance}.rs-tale>:nth-child(2){animation-delay:.24s}
 .rs-duel{padding-left:.5rem;gap:.5em}.rs-duel .rs-face{font-size:1.9em;width:1em;margin:-.12em 0}.rs-duel b{font:400 1.25em/1 var(--num);color:var(--amber);white-space:nowrap}
@@ -76,7 +76,7 @@ const CSS=`
 .rs-book{padding:.55rem .7rem .75rem;border-radius:1.2rem;background:linear-gradient(var(--cream-hi),var(--cream) 45%);box-shadow:inset 0 .12rem 0 #fff,0 .3rem 0 var(--cream-side),0 .8rem 1.2rem rgba(14,34,64,.3);animation:rs-inr .5s .12s cubic-bezier(.2,1.1,.4,1) backwards}
 .rs-bh{display:flex;align-items:center;justify-content:center;gap:.4em;font:400 min(var(--t2),calc(var(--cw)/21))/1.15 var(--num);text-align:center;margin-bottom:.4rem}.rs-bh .sp-ico{color:var(--amber-side)}
 .rs-bs{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem}.rs-bk{display:grid;justify-items:center;align-content:center;min-height:3.5rem;padding:.15rem .1rem .25rem;border-radius:.8rem;background:#f6e2bb;box-shadow:inset 0 .13rem .15rem rgba(130,84,20,.24)}
-.rs-bk b{display:grid;place-items:center;height:1.15em;font:400 min(var(--t3),calc(var(--cw)/17))/1.1 var(--num);white-space:nowrap}.rs-bk span{font-size:min(var(--t1),calc(var(--cw)/25));font-weight:600;line-height:1.05;color:#5d5344;white-space:nowrap}.rs-bk canvas,.rs-bk img{width:2em;height:2em;margin:-.42em 0}
+.rs-bk b{display:grid;place-items:center;height:1.15em;font:400 min(var(--t3),calc(var(--cw)/17))/1.1 var(--num);white-space:nowrap}.rs-bk span{font-size:min(var(--t1),calc(var(--cw)/25));font-weight:600;line-height:1.05;color:#5d5344;white-space:nowrap}.rs-bk canvas,.rs-bk img{width:1.7em;height:1.7em;margin:-.5em 0 -.05em}
 .rs-bk.new{background:linear-gradient(var(--amber-hi),var(--amber));box-shadow:inset 0 .1rem 0 #fff8,0 .2rem 0 var(--amber-side);animation:rs-ros .5s .9s var(--pop) backwards}.rs-bk.new span{color:#4a3208}.rs-btns .sp-key{font-size:var(--t2)}.rs.many .rs-btns .sp-key{display:none}
 /* one plate per person at this screen */
 .rs-tag{display:inline-block;margin-right:.35em;padding:.08em .36em .12em;border-radius:.4em;vertical-align:.12em;font:400 var(--t1)/1.1 var(--num);color:#fff;background:linear-gradient(var(--t),var(--tm));box-shadow:0 .08rem 0 var(--td);text-shadow:0 .06em .05em rgba(0,0,0,.5)}.rs-tr.win .rs-tag{background:var(--td)}
@@ -100,7 +100,7 @@ const CSS=`
 .spr-r>i{font:400 1em/1 var(--num);font-style:normal;text-align:center;opacity:.75}.spr-r .rs-face{font-size:2em;width:1em}.spr-r b{font:400 1.12em/1.1 var(--num);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.spr-r:not(.p) b,.spr-r:not(.p) u,.spr-r:not(.p) i{text-shadow:0 .06em .18em #1c4a7caa}
 .spr-r u{font:400 1.45em/1 var(--num);text-decoration:none;text-align:right}.spr-r em{height:1.4em;color:#3b85de;opacity:0;transition:opacity .2s;font-size:.95em}.spr-r:not(.p) em{color:#fff}.spr-r.pick em{opacity:1}.spr-r.out .rs-face,.spr-r.out b{opacity:.5}
 /* your cards */
-.rs-cards{position:absolute;left:calc(33.3vw + .6rem);right:calc(33.3vw + .6rem);bottom:var(--my,5vh);display:flex;flex-direction:column;align-items:center;gap:.5rem;pointer-events:none;animation:sp-in .35s .5s var(--pop) backwards}
+.rs-cards{position:absolute;left:calc(33.3vw + .6rem);right:calc(33.3vw + .6rem);bottom:var(--my,5vh);display:flex;flex-direction:column;align-items:center;gap:1.3rem;pointer-events:none;animation:sp-in .35s .5s var(--pop) backwards}
 .rs-hand{display:flex;justify-content:center;max-width:100%;padding:0 .3rem;font-size:.56rem;pointer-events:auto}.rs-hand .sp-card-name{display:none}
 .rs-hand>div{flex:0 1 9.6em;min-width:0;height:13.4em;animation:rs-deal .4s var(--pop) backwards}.rs-hand>div:last-child{flex:none;width:9em}.rs-hand>div:hover{z-index:4;position:relative}
 .rs-tell{max-width:100%;text-align:center;line-height:1.15;font-size:var(--t2);text-wrap:balance}.rs-tell b{font:400 1.12em/1 var(--num);color:var(--amber);margin-right:.4em}
@@ -111,7 +111,7 @@ const CSS=`
 .rs-num b{position:relative;font:400 3.8rem/1 var(--num);color:#3a2503;text-shadow:0 .05em 0 #fff6;margin-top:-.52rem}.rs-num b.w3{font-size:2.9rem}
 .rs-sub{display:block}.rs-sub b{font:400 1.08em/1 var(--num);color:var(--amber);margin-right:.5em}
 .rs.night .rs-l,.rs.night .rs-r{top:calc(var(--my,5vh) + 6.6rem)}.rs.night .rs-l .sp-panel{padding-top:calc(var(--t4)*.62 + 1.7rem)}
-.rs-tr.z,.rs-hd.z{--cols:1.95em minmax(0,1fr) 3.5em 2.3em 2.5em 2.8em;font-size:max(var(--t1),min(var(--t3),calc(var(--cw)/21)))}
+.rs-tr.z,.rs-hd.z{--cols:1.95em minmax(0,1fr) 4em 2.3em 2.5em 2.8em;font-size:max(var(--t1),min(var(--t3),calc(var(--cw)/21)))}
 .rs-tr.z .rs-tag{display:none}.rs-tr.z .rs-name{font-size:.94em}
 .rs-r.tight{gap:.9rem}.rs-r.tight .sp-panel-body{gap:.3rem}.rs-r.tight .rs-aw{grid-template-columns:3.3rem 1fr;min-height:3.5rem;padding-block:.1rem .2rem}.rs-r.tight .rs-ros{width:3.3rem;height:3.3rem}.rs-r.tight .rs-ros .rs-face{font-size:1.95rem}.rs-r.tight .rs-aw b{font-size:var(--t2)}.rs-r.tight .rs-aw p{font-size:var(--t1);line-height:1.1}
 .rs-hand .sp-card{rotate:var(--a);translate:0 var(--y)}
@@ -149,7 +149,7 @@ const CSS=`
 // ---------------------------------------------------------------- pieces
 const tint=(e,c)=>{for(const[k,v]of[['--t',hex(c)],['--tl',mix(c,255,.36)],['--tm',mix(c,0,.16)],['--td',mix(c,0,.46)]])e.style.setProperty(k,v);return e};
 const many=()=>seats.length>1,tagOf=a=>{const q=seatOf(a);return q&&many()&&a.name&&!/^(You|Player \d)$/.test(a.name)?h('span.rs-tag','P'+(q.i+1)):null},nameOf=r=>{const q=seatOf(r.a||r);return q?(many()?(!r.name||r.name==='You'?'Player '+(q.i+1):r.name):'You'):r.name};
-const badge=r=>h('span.rs-face',{html:hud.face?.(r.char,undefined,r.look||r.a?.look)||''});
+const badge=r=>h('span.rs-face',{html:hud.face?.(r.char,r.team??r.a?.team,r.look||r.a?.look,true)||''});
 const mood=(e,m)=>{e.classList.remove('mood-happy','mood-hurt');if(m)e.classList.add(m)};
 function gunPic(id){const b=h('span.rs-gun');if(id&&WEAPONS[id]&&pics.weaponImage){b.title=WEAPONS[id].name;b.append(pics.weaponImage(id,128))}else b.append(icon('gun'));return b}
 const MEDAL=[['#ffc53a','#a86a08'],['#d3dbe4','#7d8895'],['#e29a5c','#8c4d1c']];

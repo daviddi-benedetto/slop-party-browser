@@ -186,8 +186,8 @@ export const CARDS=[
  card("Sunflower","Sunflower",'boom','epic',"Shielding fires a ring\nof 12 of your bullets",s=>{s.blockBurst+=12},{needs:'bullet',max:3,fun:'shield',more:n=>`Shielding fires a ring\nof ${12+12*n} of your bullets`}),
  card("DoubleTake","Double Take",'shield','epic',"Every shield repeats itself\na moment later, for free",s=>{s.blockEcho=true},{max:1,fun:'shield'}),
  card("BuddyDrone","Buddy Drone",'target','epic',"A little drone follows you\nand shoots nearby enemies",s=>{s.drones+=1},{max:5,more:"One more drone\nshoots at your side"}),
- card("PartyPooper","Party Pooper",'skull','epic',"When you are KO'd you explode:\nup to 75 damage all around",s=>{s.martyr=s.martyr?s.martyr+1:5.5},{more:"Your last explosion\nreaches 1 m further"}),
- card("ChainReaction","Chain Reaction",'skull','epic',"Enemies you KO explode\nand hurt their friends",s=>{s.corpseBomb=s.corpseBomb?s.corpseBomb+1:5},{more:"The explosions of your KOs\nreach 1 m further"}),
+ card("PartyPooper","Party Pooper",'skull','epic',"When you are KO'd you explode:\nup to 75 damage all around",s=>{s.martyr=s.martyr?s.martyr+1:7},{more:"Your last explosion\nreaches 1 m further"}),
+ card("ChainReaction","Chain Reaction",'skull','epic',"Enemies you KO explode\nand hurt their friends",s=>{s.corpseBomb=s.corpseBomb?s.corpseBomb+1:G.mode==='zombies'?5:7},{more:"The explosions of your KOs\nreach 1 m further"}),
  card("StickyRounds","Sticky Rounds",'boom','epic',"Bullets stick, then explode\n-20% fire rate",(s,g)=>{s.sticky=s.sticky||.6;s.explode=Math.max(s.explode,2.2);if(g.bullet)s.interval/=.8},{needs:'bullet',max:1}),
  card("BullRush","Bull Rush",'speed','epic',"Melee lunges you 6 m forward\n+40% melee damage",s=>{s.meleeCharge+=6;s.meleeMult*=1.4},{fun:'melee',more:"Melee lunges you 6 m further\n+40% melee damage"}),
 ];
@@ -297,8 +297,7 @@ bus.on('hit',e=>{const{a,v,pos,dir}=e,s=a?.stats;if(!pos||!v)return;
  if(e.kind==='thorns'){fx({pos,n:7,colors:[0x3f9b4a,0xc9e07a,0x7a5230],kind:'shard',size:.13,size2:.03,speed:5,spread:1,life:.45,gravity:9});sound('thorns',v,pos,v=>v.noise({f:3200,q:3,t:.05,g:.3}).tone({type:'triangle',f:900,f2:380,t:.08,g:.3}));return}
  if(v.stats?.taken<1&&!SOFT_HIT.has(e.kind)){fx({pos,n:3,colors:[0xb98f5e,0xe2c79c],kind:'chunk',size:.07,speed:3.5,spread:1,life:.5,gravity:11});if(v.isMe)sound('skin',v,pos,v=>v.thump(.35,170,.06).noise({type:'lowpass',f:700,t:.05,g:.3}))}
  if(!s||a===v||SOFT_HIT.has(e.kind))return;
- if(e.bank&&!e.def?.proj?.bounces&&now_('bank'+a.id,.09)){fx({pos,n:1,colors:[0xffb52e],kind:'ring',size:.4,size2:1.9,speed:0,life:.28,glow:1.6});fx({pos,n:7,colors:[0xffb52e,0xfff1b8],kind:'star',size:.18,size2:.05,speed:5,spread:1,life:.45,drag:3,glow:1});   // off the wall and in (its sound: sfx/combat.js)
-  if(e.killed&&a.isMe)bus.emit('notice',{a,text:'Bank shot',color:'#ffb52e'})}
+ if(e.bank&&!e.def?.proj?.bounces&&now_('bank'+a.id,.09)){fx({pos,n:1,colors:[0xffb52e],kind:'ring',size:.4,size2:1.9,speed:0,life:.28,glow:1.6});fx({pos,n:7,colors:[0xffb52e,0xfff1b8],kind:'star',size:.18,size2:.05,speed:5,spread:1,life:.45,drag:3,glow:1})}   // off the wall and in (its sound: sfx/combat.js, its words: ui/words.js)
  if(s.rampage&&a.streak){const k=Math.min(RAMPAGE,a.streak);fx({pos,n:2+2*k,colors:[0xff5a2b,0xffa52e,0xffe08a],kind:'glow',size:.1+.05*k,size2:.03,speed:3+k,spread:.8,life:.35+.05*k,gravity:-4,glow:1.4})}
  if(e.back&&s.backstab){fx({pos,n:12,colors:[0xef4b3f,0xffffff,0xffc53a],kind:'star',size:.2,size2:.05,speed:6,spread:1,life:.5,drag:3});fx({pos,n:1,colors:[0xef4b3f],kind:'ring',size:.5,size2:2,speed:0,life:.22,glow:1.4});sound('back',a,pos,v=>v.thump(.9,95,.16).tone({type:'triangle',f:1900,f2:2600,t:.16,g:.3}).noise({type:'highpass',f:5000,t:.08,g:.3}),1)}
  if(s.giantSlayer&&isLeader(v)){fx({pos,n:8,colors:[0xffc53a,0xfff1b8],kind:'star',size:.3,size2:.08,speed:5.5,spread:.9,life:.55,gravity:4,glow:.6});sound('slayer',a,pos,v=>v.tone({type:'triangle',f:1318,t:.09,g:.3}).tone({type:'triangle',f:1976,t:.12,g:.26,delay:.045}))}

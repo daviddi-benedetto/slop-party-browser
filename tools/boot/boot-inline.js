@@ -15,7 +15,7 @@ const LIST=()=>JSON.parse($('bt-list').textContent),sleep=ms=>new Promise(r=>set
 const came=k=>{moved=Date.now();calm();got+=k;line();set(.25*files()+.75*main,300)};
 /** One file into the browser's store. Five tries with growing pauses; past the store from the second on. A file that is really not there (404: an old list) is no reason to wait: the game knows how to live without it. */
 async function get(f){for(let i=0,rest=0;i<5;i++){if(i)await sleep(Math.max(rest,[400,1200,3000,6000][i-1]*(.7+Math.random()*.6)));while(navigator.onLine===false)await sleep(500);
-  const a=new AbortController(),t=setTimeout(()=>a.abort(),15000*(i+1));try{const r=await fetch('./'+f,{cache:i?'reload':'default',signal:a.signal});await r.arrayBuffer();rest=Math.min(20,+r.headers.get('retry-after')||0)*1000;
+  const a=new AbortController(),t=setTimeout(()=>a.abort(),15000*(i+1));try{const r=await fetch('./'+f,{cache:i?'reload':store('slop.sure')?'no-cache':'default',signal:a.signal});await r.arrayBuffer();rest=Math.min(20,+r.headers.get('retry-after')||0)*1000;
    if(r.ok&&!/html/.test(r.headers.get('content-type')||'')){gone.delete(f);return true}gone.set(f,r.ok?'something else came':'answer '+r.status);if(r.status===404)return false}
   catch(e){gone.set(f,a.signal.aborted?'no answer':'the line broke')}finally{clearTimeout(t)}}
  return false}
@@ -27,6 +27,7 @@ const anew=async(stuck,text)=>{const w=store('slop.again'),n=w&&Date.now()-w.t<3
  if(n)await clean();await Promise.all(stuck.map(f=>fetch('./'+f,{cache:'reload'}).then(r=>r.arrayBuffer()).catch(()=>{})));await sleep(500+n*1500);location.reload();return true};
 /** Everything the start needs. main.js is only asked for when this is done. */
 let first;self.__boot.files=()=>first||=(async()=>{const list=LIST(),kept=!!self.desktop||!!navigator.serviceWorker?.controller;for(const[,k]of list)all+=k;line();   // kept: the files are on this device already
+ if(had)await self.__boot.fresh();   // a new version first, alone on the line: as long as the old worker is busy handing out files it cannot be replaced
  if(!kept&&!await fetchAll(list,came))throw Error('the files do not come');
  if(document.createElement('link').relList?.supports?.('modulepreload')){const stuck=(await links(list.filter(([f])=>!gone.has(f)),kept?came:null));   // iOS 16 does not know this kind of link: there the modules are simply imported
   if(stuck.length){if(kept&&!self.desktop)for(const f of stuck)await get(f);if(await anew(stuck,'One box got stuck. Fetching it again'))await new Promise(()=>{});for(const f of stuck)gone.set(f,'the browser refused it')}}
@@ -62,6 +63,31 @@ let asking=0;self.__boot.fail=e=>{if(B.classList.contains('bad')||!B.isConnected
 if(old)self.__boot.fail(Error('no import maps in '+navigator.userAgent));
 // The worker (sw.js) keeps the game on this phone: next time it starts at once, also without a network. Not in the Windows app, not in a frame (claude.ai's viewer), not on a test computer unless asked with ?sw=1; ?sw=0 throws it away.
 const q=new URLSearchParams(location.search).get('sw'),sw=navigator.serviceWorker,on=q!=='0'&&!self.desktop&&self===self.top&&(q==='1'||location.protocol==='https:'&&!/(^|\.)(claude|anthropic|claudeusercontent|githack)\./.test(location.hostname));
+// A NEW VERSION AT ONCE. The old copy starts from this device, so without this everybody would play it once more. The only moment when nothing can be interrupted is now: no match, no room, nobody has joined, no sound (?room= stays in the address).
+// So the page looks for a new version before it loads anything (one second at most; the files come from the device, so the line is free), lets it take over and starts again. If it is slow, offline, broken or open in another window too, the old one starts and the new one waits.
+// It can never go round in circles: a tab leaves each version once (slop.left), and without that note it does not leave at all.
+const V=document.documentElement.dataset.v,had=!!(sw&&on&&sw.controller),START=T.textContent;let leaving=false,once;
+/** Start again, at most `most` times a minute. False = no more. */
+const turn=(most=4)=>{const L=(store('slop.turns')||[]).filter(t=>Date.now()-t<6e4);if(L.length>=most||!store('slop.turns',[...L,Date.now()]))return false;location.reload();return true};
+/** Ask a worker something. No answer in time: undefined. */
+const ask=(w,m,ms)=>{const c=new MessageChannel();return Promise.race([new Promise(ok=>{c.port1.onmessage=e=>ok(e.data);w.postMessage(m,[c.port2])}),sleep(ms)])};
+if(had)sw.addEventListener('controllerchange',()=>{if(leaving||!self.__ready)turn()});   // !ready: another tab that opened at the very same moment changed the version
+else if(sw&&on&&performance.getEntriesByType('navigation')[0]?.workerStart>0){store('slop.sure',1);turn(1)}   // the page still came from the old worker, but that one is gone by now: page and files would not fit together
+const same=had&&ask(sw.controller,{who:1},9000).then(v=>v&&v!==V&&!self.__ready&&turn()?new Promise(()=>{}):0);   // the same, but the new one is here already
+/** asked = somebody pressed a button for it: more patience, and tell(part) hears how far it is. Never comes back when the page starts again, else: 'newest', 'busy' (open in another window too), 'later' (too slow, broken or no network). */
+const renew=async(asked,tell)=>{const L=store('slop.left')||[],most=asked?60000:5000,t0=Date.now(),past=()=>Date.now()-t0;if(!had||!asked&&L.includes(V))return'later';
+ const r=await Promise.race([sw.getRegistration(),sleep(800)]);if(!r)return'later';let w=r.waiting,no=false;
+ if(!w){await Promise.race([r.update().catch(()=>{no=true}),sleep(asked?12000:800).then(()=>{no=true})]);w=r.waiting||r.installing;if(!w)return no?'later':'newest'}
+ if(w.state==='installing'){let part=0,last=Date.now();const at=last,hear=e=>{if(!(e.data?.part>=0))return;part=Math.max(part,e.data.part);moved=last=Date.now();tell?.(part)};sw.addEventListener('message',hear);sw.startMessages?.();tell?.(0);
+  await new Promise(ok=>{const t=setInterval(()=>{const s=Date.now()-at;if(w.state!=='installing'||past()>most||!asked&&past()>1200&&s>500&&(s/most>part||Date.now()-last>700)){clearInterval(t);ok()}},50)});sw.removeEventListener('message',hear)}   // slower than five seconds for all of it, or it stands still: not now
+ if(w.state!=='installed')return'later'
+ if(!store('slop.left',[...L.filter(x=>x!==V),V]))return'later'
+ leaving=true;const yes=await ask(w,{take:Date.now()+1500},2200);
+ if(yes!==true){leaving=false;store('slop.left',L);return yes===false?'busy':'later'}
+ await sleep(5000);await clean();store('slop.sure',1);   // it takes a fifth of a second. Not this time: the old worker hangs on to something. So without any worker, straight from the website, like a first visit
+ if(turn())await new Promise(()=>{});return'later'};
+self.__boot.renew=tell=>renew(true,tell);
+self.__boot.fresh=()=>once||=renew(false,p=>{if(!said)T.textContent='A new version is here. Unpacking it'+(p?', '+Math.round(p*100)+'%':'')}).catch(()=>'later').then(async x=>{await Promise.race([same,sleep(800)]);leaving=false;if(!said)T.textContent=START;return x});
 if(sw&&q==='0')sw.getRegistration().then(async r=>{if(r){await r.unregister();await caches.delete('slop-files')}}).catch(()=>{});
 if(sw&&on){const t0=Date.now(),t=setInterval(async()=>{if(!self.__ready&&Date.now()-t0<40000)return;clearInterval(t);   // first the game, then the copy: they would fight for the same line. A start that failed or hangs looks for a newer version too
  try{const r=await sw.register('./sw.js',{scope:'./',updateViaCache:'none'});await sw.ready;r.active?.postMessage({hello:document.documentElement.dataset.v,thrifty:!!navigator.connection?.saveData})}catch(e){console.warn('worker',e.message)}},500)}

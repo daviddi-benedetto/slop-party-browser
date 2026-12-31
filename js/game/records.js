@@ -4,7 +4,9 @@ import {save,load} from '../util.js';
 const NEW={n:0,wins:0,run:0,shot:0,guns:{},day:'',days:0};
 const dayOf=(t,back=0)=>{const d=new Date(t);d.setDate(d.getDate()-back);return`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`};
 /** {n matches, wins, run best knockouts in one life, shot metres, guns {id:knockouts}, days in a row} */
-export const book=()=>{const b={...NEW,...load('records',{})};b.guns={...b.guns};return b};
+export const book=()=>{const b={...NEW,...load('records',{})};b.guns={...b.guns};for(const o in WAS)if(b.guns[o]){b.guns[WAS[o]]=(b.guns[WAS[o]]||0)+b.guns[o];delete b.guns[o]}return b};
+/** Guns that had another id up to version 1.6: their knockouts move over. */
+const WAS={LaserKatana:'SweetSlice',Longshot:'NosyNeighbour',RayGun:'Smoothie',Ripper:'FlyingSaucers',WarHammer:'CourtOrder',Zapper:'StaticCling'};
 /** The gun with the most knockouts: {id,n} or null. */
 export const favourite=b=>{let id=null,n=0;for(const k in b.guns)if(b.guns[k]>n){n=b.guns[k];id=k}return id&&{id,n}};
 /** Writes one match down. fun = the numbers match.js counts for this person, name(id) = what a gun is called.

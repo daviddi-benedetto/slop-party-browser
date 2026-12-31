@@ -6,12 +6,14 @@ import {Vector3} from 'three';
 const F=.25,CELL=4,BODY=1.68,WALL=.36,STEP=.42,FLOOR_NY=.64,GRAV=15.7;                // fine cell, fine cells per node cell, headroom, wall clearance, step up, steepest floor
 const WALK=0,JUMP=1,DOUBLE=2,DROP=3,PAD=4,NAME=['walk','jump','jump','drop','pad'];
 const D4=[1,0,-1,0,0,1,0,-1];
-export function buildNav(level,world){return new Nav(level,world)}
+export function buildNav(level,world){return new Nav(level)}
+/** The same paths, but the page may breathe in between (150 to 390 ms of work): breath() is awaited whenever 40 ms are over, so the loading picture keeps moving and the toys being made next door can hand over. */
+export async function buildNavGently(level,breath){const N=new Nav(level,true),B=N._build(level);let t=performance.now();for(;;){const end=B.next().done,n=performance.now();if(!end&&n-t<40)continue;N.ms+=n-t;if(end)return N;await breath();t=performance.now()}}
 
 export class Nav{
- constructor(level){const t=performance.now();this.pads=level?.pads||[];this.killY=level?.killY??-12;
-  this._scan(level);this._floors();this._walls();this._edges();this._nodes();this._walkLinks();this._leaps();this._padLinks();this._prune(level?.spawns||[]);this._pack();
-  this.ms=performance.now()-t}
+ constructor(level,later){const t=performance.now();this.pads=level?.pads||[];this.killY=level?.killY??-12;this.ms=0;if(later)return;for(const _ of this._build(level));this.ms=performance.now()-t}
+ /** All steps in order; every yield is a place where the page may breathe. */
+ *_build(level){this._scan(level);yield;this._floors();this._walls();yield;this._edges();this._nodes();yield;this._walkLinks();yield;let n=0,out=[];do{this._leaps(n,n+=300,out);yield}while(n<this.ns.length);this._padLinks();this._prune(level?.spawns||[]);this._pack()}
 
  // ---- 1. fine grid -------------------------------------------------------------------------------------------------
  _scan(level){const P=level?.collision?.attributes?.position?.array||[],ix=level?.collision?.index?.array,n=ix?ix.length:P.length/3;this.P=P;this.ix=ix;this.n=n;
@@ -94,9 +96,9 @@ export class Nav{
   for(let k=0;k<3;k++){const u=k?(k-1.5)*2*px:-dx/d*.27,w=k?(k-1.5)*2*pz:-dz/d*.27,c=this._col(x+u,z+w);if(c<0||!this._free(c,this.sy[a]+.5,top+1.6))return false}        // room to rise
   if(top-this.sy[b]>.6)for(let k=0;k<8;k+=2){const c=this._col(x+dx+D4[k]*.36,z+dz+D4[k+1]*.36);if(c<0||!this._free(c,this.sy[b]+.5,top+1.6))return false}                   // room to fall: no hanging on the ledge
   for(let i=0;i<=n;i++)for(let k=-1;k<=1;k++){const c=this._col(x+dx*i/n+px*k,z+dz*i/n+pz*k);if(c<0||!this._free(c,top+.03,top+1.6))return false}return true}
- /** From every node near a ledge or a wall, look 16 ways for something to jump onto, across to, or drop down to. */
- _leaps(){const {ns,sy,sc,nx,st,sn,ledge:edge,dw,links}=this,out=[];this._search(ns.length);const wa=this.wa=new Int32Array(ns.length+1);let wm=0;for(let n=0;n<ns.length;n++){wa[n]=wm;wm+=links[n].length}wa[ns.length]=wm;const wt=this.wt=new Int32Array(wm),wc=this.wc=new Float32Array(wm);wm=0;for(const l of links)for(const e of l){wt[wm]=e.to;wc[wm++]=e.cost}
-  for(let n=0;n<ns.length;n++){const o=ns[n],ox=this._x(o),oz=this._z(o),found=new Map();
+ /** From every node near a ledge or a wall, look 16 ways for something to jump onto, across to, or drop down to. In helpings: nodes n0 to n1, what is found is put into out and linked after the last one. */
+ _leaps(n0,n1,out){const {ns,sy,sc,nx,st,sn,ledge:edge,dw,links}=this;if(!n0){this._search(ns.length);const wa=this.wa=new Int32Array(ns.length+1);let wm=0;for(let n=0;n<ns.length;n++){wa[n]=wm;wm+=links[n].length}wa[ns.length]=wm;const wt=this.wt=new Int32Array(wm),wc=this.wc=new Float32Array(wm);wm=0;for(const l of links)for(const e of l){wt[wm]=e.to;wc[wm++]=e.cost}}
+  for(let n=n0,end=Math.min(n1,ns.length);n<end;n++){const o=ns[n],ox=this._x(o),oz=this._z(o),found=new Map();
    for(let k=0;k<16;k++){const ang=k*Math.PI/8,cx=Math.cos(ang),cz=Math.sin(ang);let T=o,t=.2;
     for(;t<1.3;t+=.2){const c=this._col(ox+cx*t,oz+cz*t);if(c<0)break;if(c===sc[T])continue;const r=this._at(c%nx,c/nx|0,sy[T]);if(r<0)break;T=r}if(t>=1.3)continue;       // t: where the floor ends
     const ty=sy[T],tx=this._x(T),tz=this._z(T),tries=[0,0,0,0,0];let hop=0,drop=0,dbl=0;
@@ -110,7 +112,7 @@ export class Nav{
       const gap=Math.hypot(this._x(L)-tx,this._z(L)-tz),cost=Math.hypot(tx-ox,tz-oz)+gap+tight+(type!==DROP&&edge[L]===0?2:0)+(type===DROP?.6+Math.min(3,-dy*.25):type===DOUBLE?3.5:1.6)+Math.hypot(this._x(L)-this._x(ns[to]),this._z(L)-this._z(ns[to])),w=found.get(to);if(!w||cost<w.cost)found.set(to,{to,type,cost,t:T,l:L});break}}}
    if(!found.size)continue;let far=0;for(const l of found.values())far=Math.max(far,l.cost);this._flood(n,far*1.5+1.5,found);                                                                                  // only worth it when walking there is clearly longer
    for(const l of found.values())if(this.stamp[l.to]!==this.run||this.gs[l.to]>l.cost*1.5+1.5)out.push([n,l])}
-  for(const [n,l] of out)links[n].push(l);this.wa=this.wt=this.wc=null}
+  if(n1<ns.length)return;for(const [n,l] of out)links[n].push(l);this.wa=this.wt=this.wc=null}
  _padLinks(){const {ns,sy}=this;for(const p of this.pads){const s=this._near(p.x,p.y,p.z,1.6);if(s<0)continue;const from=this.sn[s],v=Math.sqrt(2*GRAV*p.h),px=p.push?.[0]||0,pz=p.push?.[1]||0,sect=new Map();
    for(let b=0;b<ns.length;b++){const B=ns[b],dy=sy[B]-p.y,flat=!px&&!pz;if(dy>p.h-.5||(flat&&dy<1)||this.ledge[B]===0)continue;const t=v/GRAV+Math.sqrt(2*(p.h-dy)/GRAV),bx=this._x(B),bz=this._z(B),d=Math.hypot(bx-p.x-px*t,bz-p.z-pz*t);
     if(d>(flat?Math.min(9,5*t):3.5))continue;const key=(Math.floor((Math.atan2(bz-p.z,bx-p.x)/Math.PI+1)*3.999))+'|'+Math.round(sy[B]/1.5),w=sect.get(key);if(w&&w.d<=d)continue;if(!this._leap(s,B,Math.max(sy[B],p.y)+.4))continue;sect.set(key,{d,b,B,t})}

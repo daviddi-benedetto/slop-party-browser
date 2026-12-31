@@ -6,7 +6,7 @@
 // Zombies (and other crowds) have their own channel with their own voice limit: see horde() at the end.
 import {bus,clamp,lerp,rand} from '../util.js';
 import {Voice,actx,defSound,duck,hear,people,earAt,seatPan,share,worldShare} from '../audio.js';
-import {G,mates} from '../game/state.js';import {projectiles} from '../game/combat.js';import {seatOf} from '../game/seats.js';import {beatSound,actSound} from './hands.js';
+import {G,mates} from '../game/state.js';import {projectiles} from '../game/combat.js';import {seatOf} from '../game/seats.js';import {beatSound,actSound} from './hands.js';import {speak,voiceOf} from './voices.js';
 const now=()=>actx()?.currentTime??0;
 // ---------------------------------------------------------------- mixer
 let mx=null;
@@ -25,7 +25,9 @@ function mix(){const c=actx();if(!c)return null;if(mx)return mx;
  const v=c.createConvolver();v.buffer=room(c);v.connect(mx.worldE);mx.rev=gain(v,.9);return mx}
 /** Pull a parameter to v at once, then let it drift back to base after hold seconds. */
 function dip(p,v,base,hold,back){const n=mx.c.currentTime;p.cancelScheduledValues(n);p.setTargetAtTime(v,n,.004);p.setTargetAtTime(base,n+hold,back)}
-const carve=(k=1)=>{if(!mx)return;k*=share()**2;dip(mx.ownE.gain,-9*k,0,.05,.05);dip(mx.worldE.gain,-13*k,0,.07,.07);dip(mx.worldD.gain,lerp(.8,.5,k),.8,.06,.08);dip(mx.ownD.gain,lerp(.8,.62,k),.8,.04,.05)};
+const carve=(k=1)=>{if(!mx)return;k*=share()**2;dip(mx.ownE.gain,-9*k,0,.05,.05);dip(mx.worldE.gain,-13*k,0,.1,.07);dip(mx.worldD.gain,lerp(.8,.5,k),.8,.1,.08);dip(mx.ownD.gain,lerp(.8,.62,k),.8,.04,.05)};
+/** Somebody hits you: for a tenth of a second everything else steps back, most of all your own gun. Pain is the one sound that must always arrive. */
+const flinch=()=>{if(!mx)return;const k=share()**2;dip(mx.ownD.gain,lerp(.8,.4,k),.8,.09,.07);dip(mx.worldD.gain,lerp(.8,.4,k),.8,.09,.08);dip(mx.ownE.gain,-9*k,0,.09,.06);dip(mx.worldE.gain,-9*k,0,.09,.08)};
 let boomT=-9;
 const shock=(k)=>{if(!mx)return;k/=people();dip(mx.ownD.gain,.8-.5*k,.8,.1+.12*k,.12);dip(mx.worldL.frequency,lerp(9000,900,k),muffled?4200:18000,.12+.35*k,.25)};   // a close blast dulls the world for a moment
 let muffled=false;
@@ -78,10 +80,12 @@ const S={
  /** mat from surfaceAt(); k 0..1 = how hard. */
  impact(v,{mat='stone',k=.5}={}){const m=KIND[mat]||'stone',g=(.45+.55*k)*(TRIM[m]||1);IMPACT[m](v,g,rand(.9,1.1));if(k>.55)v.thump((SOFT[m]?.3:.1)*k,175,.08)},
  /** Somebody hits you: a padded blow you feel, a dry slap that tells the side. */
- hurt(v,{dmg=20}={}){const k=clamp(dmg/55,.2,1);v.thump(.65+.5*k,lerp(130,88,k),.14+.12*k).noise({f:1500,f2:420,q:.7,t:.06+.05*k,g:.5+.3*k}).tone({type:'triangle',f:300,f2:110,t:.1,g:.4,drive:.2}).sample('thump',{g:.5});if(k>.55)v.sample('hurt',{g:.3*k,rate:1.1,lp:2600})},
+ hurt(v,{dmg=20}={}){const k=clamp(dmg/55,.2,1);v.thump(.65+.5*k,lerp(130,88,k),.14+.12*k).noise({f:1500,f2:420,q:.7,t:.06+.05*k,g:.5+.3*k}).tone({type:'triangle',f:300,f2:110,t:.1,g:.4,drive:.2}).sample('thump',{g:.5})
+  .noise({f:2100,f2:1100,q:1.1,t:.09,g:1.3+.5*k}).tone({type:'triangle',f:760,f2:400,t:.12,g:.75});if(k>.55)v.sample('hurt',{g:.3*k,rate:1.1,lp:2600})},
  /** You are knocked out: the air goes out of the toy. */
  death(v){v.thump(1.1,100,.5).noise({type:'lowpass',f:3000,f2:120,t:.8,g:.5,a:.01}).tone({type:'triangle',f:520,f2:88,t:.75,g:.3,delay:.04,fm:{f:9,d:26}}).tone({f:240,f2:980,t:.06,g:.45}).thump(.7,70,.25,.52)},
- heart(v,{k=1}={}){v.tone({f:74,f2:44,t:.15,g:.95*k,drive:.25,lp:420}).tone({f:62,f2:38,t:.17,g:.7*k,drive:.25,lp:360,delay:.17})},
+ heart(v,{k=1}={}){v.tone({f:74,f2:44,t:.15,g:.95*k,drive:.25,lp:420}).tone({f:62,f2:38,t:.17,g:.7*k,drive:.25,lp:360,delay:.17})
+  .tone({type:'triangle',f:330,f2:210,t:.09,g:k,lp:900}).tone({type:'triangle',f:280,f2:180,t:.1,g:.75*k,lp:900,delay:.17})},
  whoosh(v,{t=1,w=.6}={}){const n=clamp(Math.round(t*2.6),2,5);v.noise({f:900,f2:2600/(.6+w),q:1.1,t:.12,g:.3,a:.03}).tone({type:'triangle',f:210,f2:330,t:.05,g:.16});     // flick up, then one flutter per turn in the air
   for(let i=0;i<n;i++){const d=t*(.14+.68*i/n);v.noise({f:lerp(620,420,w)*(1+.12*Math.sin(i/n*3.1)),f2:lerp(1500,900,w),q:2,t:.11+.04*w,g:.15+.05*Math.sin(i/n*3.1),delay:d,a:.05})}},
  /** The gun lands back in the hand. w = weight. */
@@ -198,11 +202,11 @@ const chest=a=>({x:a.pos.x,y:a.pos.y+(a.height||1.6)*.6,z:a.pos.z});
 let q=null;const later=()=>q||(queueMicrotask(flush),q={hits:new Map(),imp:new Map(),hurt:new Map()});
 function flush(){const b=q;q=null;for(const[s,m]of b.hits){let best=null;for(const h of m.values())if(!best||h.killed>best.killed||(h.killed===best.killed&&h.dmg>best.dmg))best=h;confirm(s,best)}
  for(const i of b.imp.values())impact(i);
- for(const[s,h]of b.hurt)if(h.dmg>.5)go('me',S.hurt,{seat:s,arg:{dmg:h.dmg},pos:h.from,fall:.02,vol:.95,p:rand(.95,1.05),must:1,life:.7,gap:['hurt'+s.i,.05]})}
+ for(const[s,h]of b.hurt)if(h.dmg>.5){if(h.dmg>=4)flinch();go('me',S.hurt,{seat:s,arg:{dmg:h.dmg},pos:h.from,fall:.02,vol:.95,p:rand(.95,1.05),must:1,life:.7,gap:['hurt'+s.i,.05]})}}
 function confirm(s,{v,dmg,head,killed,bank}){const t=now(),u=of(s);u.run=t-u.last<.45?Math.min(u.run+.34,3):0;u.last=t;if(!mix())return;if(bank)go('conf',S.bank,{seat:s,arg:{n:bank},vol:.62,must:1,life:.7,delay:killed?.15:.06,gap:['bank'+s.i,.12]});                       // m: do not hollow out your own rocket's blast
  if(killed){carve(t-boomT<.15?.35:1);go('conf',S.kill,{seat:s,arg:{head},vol:.8,must:1,life:.7});return}
  const m=t-boomT<.15?.3:1,low=v?1-clamp(v.hp/(v.maxHp||100),0,1):0,n=clamp(dmg/12,0,6)+low*2.2+u.run;                                      // harder hits, weaker targets and streaks all climb
- carve((head?1:.75)*m);go('conf',S.hit,{seat:s,arg:{n,head,k:clamp(dmg/70,0,1)},vol:head?.82:.74,p:rand(.992,1.008),must:1,life:.5,gap:['hit'+s.i,.028]})}
+ carve((head?1:.75)*m);go('conf',S.hit,{seat:s,arg:{n,head,k:clamp(dmg/70,0,1)},vol:head?.88:.86,p:rand(.992,1.008),must:1,life:.5,gap:['hit'+s.i,.028]})}
 function impact({e,n}){const own=!!who(e.a),d=e.def,x=ear(e.pos);if(!own&&x.d>28)return;if(d?.proj?.explode&&!e.melee)return;                       // blasts speak for themselves
  const k=clamp(((d?.damage||20)*Math.sqrt(n))/75,.12,1);const shot=own&&!e.melee,at=own?0:x.d;     // your bullet's answer lands just after the bang, not under it; a stranger's that hits beside your head is a warning
  go('world',S.impact,{pos:e.pos,arg:{mat:e.mat||e.surface||surfaceAt(e.pos,e.normal)||'stone',k},vol:shot?1.9:own?1.05:at<4?.85:.5,fall:shot?.03:.11,delay:shot?.05+Math.min(x.d/340,.08):0,layers:own||at<4?9:3,p:rand(.94,1.06),life:.7,gap:own?['imp',.04]:['impO',.08]})}
@@ -250,7 +254,7 @@ function gun(e,vol=1){const d=e.def,a=e.a;if(!d?.fire||!a)return;const s=who(a),
   if(T>.19)m.mech=go('own',BREATH[ANSWER[d.id]||BYCLASS[d.cls]||'spring'],{seat:s,arg:T,x:w,y:GEM[d.id],vol:1.05,must:1,life:T+.6});return}
  const p=e.muzzle||e.pos||a.pos,x=ear(p);const hot=threat(a,p,e.dir),near=x.d<14,far=x.d>=32;if(x.d>(hot?120:80)||far&&d.cls==='melee'||!near&&live>(hot?42:30))return;vol*=hot?1.3:.82;     // in a crowd the near guns win, and the one that aims at you
  if(far){go('gunW',S.far,{pos:p,arg:{w,T,staff:d.cls==='staff'},vol:vol*lerp(1.05,1.4,w),p:rand(.94,1.06),send:.35,life:1.6,delay:Math.min(x.d/340,.2)});return}
- go(d.cls==='melee'?'world':'gunW',d.fire,{pos:p,vol:.7*vol*lv,p:rand(.95,1.05),layers:near?6:4,send:near?0:.12+.1*w,life:1.4,delay:Math.min(x.d/340,.12)});
+ go(d.cls==='melee'?'world':'gunW',d.fire,{pos:p,vol:(near?1.05:.85)*vol*lv,p:rand(.95,1.05),layers:near?6:4,send:near?0:.12+.1*w,life:1.4,delay:Math.min(x.d/340,.12)});
  if(T>.45&&x.d<9&&d.cls!=='melee')go('world',BREATH[ANSWER[d.id]||BYCLASS[d.cls]||'spring'],{pos:p,arg:T,x:w,y:GEM[d.id],vol:.6,layers:9,life:T+.5})}     // close by you hear a rival's hands too: now it's your turn
 bus.on('shot',e=>gun(e));
 bus.on('swing',e=>{const d=e.def,s=who(e.a),own=!!s,w=d?.cls==='melee'?weight(d)+(d.melee?.style==='slam'?.4:0):.3;if(own)quiet(of(s));if(d?.cls==='melee')gun(e,.9);
@@ -266,6 +270,14 @@ bus.on('ko',e=>{const p=e.pos||(e.v&&chest(e.v)),s=e.a!==e.v?who(e.a):null,vs=wh
  if(vs){if(alone)muffled=false;quiet(of(vs));go('me',S.death,{seat:vs,vol:.95,must:1,life:1.4});duck(alone?.35:.7,alone?.7:.4);return}
  go(own?'own':'world',S.ko,{seat:s,pos:own?null:p,arg:{big:own?1:.8},vol:own?.85:.75,delay:own?.012:0,p:rand(.94,1.07),send:.2,must:own,life:1.1});if(own)duck(alone?.6:.8,.25);
  if(frozen)go('world',S.shatter,{pos:p,vol:.8,life:.9})});
+// ---------------------------------------------------------------- the cast speaks (the lines are in voices.js)
+let mouth=null,mouthT=-9;const times=new WeakMap(),SAYS=.75;
+/** One toy says something: hi · down · win. Never two at once near you: first = it matters more (yours, or the one you just got) and cuts a stranger off; anybody else stays silent while somebody speaks.
+ *  Everybody has a pitch of their own (from the name), giants are deeper. */
+export function talk(a,what,{seat,first,vol=1,delay=0,near=20}={}){if(!a?.pos||a.horde||!mix())return;const t=now(),p=seat?null:chest(a);if(p&&ear(p).d>near||t<mouthT&&!first)return;hush(mouth);mouthT=t+delay+SAYS+.25;let n=0;for(const c of String(a.name||''))n+=c.charCodeAt(0);
+ mouth=go(seat?'me':'world',v=>speak(v,voiceOf(a),what),{seat,pos:p,vol,p:(1+.03*(n%7-3))*rand(.97,1.03)*(a.scale||1)**-.3,fall:.05,send:.12,delay,must:!!first,life:1.3})}
+bus.on('ko',e=>{const v=e.v,vs=who(v),own=e.a!==v&&!!who(e.a);if(!v||v.horde)return;const n=times.get(v)||0;times.set(v,n+1);if(n%3===2)return;      // two of three: the seventh quack in a row is no joke any more
+ vs?talk(v,'down',{seat:vs,first:1,vol:.8,delay:.3}):talk(v,'down',{first:own,vol:own?1.2:.75,delay:.13,near:own?40:20})});
 bus.on('explode',e=>{const r=e.r||3,x=ear(e.pos),near=clamp(1-x.d/28,0,1),P=e.def?.proj||{},el=P.pull?'void':P.frost?'frost':P.burn||P.kind==='flame'?'fire':P.sticky||P.blob?'goo':null;if(!mix())return;if(e.wave){go('world',S.wave,{pos:e.pos,fall:.05,vol:.9,send:.2,life:1.2,must:1,gap:['wave',.05]});return}if(r>2&&x.d<30)boomT=now();
  const v=go('world',S.boom,{pos:e.pos,arg:{r,near,el},fall:.055/clamp(r/4,.6,1.8),vol:clamp(.62+r*.07,.65,1.15),p:rand(.93,1.07),send:.22+.05*r*(1-near*.5),must:r>2.5,life:2.8,delay:Math.min(x.d/340,.16),gap:['boom'+(r>2.5?'':'s'),r>2.5?.035:.06]});
  if(v&&r>2.5&&x.d<r*2.2){const k=clamp(1-x.d/(r*2.2),0,1);duck(1-.65*k,.35);if(k>.35)shock(k*clamp(r/6,.3,1))}});

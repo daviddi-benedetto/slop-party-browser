@@ -2,7 +2,7 @@
 // friends' names, your cards as the toys you picked. The score race at the top is shared by everybody. Sizes: --p is one pixel of a 1080p picture, a bit less in a split view. Writes to the page only when a value changed.
 // Also exports face(char): round face as SVG text (moods as a class on any parent: mood-hurt, mood-happy, mood-blink).
 import {bus,clamp,smooth,damp,wrapPi,Spring,DEG,TAU,load,save} from '../util.js';import {G} from '../game/state.js';import {TIERS,WEAPONS} from '../weapons/index.js';import {seatOf} from '../game/seats.js';
-import {badge} from './customize.js';   // a person's badge is a photo of the real face
+import {badge} from './customize.js';export {portraits} from './customize.js';   // a person's badge is a photo of the real face
 let kit={},stats={},combat={},pics={};
 const INK='#2e333d',CREAM='#fff1d6',AMBER='#ffb52e',RED='#ff5a45',GREY='#d9dde2',hex=c=>'#'+(c>>>0).toString(16).padStart(6,'0');
 const RAR={common:'#4fb35c',rare:'#3a98e8',epic:'#a85cda'};
@@ -22,8 +22,8 @@ const FACES={
  Duck:()=>`<path d="M29 18Q26 8 34 7Q31 11 36 11Q35 14 35 18Z" fill="#ffd23f"/>`+head('#ffd23f',21,20.5,36)+eyesAt(11,31)+blush(39,16)+el(32,45.5,13,6.4,'#e87d1a')+el(32,42.4,13.4,6,'#ff9a2e')+two(s=>el(X(s,3),40,1,1.3,'#b85a0c'))+el(28,39.4,4,1.2,'#fff','opacity=".4"'),
  Croc:()=>two(s=>el(X(s,11.5),20,7.6,7.6,'#4c9a4e'))+head('#4c9a4e',21,17,34)+el(32,45,18.5,10.5,'#66b35f')+eyesAt(11.5,21,3.9)+two(s=>el(X(s,6),39.4,2,1.6,'#2c5e31'))+`<path d="M16.5 47Q32 54 47.5 47" fill="none" stroke="#2c5e31" stroke-width="2.4" stroke-linecap="round"/>`+[20.5,27.4,34.4,41].map((x,i)=>`<path d="M${x} ${48.4+(i%3?1.6:0)}h4l-2 4.4z" fill="#fffbe8" stroke="#fffbe8" stroke-width="1.4" stroke-linejoin="round"/>`).join('')};
 const FC={};
-/** Round animal face badge, SVG text. face('Bear') or face('Bear',0x2f8bff) for a team-coloured backing. */
-export function face(char,team,look){if(look||char==='Person')return badge(look,team);const k=char+(team??'');return FC[k]||=`<svg class="face" viewBox="0 0 64 64" aria-hidden="true">${team!==undefined?`<circle cx="32" cy="32" r="31" fill="${hex(team)}"/><circle cx="32" cy="32" r="31" fill="url(#hudBall)"/>`:''}<g ${team!==undefined?'transform="translate(5.4 4.6) scale(.83)"':''}>${(FACES[char]||FACES.Bear)()}<ellipse cx="26" cy="25" rx="11" ry="5" fill="#fff" opacity=".17" transform="rotate(-18 26 25)"/></g></svg>`}
+/** Round animal face badge, SVG text. face('Bear') or face('Bear',0x2f8bff) for a team-coloured backing. bare = the photo of that team without the backing. */
+export function face(char,team,look,bare){if(look||char==='Person')return badge(look,team,bare);if(bare)team=undefined;const k=char+(team??'');return FC[k]||=`<svg class="face" viewBox="0 0 64 64" aria-hidden="true">${team!==undefined?`<circle cx="32" cy="32" r="31" fill="${hex(team)}"/><circle cx="32" cy="32" r="31" fill="url(#hudBall)"/>`:''}<g ${team!==undefined?'transform="translate(5.4 4.6) scale(.83)"':''}>${(FACES[char]||FACES.Bear)()}<ellipse cx="26" cy="25" rx="11" ry="5" fill="#fff" opacity=".17" transform="rotate(-18 26 25)"/></g></svg>`}
 
 /* ---------- styles ---------- */
 const FACECSS=`.face{display:block;width:100%;height:100%}.face .eh,.face .ey{display:none}.mood-hurt .eo,.mood-happy .eo,.mood-blink .eo{display:none}.mood-hurt .eh,.mood-happy .ey,.mood-blink .ey{display:inline}.pn .eh,.pn .ey{stroke:#fff}`,BALL='<radialGradient id="hudBall" cx=".36" cy=".24" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient>',
@@ -139,7 +139,7 @@ const SIGN={SQUARE:'<path d="M5 5h14v14H5z"/>',CROSS:'<path d="M5 5l14 14M19 5L5
 export const cap=(e,k,s)=>{const pad=onPad(s),t=k+(pad?'*':'');if(e.__cap===t)return;e.__cap=t;const round=pad&&(SIGN[k]||CAP[k]);e.classList.toggle('pd',!!round);if(round&&CAP[k])e.style.setProperty('--kc',CAP[k]);else e.style.removeProperty('--kc');if(k==='SPACE')e.innerHTML='<svg viewBox="0 0 40 20" style="width:1.6em;height:.8em"><path d="M4 7v7h32V7" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';else if(SIGN[k])e.innerHTML=`<svg viewBox="0 0 24 24">${SIGN[k]}</svg>`;else e.textContent=k};
 export const sheet=t=>{const e=document.createElement('style');e.textContent=t;return e};
 /** A box whose styles cannot leak in or out. */
-export function shell(html){const host=document.createElement('div'),root=document.createElement('div'),E={};host.style.cssText='position:absolute;inset:0;pointer-events:none';root.className='hud';root.setAttribute('aria-hidden','true');root.innerHTML=DEFS+html;
+export function shell(html){const host=document.createElement('div'),root=document.createElement('div'),E={};host.style.cssText='position:absolute;inset:0;pointer-events:none';host.dataset.hud='';root.className='hud';root.setAttribute('aria-hidden','true');root.innerHTML=DEFS+html;
  for(const e of root.querySelectorAll('[data-e]')){E[e.dataset.e]=e;e.dataset.k=e.dataset.e}root.dataset.k='root';host.attachShadow({mode:'open'}).append(sheet(CSS),root);return{host,root,E}}
 /** One design pixel: 1 on a 1080p picture; a split view shrinks it less than the view itself, so letters stay at least 13 px high there. */
 export const SHRINK=[1,1,.9,.78,.78,.72,.72],base=()=>clamp(Math.min(innerHeight/1080,innerWidth/1700),.6,3);

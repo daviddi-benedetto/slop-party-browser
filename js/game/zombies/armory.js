@@ -106,8 +106,14 @@ function cardsOf(list){const A=atlasOf(list),geos=[];let at=0;const put=new M4()
   const peg=[flat(cyl(.009,.009,.24,10)).rotateX(Math.PI/2).translate(0,H/2+TAB*.42+.002,-.01),flat(ball(.017,12)).translate(0,H/2+TAB*.42+.002,.11)];add(p,peg.map(g=>setUV(g,()=>A.plain(1))));
   p.tick=[0,1].map(j=>{const [u,v]=A.tick(i,j),tu=(x,y)=>[(u+clamp((x/TKW+.5)*TW,1,TW-1))/A.w,1-(v+clamp((.5-y/TKH)*TH,1,TH-1))/A.h],m=new M4().makeRotationFromEuler(new THREE.Euler(-.1,j?.06:-.1,j?.05:-.1)).setPosition(j?-W/2+.17:W/2-.13,-H/2+.035,.075+j*.004);
    const X=j?-W/2+.17:W/2-.13,cord=setUV(flat(tube([[X*.99,-H/2+.12,.08],[X*.95,-H/2+.17,.06],[X*.93,-H/2+.2,.032]],.004,8)),()=>A.plain(2));return add(p,[...paper(ts,tu,A.plain(0),.01,m),cord])})});
- const g=mergeGeometries(geos,false),m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:A.tex,emissiveMap:A.tex,emissive:0xffffff,emissiveIntensity:.24,roughness:.55}));m.userData.rest=g.attributes.position.array.slice();m.castShadow=false;m.receiveShadow=true;m.name='gun cards';return m}
-function ticket(p,j,on){if(p.shown[j]===on)return;p.shown[j]=on;const [s,n]=p.tick[j],a=cards.geometry.attributes.position,r=cards.userData.rest;if(on)a.array.set(r.subarray(s*3,(s+n)*3),s*3);else for(let i=s*3;i<(s+n)*3;i+=3){a.array[i]=r[s*3];a.array[i+1]=r[s*3+1];a.array[i+2]=r[s*3+2]}a.needsUpdate=true}
+ const g=mergeGeometries(geos,false),m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:A.tex,emissiveMap:A.tex,emissive:0xffffff,emissiveIntensity:.55,roughness:.55}));m.userData.rest=g.attributes.position.array.slice();m.castShadow=false;m.receiveShadow=true;m.name='gun cards';return m}
+function ticket(p,j,on){if(p.shown[j]===on)return;p.shown[j]=on;const [s,n]=p.tick[j],a=cards.geometry.attributes.position,r=cards.userData.rest;if(on)a.array.set(r.subarray(s*3,(s+n)*3),s*3);else for(let i=s*3;i<(s+n)*3;i+=3){a.array[i]=r[s*3];a.array[i+1]=r[s*3+1];a.array[i+2]=r[s*3+2]}send(a,s*3,n*3)}
+/** Only these numbers go to the graphics card; what is already waiting is not listed twice (nobody may look for minutes). */
+function send(a,s,n){if(!a.updateRanges.some(r=>r.start<=s&&r.start+r.count>=s+n))a.addUpdateRange(s,n);a.needsUpdate=true}
+/** The price ticket swells and swings a little on its nail while somebody at this screen can pay for the gun and has none: k 0..1. */
+function beckon(p,k){const [s,n]=p.tick[0],a=cards.geometry.attributes.position,r=cards.userData.rest;if(!p.hook){let y=-1e9,x=0,z=0;for(let i=s*3;i<(s+n)*3;i+=3)y=Math.max(y,r[i+1]);let c=0;for(let i=s*3;i<(s+n)*3;i+=3)if(y-r[i+1]<.03){x+=r[i];z+=r[i+2];c++}p.hook=[x/c,y,z/c]}
+ const [hx,hy,hz]=p.hook,g=1+.2*k*(.5+.5*Math.sin(G.time*5+p.i)),w=Math.sin(G.time*2.5+p.i)*.16*k,c=Math.cos(w)*g,q=Math.sin(w)*g,rx=p.fwd.z,rz=-p.fwd.x;
+ for(let i=s*3;i<(s+n)*3;i+=3){const dx=r[i]-hx,y=r[i+1]-hy,dz=r[i+2]-hz,x=dx*rx+dz*rz,o=dx*p.fwd.x+dz*p.fwd.z,X=x*c-y*q,O=o*g+.012*k;a.array[i]=hx+X*rx+O*p.fwd.x;a.array[i+1]=hy+x*q+y*c;a.array[i+2]=hz+X*rz+O*p.fwd.z}send(a,s*3,n*3)}
 
 // ---------- the packs ----------
 const m1=new M4(),m2=new M4(),v1=new V3(),v2=new V3(),fwd=new V3();
@@ -148,7 +154,8 @@ export function step(dt){
  for(const a of G.actors)if(a.side===TEAM&&!a.horde){if(!a.reserve)outfit(a);if(a.alive&&!a.down&&!a.out){trim(a);const s=a.slots,b=a.bag||=[];if(b.length!==s.length||s.some((x,i)=>x!==b[i])){b.length=0;b.push(...s)}}}
  if(!packs.length)return;const look=(slow-=dt)<=0;if(look)slow=.12;const eyes=G.seats||[];
  for(const p of packs){
-  if(look){let d=1e9;for(const s of eyes){const q=s.actor;if(q)d=Math.min(d,q.pos.distanceTo(p.pos))}p.dist=d;p.hold.visible=(p.full||!!p.fly)&&d<(eyes.length>2?16:26);const far=d>(eyes.length>2?4:6.5);if(far!==p.far){p.far=far;for(const x of p.parts)x.o.geometry=far?x.far:x.near}p.near=p.full&&d<2.6?1:0;ticket(p,1,owned(p));ticket(p,0,p.full);}
+  if(look){let d=1e9;for(const s of eyes){const q=s.actor;if(q)d=Math.min(d,q.pos.distanceTo(p.pos))}p.dist=d;p.hold.visible=(p.full||!!p.fly)&&d<(eyes.length>2?16:26);const far=d>(eyes.length>2?4:6.5);if(far!==p.far){p.far=far;for(const x of p.parts)x.o.geometry=far?x.far:x.near}p.near=p.full&&d<2.6?1:0;ticket(p,1,owned(p));ticket(p,0,p.full);p.call=p.full&&d<16&&eyes.some(({actor:q})=>q&&standing(q)&&q.slots&&(q.tickets||0)>=p.cost&&!has(q,p.id)&&q.pos.distanceTo(p.pos)<16)?1:0}
+  {const k=p.calls||0;if(p.call||k>0){p.calls=p.call?Math.min(1,k+dt*3):k<.01?0:k*Math.exp(-5*dt);if(p.shown[0])beckon(p,p.calls)}}
   if(!p.full&&!p.fly&&(p.back-=dt)<=0&&look){if(wanted(p)){p.full=true;p.goal=0;p.pop=0;ticket(p,0,true)}else p.back=.5}     // the next one drops in for whoever still wants it
   anim(p,dt)}}
 function anim(p,dt){
@@ -162,7 +169,7 @@ export const wall=()=>packs;
 export const fill=(a,id)=>fillAmmo(a,1,id);
 /** view.html?kind=obj&file=game/zombies/armory.js&fn=model: arg = 'all', a gun's id, or nothing (one full, one just opened, one empty). */
 export async function model(k,arg){await loadWeapons();try{const f=await new FontFace('Lilita One',`url(${new URL('../../../fonts/LilitaOne.ttf',import.meta.url)})`).load();document.fonts.add(f)}catch{}
- const all=[['Magnum',500],['PopcornSMG',750],['PumpShotgun',1200],['StaticCling',1000],['Tripler',1000],['PlasmaRifle',1500],['AssaultRifle',2000],['NosyNeighbour',1500]],ids=arg==='all'?all:arg&&WEAPONS[arg]?[[arg,1000]]:arg==='open'?[all[1]]:all.slice(0,3),col=arg==='all'?4:arg?1:3;
+ const all=[['Magnum',500],['PopcornSMG',600],['PumpShotgun',1200],['StaticCling',1000],['Tripler',1000],['PlasmaRifle',1500],['AssaultRifle',2000],['NosyNeighbour',1500]],ids=arg==='all'?all:arg&&WEAPONS[arg]?[[arg,1000]]:arg==='open'?[all[1]]:all.slice(0,3),col=arg==='all'?4:arg?1:3;
  const g=build(ids.map(([id,cost],i)=>({id,cost,x:(i%col-(Math.min(col,ids.length)-1)/2)*1.42,y:-(i/col|0)*1.2,z:0,ry:Math.PI})));if(arg==='open'){const b=packs[0];b.open=1.15;lid(b);ticket(b,1,true);b.hold.position.add(new V3(.1,.08,.4));b.hold.rotateY(.45)}
  if(!arg){const [a,b,c]=packs;b.open=1.1;lid(b);ticket(b,1,true);b.hold.position.add(new V3(.15,.1,.35));b.hold.rotateY(.5);c.open=.62;lid(c);c.hold.visible=false;ticket(c,0,false);ticket(c,1,true)}
  g.add(mesh(new THREE.BoxGeometry(col*1.5,arg==='all'?2.7:1.5,.1),K.matte(0x7d8fa8),0,arg==='all'?-.6:0,-.05));return g}

@@ -1,6 +1,6 @@
 // Heads of the people and of the fox, by Dario. Forehead, cheeks, eye beds, nose, ears and chin are ONE skin. HEAD[race](c) -> what CONTRACT.md says; no eyeballs, lids, brows, mouth (face.js) and no hair in here.
 // Plain numbers only, no three.js: runs in the worker. strands, flow and mixHex are used by others too.
-import {sqrt,abs,min,max,sin,cos,PI,TAU,cl,st,mix,bell,smin,smax,el,cap,box,exp,atan2,hypot,sign} from './core.js';import {FAB,lin} from './sew.js';import {B,JOINT} from './body.js';
+import {sqrt,abs,min,max,sin,cos,PI,TAU,cl,st,mix,bell,smin,smax,el,cap,box,exp,atan2,hypot,sign} from './core.js';import {FAB,lin} from './sew.js';import {B,JOINT} from './body.js';import {sewnOn,bareBack} from './sewnon.js';import {covered} from './heads_b.js';
 const HY=JOINT.head[1],tri=x=>abs(((x%1)+1)%1*2-1);
 /** Many tapered limbs at once (locks of hair, a tail): segs = [[ax,ay,az,bx,by,bz,ra,rb],…], k = how deep the grooves between them close. */
 export function strands(list,k,k2=.004){const L=list.map(p=>{const s=[];for(let i=0;i<p.length-1;i++)s.push([...p[i].slice(0,3),...p[i+1].slice(0,3),p[i][3],p[i+1][3]]);let c=[0,0,0],n=0;for(const q of p){n++;for(let i=0;i<3;i++)c[i]+=q[i]}c=c.map(v=>v/n);return{s,c,R:max(...p.map(q=>Math.hypot(q[0]-c[0],q[1]-c[1],q[2]-c[2])+q[3]))}});
@@ -112,4 +112,6 @@ HEAD.fox=c=>{const L=c.look||{},E=FOXEAR[L.ears]||FOXEAR.pointy,[MZ,MY,mr,mR]=FO
  const ff=strands(T,.007),fb=[9,9,9,-9,-9,-9];for(const l of T)for(const p of l)for(let i=0;i<3;i++){fb[i]=min(fb[i],p[i]-p[3]-.015);fb[i+3]=max(fb[i+3],p[i]+p[3]+.015)}
  const fluff={name:'earfluff',f:ff,b:fb,h:.01,c:pale,s:FAB.flock,weigh:(x,y0,z,w)=>hang(x,y0,z,w,0),e:.003,keep:.55,uv:(x,y,z)=>[x+z,y]};
  const h=shell({y0:HF,joints:{earR:root(1),earL:root(-1)},bare:(x0,y0,z)=>{const y=y0-HF,x=x0-lean(y);return skull(abs(x),x,y,z)},pieces:[head,nose,fluff],extras:[],f,ears:'top',earAt:[E[2]+.05,HF+E[3]+.06,.02],muzzle:nz-.02,
-  face:{ex,ey:HF+ey,r,sc:[1,1.08,1],tilt:.07,lidc:M(co,0x5a1a0c,.28),mx:-.004,my:HF+my,mw:.084,jaw:HF+MY-.12,browY:HF+.33,nose:[lean(ny),HF+ny,nz],low:HF+MY-.016,cheek:[.152,HF+.14,.045]}},.352,.1);h.ears='top';return h};
+  face:{ex,ey:HF+ey,r,sc:[1,1.08,1],tilt:.07,lidc:M(co,0x5a1a0c,.28),mx:-.004,my:HF+my,mw:.084,jaw:HF+MY-.12,browY:HF+.33,nose:[lean(ny),HF+ny,nz],low:HF+MY-.016,cheek:[.152,HF+.14,.045]}},.352,.1);h.ears='top';
+ // what a fox dreams of hangs too high, so it must be sour anyway (sewnon.js)
+ if(bareBack(L)){const hid=covered(L);h.extras.push(...sewnOn('grapes',f,{x:0,y:HF+(hid?.17:.235),k:hid?1.05:1.3}))}return h};

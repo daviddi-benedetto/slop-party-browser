@@ -33,7 +33,7 @@ const S={
  dash(v,{me,p=1}={}){                                                                       // a crack, a body, then air torn past your ears
   v.noise({type:'highpass',f:2600,t:.025,g:.34}).thump(me?.85:.5,170*p,.13).tone({type:'sawtooth',f:130*p,f2:420*p,t:.09,g:.13,lp:900,a:.004,drive:.3});
   v.noise({f:480,f2:2900,q:1.1,t:.13,g:.62,a:.012}).noise({f:2700,f2:420,q:.8,t:.24,g:.4,a:.02,delay:.085}).sample('swing',{g:1.6,rate:.8*p})},
- dashready(v){v.tone({type:'triangle',f:620,f2:930,t:.045,g:.055,a:.004}).noise({f:3200,q:3,t:.02,g:.05})},
+ dashready(v){v.tone({type:'triangle',f:620,f2:930,t:.05,g:.16,a:.004}).tone({f:1860,f2:2790,t:.07,g:.26,a:.004}).noise({f:3600,q:3,t:.02,g:.35})},
  wallgrab(v,{me,p=1}={}){v.sample('step',{g:.3,rate:1.2*p}).sample('jump',{g:.5,rate:1.3}).tone({type:'triangle',f:280*p,f2:120,t:.07,g:.34}).noise({f:1600,f2:650,q:.8,t:.11,g:.66});if(me)v.thump(.34,140,.09)},
  walljump(v,{me,p=1}={}){v.sample('wood',{g:.22,rate:.95*p,lp:3200}).sample('step',{g:.24,rate:p}).thump(me?.6:.4,165*p,.12).tone({f:210*p,f2:500*p,t:.12,g:.24,a:.004}).noise({f:750,f2:2600,q:.9,t:.2,g:.8,a:.012})},
  pad(v,{me,p=1}={}){                                                                        // a fat steel spring under a rubber lid, then the climb
@@ -55,7 +55,7 @@ const S={
   if(kind==='dash')v.noise({type:'highpass',f:2400,t:.028,g:.4*g}).noise({f:900,f2:300,q:.7,t:.22,g:.4*g,delay:.03});
   if(kind==='stomp')v.tone({type:'triangle',f:980*p,f2:560*p,t:.07,g:.26,a:.004,fm:{f:58,d:120}}).tone({f:190*p,f2:560*p,t:.2,g:.55,delay:.055,a:.006,fm:{f:24,d:45}});
   else v.tone({type:'triangle',f:600*p,f2:920*p,t:.085,g:.2,delay:.055,a:.01,fm:{f:52,d:110}})},
- nodash(v){v.tone({type:'triangle',f:210,f2:150,t:.05,g:.3}).noise({type:'lowpass',f:700,f2:300,t:.05,g:.3}).tone({type:'triangle',f:165,f2:120,t:.05,g:.22,delay:.075})}};   // the spring is still winding: two dull taps
+ nodash(v){v.tone({type:'triangle',f:420,f2:290,t:.055,g:.6}).noise({type:'lowpass',f:1100,f2:400,t:.05,g:.6}).tone({type:'triangle',f:330,f2:230,t:.06,g:.46,delay:.08})}};   // the spring is still winding: two dull taps
 const drip=(v,d,g=.1)=>{const f=rand(600,1400);v.tone({f,f2:f*rand(1.5,2),t:.03,g,delay:d,a:.004})};
 /** The floors. lp r b n = how the shared sole changes on it (brightness, pitch, body, slap), c = pitch of an enemy's click, land = how loud a landing is (1), slide = pitch of a slide, add = what the floor itself says. */
 const FLOORS={
@@ -127,9 +127,9 @@ export function update(){const c=actx();if(!c)return;if(G.phase!=='menu'&&G.leve
   drive(c,a,m,'jet',jet,1-left*.75,(left<.22&&Math.random()<.35?.18:.6),0,.02);              // coughs when nearly empty
   if(me){const s=Math.hypot(h,Math.min(0,a.vel.y+7)),w=people()>2?0:clamp((s-14)/14,0,1);drive(c,a,m,'wind',w>.01,w,w*(a.onGround?.35:.6),0,.12);   // six winds are just hiss: only for one or two people
    
-   const cd=a.dash.cd||0;if(m.cd>0&&cd<=0)say('dashready',a);m.cd=cd}
+   const cd=a.dash.cd||0;if(m.cd>0&&cd<=0)say('dashready',a,{},HEAR.soft,0,t-(m.heat??-9)<4?1:.4);m.cd=cd}
   if(wall&&t-m.stepT>.24&&t-m.wallT>.14){m.wallT=t;foot(a,m,.7)}}}                            // feet patter along the wall even if nobody counts the steps
-const FOE=5,BEHIND=.55,EVEN={wood:.64,water:.78,sand:.87,carpet:1.75,grass:1.2,ice:1.22};                                                                       // steps of enemies fade slower with distance than other sounds: at 10 m behind you they must beat your own feet
+const FOE=4.5,BEHIND=.55,EVEN={wood:.64,water:.78,sand:.87,carpet:1.75,grass:1.2,ice:1.22};                                                                       // steps of enemies fade slower with distance than other sounds: at 10 m behind you they must beat your own feet
 function foot(a,m,k){m.foot^=1;const w=a.wall.on;let l=2;if(a.isMe)l=people()>2?.6:.7;else if(foe(a)){const{d,back=0}=where(a);l=FOE*(1+.07*Math.min(d,20))*clamp((HEAR.step+1-d)/7,0,1)*(1+BEHIND*clamp((back-.3)*4,0,1)*clamp((18-d)/4,0,1))*(EVEN[under(a)]||1);
   for(const o of G.actors)if(o!==a&&o.alive&&foe(o)&&dist(o)<d){l*=back>.4?.75:.5;break}}                         // seven pairs of feet are noise: only the nearest is at full level   // your own feet you know; theirs are the news, most of all at your back
  say(w?'wallstep':'step',a,{k,foot:m.foot,foe:l>2},HEAR.step,w?a.wall.side*.4:m.foot?.12:-.12,(a.crouch&&!w?.3:rand(.88,1.05))*l)}
@@ -151,7 +151,8 @@ for(const n of['vault','jump','land','slide','wallrun','walljump','dash','pad','
 bus.on('wade',e=>add('wade',e));bus.on('splash',e=>{if(e?.a)add('splash',e);else if(e?.pos)play('splash',{pos:e.pos,arg:{k:clamp((Math.abs(e.speed||6)-2)/16,0,1)}})});
 /** Body against body: heard in the head by whoever takes part in it, leaning to the side it came from. */
 bus.on('bump',e=>{const a=e?.v?.isMe&&!e.a?.isMe?e.v:e?.a;if(a?.pos)say('bump',a,{kind:e.kind,k:clamp(((e.speed||14)-6)/18,0,1)},HEAR.soft,a.isMe&&e.pos?hear(e.pos,{}).pan*.5:0,a.isMe?1:1.5)});
-let noT=-9;bus.on('nodash',e=>{const t=actx()?.currentTime||0;if(e?.a?.isMe&&t-noT>.2){noT=t;say('nodash',e.a)}});
+bus.on('hit',e=>{const t=actx()?.currentTime||0;for(const a of[e?.a,e?.v])if(a?.isMe)memo(a).heat=t});                    // in a fight the dash says loudly that it is back, on a walk it whispers
+let noT=-9;bus.on('nodash',e=>{const t=actx()?.currentTime||0;if(e?.a?.isMe&&t-noT>.2){noT=t;memo(e.a).heat=t;say('nodash',e.a)}});
 bus.on('levelready',()=>{floor='stone';for(const k in FLOOR)if(G.maps?.[k]&&G.maps[k]===G.map)floor=FLOOR[k]});
 for(const n of['menu','matchend'])bus.on(n,stopAll);
 document.addEventListener('visibilitychange',()=>document.hidden&&stopAll());

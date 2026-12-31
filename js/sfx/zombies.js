@@ -4,7 +4,7 @@
 // Listens to the events in game/zombies/state.js, plus z:voice{v,what} for special moments of a kind (see VOICES). Music only gets louder and softer here (dim): quiet breaks, full in a crowd.
 import {bus,clamp,lerp,rand,pick} from '../util.js';
 import {actx,defSound,play,hear,people as ears,earAt,duck,dim} from '../audio.js';
-import {G} from '../game/state.js';import {seatOf} from '../game/seats.js';import {Z} from '../game/zombies/state.js';import {horde} from './combat.js';
+import {G} from '../game/state.js';import {seatOf} from '../game/seats.js';import {Z} from '../game/zombies/state.js';import {horde,talk as chat} from './combat.js';
 const now=()=>actx()?.currentTime??0,st=n=>2**(n/12),chest=z=>({x:z.pos.x,y:z.pos.y+(z.height||1.6)*.75,z:z.pos.z}),feet=z=>({x:z.pos.x,y:z.pos.y+.1,z:z.pos.z});
 // ---------------------------------------------------------------- toy instruments: (voice, Hz, delay, seconds, loudness)
 const I={
@@ -126,6 +126,10 @@ const S={
  /** One comes in through the window: hands on the sill, cloth over the edge, two soles on the floor. t = when it lands. */
  climb(v,{t=1.05}={}){knock(v,0,.8,.45);knock(v,.13,.72,.55);v.noise({f:620,f2:1500,q:1,t:.42,g:.5,delay:t*.32,a:.2});creak(v,t*.36,.3,.85,.5);v.thump(.9,92,.16,t).noise({type:'lowpass',f:1000,f2:260,t:.12,g:.7,delay:t}).thump(.5,105,.12,t+.11)},
  land(v,{k=.5}={}){v.thump(.7+.5*k,88,.14+.14*k).noise({type:'lowpass',f:1100,f2:230,t:.14+.1*k,g:.8}).noise({f:1500,f2:700,q:.9,t:.05,g:.4}).sample('thump',{g:.35,rate:.9})},
+ /** The rope tears above your head: a plucked string, a flutter of paper, look up. */
+ snap(v){v.noise({f:2600,q:1.4,t:.03,g:.8}).tone({type:'triangle',f:620,f2:250,t:.34,g:.5,fm:{f:27,d:60}}).tone({f:1240,f2:520,t:.16,g:.22}).noise({type:'highpass',f:3200,f2:5200,t:.3,g:.16,delay:.05,a:.05})},
+ /** Down, but you got one: a step nearer to your feet. k = how near. */
+ fight(v,{k=.3}={}){const f=523*st([0,2,4,7,9,12][Math.round(k*5)]);I.box(v,f,.12,.5,.34);I.box(v,f*1.5,.2,.4,.2);v.thump(.4,150,.09,.12)},
  /** The legs come off: a seam pops, two soft things roll away. */
  crawl(v){v.noise({f:1900,f2:520,t:.06,g:.8}).tone({type:'triangle',f:420,f2:150,t:.09,g:.4});v.noise({f:2600,f2:1500,q:1.5,t:.16,g:.3,delay:.03});for(const[d,f]of[[.17,150],[.27,135],[.34,140]])v.thump(.5,f,.07,d).noise({type:'lowpass',f:700,t:.04,g:.4,delay:d})},
  /** Feet in cake: in with a slap, out with a pop. */
@@ -234,8 +238,8 @@ on('z:swell',e=>special(e.v,'swell'));on('z:leap',e=>special(e.v,e.v?.kind==='pi
  special(e.v,{warn:'charge',go:'run',hit:'crash',crash:'crash',miss:'stumble',fall:'stumble'}[e.state]||'stumble')});
 on('z:zig',e=>{if(e.v&&hear(e.v.pos,h).d<9&&Math.random()<.5)special(e.v,'zig')});on('z:cake',e=>play('z_splat',{pos:e.pos}));
 /** Helping bots talk: a friendly little mumble, nothing like a zombie. */
-const WORDS={coming:[['A','i',1.2,1.5,.14,.04],['x','i',1.5,1.1,.2]],thanks:[['A','i',1.1,1.5,.28]],help:[['e','x',1.6,1.8,.16,.05],['e','x',1.8,1.3,.26]],behind:[['i','A',1.7,1.9,.12,.03],['A','i',1.9,1.4,.22]],bought:[['u','u',1.2,1.7,.3]],ready:[['x','e',1,1.3,.12,.03],['e','i',1.3,1.5,.16]]};
-on('z:shout',e=>{const L=WORDS[e.what];if(L&&e.a?.pos&&hear(e.a.pos,h).d<25)play('z_word',{pos:chest(e.a),arg:{L,f:170+70*((e.a.name?.charCodeAt(0)||0)%5)/4}})});
+const WORDS={coming:[['A','i',1.2,1.5,.14,.04],['x','i',1.5,1.1,.2]],help:[['e','x',1.6,1.8,.16,.05],['e','x',1.8,1.3,.26]],behind:[['i','A',1.7,1.9,.12,.03],['A','i',1.9,1.4,.22]],bought:[['u','u',1.2,1.7,.3]],ready:[['x','e',1,1.3,.12,.03],['e','i',1.3,1.5,.16]]};
+on('z:shout',e=>{if(e.what==='thanks'){chat(e.a,'hi',{vol:.9,first:1});return}const L=WORDS[e.what];if(L&&e.a?.pos&&hear(e.a.pos,h).d<25)play('z_word',{pos:chest(e.a),arg:{L,f:170+70*((e.a.name?.charCodeAt(0)||0)%5)/4}})});
 on('hit',e=>{if(!e.v?.horde||e.killed||Math.random()>.3)return;say(e.v,throat(e.v).hit,{vol:.6,gap:['zhit',.16],life:.6,busy:.25})});
 on('ko',e=>{const z=e.v;if(!z?.horde)return;say(z,throat(z).die,{vol:z.kind==='boss'?1.2:.72,gap:z.kind==='boss'?null:['zko',.1],cap:12,must:z.kind==='boss',life:z.kind==='boss'?4.5:1.6,busy:.5})});
 /** Tickets come with every hit: small ones stay silent (the hit itself clicks), the rest gets softer the more often it comes. */
@@ -257,6 +261,7 @@ on('z:lever',e=>play('z_lever',{pos:e.pos||e.a&&chest(e.a),vol:1.3}));
 on('z:power',()=>{calmT=now()+4;songT=now()+9;play('z_power')});
 on('z:lit',e=>{const q=Z.plan?.rooms?.find(q=>q.id===e.room);if(q)play('z_lamp',{pos:{x:(q.x0+q.x1)/2,y:(q.y0||0)+3,z:(q.z0+q.z1)/2},vol:1.4})});
 on('z:ambush',e=>{const i=G.seats.findIndex(s=>s.actor===e.a),q=i>=0&&earAt(Math.min(i,ears()-1));if(q)play('z_ambush',{pos:{x:q.x+q.bx*5,y:q.y,z:q.z+q.bz*5},vol:1.2})});
+on('z:snap',e=>{const p=e.v&&chest(e.v);if(near(p,26))play('z_snap',{pos:p,vol:1.3})});on('z:fight',e=>seatDo(e.a,'fight',{k:e.need?clamp(e.n/e.need,0,1):.3}));
 on('z:trapready',e=>play('z_ready',{pos:at(e.trap?.panel)||at(e.trap)}));on('z:thud',e=>play('z_thud',{pos:e.pos}));
 on('z:trap',e=>{const o=e.trap;if(!o)return;if(e.on){traps.set(o.id,{kind:o.kind,pos:at(o),next:now()+.7,end:now()+26});play('z_trapOn',{pos:at(o),arg:o,vol:1.2})}else if(traps.delete(o.id))play('z_trapOff',{pos:at(o),arg:o})});
 on('z:drink',e=>{const s=e.a&&seatOf(e.a);sung.set(e.id,now()+90);setTimeout(()=>play('z_jingle',s?{seat:s,arg:e}:{pos:e.a?.pos,arg:e,vol:.6}),1150)});
@@ -267,5 +272,5 @@ on('z:box',e=>{const n={open:'claw',ready:'won',taken:'buy',shut:'shut',gone:'ho
 on('z:sweets',e=>play('z_sweets',{pos:e.pos,vol:1.4}));
 on('z:drop',e=>play('z_drop',{pos:e.pos,vol:1.2}));
 on('z:grab',e=>{duck(.45,1);play('z_grab',{arg:e})});on('z:dropend',e=>{if(e.id==='tap'||e.id==='double'||e.id==='dayoff')play('z_dropend')});
-on('z:down',e=>both(e.a,'down',e));on('z:up',e=>both(e.a,'up',e));on('z:out',e=>both(e.a,'out',e));on('z:life',e=>{if(e.more){play('z_more');return}duck(.3,1.2);play('z_life',{arg:e})});
+on('z:down',e=>{both(e.a,'down',e);if(!seatOf(e.a))chat(e.a,'down',{vol:1,delay:.35,near:30})});on('z:up',e=>{both(e.a,'up',e);if(e.a&&!e.a.bot&&ears()+(seatOf(e.a)?0:1)>1)chat(e.a,'hi',{seat:seatOf(e.a)||undefined,vol:seatOf(e.a)?.7:.9,first:1,delay:.95})});on('z:out',e=>both(e.a,'out',e));on('z:life',e=>{if(e.more){play('z_more');return}duck(.3,1.2);play('z_life',{arg:e})});
 on('menu',()=>{dim(1,1);lit=false});

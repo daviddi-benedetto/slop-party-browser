@@ -10,6 +10,9 @@ const P={coral:0xd9553f,teal:0x1f8f8a,navy:0x3a66a8,cream:0xead9b5,amber:0xe8a02
 // the painted letters use the game's own font; pictures are drawn at once and repainted when it arrives
 const gameFont=new FontFace('Lilita One',`url(${new URL('../../fonts/LilitaOne.ttf',import.meta.url)})`).load().then(f=>document.fonts.add(f)).catch(()=>{});
 const plane=(w,h)=>new THREE.PlaneGeometry(w,h);
+/** An extruded curve comes with one flat shade per step: neighbours less than 14 degrees apart share theirs. */
+const rounded=g=>{const p=g.attributes.position,n=g.attributes.normal,N=n.array.slice(),at=new Map();for(let i=0;i<p.count;i++){const k=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>Math.round(v*1e3)).join();at.has(k)?at.get(k).push(i):at.set(k,[i])}
+ for(const l of at.values())for(const i of l){let x=0,y=0,z=0;for(const j of l){const a=N[j*3],b=N[j*3+1],c=N[j*3+2];if(a*N[i*3]+b*N[i*3+1]+c*N[i*3+2]>.97){x+=a;y+=b;z+=c}}const q=1/Math.hypot(x,y,z);n.setXYZ(i,x*q,y*q,z*q)}return g};
 // Two faces in one plane flash. So where two pieces meet, the one you see (see) ends a bevel's width inside its neighbour, and what you stand on (feel) keeps its full size. Both are [x,bottom,z,w,h,d]
 const cut=(L,m,see,feel,o={})=>{L.box(...see,m,{...o,collide:false});L.block(...feel)};
 /* Toys that answer. Shoot them or blow them up: {c: where, r: size, s: how deep its solid box sits inside that ball, kick(direction, power)} */
@@ -300,7 +303,7 @@ export default {id:'NeonYard',name:'Neon Yard',blurb:'Stacked containers, a cran
    if(i!==1&&i!==6){const d=mesh(ribs(3.4,3,.06,.34).rotateZ(PI/2),paint([P.teal,0,P.amber,P.coral,P.teal,P.navy,0,P.coral][i%8]),x,1.6,19.9,0,PI);d.scale.y=.9;L.group.add(d);L.box(x,3.1,19.86,3.7,.3,.4,yel,{collide:false})}}
   for(let i=0;i<7;i++){const s=new THREE.Shape([[-5,0],[5,0],[5,3.6]].map(p=>new THREE.Vector2(...p)));L.add(mesh(extrude(s,14,.05,1),paint(P.teal)),-20+i*10,8.7,28)}
   /* ship: hull is a 5 m wall you can run on */
-  const hullP=new THREE.Shape();hullP.moveTo(-40,0);hullP.lineTo(2,0);hullP.quadraticCurveTo(10,.4,16,6);hullP.quadraticCurveTo(10,11.6,2,12);hullP.lineTo(-40,12);hullP.closePath();const slab=(h,b=.12)=>extrude(hullP,h,b,2).rotateX(PI/2);
+  const hullP=new THREE.Shape();hullP.moveTo(-40,0);hullP.lineTo(2,0);hullP.quadraticCurveTo(10,.4,16,6);hullP.quadraticCurveTo(10,11.6,2,12);hullP.lineTo(-40,12);hullP.closePath();const slab=(h,b=.12)=>rounded(extrude(hullP,h,b,2)).rotateX(PI/2);
   const S=new THREE.Group();const sl=(y0,y1,m,s=1)=>{const q=mesh(slab(y1-y0),m,0,(y0+y1)/2,0);q.scale.z=-1;S.add(q)};sl(-3,.7,matte(0x9c3b2e));sl(.94,1.1,matte(C.cream));sl(1.34,5.0,matte(0x27466f));sl(5.2,5.5,matte(C.cream));S.position.set(0,0,-20.75);
   for(let i=0;i<9;i++){const x=-23+i*3.1;S.add(mesh(torus(.36,.09,20),metal(C.gold),x,3.6,.16),mesh(cylZ(.32,.32,.06,18),glow(0xffcf8c,1.7),x,3.6,.14))}const nm=stencil(3,5.6,1.4);nm.position.set(-1.6,2.5,.135);S.add(nm);
   for(let i=0;i<14;i++)S.add(mesh(cyl(.05,.05,1,6),matte(C.cream),-24+i*2,6.1,-.3));S.add(mesh(rbox(27,.09,.09,.03,1),matte(C.cream),-11,6.6,-.3),mesh(rbox(27,.07,.07,.03,1),matte(C.cream),-11,6.15,-.3));

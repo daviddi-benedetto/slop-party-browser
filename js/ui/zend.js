@@ -1,7 +1,7 @@
 // First steps in Zombies and in Rounds: one short line low in the view of the person it concerns, at the moment it matters. At most six in a night, five in a round match, one at a time.
 // Read once, or done once by somebody at this screen, and its line never comes again. School is over after three matches of that mode, in Zombies already after the first real night (round 5). The book (playground.js) keeps it all for reading.
 // To add one: a row in TIPS, for Rounds with in:'rounds'. {use}, {melee} … become the button of that person's device.
-import {Vector3} from 'three';import {bus,save,load} from '../util.js';import {Z,G,team,standing} from '../game/zombies/state.js';import {seats,seatOf} from '../game/seats.js';import {h,icon,keycap,replay} from './kit.js';
+import {Vector3} from 'three';import {bus,save,load} from '../util.js';import {Z,G,team,standing,roomAt} from '../game/zombies/state.js';import {seats,seatOf} from '../game/seats.js';import {h,icon,keycap,replay} from './kit.js';
 const MAX={zombies:6,rounds:5},GAP=9,STAY=8,LEAST={zombies:3,rounds:4},READ=4,ENOUGH=5,SCHOOL=3;      // lines in a game · quiet seconds between two · longest and shortest time on screen · seconds after which it counts as read (cut off sooner, it may come once more) · the round that ends school · matches until school is over
 const near=(a,p,r)=>!!p&&Math.abs((p.y||0)-a.pos.y)<3&&Math.hypot(p.x-a.pos.x,p.z-a.pos.z)<r,any=(L,a,r,f)=>(L||[]).find(p=>near(a,p,r)&&(!f||f(p)));
 const crowd=(a,r)=>{let n=0;for(const z of Z.horde)if(z.alive&&z.pos.distanceTo(a.pos)<r)n++;return n},shut=d=>!d.open&&!(d.rooms||[]).every(r=>Z.open.has(r));
@@ -19,7 +19,7 @@ export const TIPS=[
  {id:'start',once:1,when:a=>standing(a)&&Z.round<2,say:()=>'Hits earn tickets. Tickets buy guns and doors'},
  {id:'ammo',when:a=>{const w=a.weapon,d=w?.def;return standing(a)&&d&&d.cls!=='melee'&&a.reserve&&a.reserve[d.id]===0&&w.ammo<=(a.stats?.mag||d.mag)*.4&&Z.plan?.guns?.some(g=>g.id===d.id)},say:()=>'Low on bullets? Buy more where this gun hangs'},
  {id:'drop',when:a=>standing(a)&&G.time-dropAt<14,say:()=>'Run through the golden thing. It helps everybody'},
- {id:'power',when:a=>standing(a)&&!Z.power&&any(Z.plan?.drinks,a,3.6,d=>d.id!=='buddy'),say:()=>'Drinks need power. Find the big switch'},
+ {id:'power',when:a=>standing(a)&&!Z.power&&any(Z.plan?.drinks,a,3.6,d=>d.id!=='buddy'),say:()=>{const p=Z.plan?.power,r=p&&roomAt(p)?.name;return r?'Drinks need power. The big switch: '+r:'Drinks need power. Find the big switch'}},
  {id:'drink',when:a=>standing(a)&&any(Z.plan?.drinks,a,3.6,d=>Z.power||d.id==='buddy'),say:()=>'Drinks make you stronger until you go down'},
  {id:'slop',when:a=>standing(a)&&Z.power&&near(a,Z.plan?.slop,4),say:()=>'Throw your gun in. It comes back stronger'},
  {id:'box',when:a=>standing(a)&&any(Z.plan?.boxes,a,3.6),say:()=>'A surprise gun. Only one box is lit at a time'},
@@ -79,7 +79,7 @@ function wipe(n){const e=n.el;if(!e)return;e.classList.add('bye');setTimeout(()=
 export function init(r){root=r;document.head.append(h('style',CSS))}
 
 // ---------------------------------------------------------------- who has learned what
-const fresh=()=>{if(T.now)close();T.said=0;words=0;T.wait=4;T.beat=0;T.secs=0;T.book=null;dropAt=-99;for(const s of seats)if(s.actor)mem.delete(s.actor)};
+const fresh=()=>{if(T.now)close();T.said=0;words=0;T.wait=G.mode==='zombies'?.5:4;T.beat=0;T.secs=0;T.book=null;dropAt=-99;for(const s of seats)if(s.actor)mem.delete(s.actor)};
 bus.on('z:start',()=>{fresh();record=0;best=load('zbest',{})[G.map?.id+':'+seats.length]||0});bus.on('z:round',e=>{if(best>1&&e?.n===best+1)record=3.4});bus.on('countdown',e=>{if(e?.n===0&&G.mode==='rounds')fresh()});
 for(const n of['z:round','z:break','z:life'])bus.on(n,()=>{words=3});
 bus.on('z:drop',()=>{dropAt=G.time});bus.on('z:grab',e=>{dropAt=-99;did('drop',e?.a)});bus.on('z:board',e=>did('board',e?.a));bus.on('z:door',e=>did('door',e?.a));bus.on('z:power',e=>did('power',e?.a||seats[0].actor));

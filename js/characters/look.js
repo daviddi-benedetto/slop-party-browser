@@ -80,33 +80,33 @@ export function asRace(look,race){const l=sanitize(look);if(!RACE_IDS.includes(r
 export const lookKey=l=>{l=sanitize(l);return RACE_IDS.indexOf(l.race)+slotsOf(l.race).map(s=>s.items.findIndex(i=>i.id===l[s.slot]).toString(36)).join('')};
 const P=(name,l)=>Object.freeze(sanitize({...l,name}));
 /* How an outfit is made here, ready-made or by dice. The team paints the top, so everything else has to go with eight colours: the bottoms are quiet (blue, dark, brown or cream), one more colour may
-   sing and then hat and shoes share it, and there is ONE funny thing. Nobody wears the same as somebody else, and you know everybody by the outline alone. Faces are friendly and features gentle,
+   sing and then hat and shoes share it, and there is ONE funny thing. Nobody wears the same as somebody else, and you know everybody by the outline alone. Every human has a face of their own too: head, eyes, nose and resting mouth differ, so take a look at all twelve in a row before you change one. Faces are friendly and features gentle,
    in every skin: no loud mouth, no big nose, nothing that makes fun of how real people look. */
 export const PRESETS=[
  // on holiday since 1998, socks in sandals
- P('Big Dave',{build:'round',skin:'rose',head:'round',eyes:'big',eyeColor:'blue',brows:'thick',cheeks:'blush',beard:'walrus',hair:'comb',hairColor:'ginger',top:'hawaii',bottom:'shorts',bottomColor:'tan',shoes:'sandals',shoeColor:'brown'}),
+ P('Big Dave',{build:'round',skin:'rose',head:'pear',eyes:'big',eyeColor:'blue',brows:'thick',nose:'wide',cheeks:'blush',beard:'walrus',hair:'comb',hairColor:'ginger',top:'hawaii',bottom:'shorts',bottomColor:'tan',shoes:'sandals',shoeColor:'brown'}),
  // the biggest hair in town and dungarees that have seen work
- P('Mama Jo',{build:'pear',skin:'cocoa',head:'round',eyes:'big',eyeColor:'brown',brows:'soft',cheeks:'mole',hair:'afro',hairColor:'espresso',top:'hawaii',bottom:'jeans',bottomColor:'denim',shoes:'hightops',shoeColor:'cream',extra:'earrings'}),
+ P('Mama Jo',{build:'pear',skin:'cocoa',head:'pear',eyes:'lashes',eyeColor:'brown',brows:'soft',cheeks:'mole',hair:'afro',hairColor:'espresso',top:'hawaii',bottom:'jeans',bottomColor:'denim',shoes:'hightops',shoeColor:'cream',extra:'earrings'}),
  // a cloud of hair with a professor under it
- P('Professor Pip',{build:'slim',skin:'porcelain',head:'egg',eyes:'big',eyeColor:'grey',brows:'raised',hair:'curls',hairColor:'white',glasses:'round',top:'suit',bottom:'smart',bottomColor:'brown',shoes:'smart',shoeColor:'brown',extra:'bowtie'}),
+ P('Professor Pip',{build:'slim',skin:'porcelain',head:'long',eyes:'dot',eyeColor:'grey',brows:'raised',nose:'pointy',hair:'curls',hairColor:'white',glasses:'round',top:'suit',bottom:'smart',bottomColor:'brown',shoes:'smart',shoeColor:'brown',extra:'bowtie'}),
  // the coach; the plaster is from a paper cut
- P('Rocco',{build:'buff',skin:'almond',head:'square',eyes:'big',eyeColor:'dark',brows:'thick',cheeks:'plaster',beard:'short',hair:'buzz',hairColor:'black',top:'vest',bottom:'joggers',bottomColor:'charcoal',shoes:'sneakers',shoeColor:'white',extra:'whistle'}),
+ P('Rocco',{build:'buff',skin:'almond',head:'square',face:'smirk',eyes:'big',eyeColor:'dark',brows:'thick',cheeks:'plaster',beard:'short',hair:'buzz',hairColor:'black',top:'vest',bottom:'joggers',bottomColor:'charcoal',shoes:'sneakers',shoeColor:'white',extra:'whistle'}),
  // heart glasses, basketball boots
- P('Granny Fizz',{build:'tiny',skin:'peach',head:'round',eyes:'big',eyeColor:'blue',brows:'thin',cheeks:'blush',hair:'bun',hairColor:'lilac',glasses:'heart',top:'jumper',bottom:'skirt',bottomColor:'charcoal',shoes:'hightops',shoeColor:'pink'}),
+ P('Granny Fizz',{build:'tiny',skin:'peach',head:'round',face:'tongue',eyes:'big',eyeColor:'blue',brows:'thin',cheeks:'blush',hair:'bun',hairColor:'lilac',glasses:'heart',top:'jumper',bottom:'skirt',bottomColor:'charcoal',shoes:'hightops',shoeColor:'pink'}),
  // the ship leaks, the captain smiles
- P('Captain Leaky',{build:'chunky',skin:'sand',head:'wide',eyes:'big',eyeColor:'green',brows:'thick',beard:'full',hair:'long',hairColor:'brown',hat:'pirate',hatColor:'charcoal',glasses:'patch',top:'stripes',bottom:'cargo',bottomColor:'cream',shoes:'boots',shoeColor:'brown'}),
+ P('Captain Leaky',{build:'chunky',skin:'sand',head:'wide',eyes:'sharp',eyeColor:'green',brows:'thick',nose:'wide',beard:'full',hair:'long',hairColor:'brown',hat:'pirate',hatColor:'charcoal',glasses:'patch',top:'stripes',bottom:'cargo',bottomColor:'cream',shoes:'boots',shoeColor:'brown'}),
  // pink buns, pink boots, a coat like a cloud
- P('Zuri',{build:'slim',skin:'ebony',head:'round',eyes:'big',eyeColor:'brown',brows:'soft',hair:'spacebuns',hairColor:'bubblegum',top:'puffer',bottom:'joggers',bottomColor:'charcoal',shoes:'hightops',shoeColor:'pink'}),
+ P('Zuri',{build:'slim',skin:'ebony',head:'egg',eyes:'lashes',eyeColor:'brown',brows:'raised',hair:'spacebuns',hairColor:'bubblegum',top:'puffer',bottom:'joggers',bottomColor:'charcoal',shoes:'hightops',shoeColor:'pink'}),
  // a gentleman down to the ankles, bunny slippers below
- P('Sir Nigel',{build:'pear',skin:'rose',head:'long',eyes:'sleepy',eyeColor:'grey',brows:'soft',beard:'handlebar',hair:'side',hairColor:'silver',hat:'tophat',hatColor:'charcoal',top:'suit',bottom:'smart',bottomColor:'charcoal',shoes:'slippers',shoeColor:'pink'}),
+ P('Sir Nigel',{build:'pear',skin:'rose',head:'long',eyes:'sleepy',eyeColor:'grey',brows:'soft',nose:'long',beard:'handlebar',hair:'side',hairColor:'silver',hat:'tophat',hatColor:'charcoal',top:'suit',bottom:'smart',bottomColor:'charcoal',shoes:'slippers',shoeColor:'pink'}),
  // came straight from the cinema
  P('Kenji',{build:'regular',skin:'peach',head:'round',face:'smirk',eyes:'big',eyeColor:'dark',brows:'soft',hair:'spikes',hairColor:'ocean',glasses:'threed',top:'varsity',bottom:'jeans',bottomColor:'navy',shoes:'hightops',shoeColor:'white'}),
  // the aunt who brings the kite
- P('Auntie Bo',{build:'round',skin:'umber',head:'round',eyes:'big',eyeColor:'brown',brows:'soft',cheeks:'none',hair:'locs',hairColor:'black',hat:'propeller',hatColor:'mustard',top:'stripes',bottom:'skirt',bottomColor:'denim',shoes:'sneakers',shoeColor:'mustard'}),
+ P('Auntie Bo',{build:'round',skin:'umber',head:'round',eyes:'dot',eyeColor:'brown',brows:'soft',cheeks:'none',hair:'locs',hairColor:'black',hat:'propeller',hatColor:'mustard',top:'stripes',bottom:'skirt',bottomColor:'denim',shoes:'sneakers',shoeColor:'mustard'}),
  // a viking who knocks first, in cardboard
- P('Gunnar the Sorry',{build:'buff',skin:'porcelain',head:'egg',eyes:'big',eyeColor:'blue',brows:'worried',cheeks:'freckles',beard:'wizard',hair:'braids',hairColor:'blonde',hat:'viking',hatColor:'mustard',top:'armor',bottom:'kilt',bottomColor:'brown',shoes:'boots',shoeColor:'tan'}),
+ P('Gunnar the Sorry',{build:'buff',skin:'porcelain',head:'square',eyes:'wide',eyeColor:'blue',brows:'worried',cheeks:'freckles',beard:'wizard',hair:'braids',hairColor:'blonde',hat:'viking',hatColor:'mustard',top:'armor',bottom:'kilt',bottomColor:'brown',shoes:'boots',shoeColor:'tan'}),
  // the bath is over, the duck stays
- P('Bathtub Benny',{build:'tiny',skin:'chestnut',head:'egg',eyes:'big',eyeColor:'brown',brows:'soft',cheeks:'none',hair:'crop',hairColor:'black',hat:'duck',hatColor:'mustard',top:'robe',bottom:'shorts',bottomColor:'white',shoes:'none'}),
+ P('Bathtub Benny',{build:'tiny',skin:'chestnut',head:'egg',face:'bored',eyes:'big',eyeColor:'brown',brows:'soft',cheeks:'none',hair:'crop',hairColor:'black',hat:'duck',hatColor:'mustard',top:'robe',bottom:'shorts',bottomColor:'white',shoes:'none'}),
  // two of every race: the classic one and a surprise
  P('Kenneth',{race:'bear'}),
  // dressed for a video call: all right down to the belly button
