@@ -15,10 +15,10 @@ import {FAIR} from './fair.js';
    mercy: how much they ease off somebody who goes down again and again without getting anyone (see woe)
    greed: how much they go for the crown when somebody runs away with the match (see crown) */
 export const TUNE={
- easy:  {react:.7, err:2.4,lag:.05,track:.4, turn:5.5,snap:8, burst:[.4,.8], pause:[.5,.95],slow:1.1,lead:.5, guard:.2, dodge:.25,hop:.35,crowd:1,head:.03,miss:1.2,ramp:2.3,polite:true, duel:.9, wake:[.35,1.1],wrong:.25,wait:.32,fist:1.2,nerve:.4, mercy:1, greed:.3,dmg:FAIR.easy.dmg},
- normal:{react:.3,err:1.15,lag:0, track:.85,turn:8,  snap:10,burst:[.7,1.4], pause:[.15,.32],slow:.5, lead:.8, guard:.55,dodge:.6, hop:.6, crowd:2,head:.12,miss:.9, ramp:1.25,polite:true, duel:1.2,wake:[.2,.7],  wrong:.25,wait:.7, fist:3,  nerve:.34,mercy:1,greed:1,dmg:FAIR.normal.dmg},
- hard:  {react:.26,err:.8, lag:0,  track:1,  turn:10, snap:14,burst:[.9,1.7], pause:[.1,.25], slow:.1, lead:.95,guard:.7, dodge:.75,hop:.8, crowd:3,head:.25,miss:.7, ramp:.7, polite:true, duel:1.3,wake:[.05,.3], wrong:.08,wait:.86,fist:6,  nerve:.22,mercy:.3,greed:1,dmg:FAIR.hard.dmg},
- brutal:{react:.16,err:.6, lag:0,  track:1,  turn:15, snap:22,burst:[1.2,2.2],pause:[.06,.18],slow:0,  lead:1,  guard:.85,dodge:.85,hop:.9, crowd:3,head:.45,miss:.5, ramp:.3, polite:false,duel:1.5,wake:[0,.12],  wrong:0,  wait:.95,fist:12, nerve:.1, mercy:0, greed:1,dmg:FAIR.brutal.dmg}};
+ easy:  {react:.95,err:3,  lag:.08,track:.3, turn:4.5,snap:7, burst:[.35,.7], pause:[.75,1.35],slow:1.5,lead:.4,guard:.1, dodge:.15,hop:.3, crowd:1,head:0,  miss:1.6,ramp:3.2,polite:true, duel:.8, wake:[.5,1.3],wrong:.3, wait:.2, fist:.7,nerve:.45,mercy:1,  greed:.2,dmg:FAIR.easy.dmg},
+ normal:{react:.6, err:2,  lag:.04,track:.55,turn:6.2,snap:8.5,burst:[.5,1],  pause:[.4,.8],  slow:.95,lead:.6,guard:.3,dodge:.35,hop:.5, crowd:1,head:.04,miss:1.15,ramp:1.8,polite:true,duel:1.15,wake:[.3,.95],wrong:.25,wait:.45,fist:1.6,nerve:.38,mercy:1, greed:.5,dmg:FAIR.normal.dmg},
+ hard:  {react:.34,err:1.2, lag:.01,track:.85,turn:8, snap:11,burst:[.7,1.4], pause:[.16,.36],slow:.4, lead:.8, guard:.55,dodge:.6, hop:.65,crowd:2,head:.14,miss:.9, ramp:1.2,polite:true, duel:1.45,wake:[.15,.55],wrong:.18,wait:.7, fist:3,  nerve:.3, mercy:.6, greed:1,dmg:FAIR.hard.dmg},
+ brutal:{react:.22,err:.75,lag:0,  track:1,  turn:12, snap:17,burst:[1,1.9],  pause:[.09,.22],slow:.06,lead:.96,guard:.75,dodge:.78,hop:.85,crowd:3,head:.3, miss:.62,ramp:.55,polite:false,duel:1.4,wake:[.02,.22],wrong:.04,wait:.9, fist:8, nerve:.16,mercy:.1, greed:1,dmg:FAIR.brutal.dmg}};
 const LEVELS=['easy','normal','hard','brutal'];
 const RANGE={pistol:13,smg:9,rifle:17,sniper:32,shotgun:6,heavy:15,staff:13,melee:1.4,thrown:11};   // where each kind of weapon likes to fight
 const e1=new Vector3(),e2=new Vector3(),d1=new Vector3(),aim=new Vector3();

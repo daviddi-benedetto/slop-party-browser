@@ -5,10 +5,10 @@ import {bus,clamp} from '../util.js';
 /* dmg: share of a bot's damage that reaches a person · cap + flow: a person can lose `cap` health at once and `flow` per second to bots, of everything above only `over` counts.
    So however many bots and whatever guns: from full health you always have time to answer. wait/rate: seconds without a hit until health returns, and how much per second. */
 export const FAIR={
- easy:  {dmg:.5, cap:26,flow:20,over:.2,wait:3,  rate:30},
- normal:{dmg:.68,cap:31,flow:28,over:.15,wait:4, rate:22},
- hard:  {dmg:.95,cap:48,flow:46,over:.35,wait:4.5,rate:16},
- brutal:{dmg:1.15,cap:70,flow:72,over:.5,wait:5,  rate:12}};
+ easy:  {dmg:.38,cap:22,flow:14,over:.15,wait:2.6,rate:36},
+ normal:{dmg:.58,cap:28,flow:24,over:.15,wait:3.2,rate:28},
+ hard:  {dmg:.72,cap:35,flow:33,over:.22,wait:4.2,rate:20},
+ brutal:{dmg:1,  cap:55,flow:55,over:.4, wait:4.8,rate:14}};
 const BOT={wait:5,rate:13},CROWD=[1,1,.92,.88,.86,.82,.8],NEAR=.85,FLASH=.14,LEFT=.12,SIP=12;   // CROWD: smaller views, so a bit softer · NEAR: "nearly full" · FLASH: pellets and a rocket's blast are one hit · LEFT: what a spared person keeps
 export const level=()=>FAIR[String(G.match?.difficulty||'normal').toLowerCase()]||FAIR.normal;
 const rival=a=>!!a&&!a.isMe&&!!a.bot;

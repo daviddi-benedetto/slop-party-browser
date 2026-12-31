@@ -14,7 +14,7 @@ export const PRESETS={
 if(phone){for(const q of['low','medium','high'])PRESETS[q].resScale=1;Object.assign(PRESETS.medium,{ao:'off',aa:'fxaa',dof:false})}
 const PART=Object.keys(PRESETS.high),VER=3;
 export const DEFAULTS={sens:1,aimSens:1,padSens:1,touchSens:1,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false,autoQuality:phone,invertY:false,aimAssist:1,rumble:true,
- toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,rawMouse:true,shake:1,numbers:true,
+ toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,rawInput:false,shake:1,numbers:true,
  quality:phone?'medium':'high',...PRESETS[phone?'medium':'high'],resolution:'native',adaptive:true,adaptiveMin:.6,frameRate:'60',vsync:true,
  speedBlur:1,sharpen:.4,vignette:.5,brightness:1,contrast:1,saturation:1,fov:85,splitLayout:'side',showFps:false,textSize:1};
 const VOL={master:.8,sfx:.9,music:.5,ui:.8},
@@ -198,7 +198,7 @@ const K={
  autoFire:{label:'Shoot by itself',ic:'gun',why:'Fires as long as your ring is on a rival. You only move and aim.'},
  aimSens:{label:'Speed while aiming',ic:'target',f:x,st:.05,why:'Lower it for a calmer hand when you look down the sight.'},
  invertY:{label:'Invert up and down',ic:'restart',why:()=>phone&&!padSeen?'Swipe up to look down, like in a plane.':'Push forward to look down, like in a plane.'},
- rawMouse:{label:'Raw mouse input',ic:'mouse',why:()=>G.input?.rawOk===false?'This browser has no raw input. Chrome, Edge, Safari 18.4 and Firefox 152 or newer do.':'The view follows your hand exactly, without the mouse acceleration of your system.'},
+ rawInput:{label:'Raw mouse input',ic:'mouse',why:()=>(G.input?.rawOk===false?'Raw input does not work in this browser, so the game uses the ordinary mouse.':'The view follows your hand exactly, without the mouse acceleration of your system. If the view does not move with it, switch it off.')+(G.input?.last?` Mouse in the game just now: ${G.input.last}.`:'')},
  // display
  win:{label:phone?'Screen':'Window',ic:'grow',o:ops([false,phone?'With browser':'In a window'],[true,'Full screen']),def:true,get:isFull,set:setWin,why:phone?'Nothing but the game on your screen.':'Full screen gives the most even picture. F11 does the same.'},
  resolution:{label:'Resolution',ic:'eye',cost:3,o:()=>{const n=lines();return ops(['native','Automatic'],...['2160','1440','1080','900','720'].filter(v=>+v<n+8||v===settings.resolution).map(v=>[v,dots(+v)]))},why:'How many dots the world is drawn with. The blue plate shows the true size.'},
@@ -252,7 +252,7 @@ const fullRow=()=>asApp()?null:iphone?button({label:'Fill the whole screen',icon
 const PAGES={
  touch:()=>list('touchSens','aimSens','aimAssist','autoFire','#Buttons','touchSize','touchAlpha','touchLeft',(buzz||padHere())&&'rumble','invertY',padHere()&&'#Gamepad',padHere()&&'padSens',wipe()),
  game(){const pad=padHere(),t=handy();return t?list('textSize','shake','numbers','sprint',wipe()):list('textSize','shake','numbers',pad&&'aimAssist',pad&&'rumble','#Buttons','sprint','toggleAim','toggleCrouch',wipe())},
- controls(){const pad=padHere(),t=handy();return list(!t&&'sens',!t&&'rawMouse',pad&&'padSens',t&&'touchSens','aimSens','invertY',wipe(),!t&&'#What the buttons do',!t&&keys())},
+ controls(){const pad=padHere(),t=handy();return list(!t&&'sens',!t&&'rawInput',pad&&'padSens',t&&'touchSens','aimSens','invertY',wipe(),!t&&'#What the buttons do',!t&&keys())},
  display(){info=h('div.st-plate');queueMicrotask(facts);const t=handy();return t?list(fullRow(),'frameRate','fov','brightness','contrast','saturation',padHere()&&'splitLayout','#For the curious',info,'adaptive','adaptiveMin','showFps',wipe()):list(info,'win','resolution','resScale','adaptive','adaptiveMin','frameRate','vsync','#View','fov','splitLayout','brightness','contrast','saturation','showFps',wipe())},
  graphics:()=>list('quality','#One by one','shadows','ao','aa','effects','bloom','dof','#Taste','speedBlur','sharpen','vignette',wipe()),
  sound:()=>list('vol_master','vol_sfx','vol_music','vol_ui',wipe()),

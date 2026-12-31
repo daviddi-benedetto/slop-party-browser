@@ -4,7 +4,7 @@ import {Vector3} from 'three';
 import {bus,clamp,damp,lerp,smooth,wrapPi,load,save} from './util.js';import {G} from './game/state.js';import {seats,seatOf,join,leave,free,sitIn,MAX} from './game/seats.js';
 
 /** Defaults for everything read from G.settings (js/ui/settings.js may leave any of them out). A person may have their own: seat.prefs={invertY:true}. */
-const DEF={sens:1,aimSens:1,padSens:1,touchSens:1,invertY:false,toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,aimAssist:1,rumble:true,rawMouse:true,fov:85,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false};
+const DEF={sens:1,aimSens:1,padSens:1,touchSens:1,invertY:false,toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,aimAssist:1,rumble:true,rawInput:false,fov:85,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false};
 const opt=(n,s)=>s?.prefs?.[n]??G.settings?.[n]??DEF[n];
 // physical keys (KeyboardEvent.code), so WASD stays in place on AZERTY and Dvorak
 const KEYS={KeyW:'fwd',ArrowUp:'fwd',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',ShiftLeft:'sprint',ShiftRight:'sprint',
@@ -166,7 +166,8 @@ export class Input{
   this.menu=true;                      // true: a screen for everybody has the controls (UI called unlock)
   this.want=false;this.locked=false;   // we want the mouse / we have it
   this.framed=self!==self.top;this.free=!canvas.requestPointerLock;   // free: this page may never take the mouse (a frame that forbids it): steer with the plain cursor. Nothing else makes it free: a browser that says no today says yes at the next click
-  this.rawOk=null;this.raw=false;this.again=0;this.askT=-1e4;         // rawOk: does this browser hand over the bare mouse (null: not asked yet); raw: the mouse we hold is bare; again: a second try is on its way
+  this.rawOk=null;this.raw=false;this.again=0;this.askT=-1e4;         // rawOk: does this browser hand over the bare mouse (null: not known yet, true: it moved the view); raw: the mouse we hold is bare; again: a second try is on its way
+  this.soft=false;this.noes=0;this.swap=false;this.swaps=0;this.lockT=0;this.moves=this.empty=this.clicks=this.byPen=0;this.viaPointer=false;this.last='';   // soft: free for now, every click asks again; noes: clicks that did not bring the mouse; moves, empty: what the mouse we hold has told us; last: the same in words, for the settings page
   this.mx=this.my=0;this.edge=0;this.wheel=0;this.wheelT=0;this.lostAt=-1e4;this.avg=0;
   this.pads=[];this.padI=-1;this.kind='xbox';this.layout=null;this.touchAt=-1e4;                          // padI: the gamepad of somebody playing alone
   this.deskAt=this.padAt=-1e6;this.t={x:0,z:0,m:0,lx:0,ly:0,v:0,eye:false};this.waiting=[];                                                         // touch stick; seats whose gamepad is gone
@@ -193,15 +194,29 @@ export class Input{
  /** The click on PLAY takes the mouse at once and it stays ours while the arena is built. Safari hands it over only within about a second of a click, so asking when the arena stands (2 to 40 seconds later) came too late.
   *  Must be called straight from the click or key press. */
  early(){const d=this.deskHands;if(!d||this.device!=='keyboard')return;this.want=true;this.grab()}
- grab(){if(this.free||this.locked||!this.want||this.asking)return;const raw=opt('rawMouse')&&this.rawOk!==false;let told=false;clearTimeout(this.again);this.again=0;
-  this.asking=true;this.askT=performance.now();const done=()=>{this.asking=false},no=e=>{if(told)return;told=true;done();const m=(e?.name||'')+' '+(e?.message||'');
+ grab(){if(this.free&&!this.soft||this.locked||!this.want||this.asking)return;const raw=opt('rawInput')&&this.rawOk!==false,hand=performance.now()-this.deskAt<900;let told=false;clearTimeout(this.again);this.again=0;
+  this.asking=true;const at=this.askT=performance.now(),done=()=>{if(at===this.askT)this.asking=false},no=e=>{if(told||at!==this.askT)return;told=true;done();const m=(e?.name||'')+' '+(e?.message||'');
    if(raw&&/NotSupported/.test(m)){this.rawOk=false;return this.grab()}                                   // no raw movement on this system
    if(this.framed&&/SecurityError|sandbox/i.test(m))return this.setFree();
-   if(performance.now()-this.lostAt<1700&&this.want)this.again=setTimeout(()=>{this.again=0;this.grab()},250)};   // Chrome refuses for a good second after Esc. Any other no: settings.js holds the game and asks for a click
-  this.refused=null;try{let read=false;const p=this.canvas.requestPointerLock(raw?{get unadjustedMovement(){read=true;return true}}:undefined);this.wasRaw=raw&&read;if(raw&&!read)this.rawOk=false;if(p?.then)p.then(done,no);else{this.refused=no;setTimeout(done,400)}}catch(e){no(e)}}
+   if(performance.now()-this.lostAt<1700&&this.want){this.again=setTimeout(()=>{this.again=0;this.grab()},250);return}
+   if(hand&&!this.menu&&++this.noes>=2)this.setFree(true)};   // Chrome refuses for a good second after Esc. Any other no: settings.js holds the game and asks for a click
+  this.refused=null;try{let read=false;const p=this.canvas.requestPointerLock(raw?{get unadjustedMovement(){read=true;return true}}:undefined);this.wasRaw=raw&&read;if(raw&&!read)this.rawOk=false;if(p?.then)p.then(done,no);else{this.refused=no;setTimeout(done,400)}
+   setTimeout(()=>{this.sync();if(at===this.askT&&this.asking){this.noes++;no()}},1500)}catch(e){no(e)}}                    // a browser that never answers has said no
  /** We want the mouse, do not have it, and nothing is on its way that could still bring it. */
  get lacking(){return this.want&&!this.locked&&!this.free&&!this.asking&&!this.again&&this.device==='keyboard'}
- setFree(){if(this.free)return;this.free=true;bus.emit('notice',{text:'This window can\'t hold your mouse',sub:'Open the game in its own tab for full control. Here, the edge of the picture keeps turning',color:'#ffb52e'})}
+ /** The mouse we hold tells us nothing: let go and take it again. `plain`: from now on without the bare mouse. */
+ renew(plain){if(plain)this.rawOk=false;this.swaps++;this.swap=true;document.exitPointerLock?.()}
+ /** Once a picture while we hold the mouse. Reported from Safari on a Mac with the bare mouse as the default (1.5.3): the cursor is gone and the view does not turn: nobody may be left without a mouse. */
+ watch(){if(this.moves||this.viaPointer||performance.now()-this.lockT<350)return;
+  if(this.empty>=8&&this.raw)this.renew(true);                                                              // bare, and nothing but zeros: the ordinary way
+  else if(this.empty>=16||this.clicks>=3&&performance.now()-this.lockT>2500){if(this.swaps<2)this.renew(this.raw);else if(this.empty>=16){this.setFree(true);this.soft=false;this.swap=true;document.exitPointerLock?.()}}}
+ /** Our idea of who has the mouse, from the browser itself: also when it forgot to tell us. */
+ sync(){const had=this.locked,c=this.canvas;this.locked=document.pointerLockElement===c;if(had===this.locked)return;this.asking=false;
+  if(this.locked){this.raw=!!this.wasRaw;this.free=this.soft=false;this.noes=0;this.lockT=performance.now();this.moves=this.empty=this.clicks=this.byPen=0;clearTimeout(this.again);this.again=0;this.mx=this.my=this.edge=0;if(!this.want)document.exitPointerLock();return}
+  this.last=`${this.raw?'raw':'ordinary'}, ${this.moves} moves, ${this.empty} empty, ${Math.round((performance.now()-this.lockT)/1000)} s`;
+  if(this.swap){this.swap=false;if(this.want&&!this.free)this.grab();return}
+  this.lostAt=performance.now();if(this.want&&!this.menu)this.pause(true,this.deskHands?.seat)}              // the player pressed Esc or left the window
+ setFree(soft=false){if(this.free)return;this.free=true;this.soft=soft;if(soft)bus.emit('notice',{text:'Your browser keeps the mouse',sub:'You can still turn with it. Each click asks again',color:'#ffb52e'});else bus.emit('notice',{text:'This window can\'t hold your mouse',sub:'Open the game in its own tab for full control. Here, the edge of the picture keeps turning',color:'#ffb52e'})}
  pause(on=true,seat=null){if(on===!!G.paused||(on&&!FIRSTPERSON()))return;bus.emit('pause',{on,seat})}
  setDevice(d,kind){if(d!=='pad')this.desk=d;if(seats[0].device.kind!=='any'&&!this.menu&&!G.paused)return;             // several people play on several devices: nothing on screen should flip back and forth
   if(this.device===d&&(!kind||kind===this.kind))return;this.device=d;if(kind)this.kind=kind;bus.emit('device',{device:d})}
@@ -234,23 +249,24 @@ export class Input{
    const a=KEYS[e.code];if(a)this.release(a)});
   on(window,'mousedown',e=>{if(e.seat||ghost())return;this.deskAt=performance.now();this.setDevice('keyboard');if(!live()||!(this.locked||ours(e)))return;
    e.preventDefault();window.focus?.();
+   if(this.locked)this.clicks++;else if(this.soft){this.want=true;this.grab()}
    if(!this.locked&&!this.free){this.want=true;this.grab();if(!this.free)return}                          // this click takes the mouse, it does not shoot
    const a=MOUSE[e.button];if(a)this.press(a)});
   on(window,'mouseup',e=>{if(e.seat)return;const a=MOUSE[e.button];if(a)this.release(a);if(e.button>2&&FIRSTPERSON())e.preventDefault()});
   on(window,'auxclick',e=>{if(FIRSTPERSON())e.preventDefault()});
   on(window,'contextmenu',e=>{if(FIRSTPERSON()||this.device==='touch')e.preventDefault()});
-  on(window,'mousemove',e=>{if(e.seat||ghost())return;const x=e.movementX||0,y=e.movementY||0,m=Math.abs(x)+Math.abs(y);if(this.device!=='keyboard'){if(m<4)return;this.setDevice('keyboard')}   // not deskAt: a nudged mouse on the TV table is nobody at the desk, a click or a key is
+  const move=e=>{if(e.seat||ghost())return;const x=e.movementX||0,y=e.movementY||0,m=Math.abs(x)+Math.abs(y);if(this.locked){if(m){this.moves++;if(this.raw)this.rawOk=true}else this.empty++}if(this.device!=='keyboard'){if(m<4)return;this.setDevice('keyboard')}   // not deskAt: a nudged mouse on the TV table is nobody at the desk, a click or a key is
    
    if(!live())return;if(!this.locked){const out=e.clientX<0||e.clientY<0||e.clientX>=innerWidth||e.clientY>=innerHeight;if(out||!ours(e)||!(this.free||this.asking||this.again)){this.edge=0;return}      // a mouse that is not ours turns nothing; outside of the picture (a held button still reports from there) nothing goes on turning
     const f=clamp(e.clientX/innerWidth*2-1,-1,1);this.edge=this.free&&Math.abs(f)>.8?Math.sign(f)*((Math.abs(f)-.8)/.2)**1.5:0}
    if(m>(this.locked&&this.raw?4000:600)&&m>14*(this.avg+6)){this.avg=m*.2;return}this.avg=lerp(this.avg,m,.35);   // Chrome on Windows reports one wild jump now and then, but never with the bare mouse. A quick flick from rest is no jump: 300 in one picture is an ordinary hand
-   this.mx+=x;this.my+=y});
+   this.mx+=x;this.my+=y};
+  on(window,'mousemove',e=>{if(!this.viaPointer)move(e)});
+  on(window,'pointermove',e=>{if(e.pointerType!=='mouse')return;if(this.viaPointer)move(e);else if(this.locked&&!this.moves&&(e.movementX||e.movementY)&&++this.byPen>12)this.viaPointer=true});   // a browser that tells only the other kind of event
   for(const t of[document,document.documentElement])for(const n of['mouseleave','pointerleave'])on(t,n,()=>{this.edge=0});on(window,'mouseout',e=>{if(!e.relatedTarget)this.edge=0});     // Safari tells only some of these
   on(window,'wheel',e=>{if(!live())return;e.preventDefault();const now=performance.now();if(now-this.wheelT>250)this.wheel=0;this.wheelT=now;
    this.wheel+=e.deltaMode?e.deltaY*40:e.deltaY;if(Math.abs(this.wheel)>=40){this.deskHands.cycle(Math.sign(this.wheel));this.wheel=0}},{passive:false});
-  on(document,'pointerlockchange',()=>{const had=this.locked;this.locked=document.pointerLockElement===c;this.asking=false;
-   if(this.locked){this.raw=!!this.wasRaw;if(this.raw)this.rawOk=true;clearTimeout(this.again);this.again=0;this.mx=this.my=this.edge=0;if(!this.want)document.exitPointerLock()}
-   else if(had){this.lostAt=performance.now();if(this.want&&!this.menu)this.pause(true,this.deskHands?.seat)}});     // the player pressed Esc or left the window
+  on(document,'pointerlockchange',()=>this.sync());
   on(document,'pointerlockerror',()=>{if(this.asking)this.refused?.({name:'',message:''})});    // only for browsers that answer without a promise: the others would count one no twice
   bus.on('play',()=>this.early());
   on(window,'blur',()=>{this.clear()});
@@ -268,7 +284,7 @@ export class Input{
    if(seats.length===1){this.of(seats[0]).clear();if(e.first?.kind==='pad'&&FIRSTPERSON()){this.padI=e.first.pad;this.padAt=performance.now();this.device='pad';this.kind=this.pads[this.padI]?.kind||this.kind}else if(FIRSTPERSON()&&this.padI===s.device.pad){this.padI=-1;this.device=this.desk}}})}
 
  // ---------------------------------------------------------------- once per rendered frame
- update(dt){this.poll(dt);this.touch.update(dt);const d=this.deskHands,on=d?.active&&d.me,hideIt=on?!this.locked&&d.device!=='touch':!d&&!this.menu&&!G.paused,cur=hideIt?'none':'';if(this.cur!==cur)this.canvas.style.cursor=this.cur=cur;
+ update(dt){this.sync();if(this.locked)this.watch();this.poll(dt);this.touch.update(dt);const d=this.deskHands,on=d?.active&&d.me,hideIt=on?!this.locked&&d.device!=='touch':!d&&!this.menu&&!G.paused,cur=hideIt?'none':'';if(this.cur!==cur)this.canvas.style.cursor=this.cur=cur;
   for(const s of seats)this.of(s).update(dt);
   this.mx=this.my=this.t.lx=this.t.ly=0}
 

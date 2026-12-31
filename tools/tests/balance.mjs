@@ -7,7 +7,7 @@
 //   node tools/tests/balance.mjs cards [rounds]          one card against no card, same gun: which cards decide a fight
 // A tier is a promise: rarer must win more. TARGET below says how often each tier should win its duels; every weapon within 5 of it. '+-' behind a number: the truth lies that near, 19 times out of 20.
 // MOD='{"Vortex":{"damage":120,"proj":{"speed":25}}}' tries other weapon numbers without touching a file (all commands). BENCH=1 with duel: every gun only against five yardsticks, quicker.
-// BOT='{"err":2}' tries other bot numbers in 'human'. Add SEED=n for another set of dice, OUT=file.json to keep the numbers.
+// BOT='{"err":2}' tries other bot numbers in 'human', WHO=casual plays with a weaker hand. Add SEED=n for another set of dice, OUT=file.json to keep the numbers.
 import {register} from 'module';import fs from 'fs';register('./hook.mjs',import.meta.url);
 const ROOT=new URL('../../',import.meta.url).href;
 {globalThis.self=globalThis;globalThis.window=globalThis;globalThis.addEventListener=()=>{};globalThis.localStorage??={getItem:()=>null,setItem(){}};
@@ -108,10 +108,12 @@ if(cmd==='ffa'){const n=+(arg[0]||6),ms=(arg[1]||'Castle,Stadium').split(','),H=
 
 /** The stand-in for a person in whole matches: walks and shoots like a decent player, warm trigger finger, but no perfect knowledge. */
 export const PERSON={...B.TUNE.normal,miss:0,ramp:.01,polite:false,react:.42,err:2.3,lag:.09,turn:7.5,snap:9,burst:[.5,1.1],pause:[.15,.4],lead:.75,guard:.3,dodge:.3,hop:.5,crowd:9,head:.16,warn:false,duel:1,dmg:1};
+/** WHO=casual: somebody who plays for fun: aims slower and wider, forgets the shield. */
+const CASUAL={...PERSON,err:3.8,react:.6,turn:5.5,snap:7,head:.05,guard:.12,dodge:.12,burst:[.4,.9],pause:[.3,.7],hop:.3},SOMEBODY=process.env.WHO==='casual'?CASUAL:PERSON;
 if(cmd==='human'){const n=+(arg[0]||10),ds=(arg[1]||'normal').split(','),ms=(arg[2]||'Castle,Stadium,Suburb').split(',');const card={};
  if(process.env.BOT)for(const d of ds)Object.assign(B.TUNE[d],JSON.parse(process.env.BOT));
  for(const d of ds){let win=0,place=0,sh=0,hi=0,bs=0,bh=0,ko=0,de=0,len=0,back=0,backN=0,gap=0,wire=0;for(let i=0;i<n;i++){await match('rounds',ms[i%ms.length],{difficulty:d});let last5=null;
-   len+=run(900,()=>{const me=G.me;if(G.phase!=='play')return;if(!me.bot||me.bot.t!==PERSON){me.bot=new B.Bot(me,'normal');me.bot.t=PERSON}if(!me.alive&&me._m.hand&&me._m.dead>1.6)mat.pickCard(me,mat.taste(me,me._m.hand));
+   len+=run(900,()=>{const me=G.me;if(G.phase!=='play')return;if(!me.bot||me.bot.t!==SOMEBODY){me.bot=new B.Bot(me,'normal');me.bot.t=SOMEBODY}if(!me.alive&&me._m.hand&&me._m.dead>1.6)mat.pickCard(me,mat.taste(me,me._m.hand));
     if(!last5){const top=Math.max(...G.actors.map(a=>a.kos));if(top>=5){last5=[...G.actors].sort((p,q)=>p.kos-q.kos)[0];last5.at=top}}});
    const t=mat.table(),me=t.findIndex(r=>r.isMe);if(me===0)win++;for(const r of t)if(r.isMe){sh+=r.fun.shots;hi+=r.fun.hits}else{bs+=r.fun.shots;bh+=r.fun.hits}place+=me+1;ko+=G.me.kos;de+=G.me.deaths;const lead=t.find(r=>r.a.id===t[0].id);if(last5){backN++;const r=t.findIndex(x=>x.a===last5);back+=r<=2?1:0}gap+=t[0].kos-t[1].kos;wire+=t[1].kos>=8?1:0;
    for(const r of t)for(const c of new Set(r.cards)){const v=card[c]||=[0,0];v[1]++;if(r.rank===1)v[0]++}}
