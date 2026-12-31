@@ -1,6 +1,6 @@
 // Nineteen hats. Each one is modelled in its own space: the ring it sits on is a circle of radius .23 at v=0, up is +v, it looks along -w. seat() lays that space onto the ring of any head (h.line), leaning and tilted,
 // and sews a rolled hole wherever an ear comes through. HAT[id](c,h) gives {pieces, extras, cut(x,y,z)}: hair goes where cut > 0. Plain numbers only: runs in a worker.
-import {sqrt,abs,min,max,sin,cos,PI,TAU,cl,st,mix,bell,smin,smax,el,cap,box,atan2,hypot,slope,pow,sign} from './core.js';import {FAB,tube,orb as orb0,lin,starLine} from './sew.js';import {B} from './body.js';
+import {sqrt,abs,min,max,sin,cos,PI,TAU,cl,st,mix,bell,smin,smax,el,cap,box,atan2,hypot,slope,pow,sign} from './core.js';import {FAB,tube,orb as orb0,lin,starLine} from './sew.js';import {B} from './body.js';import {tuck} from './hair.js';
 const R0=.23,CREAM=0xfff0d6,INK=0x2a2230,GOLD=0xf0b93a,F={metal:[.26,.1,0,0],gold:[.26,.1,0,0],satin:[.5,.5,3,.25],felt:FAB.fleece,velvet:FAB.flock,twill:FAB.canvas,...FAB,silk:[.38,.5,0,0],clay:[.62,.25,0,0],brick:[.88,.15,0,0]};
 export const mixHex=(a,b,t)=>{let r=0;for(const s of[16,8,0])r|=Math.round(mix(a>>s&255,b>>s&255,t))<<s;return r};
 const dark=(h,t=.3)=>mixHex(h,0x1c0f1c,t),lite=(h,t=.3)=>mixHex(h,0xfff4dc,t),blend=(q,h,t)=>{const l=lin(h);t=cl(t);for(let i=0;i<3;i++)q[i]+=(l[i]-q[i])*t};
@@ -71,7 +71,7 @@ export const HAT={
   extras:[{g:li=>orb([0,H+.004,0],.022,[0,1,0],[[1.6,t]],[12,8,6][li],[1,.6,1]),s:F.canvas},
    {g:()=>stitches(x=>{const a=mix(-.3,1.25,x),x_=sin(a)*.158,z_=max(0,.205*cos(a)-.01);return[x_,.028-1.35*x_*x_-.7*z_*z_+.1*z_,-.19-cos(a)*.205]},15),c:CREAM,s:F.clay,small:1}]})},
  capback(c,h){const q=seat(h,{low:[0,-.25],lean:.1,roll:.06}),H=max(.2,q.H+.04),g0=cap0(H,-1),t=c.team,hole=(u,v,w)=>w>0?.2:hypot(u,(v-.035)*1.05)-.077,g=(u,v,w)=>{let d=g0(u,v,w);const o=hole(u,v,w);d=smax(d,-max(o,-(v-.034)),.008);d=smin(d,max(hypot(max(0,abs(g0(u,v,w)+.006)),max(o,.03-v)-.002)-.0095,.0),.004);return smin(d,w<0&&abs(u)<.12?rb(hypot(u,w),v,.246,.014,.013,.021,.012):.1,.004)};
-  return wear(h,q,c,{pieces:[{name:'capb',care:(u,v,w)=>w>.2||w<-.2&&v<.12?5:1,f:g,b:[-.27,-.06,-.27,.27,H+.05,.43],h:.0136,c:c.hatColor,s:F.twill,uv:round,holes:dark(c.hatColor,.25),keep:1.2,paint:[{m:bill(-1),c:t,fine:.012},{m:(u,v,w)=>w>0?-1:min(.034-v,.105-abs(u),hypot(u,w)-.236),c:t,fine:.011}],tint:(u,v,w,r,k)=>{blend(k,0x1c0f1c,.28*bell(saw(ang(u,w)/TAU*3)*.5,.03)*st(.02,.05,v))}}],
+  return wear(h,q,c,{pieces:[{name:'capb',care:(u,v,w)=>w>.2||w<-.2&&v<.12?2:1,f:g,b:[-.27,-.06,-.27,.27,H+.05,.43],h:.0136,c:c.hatColor,s:F.twill,uv:round,holes:dark(c.hatColor,.25),keep:2.2,paint:[{m:bill(-1),c:t,fine:.012},{m:(u,v,w)=>w>0?-1:min(.034-v,.105-abs(u),hypot(u,w)-.236),c:t,fine:.011}],tint:(u,v,w,r,k)=>{blend(k,0x1c0f1c,.28*bell(saw(ang(u,w)/TAU*3)*.5,.03)*st(.02,.05,v))}}],
    extras:[{g:()=>stitches(x=>{const a=mix(-1.1,1.1,x),X=sin(a)*.158,z=max(0,.205*cos(a)-.01);return[X,.0275-.9*X*X+2.2*z*z+.12*z,.19+cos(a)*.205]},17),c:CREAM,s:F.clay,small:1},{g:li=>orb([0,H+.004,0],.022,[0,1,0],[[1.6,t]],[12,8,6][li],[1,.6,1]),s:F.canvas},...[-.05,-.018,.05].map(u=>({g:()=>orb([u,.014,-sqrt(.259*.259-u*u)+(u>.04?-.002:.003)],.0085,[u*2,0,-1],[[1.5,u>.04?CREAM:INK]],8),s:F.vinyl,small:1}))],
    tidy:false,cut:(u,v,w)=>w<0?min(v+.026,max(hole(u,v,w)+.006,hypot(u,w)-.25)):v})},
  beanie(c,h){const q=seat(h,{low:[-.045,-.27],lean:.12,roll:.05,up:-.004}),H=max(.21,q.H+.06),bend=v=>1.9*max(0,v-.07)**2,g=(u,v,w)=>{const U=u-bend(v),a=ang(U,w),r=hypot(U,w);let d=el(U,v,w,0,0,.0,.246,H,.248);d-=.0065*cos(a*18)*st(.03,.12,r)+.003*sin(v*46+U*6)*st(.05,.1,v);d=smax(d*.9,-v-.01,.01);const f=rb(r,v+.004*sin(a*3),.248,.018,.024,.046,.021)-.0052*cos(a*26);return smin(d,f,.006)},p=[bend(H)+.062,H+.07,.01];
@@ -168,3 +168,5 @@ export const HAT={
 function sewAt(g,v,x,z,a,b){return sew(blob(a,b,12),(u,y,w)=>g(u,y,w)-z,0,v,{th:.004,dx:x})}
 // These sit higher on big hair. The finished clay is kept under the name of the piece, so every height needs its own name.
 for(const id of['crown','party','duck','horns','halo']){const make=HAT[id];HAT[id]=(c,h)=>{const r=make(c,h),t=c.look?.hair||'',n=id==='halo'?(/afro|curls|spikes|mohawk|bun|puffs/.test(t)?'-high':''):puff(c,h)?'-'+t:'';if(n)for(const p of r.pieces)p.name+=n;return r}}
+// No skull comes through a hat either (hair.js): from afar a tall crown loses up to 8 cm of its height, so the head goes down deep.
+for(const id in HAT){const make=HAT[id];HAT[id]=(c,h)=>{const r=make(c,h);tuck(h,c.look,r?.pieces||[],{sink:.1,from:-.001,over:.012});return r}}

@@ -17,8 +17,8 @@ function feel(f,c,s){const T=new Float32Array(NA*NE);for(let j=0;j<NE;j++){const
 const read=(T,a,e)=>{let u=(a/TAU+.5)*NA,v=(e/PI+.5)*(NE-1);const i=floor(u),j=min(NE-2,floor(v));u-=i;v-=j;const i0=((i%NA)+NA)%NA,i1=(i0+1)%NA,o=j*NA,q=o+NA;return(T[o+i0]*(1-u)+T[o+i1]*u)*(1-v)+(T[q+i0]*(1-u)+T[q+i1]*u)*v};
 let REF=null;
 /** What the hat takes away: h.cut (cast.js), or, if nobody tells, everything above the ring a hat sits on. > 0 = under the hat. LOW = the crown is covered: tails and knots move down to the neck. */
-let CUT=null,LOW=false;const OPEN=/^(none|halo|horns|headphones|flower|party|duck|propeller)$/;
-const under=(c,h,F)=>{const t=c.look?.hat,l=h.line;CUT=h.cut||(h.cut===undefined&&t&&!OPEN.test(t)&&l?(x,y,z)=>y-l.y-(l.tilt||0)*(z-(l.z||0))+.012:null);LOW=!!CUT&&CUT(...F.C(0,.5,.09))>0&&CUT(...F.C(0,.5,-.05))>0;return F};
+let CUT=null,LOW=false,HEAD=null,LOOK=null;const OPEN=/^(none|halo|horns|headphones|flower|party|duck|propeller)$/;
+const under=(c,h,F)=>{const t=c.look?.hat,l=h.line;HEAD=h;LOOK=c.look;CUT=h.cut||(h.cut===undefined&&t&&!OPEN.test(t)&&l?(x,y,z)=>y-l.y-(l.tilt||0)*(z-(l.z||0))+.012:null);LOW=!!CUT&&CUT(...F.C(0,.5,.09))>0&&CUT(...F.C(0,.5,-.05))>0;return F};
 const gone=(p,m=0)=>!!CUT&&CUT(p[0],p[1],p[2])>m;
 /** The part of a rope that comes out from under the hat. */
 const freed=pts=>{if(!CUT)return pts;let i=pts.length-1;while(i>=0&&!gone(pts[i]))i--;return i<0?pts:i>pts.length-4?null:pts.slice(i)};
@@ -40,7 +40,7 @@ function locks(F,list,k=.01){const L=list.map((l,id)=>{const s=[],p=l.p;let c=[0
  let bi=0,bu=0,bs=0;const one=(l,x,y,z)=>{const s=l.s,q=l.q;let d=9;for(let i=0;i<s.length;i+=14){const px=x-s[i],py=y-s[i+1],pz=z-s[i+2];let t=(px*s[i+3]+py*s[i+4]+pz*s[i+5])*s[i+6];t=t<0?0:t>1?1:t;const a=px-s[i+3]*t,b=py-s[i+4]*t,c=pz-s[i+5]*t,w=a*s[i+9]+b*s[i+10]+c*s[i+11],v=sqrt(max(0,a*a+b*b+c*c-w*w*q))-s[i+7]-s[i+8]*t;if(v<d){d=v;bu=s[i+12]+s[i+13]*t;bs=w}}return d};
  const f=(x,y,z)=>{let d=1;for(let i=0;i<L.length;i++){const l=L[i],a=x-l.c[0],b=y-l.c[1],c=z-l.c[2],g=d+k+l.R;if(g>0&&a*a+b*b+c*c>g*g)continue;d=smin(d,one(l,x,y,z),k)}return d};
  f.near=(x,y,z)=>{let d=9,o=null;for(const l of L){const a=x-l.c[0],b=y-l.c[1],c=z-l.c[2],g=d+l.R;if(a*a+b*b+c*c>g*g)continue;const v=one(l,x,y,z);if(v<d){d=v;o={i:l.id,u:bu/l.al,s:bs*l.sg+l.off,l:bu,d,tone:l.tone}}}return o||{i:0,u:0,s:0,l:0,d:9,tone:0}};
- f.b=[9,9,9,-9,-9,-9];list.forEach(l=>{for(const p of l.p)for(let i=0;i<3;i++){const r=p[3]*(l.w||1);f.b[i]=min(f.b[i],p[i]-r);f.b[i+3]=max(f.b[i+3],p[i]+r)}});return f}
+ f.off=L.map(l=>l.off);f.b=[9,9,9,-9,-9,-9];list.forEach(l=>{for(const p of l.p)for(let i=0;i<3;i++){const r=p[3]*(l.w||1);f.b[i]=min(f.b[i],p[i]-r);f.b[i+3]=max(f.b[i+3],p[i]+r)}});return f}
 
 // ---- hairlines: metres inside the hair, asked after F.K
 /** Short back and sides: front edge y, corner at the temple, sideburn down to sb, nape. */
@@ -66,8 +66,10 @@ const fold=q=>{const t=q[1]*2.2;return[q[0],(.99-.98*abs(t-2*floor(t/2)-1))/2.2]
 function piece(F,d,{name='hair',cp,L,W,k=.01,kk=.014,h=.0155,s=FAB.hair,e=.0045,keep=1.25,paint,uv,hang,b,more,tip=.25,c,sheen=.5,soft=.2}){if(CUT&&L){L=L.filter(l=>!l.free||!gone(l.p[l.p.length-1],-.03)&&!gone(l.p[0],.02));if(!L.length)L=null}if(!cp&&!L&&!W)return null;const lk=W?wound(F,W,k):L&&locks(F,L,k),bb=b?.slice()||[9,9,9,-9,-9,-9];if(lk)for(let i=0;i<3;i++){bb[i]=min(bb[i],lk.b[i]);bb[i+3]=max(bb[i+3],lk.b[i+3])}
  if(cp){const g=cp.grow??.05,y=cp.low??.06,q=[F.C(-.212,.3,0),F.C(.212,.3,0),F.C(0,.3,-.2),F.C(0,.3,.2),F.C(0,.515,0),F.C(0,y,0)];bb[0]=min(bb[0],q[0][0]-g);bb[3]=max(bb[3],q[1][0]+g);bb[2]=min(bb[2],q[2][2]-g);bb[5]=max(bb[5],q[3][2]+g);bb[4]=max(bb[4],q[4][1]+g);bb[1]=min(bb[1],q[5][1])}
  const pd=h*1.6,box=bb.map((v,i)=>i<3?v-pd:v+pd),o=F.eye,f0=cp&&lk?(x,y,z)=>smin(cp(x,y,z),lk(x,y,z),kk):cp||lk,f=(x,y,z)=>{const v=f0(x,y,z);return z>.02||v>.05?v:smax(v,o[3]+.014-len(abs(x)-o[0],y-o[1],z-o[2]),.012)};
- const at=(x,y,z)=>{if(lk){const n=lk.near(x,y,z);if(!cp||n.d<cp(x,y,z)+.004)return[n.g===undefined?n.s:n.s+n.i*.31,n.l]}if(uv)return uv(x,y,z);F.K(x,y,z);return[A*.2,Y]};
- return{name,f,b:box,h,c:c??d.b,s,e,keep,hang,bone:B.head,paint,care:(x,y,z)=>{F.K(x,y,z);return D<-.006&&Y>-.02?.02:1},
+ // where hair is pulled to a tie, the threads of a loose lock begin with those of the cap it grows from: else a whole head of threads is squeezed into the one triangle between them, a pale crack
+ const roots=[],from=i=>{if(!uv||!cp||!L)return[0,0];if(roots[i])return roots[i];const o=L[i].p[0],n=lk.near(o[0],o[1],o[2]),q=uv(o[0],o[1],o[2]);return roots[i]=n.i===i?[q[0]-n.s,q[1]-n.l]:[q[0]-lk.off[i],q[1]]};
+ const at=(x,y,z)=>{if(lk){const n=lk.near(x,y,z);if(!cp||n.d<cp(x,y,z)+.004){if(n.g!==undefined)return[n.s+n.i*.31,n.l];const q=from(n.i);return[n.s+q[0],n.l+q[1]]}}if(uv)return uv(x,y,z);F.K(x,y,z);return[A*.2,Y]};
+ return{name,f,b:box,h,c:c??d.b,s,e,keep:CUT&&cp?keep*2.1:keep,/* what a hat leaves of the hair is a small thin piece: with a fair share by size it folds in and the skull comes out */hang,bone:B.head,paint,care:(x,y,z)=>{F.K(x,y,z);return D<-.006&&Y>-.02?.02:1},
   uv:(x,y,z)=>(s===FAB.hair?fold:q=>q)(at(x,y,z)),
   tint:(x,y,z,r,q,a)=>{if(r)return;let t=0,v=0;if(lk){const n=lk.near(x,y,z);if(n.d<.012){t=n.u;v=n.tone;if(n.g!==undefined)to(q,d.lo,.8*(1-n.g)**1.5)}}const g=1+v*soft;q[0]*=g;q[1]*=g;q[2]*=g;to(q,d.hi,sheen*(TOP(F,y)*st(-.1,.95,a[1])+tip*t*t));to(q,d.lo,.45*st(.62,.2,a[3])+.25*st(.2,-.7,a[1]));more?.(x,y,z,q,a)}}}
 
@@ -94,7 +96,13 @@ const ACC=[0xf0b63a,0xff6f91,0x2f9c93],accent=d=>{const r=d.b>>16&255,g=d.b>>8&2
 /** Coils catch the light one by one. */
 const coiled=(x,y,z,q)=>{const v=1+.3*sin(x*131+2*sin(z*47))*sin(y*127+2*sin(x*53))*sin(z*137);q[0]*=v;q[1]*=v;q[2]*=v};
 const COIL=()=>FAB.coil||FAB.wool;
-const both=f=>[-1,1].flatMap(f),out=(pieces,extras=[],joints={})=>{pieces=pieces.filter(Boolean);extras=extras.filter(e=>e&&(e.free||!e.at||!gone(e.at,-.012)));for(const p of[...pieces,...extras])if(p.hang)p.pivot=joints[p.hang];return{pieces,extras,joints}};
+/** Under hair and hat the head steps back (sink), skull and ears alike, a few millimetres behind the edge: far away all skins have only a few corners, and a skull right under the hair would come through in pale triangles. What swings covers nothing for good and does not count.
+ How thick the cover is over a spot of skin (q) is the same all the way down, so the step is clean. The clay of the head then belongs to this hairdo and hat: it gets a name of its own. list = pieces that cover, from = from which thickness on, over = until it is all the way down. */
+export function tuck(h,look,list,{sink=.07,from=.0015,over=.006}={}){const p=h?.pieces?.find(p=>p.under||p.f&&p.f===h.f||/head$/.test(p.name||'')),L=list.filter(q=>q&&!q.hang&&q.f&&q.b).map(q=>({f:q.f,b:q.b.slice(),sink,from,to:from+over}));if(!p||!L.length)return;if(p.under){p.under.push(...L);return}
+ const U=p.under=L,f=p.f,care=p.care,DEEP=.1;p.f=(x,y,z)=>{const v=f(x,y,z);if(v>.02)return v;if(v<-DEEP-.012)return v+DEEP;let w=0;for(const q of U){const b=q.b;if(w<q.sink&&x>b[0]&&x<b[3]&&y>b[1]&&y<b[4]&&z>b[2]&&z<b[5])w=max(w,q.sink*st(-q.from,-q.to,q.f(x,y,z)-.86*v))}return v+w};
+ /* nobody sees it: its corners are better spent on the face */
+ p.care=(x,y,z)=>f(x,y,z)<-.02?.12:care?care(x,y,z):1;if(p.key)p.key+='/'+(look?.hair||'')+'/'+(look?.hat||'')}
+const both=f=>[-1,1].flatMap(f),out=(pieces,extras=[],joints={})=>{pieces=pieces.filter(Boolean);tuck(HEAD,LOOK,pieces);HEAD=null;extras=extras.filter(e=>e&&(e.free||!e.at||!gone(e.at,-.012)));for(const p of[...pieces,...extras])if(p.hang)p.pivot=joints[p.hang];return{pieces,extras,joints}};
 /** The skin that shows in a parting. */
 const parting=(F,d,m)=>({m:(x,y,z)=>{F.K(x,y,z);return m()},c:hexMix(d.skin,d.b,.22),fine:.011,s:FAB.skin});
 
@@ -129,9 +137,9 @@ export const HAIR={
   for(const[x,y,R]of[[-.148,.43,.062],[-.05,.446,.068],[.062,.432,.066],[.152,.442,.06],[-.098,.54,.07],[.02,.556,.073],[.128,.532,.066]])put(F.C(x,y,-.17+1.6*x*x+.55*max(0,y-.45)),[x*1.9+.24*(i%2-.5),.12+(y-.44)*8,-1],R);
   return out([piece(F,d,{cp,W,k:.007,kk:.009,h:.0128,keep:1.75,e:.0062,tip:.3,sheen:.42,b:[...[0,1,2].map(q=>Math.min(...W.map(w=>w.c[q]-w.R-.02))),...[0,1,2].map(q=>Math.max(...W.map(w=>w.c[q]+w.R+.02)))]})])},
  /** A proud round crown: picked out evenly, lined up at the brow, coils all the way through. The comb is still in it. */
- afro(c,h){const F=under(c,h,fit(h)),d=dye(c),S=()=>{const u=LOW?len(X/.3,(Y-.215)/.155,(Z-.05)/.262):len(X/.305,(Y-.405)/.25,(Z-.045)/.268);let q=(u-1)*.25;q=smin(q,(len((abs(X)-.17)/.115,(Y-.27)/.13,(Z-.06)/.135)-1)*.115,.08);return q-.004*sin(X*17+1)*sin(Y*19)*sin(Z*18+2)-.0055*sin(X*74+sin(Y*31))*sin(Y*71+1)*sin(Z*76+2)},f=(x,y,z)=>{F.K(x,y,z);let q=S();if(q>.09)return q-.02;q=smax(q,-(Y-mix(mix(.408-.7*X*X,.215,st(-.14,-.05,Z)),.11,st(.03,.1,Z)))*.72,.07);if(F.ear)q=smax(q,.054-len((abs(x)-F.ear[0]-.03)*.7,y-F.ear[1]+.008,(z-F.ear[2]+.014)*.9),.016);if(z<0)q=smax(q,F.eye[3]+.025-len(abs(x)-F.eye[0],y-F.eye[1],z-F.eye[2]),.012);return q},w=F.C(.3,.4,0)[0]+.03,a=F.C(0,.67,0)[1],k=F.C(0,.1,.32);
+ afro(c,h){const F=under(c,h,fit(h)),d=dye(c),S=()=>{const u=LOW?len(X/.3,(Y-.215)/.155,(Z-.05)/.262):len(X/.305,(Y-.405)/.25,(Z-.045)/.268);let q=(u-1)*.25;q=smin(q,(len((abs(X)-.17)/.115,(Y-.27)/.13,(Z-.06)/.135)-1)*.115,.08);return q-.004*sin(X*17+1)*sin(Y*19)*sin(Z*18+2)-.0055*sin(X*74+sin(Y*31))*sin(Y*71+1)*sin(Z*76+2)},f=(x,y,z)=>{F.K(x,y,z);let q=S();if(q>.09)return q-.02;q=smax(q,-(Y-mix(mix(.408-.7*X*X,.215,st(-.14,-.05,Z)),.11,st(.03,.1,Z)))*.72,.07);if(F.ear)q=smax(q,.054-len((abs(x)-F.ear[0]-.03)*.7,y-F.ear[1]+.008,(z-F.ear[2]+.014)*.9),.016);if(z<0)q=smax(q,F.eye[3]+.025-len(abs(x)-F.eye[0],y-F.eye[1],z-F.eye[2]),.012);return q},low=LOW&&cap(F,()=>.018,edge({y:.4,wave:0,tips:-.01})),g=low?(x,y,z)=>smin(f(x,y,z),low(x,y,z),.03):f,/* under a hat: short curls between the hat and the ring */w=F.C(.3,.4,0)[0]+.03,a=F.C(0,.67,0)[1],k=F.C(0,.1,.32);
   const p=F.C(-.158,.594,-.0),n=unit([-.5,.84,-.1]),t=unit(cross(n,[0,0,1])),pk=lin(accent(d)),comb={g:li=>{const o=[],R=(u,v,r)=>[0,1,2].map(j=>p[j]+n[j]*v+t[j]*u).concat(r);o.push(rope([R(-.05,.02,.014),R(-.054,.062,.016),R(0,.08,.018),R(.054,.062,.016),R(.05,.02,.014)],[7,5,3][li],()=>pk));if(li<2)for(let i=0;i<4;i++)o.push(rope([R(-.03+i*.02,.06,.0075),R(-.03+i*.02,-.04,.006)],4,()=>pk));return join(o)},s:FAB.vinyl,at:p,bone:B.head};
-  return out([{...piece(F,d,{cp:Object.assign(f,{grow:.05}),s:COIL(),more:coiled,h:.0168,e:.008,keep:1.3,uv:(x,y,z)=>[x+z,y]}),b:[-w,k[1]-.03,F.C(0,.4,-.24)[2]-.03,w,a+.03,k[2]+.03]}],[comb])},
+  return out([{...piece(F,d,{cp:Object.assign(g,{grow:.05}),s:COIL(),more:coiled,h:.0168,e:.008,keep:1.3,uv:(x,y,z)=>[x+z,y]}),b:[-w,k[1]-.03,F.C(0,.4,-.24)[2]-.03,w,a+.03,k[2]+.03]}],[comb])},
  /** Two soft clouds, a straight parting, edges laid with a toothbrush. */
  puffs(c,h){const F=under(c,h,fit(h)),d=dye(c),at=[.2,LOW?.22:.33,.09],pl=pull(at,20,.02,.006,true),cp=cap(F,()=>mix(.003,pl.th(),st(.004,.026,abs(X))),edge({y:.396,arch:.45,wave:0,sb:.2,tips:-.012})),mid=()=>Z<0&&Y<.36?-1:.0062-abs(X);
   const ps=both(s=>{const o=F.C(s*.292,(LOW?.2:.325)+s*.007,.135),f=(x,y,z)=>{x=(x-o[0])*s;y-=o[1];z-=o[2];const u=x*.8+y*.35+z*.42,v=y-x*.3,w=z-x*.45,k=mix(.72,1.06,st(-.13,.03,u)),m=(len(u/.112,v/(.14*k),w/(.125*k))-1)*.115;return m-.005*sin(x*74+sin(y*31))*sin(y*71+s)*sin(z*76+2)-.004*sin(u*22)*sin(v*24+s)};return[{...piece(F,d,{name:'puff'+(s<0?'L':'R'),cp:f,s:COIL(),more:coiled,h:.0172,e:.008,keep:4,uv:(x,y,z)=>[x+z,y],hang:s<0?'hairL':'hairR'}),b:[o[0]-.17,o[1]-.18,o[2]-.18,o[0]+.17,o[1]+.18,o[2]+.18],care:undefined}]});
