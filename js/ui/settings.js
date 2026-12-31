@@ -12,9 +12,9 @@ export const PRESETS={
  ultra: {shadows:'ultra', ao:'high',aa:'smaaultra',bloom:1, dof:true, effects:'high',  resScale:1}};
 // phones: engine.js counts the dots of a small screen itself, so nothing is made softer here; Balanced goes without the three things a phone pays most for (speed20's numbers)
 if(phone){for(const q of['low','medium','high'])PRESETS[q].resScale=1;Object.assign(PRESETS.medium,{ao:'off',aa:'fxaa',dof:false})}
-const PART=Object.keys(PRESETS.high),VER=4;
-export const DEFAULTS={sens:.65,aimSens:1,padSens:1,touchSens:1,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false,autoQuality:phone,invertY:false,aimAssist:1,rumble:true,
- toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,rawInput:false,shake:1,numbers:true,
+const PART=Object.keys(PRESETS.high),VER=5;
+export const DEFAULTS={sens:1,aimSens:1,padSens:1,touchSens:1,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false,autoQuality:phone,invertY:false,aimAssist:1,rumble:true,
+ toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,rawMouse:true,shake:1,numbers:true,
  quality:phone?'medium':'high',...PRESETS[phone?'medium':'high'],resolution:'native',adaptive:true,adaptiveMin:.6,frameRate:'60',vsync:true,
  speedBlur:1,sharpen:.4,vignette:.5,brightness:1,contrast:1,saturation:1,fov:85,splitLayout:'side',showFps:false,textSize:1};
 const VOL={master:.8,sfx:.9,music:.5,ui:.8},
@@ -24,7 +24,7 @@ const same=(a,b)=>PART.every(k=>a[k]===b[k]),parts=s=>Object.fromEntries(PART.ma
 /** Saved values, but only the ones that still make sense (right type, inside the range). Exported for tests. */
 export function restore(o){const s={...DEFAULTS};o=o&&typeof o==='object'?{...o}:{};
  if(!(o.v>=2)){if(o.fov===100)delete o.fov;if(o.resScale===1)delete o.resScale;if(o.dof===true)delete o.dof}          // before 1.3: 100 degrees was our old default, not anybody's choice; the other two were the only setting there was
- if(!(o.v>=4)&&o.sens===1)delete o.sens;                                                                            // before 1.5.4 the mouse was half as fast again: 1 was our old default, any other number is somebody's own
+ if(o.v===4&&o.sens===.65)delete o.sens;                                                                            // for a few minutes 1.5.4 had a slower mouse: nobody chose that
  if(phone&&!(o.v>=3)&&o.quality!=='custom')for(const k of PART)delete o[k];                                          // the presets got other numbers on phones: that is not a mix of your own
  if(PRESETS[o.quality])Object.assign(s,PRESETS[o.quality]);
  for(const k in s){const v=o[k];if(typeof v!==typeof s[k]||(typeof v==='number'&&!Number.isFinite(v))||(ONE[k]&&!ONE[k].includes(v)))continue;s[k]=LIMIT[k]?clamp(v,...LIMIT[k]):v}
@@ -199,7 +199,7 @@ const K={
  autoFire:{label:'Shoot by itself',ic:'gun',why:'Fires as long as your ring is on a rival. You only move and aim.'},
  aimSens:{label:'Speed while aiming',ic:'target',f:x,st:.05,why:'Lower it for a calmer hand when you look down the sight.'},
  invertY:{label:'Invert up and down',ic:'restart',why:()=>phone&&!padSeen?'Swipe up to look down, like in a plane.':'Push forward to look down, like in a plane.'},
- rawInput:{label:'Raw mouse input',ic:'mouse',why:()=>(G.input?.rawOk===false?'Raw input does not work in this browser, so the game uses the ordinary mouse.':'The view follows your hand exactly, without the mouse acceleration of your system. If the view does not move with it, switch it off.')+(G.input?.last?` Mouse in the game just now: ${G.input.last}.`:'')},
+ rawMouse:{label:'Raw mouse input',ic:'mouse',why:()=>(G.input?.rawOk===false?'Raw input does not work in this browser, so the game uses the ordinary mouse.':'The view follows your hand exactly, without the mouse acceleration of your system. If the view does not move with it, switch it off.')+(G.input?.last?` Mouse in the game just now: ${G.input.last}.`:'')},
  // display
  win:{label:phone?'Screen':'Window',ic:'grow',o:ops([false,phone?'With browser':'In a window'],[true,'Full screen']),def:true,get:isFull,set:setWin,why:phone?'Nothing but the game on your screen.':'Full screen gives the most even picture. F11 does the same.'},
  resolution:{label:'Resolution',ic:'eye',cost:3,o:()=>{const n=lines();return ops(['native','Automatic'],...['2160','1440','1080','900','720'].filter(v=>+v<n+8||v===settings.resolution).map(v=>[v,dots(+v)]))},why:'How many dots the world is drawn with. The blue plate shows the true size.'},
@@ -253,7 +253,7 @@ const fullRow=()=>asApp()?null:iphone?button({label:'Fill the whole screen',icon
 const PAGES={
  touch:()=>list('touchSens','aimSens','aimAssist','autoFire','#Buttons','touchSize','touchAlpha','touchLeft',(buzz||padHere())&&'rumble','invertY',padHere()&&'#Gamepad',padHere()&&'padSens',wipe()),
  game(){const pad=padHere(),t=handy();return t?list('textSize','shake','numbers','sprint',wipe()):list('textSize','shake','numbers',pad&&'aimAssist',pad&&'rumble','#Buttons','sprint','toggleAim','toggleCrouch',wipe())},
- controls(){const pad=padHere(),t=handy();return list(!t&&'sens',!t&&'rawInput',pad&&'padSens',t&&'touchSens','aimSens','invertY',wipe(),!t&&'#What the buttons do',!t&&keys())},
+ controls(){const pad=padHere(),t=handy();return list(!t&&'sens',!t&&'rawMouse',pad&&'padSens',t&&'touchSens','aimSens','invertY',wipe(),!t&&'#What the buttons do',!t&&keys())},
  display(){info=h('div.st-plate');queueMicrotask(facts);const t=handy();return t?list(fullRow(),'frameRate','fov','brightness','contrast','saturation',padHere()&&'splitLayout','#For the curious',info,'adaptive','adaptiveMin','showFps',wipe()):list(info,'win','resolution','resScale','adaptive','adaptiveMin','frameRate','vsync','#View','fov','splitLayout','brightness','contrast','saturation','showFps',wipe())},
  graphics:()=>list('quality','#One by one','shadows','ao','aa','effects','bloom','dof','#Taste','speedBlur','sharpen','vignette',wipe()),
  sound:()=>list('vol_master','vol_sfx','vol_music','vol_ui',wipe()),

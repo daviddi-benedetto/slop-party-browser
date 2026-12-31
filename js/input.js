@@ -4,7 +4,7 @@ import {Vector3} from 'three';
 import {bus,clamp,damp,lerp,smooth,wrapPi,load,save} from './util.js';import {G} from './game/state.js';import {seats,seatOf,join,leave,free,sitIn,MAX} from './game/seats.js';
 
 /** Defaults for everything read from G.settings (js/ui/settings.js may leave any of them out). A person may have their own: seat.prefs={invertY:true}. */
-const DEF={sens:.65,aimSens:1,padSens:1,touchSens:1,invertY:false,toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,aimAssist:1,rumble:true,rawInput:false,fov:85,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false};
+const DEF={sens:1,aimSens:1,padSens:1,touchSens:1,invertY:false,toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,aimAssist:1,rumble:true,rawMouse:true,fov:85,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false};
 const opt=(n,s)=>s?.prefs?.[n]??G.settings?.[n]??DEF[n];
 // physical keys (KeyboardEvent.code), so WASD stays in place on AZERTY and Dvorak
 const KEYS={KeyW:'fwd',ArrowUp:'fwd',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',ShiftLeft:'sprint',ShiftRight:'sprint',
@@ -21,6 +21,8 @@ const NAMES={kb:{jump:'SPACE',fire:'LMB',ads:'RMB',aim:'RMB',reload:'R',dash:'Q'
  touch:{jump:'JUMP',fire:'FIRE',ads:'AIM',aim:'AIM',reload:'RELOAD',use:'TAP',dash:'DASH',shield:'SHIELD',melee:'KNIFE',knife:'KNIFE',crouch:'SLIDE',slide:'SLIDE',sprint:'PUSH',next:'SWAP',swap:'SWAP',playground:'TOYS',pause:'PAUSE',move:'STICK',look:'DRAG',select:'TAP',back:'BACK'}};
 const PADNAMES={xbox:['A','B','X','Y','LB','RB','LT','RT','VIEW','MENU','L3','R3'],sony:['CROSS','CIRCLE','SQUARE','TRIANGLE','L1','R1','L2','R2','SHARE','OPTIONS','L3','R3'],nintendo:['B','A','Y','X','L','R','ZL','ZR','MINUS','PLUS','L3','R3']};
 const CODES={jump:'Space',reload:'KeyR',dash:'KeyQ',shield:'KeyE',melee:'KeyV',knife:'KeyV',crouch:'KeyC',slide:'KeyC',use:'KeyF'};
+/** Safari. It says yes to the bare mouse, but from a Mac came the report of a view that no longer turns: here the bare mouse has to prove itself while the arena is being built, else the match gets the ordinary one. */
+const SAFARI=/AppleWebKit/.test(navigator.userAgent||'')&&!/Chrom|Edg|OPR|Android/.test(navigator.userAgent||'');
 const FIRSTPERSON=()=>G.phase==='play'||G.phase==='countdown';
 const typing=t=>t&&(t.isContentEditable||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||(t.tagName==='INPUT'&&!/range|checkbox|radio|button/.test(t.type)));
 /** Circular dead zone: writes the stick into out {x,y,m}; m is 0..1 and starts from 0 at the edge of the dead zone. */
@@ -167,7 +169,7 @@ export class Input{
   this.want=false;this.locked=false;   // we want the mouse / we have it
   this.framed=self!==self.top;this.free=!canvas.requestPointerLock;   // free: this page may never take the mouse (a frame that forbids it): steer with the plain cursor. Nothing else makes it free: a browser that says no today says yes at the next click
   this.rawOk=null;this.raw=false;this.again=0;this.askT=-1e4;         // rawOk: does this browser hand over the bare mouse (null: not known yet, true: it moved the view); raw: the mouse we hold is bare; again: a second try is on its way
-  this.soft=false;this.noes=0;this.swap=false;this.swaps=0;this.lockT=0;this.moves=this.empty=this.clicks=this.byPen=0;this.viaPointer=false;this.last='';   // soft: free for now, every click asks again; noes: clicks that did not bring the mouse; moves, empty: what the mouse we hold has told us; last: the same in words, for the settings page
+  this.soft=false;this.noes=0;this.swap=false;this.swaps=0;this.lockT=0;this.moves=this.empty=this.clicks=this.keys=this.byPen=0;this.viaPointer=false;this.last='';   // soft: free for now, every click asks again; noes: clicks that did not bring the mouse; moves, empty: what the mouse we hold has told us; last: the same in words, for the settings page
   this.mx=this.my=0;this.edge=0;this.wheel=0;this.wheelT=0;this.lostAt=-1e4;this.avg=0;
   this.pads=[];this.padI=-1;this.kind='xbox';this.layout=null;this.touchAt=-1e4;                          // padI: the gamepad of somebody playing alone
   this.deskAt=this.padAt=-1e6;this.t={x:0,z:0,m:0,lx:0,ly:0,v:0,eye:false};this.waiting=[];                                                         // touch stick; seats whose gamepad is gone
@@ -185,7 +187,8 @@ export class Input{
  get active(){return this.of(G.seat||seats[0]).active}
  /** Give the controls to the game (and take the mouse). Call it from a click or key press when you can. With a seat and several people: only that person's panel closes. */
  lock(seat){if(seat&&seats.length>1&&!this.menu){seat.busy=false;const d=this.deskHands;if(d?.seat===seat&&this.desk!=='touch'){this.want=true;this.grab()}return}
-  if(seat)seat.busy=false;this.menu=false;const d=this.deskHands;this.want=!!d&&d.device!=='touch';this.mx=this.my=this.edge=0;for(const s of seats)this.of(s).queue={};if(this.want)this.grab()}
+  if(seat)seat.busy=false;this.menu=false;const d=this.deskHands;this.want=!!d&&d.device!=='touch';this.mx=this.my=this.edge=0;for(const s of seats)this.of(s).queue={};this.sync();this.lockT=performance.now();this.moves=this.empty=this.clicks=this.keys=0;
+  if(this.locked&&this.want&&SAFARI&&this.raw&&!this.rawOk)this.renew();else if(this.want)this.grab()}
  /** Give the mouse back to a screen. Does not pause. With a seat and several people: only that person gets a panel, the others play on. */
  unlock(seat){if(seat&&seats.length>1&&!this.menu&&FIRSTPERSON()){seat.busy=true;if(this.deskHands?.seat===seat)this.letGo();return}
   this.menu=true;this.clear();this.letGo()}
@@ -194,7 +197,7 @@ export class Input{
  /** The click on PLAY takes the mouse at once and it stays ours while the arena is built. Safari hands it over only within about a second of a click, so asking when the arena stands (2 to 40 seconds later) came too late.
   *  Must be called straight from the click or key press. */
  early(){const d=this.deskHands;if(!d||this.device!=='keyboard')return;this.want=true;this.grab()}
- grab(){if(this.free&&!this.soft||this.locked||!this.want||this.asking)return;const raw=opt('rawInput')&&this.rawOk!==false,hand=performance.now()-this.deskAt<900;let told=false;clearTimeout(this.again);this.again=0;
+ grab(){if(this.free&&!this.soft||this.locked||!this.want||this.asking)return;const raw=opt('rawMouse')&&this.rawOk!==false&&(!SAFARI||this.rawOk||this.menu),hand=performance.now()-this.deskAt<900;let told=false;clearTimeout(this.again);this.again=0;
   this.asking=true;const at=this.askT=performance.now(),done=()=>{if(at===this.askT)this.asking=false},no=e=>{if(told||at!==this.askT)return;told=true;done();const m=(e?.name||'')+' '+(e?.message||'');
    if(raw&&/NotSupported/.test(m)){this.rawOk=false;return this.grab()}                                   // no raw movement on this system
    if(this.framed&&/SecurityError|sandbox/i.test(m))return this.setFree();
@@ -209,10 +212,10 @@ export class Input{
  /** Once a picture while we hold the mouse. Reported from Safari on a Mac with the bare mouse as the default (1.5.3): the cursor is gone and the view does not turn: nobody may be left without a mouse. */
  watch(){if(this.moves||this.viaPointer||performance.now()-this.lockT<350)return;
   if(this.empty>=8&&this.raw)this.renew(true);                                                              // bare, and nothing but zeros: the ordinary way
-  else if(this.empty>=16||this.clicks>=3&&performance.now()-this.lockT>2500){if(this.swaps<2)this.renew(this.raw);else if(this.empty>=16){this.setFree(true);this.soft=false;this.swap=true;document.exitPointerLock?.()}}}
+  else if(this.empty>=16||!this.menu&&this.clicks+this.keys/3>=3&&performance.now()-this.lockT>3000){if(this.swaps<2)this.renew(this.raw);else if(this.empty>=16){this.setFree(true);this.soft=false;this.swap=true;document.exitPointerLock?.()}}}
  /** Our idea of who has the mouse, from the browser itself: also when it forgot to tell us. */
  sync(){const had=this.locked,c=this.canvas;this.locked=document.pointerLockElement===c;if(had===this.locked)return;this.asking=false;
-  if(this.locked){this.raw=!!this.wasRaw;this.free=this.soft=false;this.noes=0;this.lockT=performance.now();this.moves=this.empty=this.clicks=this.byPen=0;clearTimeout(this.again);this.again=0;this.mx=this.my=this.edge=0;if(!this.want)document.exitPointerLock();return}
+  if(this.locked){this.raw=!!this.wasRaw;this.free=this.soft=false;this.noes=0;this.lockT=performance.now();this.moves=this.empty=this.clicks=this.keys=this.byPen=0;clearTimeout(this.again);this.again=0;this.mx=this.my=this.edge=0;if(!this.want)document.exitPointerLock();return}
   this.last=`${this.raw?'raw':'ordinary'}, ${this.moves} moves, ${this.empty} empty, ${Math.round((performance.now()-this.lockT)/1000)} s`;
   if(this.swap){this.swap=false;if(this.want&&!this.free)this.grab();return}
   this.lostAt=performance.now();if(this.want&&!this.menu)this.pause(true,this.deskHands?.seat)}              // the player pressed Esc or left the window
@@ -244,7 +247,7 @@ export class Input{
    if(on&&(a||e.code==='Slash'||e.code==='Quote'))e.preventDefault();                                     // no page scroll, no quick find
    if(e.repeat)return;
    if(on&&/^(Digit|Numpad)\d$/.test(e.code)){this.deskHands.pickSlot((+e.code.slice(-1)+9)%10);return}
-   if(a)this.press(a)});
+   if(on)this.keys++;if(a)this.press(a)});
   on(window,'keyup',e=>{if(e.pad)return;if(/^Meta/.test(e.code)){const h=this.deskHands;if(h)h.down={};return}                     // macOS sends no key-up for keys held with Cmd
    const a=KEYS[e.code];if(a)this.release(a)});
   on(window,'mousedown',e=>{if(e.seat||ghost())return;this.deskAt=performance.now();this.setDevice('keyboard');if(!live()||!(this.locked||ours(e)))return;
