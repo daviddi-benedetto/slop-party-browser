@@ -85,7 +85,7 @@ async function invite(){const r=R();if(!r)return online.openOnline({first});if(a
 /** What a new room starts with: the numbers of the last one. */
 const first=()=>{const m=ROOMS.find(m=>m.of===o.net)||ONLINE,p=o.per[m.id];return{mode:m.of,map:p.map||o.map,target:p.target,bots:p.bots,difficulty:o.difficulty}};
 /** Somebody came, left, changed; the host chose; the room closed. */
-bus.on('room',e=>{if(!el)return;if(e.what==='gone'){online.note('');if(e.text&&!online.isOpen()&&(!el.hidden||G.phase==='over'))toast({text:e.text,icon:'home',time:7})}else if(e.what==='people'&&!el.hidden){const x=e.came||e.left;if(x&&R()?.host&&x.seats[0])bus.emit('ui',{name:e.came?'confirm':'back'})}
+bus.on('room',e=>{if(!el)return;if(e.what==='toy'){if(!el.hidden)stage.showOff(10+e.p*8+e.s,e.n);return}if(e.what==='gone'){online.note('');if(e.text&&!online.isOpen()&&(!el.hidden||G.phase==='over'))toast({text:e.text,icon:'home',time:7})}else if(e.what==='people'&&!el.hidden){const x=e.came||e.left;if(x&&R()?.host&&x.seats[0])bus.emit('ui',{name:e.came?'confirm':'back'})}
  if(el.hidden)return;const was=el.classList.contains('room');sync();stage.setPeople(folks());label();if(was!==!!R()){cz.close(seats[0]);replay(el,'come');if(onTop(scope))(guest()?ui.cz:ui.play).focus({preventScroll:true})}});
 /** The column takes the left quarter; the characters stand in the middle of what is left. */
 function layout(){W=innerWidth;H=innerHeight;rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||12;const on=dressing(),low=W>=H&&H/rem<51,full=R()&&folks().length>5;el.classList.toggle('low',low);el.classList.toggle('tall',W<H);
@@ -94,7 +94,7 @@ function layout(){W=innerWidth;H=innerHeight;rem=parseFloat(getComputedStyle(doc
  if(sheet&&!on&&W>=H){const r=(sheet.offsetLeft+sheet.offsetWidth)/W;if(r<.76)stage.frameStage((r+1)/2+.005,.43,3.6)}}   // 4:3: nobody stands behind the column
 
 const CSS=`.mn{position:absolute;inset:0;pointer-events:none;overflow:hidden}.mn>*{pointer-events:auto}
-.mn-stage{position:absolute;inset:0;cursor:grab;touch-action:none}.mn-stage:active{cursor:grabbing}
+.mn-stage{position:absolute;inset:0;cursor:grab;touch-action:none}.mn-stage.hot{cursor:pointer}.mn-stage:active{cursor:grabbing}
 .mn-col{position:absolute;left:var(--mx);top:var(--my);bottom:var(--my);width:calc(22rem + 6rem*var(--text));display:flex;flex-direction:column;justify-content:center;gap:.62rem;pointer-events:none!important}.mn-col>*{pointer-events:auto;flex:none}
 .mn-col>.mn-logo{flex:0 1 13rem;min-height:5rem;aspect-ratio:1.53;align-self:flex-start;margin:0 0 .5rem -.3rem;display:flex;align-items:center}.mn-logo>*{display:block;max-width:100%}
 .mn-plain{margin:0;font:400 var(--t6)/.86 var(--num);color:var(--cream);text-shadow:var(--edge)}.mn-plain b{display:block;font-weight:400;color:#ff7468;margin-left:.35em}
@@ -171,7 +171,7 @@ export function nextMatch(now,changed){fields();let c={mode:now.mode,map:now.map
  const paint=()=>{const r=R();if(r){far=true;c={mode:r.opts?.mode||now.mode,map:r.opts?.map||c.map}}else if(far){far=own=false;c={mode:now.mode,map:now.map}}A.hidden=!!r&&!r.opts?.mode;A.setOptions(MODES.filter(m=>!r||m.net).map(m=>({value:m.id,label:m.name})),c.mode);B.setOptions(mapList(r?ONLINE:modeOf(c.mode)),c.map);for(const id in pics)pics[id].classList.toggle('on',id===c.map);el.inert=guest()};paint();
  return{el,paint,turn(d,rep){if(!guest())B._adjust(d,rep)},pick:()=>same()?null:{mode:modeOf(c.mode).name,map:MAPS.find(x=>x[0]===c.map)?.[1]||c.map},start(){keep();bus.emit('play',what())}}}
 export async function init(root){const [logo]=await Promise.all([mark(),document.fonts?.load('20px "Lilita One"','PLAY').catch(()=>{})]);fields();
- const catcher=h('div.mn-stage');stage.bindStage(catcher,r=>wardrobe.voice?(wardrobe.voice(r),true):false);
+ const catcher=h('div.mn-stage');stage.bindStage(catcher,r=>wardrobe.voice?(wardrobe.voice(r),true):false,shown);
  ui.play=button({label:'PLAY',icon:'play',kind:'primary',size:'lg',class:'mn-play',onClick:go});ui.net=button({label:'Play online',class:'mn-soft mn-net',onClick:invite});ui.cz=button({label:'Customize',class:'mn-soft mn-cz',onClick:()=>customize()});
  ui.room=h('div.mn-room',h('small','Room code'),ui.code=h('b.mn-code'),ui.how=h('small'));
  const bye=button({label:'Leave room',class:'mn-soft',sfx:'back',onClick(){const r=R();if(!r)return;if(off||crowd()<=seats.length){clearTimeout(off);off=0;bye.set({label:'Leave room'});r.end();return}bye.set({label:TOUCH?'Sure?':r.host?'Close it for all?':'Really leave?'});replay(bye,'sp-no');off=setTimeout(()=>{off=0;bye.set({label:'Leave room'})},2600)}});let off=0;ui.leave=bye;
@@ -190,13 +190,16 @@ export function show(){if(!el)return;busy=false;clearTimeout(asking);asking=0;el
  scope?.release();if(!came){came=true;const code=online.asked();if(code)setTimeout(()=>online.openOnline({code,first,go:!!load('netname','')}),300)}
  scope=focusScope(el,{first:guest()?ui.cz:ui.play,only:()=>seats[0],back(){(guest()?ui.cz:ui.play).focus({preventScroll:true})},key(e){if(dressing())return false;const c=e.code,d=c==='KeyQ'?-1:c==='KeyE'?1:0;if(/^(KeyX|Minus|KeyR)$/.test(c)){if(!e.repeat)surprise(seats[0]);return true}
   if(cz.isOpen(seats[0]))return false;if(d){if(!guest())ui.map._adjust(d,e.repeat);return true}                                    // the shoulders leaf through the maps from anywhere
-  if(c==='Slash'&&e.pad){hello([seats[0]]);return true}return false}})}
+  if(c==='Slash'&&e.pad){if(!e.repeat)boast(seats[0]);return true}return false}})}
 export function hide(){if(!el)return;G.home=false;for(const s of seats)cz.close(s);scope?.release();scope=null;el.hidden=true}
 export function update(dt){if(!el||el.hidden)return;cz.update(dt);hang();G.home=onTop(scope)&&!dressing();                       // input.js: only the bare menu lets guests leave with B and a single pad split off with Menu
- if(G.home&&!busy)for(const s of seats){if(s.busy||cz.isOpen(s))continue;const t=s.tap,d=t.has('lt')?-9:t.has('rt')?9:0;if(d){stage.turnToy(d,s);bus.emit('ui',{name:'tick'})}if(t.has('view'))hello(seats);if(t.has('y')&&s!==seats[0])hello([s])}
+ if(G.home&&!busy)for(const s of seats){if(s.busy||cz.isOpen(s))continue;const t=s.tap,d=t.has('lt')?-9:t.has('rt')?9:0;if(d){stage.turnToy(d,s);bus.emit('ui',{name:'tick'})}if(t.has('view'))hello(seats);if(t.has('y')&&s!==seats[0])boast(s)}
  for(let k=0;k<seats.length;k++){const s=seats[k],c=calm.get(s)||0;if(c>0){calm.set(s,c-dt);continue}if(!k||s.busy||s.auto||busy)continue;                      // player 1 works through the focus ring, the others with their own pad
   if(s.tap.has('a'))customize(s);else if(s.tap.has('x'))surprise(s)}}
-/** Y: your toy waves. View: everybody does. */
+/** Y, or a click on it: your toy shows off, and in a room everybody sees it. */
+function boast(s){const n=stage.showOff(s);if(n===-2)return hello([s]);bus.emit('ui',{name:'boop'});if(n>=0)shown(s.i,n)}
+const shown=(i,n)=>R()?.show(seats.findIndex(s=>s.i===i),n);
+/** View: everybody waves. */
 function hello(L){for(const s of L)stage.wave(s);bus.emit('ui',{name:'boop'})}
 /** view.html?kind=ui&file=menu&state=zombies,NeonYard : drives the stage by itself; with `flat` only the page over a painted sky, quick to load. */
 export async function preview(state=''){const c=G.renderer.domElement;c.style.cssText='position:fixed;inset:0;width:100%;height:100%';document.body.prepend(c);G.chars={};G.maps={};for(const s of state.split(',')){if(MODES.some(m=>m.id===s)){o.mode=s;ui.mode.set(s)}if(ui.pics[s]){o.map=s;ui.map.set(s);picture()}if(CHARS.includes(s)){seats[0].char=s;wardrobe.recall(seats[0])}}

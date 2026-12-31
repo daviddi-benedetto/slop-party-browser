@@ -43,6 +43,7 @@ export function baseStats(def){
   reload:def?.reload||1,  // seconds
   spinup:def?.spinup||0,  // seconds before the first shot
   pellets:Math.max(1,def?.pellets||1),
+  might:1,                // fx/muzzle, sfx/combat: how much bigger the flash and how much deeper the bang is, from all damage cards together (1..1.6)
   spread:def?.spread||0,  // hip spread, degrees
   adsSpread:def?.adsSpread??.3,   // spread multiplier while fully aimed (the Nosy Neighbour: wild from the hip, dead straight through the scope)
   zoom:def?.zoom||1,      // field-of-view multiplier while aimed (input, camera)
@@ -175,7 +176,7 @@ export const CARDS=[
  card("Jetpack","Jetpack",'jump','epic',"Hold jump in the air to fly,\nrefuels on the ground",s=>{s.jetpack=s.jetpack?s.jetpack*1.4:1.8},{more:"40% more jetpack fuel"}),
  card("Firecrackers","Firecrackers",'boom','epic',"Every bullet goes off\nwhere it lands\n-20% fire rate",(s,g)=>{if(nth(s,'nBoom')>1){s.explode+=1.2;s.damage*=1.15}else{s.explode+=2.4;if(g.bullet)s.interval/=.8}},{needs:'bullet',max:3,more:"Explosions reach 1.2 m further\n+15% damage"}),
  card("NosyBullets","Nosy Bullets",'target','epic',"Bullets sniff out enemies\n-40% damage",(s,g)=>{s.homing+=1.2;if(g.bullet)s.damage*=nth(s,'nHome')>1?1/.6:.6},{needs:'bullet',max:2,more:"Bullets sniff twice as hard\nand hit at full damage"}),
- card("TeacupCannon","Teacup Cannon",'skull','epic',"+70% damage\n-40% max health",s=>{s.damage*=1.7;s.maxHp*=.6},{max:3}),
+ card("TeacupCannon","Teacup Cannon",'skull','epic',"+70% damage\n-30% max health",s=>{s.damage*=1.7;s.maxHp*=.7},{max:3}),
  card("CouchPotato","Couch Potato",'shield','epic',"+60 max health\n-15% move speed",s=>{s.maxHp+=60;s.moveSpeed*=.85}),
  card("Overdrive","Overdrive",'bolt','epic',"+35% fire rate, twice the\nmagazine, 30% faster reload",s=>{s.interval/=1.35;s.mag*=2;s.reload*=.7;s.spread+=.7}),
  card("Deadeye","Deadeye",'target','epic',"+100% damage, 2x bullet speed,\nno bullet drop, -30% fire rate",(s,g)=>{s.damage*=2;s.speed*=2;s.drop=0;s.interval/=.7},{needs:'bullet',max:2}),
@@ -188,7 +189,7 @@ export const CARDS=[
  card("BuddyDrone","Buddy Drone",'target','epic',"A little drone follows you\nand shoots nearby enemies",s=>{s.drones+=1},{max:5,more:"One more drone\nshoots at your side"}),
  card("PartyPooper","Party Pooper",'skull','epic',"When you are KO'd you explode:\nup to 75 damage all around",s=>{s.martyr=s.martyr?s.martyr+1:7},{more:"Your last explosion\nreaches 1 m further"}),
  card("ChainReaction","Chain Reaction",'skull','epic',"Enemies you KO explode\nand hurt their friends",s=>{s.corpseBomb=s.corpseBomb?s.corpseBomb+1:G.mode==='zombies'?5:7},{more:"The explosions of your KOs\nreach 1 m further"}),
- card("StickyRounds","Sticky Rounds",'boom','epic',"Bullets stick, then explode\n-20% fire rate",(s,g)=>{s.sticky=s.sticky||.6;s.explode=Math.max(s.explode,2.2);if(g.bullet)s.interval/=.8},{needs:'bullet',max:1}),
+ card("StickyRounds","Sticky Rounds",'boom','epic',"Bullets stick to toys and walls,\nthen they go off",s=>{s.sticky=s.sticky||.4;s.explode=Math.max(s.explode,2.8)},{needs:'bullet',max:1}),
  card("BullRush","Bull Rush",'speed','epic',"Melee lunges you 6 m forward\n+40% melee damage",s=>{s.meleeCharge+=6;s.meleeMult*=1.4},{fun:'melee',more:"Melee lunges you 6 m further\n+40% melee damage"}),
 ];
 const byId=Object.fromEntries(CARDS.map(c=>[c.id,c]));
@@ -226,6 +227,7 @@ export function computeStats(def,cards){
  s.frost=Math.min(s.frost,.8);s.homing=Math.min(s.homing,14);s.drones=Math.min(s.drones,5);s.blockBurst=Math.min(s.blockBurst,36);s.draw=clamp(s.draw,1,5);
  if(s.bubble)s.bubble=Math.max(s.bubble,1.5);
  if(s.melee){s.damage=s.meleeDamage;s.interval=s.meleeCd}
+ if(def?.damage>0)s.might=clamp((s.damage*s.pellets/(def.damage*Math.max(1,def.pellets||1)))**.75,1,1.6);
  return s}
 
 /** Call after every change of gun or cards: sets a.stats, health maximum (same share of health) and body size. A used second wind stays used. */
@@ -267,6 +269,11 @@ export function cardUseful(a,c){const def=a.weapon?.def;
  return c.needs!=='bullet'||isBullet(def)}
 /** What the card says to this person: the text of the next copy when they own one already. c = card or id. */
 export function cardText(a,c){if(typeof c==='string')c=cardById(c);if(!c)return'';let n=0;if(c.more&&a?.cards)for(const id of a.cards)if(id===c.id)n++;return n?typeof c.more==='function'?c.more(n):c.more:c.desc}
+/** Two cards that do something together (eight measured in Node, the rest follow from the code). Said once, beside the picture of the second one, in place of what it does alone: that stood on the card a moment ago. */
+const PAIRS={'ChainLightning FrostRounds':'Lightning shatters iced toys: +50% damage','ChainLightning FrostGuard':'Lightning shatters iced toys: +50% damage','DoubleTake Sunflower':'One shield, two rings of bullets','BlinkGuard DoubleTake':'One shield, two teleports',
+ 'ChainReaction PartyPooper':'Your last explosion sets theirs off','Firecrackers Vampire':'Every explosion heals you too','Bouncy Pinball':'More bounces, and each one adds 40% damage','Grudge ReloadGuard':'One shield: full magazine, charged shot','GroundSlam VacuumGuard':'Pull them in, then land on them',
+ 'Backstab BlinkGuard':'Teleport past them, stab from behind','Jetpack SkyHunter':'Fly and shoot: +50% all the way','Adrenaline SnoozeButton':'1 health left is when you get fast'};
+export function pairText(a,id){const C=a?.cards;if(!C||C.filter(x=>x===id).length!==1)return'';for(let i=C.length;i--;){const t=C[i]!==id&&PAIRS[C[i]<id?C[i]+' '+id:id+' '+C[i]];if(t)return t}return''}
 /** For the row of cards in the HUD: {asleep: the gun in hand cannot use it, text: what it gives right now, '' when that never changes}. */
 export function cardNow(a,id){const c=byId[id],s=a?.stats,def=a?.weapon?.def;if(!c||!s)return{asleep:false,text:''};
  const asleep=c.needs==='mag'?!!def&&s.melee:c.needs==='bullet'&&!isBullet(def);
@@ -303,6 +310,16 @@ bus.on('hit',e=>{const{a,v,pos,dir}=e,s=a?.stats;if(!pos||!v)return;
  if(s.giantSlayer&&isLeader(v)){fx({pos,n:8,colors:[0xffc53a,0xfff1b8],kind:'star',size:.3,size2:.08,speed:5.5,spread:.9,life:.55,gravity:4,glow:.6});sound('slayer',a,pos,v=>v.tone({type:'triangle',f:1318,t:.09,g:.3}).tone({type:'triangle',f:1976,t:.12,g:.26,delay:.045}))}
  if(s.airDmg&&!a.onGround){fx({pos,n:4,colors:[0x7fd0ff,0xffffff],kind:'star',size:.16,size2:.05,speed:4,spread:.9,life:.45,drag:2,glow:.6});sound('sky',a,pos,v=>v.tone({f:700,f2:1500,t:.1,g:.22}),.6)}
  if(s.speedDmg&&dir){const k=clamp(Math.hypot(a.vel.x,a.vel.y,a.vel.z)/16,0,1);if(k>.55)fx({pos,n:3+k*6|0,colors:[0xff8a2b,0xffd257],kind:'spark',size:.1,size2:.02,speed:6+8*k,dir,spread:.35,life:.3,stretch:1.6,glow:2})}});
+/** Cards that are only a number get an answer of their own on the hit: copper splinters, a white streak out of the back, broken china, a red ring. The flash and the bang grow with s.might (fx/muzzle.js, sfx/combat.js). */
+bus.on('hit',e=>{const{a,v,pos,dir}=e,C=a?.cards;if(!pos||!v||!C?.length||a===v||e.melee||(e.kind||'bullet')!=='bullet'&&e.kind!=='explode'||!now_('num'+a.id,.07))return;
+ if(C.includes('HollowPoints'))fx({pos,n:8,colors:[0xe08a3e,0xffc98a,0xc46a2a],kind:'shard',size:.21,size2:.06,speed:4.5,spread:1,life:.5,gravity:9,glow:.5});
+ if(C.includes('HighVelocity')&&dir)fx({pos,n:5,colors:[0xffffff,0xbfe4ff],kind:'spark',size:.11,size2:.02,speed:15,dir,spread:.2,life:.24,stretch:3,glow:2.4});
+ if(C.includes('TeacupCannon')){fx({pos,n:9,colors:[0xffffff,0xf4f8fc,0x6fa3d8],kind:'shard',size:.26,size2:.1,speed:4,spread:1,life:.65,gravity:10,glow:.3});sound('cup',a,pos,v=>v.tone({f:2650,f2:2480,t:.13,g:.2}).tone({f:4310,t:.07,g:.1,delay:.02}).noise({f:5200,q:3,t:.03,g:.25}),.55)}
+ if(C.includes('Deadeye'))fx({pos,n:1,colors:[0xef4b3f],kind:'ring',size:.25,size2:1.7,speed:0,life:.26,glow:2})});
+/** Spring Legs: a sofa spring under every jump from the ground, higher with every copy. */
+bus.on('jump',e=>{const a=e.a,s=a?.stats;if(!s||e.n>1||e.stomp||!a.cards?.includes('SpringLegs'))return;const k=Math.min(1.5,s.jump)/1.18;sound('boing',a,a.pos,v=>v.tone({f:175*k,f2:520*k,t:.26,g:.3,a:.004,fm:{f:24,d:60}}).tone({type:'triangle',f:350*k,f2:930*k,t:.2,g:.1,fm:{f:24,d:85},lp:2600}),.6)});
+/** Quick Hands: the new magazine goes home with a zip. */
+bus.on('reloaded',e=>{const a=e.a;if(!a?.isMe||e.instant||!a.cards?.includes('QuickHands'))return;sound('zip',a,a.pos,v=>v.noise({f:900,f2:4600,q:1.4,t:.08,g:.4,a:.01}).tone({type:'triangle',f:1500,f2:2700,t:.06,g:.2,delay:.04}),.6)});
 /** Pinball: every bounce that adds damage rings a step higher and throws a bigger spark. */
 bus.on('bounce',e=>{const s=e.a?.stats;if(!s?.bounceDmg||!e.pos||e.def?.proj?.bounceDmg)return;const n=e.n||1;fx({pos:e.pos,n:Math.min(4+n*3,16),colors:[0xffb52e,0xfff1b8],kind:'spark',size:.08+.025*n,size2:.02,speed:4+n,dir:e.normal,spread:.6,life:.3,gravity:5,glow:2});
  fx({pos:e.pos,n:1,colors:[0xffb52e],kind:'ring',size:.15,size2:.5+.25*n,speed:0,life:.2,glow:1.4});sound('ric'+n,e.a,e.pos,v=>v.tone({type:'triangle',f:620*1.26**Math.min(n,7),t:.1,g:.3}),.6)});

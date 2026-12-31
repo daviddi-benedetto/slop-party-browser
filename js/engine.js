@@ -197,6 +197,8 @@ function lazyMatrix(force){if(!this.visible){this._stale=true;return}THREE.Objec
 
 const shown=o=>{for(;o;o=o.parent){if(!o.visible)return false;if(o.isScene)return true}return false};
 
+/** How many arenas besides the one we play in keep their shader programs (about 140 each, roughly 10 MB). 1: going back and forth between two arenas makes none again; an arena from longer ago makes its own again, as at the first visit. 0 saves those 10 MB, 5 keeps them all. */
+const KEPT=1;
 export class Engine{
  constructor(canvas){
   const r=this.renderer=new THREE.WebGLRenderer({canvas,antialias:false,depth:false,powerPreference:'high-performance',stencil:false,alpha:false});this.canvas=canvas;if(navigator.webdriver||/[?&](phone|memory|bench)=/.test(location.search)){this.ledger=new Ledger(r.getContext());r.resetState()}
@@ -243,11 +245,14 @@ export class Engine{
  nightMood(moon,all){if(this._calm){this.sun.intensity=this._calm.sun*moon;this.hemi.intensity=this._calm.hemi*all}}
  /** What shiny things reflect: the sky as it is now. Drawn again when the clouds are ready. */
  _env(){const old=this.env;this.env=this.pmrem.fromScene(this.sky.envScene,.025,1,900);this.scene.environment=this.env.texture;this.scene.environmentIntensity=this.envK;old?.dispose();const t=this.renderer.getRenderTarget();this._depthless(this.env);this.renderer.setRenderTarget(t)}
- /** Phones close a page that grows too fat. So the pictures of the arena we leave come off the card (three.js puts them back by itself when somebody returns), and once shaders have piled up, every one that was made for the lamps of older arenas goes too: the new arena makes its own behind the loading picture. */
- _letGo(root){const T=new Set(),M=new Set(),see=(o,pics)=>{for(const m of[].concat(o.material||[])){M.add(m);if(pics)for(const k in m){const t=m[k];if(t?.isTexture&&!t.isRenderTargetTexture)T.add(t)}}};root?.traverse(o=>see(o,true));for(const t of T)t.dispose();
-  if(this.renderer.info.programs.length>240){this.scene.traverse(o=>see(o,false));for(const m of M)m.dispose()}}
+ /** Shader programs are made for the lamps of one arena, and the next one has other lamps: every arena left 170 programs behind for good. renew(roots): all paint in these scenes lets go of its programs. They stay on the card at least until the function that comes back is called, when the new arena stands and has all it needs: whatever it needs too was found again by then, so nothing is made twice and nothing is missing. The arena before this one keeps its own a while longer (KEPT). The menu's own programs stay for ever (house). */
+ renew(...roots){const P=this.renderer.info.programs,held=P.filter(p=>p.usedTimes>(p.held||0)),M=new Set();for(const p of held){p.usedTimes++;p.held=(p.held||0)+1}for(const r of this._worn||[]){const m=r.deref();if(m)M.add(m)}this._worn=null;
+  for(const R of[...roots,this._cast])R?.traverse?.(o=>{for(const m of[o.material,o.customDepthMaterial,o.customDistanceMaterial].flat())if(m)M.add(m)});for(const m of M)m.dispose();
+  return()=>{const K=this._held||=[];K.push([P,held]);let n=0;while(K.length>KEPT){const[Q,H]=K.shift();if(Q!==this.renderer.info.programs)continue;/* the card was lost: they are gone */for(const p of H)if(p.held--,!--p.usedTimes){const i=Q.indexOf(p);if(i>=0){Q[i]=Q[Q.length-1];Q.pop()}p.destroy();n++}}return n}}
+ /** menu = true: a match begins, and every program that no match has made belongs to the menu. Without it: the programs of now that are not the menu's are the match's, and everybody's paint is noted for renew(), because the toys of a match are gone by then. */
+ house(menu){const S=this._ours||=new WeakSet();if(!menu){const W=new Set();for(const r of this._worn||[]){const m=r.deref();if(m)W.add(m)}this.scene.traverse(o=>{for(const m of[].concat(o.material||[]))W.add(m)});this._worn=[...W].map(m=>new WeakRef(m))}for(const p of this.renderer.info.programs)if(!p.house&&!S.has(p)){if(menu){p.house=true;p.usedTimes++}else S.add(p)}}
  /** Called once per map, after Level.finish(): takes the map's sky and bakes the shadows of everything that never moves. */
- setLevel(L){if(!L)return;this.pacer.forget();this._dark();const old=this.level;if(old&&old!==L&&old.root?.parent===this.scene)this.scene.remove(old.root);if(PH&&old&&old!==L)this._letGo(old.root);this.level=L;if(L.root&&!L.root.parent)this.scene.add(L.root);
+ setLevel(L){if(!L)return;this.pacer.forget();this._dark();const old=this.level;if(old&&old!==L&&old.root?.parent===this.scene)this.scene.remove(old.root);this.level=L;if(L.root&&!L.root.parent)this.scene.add(L.root);
   this.setSky(L.sky||{},L.map?.id);
   // the part people play in: spawns and pick-ups plus a margin, not the hills behind it
   const b=this.area=new THREE.Box3();for(const p of[...L.spawns||[],...L.pads||[],...L.shrines||[],...L.healths||[]])b.expandByPoint(X.set(p.x,p.y,p.z));if(b.isEmpty())b.set(X.set(-22,0,-22),Y.set(22,6,22));

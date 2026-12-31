@@ -1,6 +1,6 @@
 // Slop Palace, what is inside: every room stopped in the middle of the party. build(L) fills it; places from plan.js stay clear by 1.5 m, running lanes by 3 m.
 import {THREE,C,rbox as soft,mesh,mat,matte,plastic,metal,glow,glass,cap,group,cyl,cylZ,ball,torus,tube,cone,lathe,extrude,star,canvasTex} from '../lean.js';
-import {rng} from '../../util.js';import {G} from '../../game/state.js';
+import {rng} from '../../util.js';import {lend} from '../../surfaces.js';import {G} from '../../game/state.js';
 /** Thin and tiny boxes get sharp edges (12 triangles, not 44): nobody sees the bevel of a shelf. */
 const rbox=(w,h,d,r,n)=>Math.min(w,h,d)<=.1||Math.max(w,h,d)<.32?new THREE.BoxGeometry(w,h,d):soft(w,h,d,r,n);
 const PI=Math.PI,H=PI/2,sin=Math.sin,cos=Math.cos;
@@ -70,7 +70,7 @@ const paintStick=g=>{g.clearRect(0,0,1024,1024);const r=rng(5);
  box(g,776,1030,240,244,'#e9dcc0',8);box(g,776,1030,240,56,'#a8433a',8);txt(g,'PARTY RULES',896,1060,36,'#fff1d6',220);['NO RUNNING','NO SHOOTING','NO SAD FACES','NO REFUNDS'].forEach((t,i)=>{const y=1114+i*42;dot(g,802,y,15,'#2f7f86');txt(g,String(i+1),802,y+2,22,'#fff1d6');g.font=`26px ${FONT}`;g.textAlign='left';g.fillStyle='#4a3024';g.fillText(t,826,y+2,180)});g.strokeStyle='#d8453a';g.lineWidth=7;g.lineCap='round';g.beginPath();g.moveTo(822,1160);g.quadraticCurveTo(900,1146,1004,1158);g.stroke();g.lineCap='butt'};
 const TALL=1280;                                              // the painted sheet of posters and stickers is higher than wide
 function sheets(){if(shine)return;const a=canvasTex(1024,1024,paintShine),b=canvasTex(1024,TALL,paintStick);shine=new THREE.MeshStandardMaterial({color:0x111111,roughness:.25,emissive:0xffffff,emissiveMap:a,emissiveIntensity:1.1});stick=new THREE.MeshStandardMaterial({map:b,roughness:.85,alphaTest:.4,polygonOffset:true,polygonOffsetFactor:-2,side:THREE.DoubleSide});
- font.then(()=>{for(const[t,f]of[[a,paintShine],[b,paintStick]]){f(t.image.getContext('2d'));t.needsUpdate=true}})}
+ font.then(()=>{for(const[t,f]of[[a,paintShine],[b,paintStick]]){f(t.image.getContext('2d'));t.needsUpdate=true;const h=t.image.height;lend([t],()=>[canvasTex(1024,h,f)])}})}      // painted once for all visits; while they are on the card the page does not hold them too (9 MB)
 /** A flat piece of a sheet (pixels x,y,w,h of 1024), facing +Z. */
 function cut(m,x,y,w,h,W,HH){const g=new THREE.PlaneGeometry(W,HH),u=g.attributes.uv,k=m===shine?1024:TALL;for(let i=0;i<4;i++)u.setXY(i,(x+u.getX(i)*w)/1024,1-(y+(1-u.getY(i))*h)/k);const o=mesh(g,m);o.castShadow=false;return o}
 const screen=(i,w,h)=>cut(shine,(i%4)*256,(i>>2)*256,256,256,w,h),marquee=(i,w,h)=>cut(shine,(i%4)*256,512+(i>>2)*72,256,72,w,h),sign=(i,w)=>{const g=group(M(rbox(w+.16,w*.375+.16,.14,.05,1),matte(D.coal)));const s=cut(shine,(i%4)*256,656+(i>>2)*96,256,96,w,w*.375);s.position.z=.086;g.add(s);for(let k=0;k<7;k++)for(const y of[-1,1])g.add(M(new THREE.SphereGeometry(.035,5,3),glow(0xffd58a,1.4),(k/6-.5)*w,y*(w*.1875+.05),.075));return quiet(g)};

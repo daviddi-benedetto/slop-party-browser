@@ -1,6 +1,6 @@
 // Menu, card, announcer, shrine and health sounds: marimba, wood blocks, toy glockenspiel, timpani, and a muted trumpet that "talks".
 // Everything is in C major pentatonic, so any two of these sounds agree with each other. Stingers queue up instead of piling up.
-import {defSound,play,playFn,duck,actx,hear,people,inRoom,warmRoom} from '../audio.js';import {speak,voiceOf} from './voices.js';import {bus,clamp,rand} from '../util.js';import {G} from '../game/state.js';import {seats,seatOf} from '../game/seats.js';import {WEAPONS} from '../weapons/index.js';
+import {defSound,play,playFn,duck,actx,hear,people,inRoom,warmRoom} from '../audio.js';import {utter,hold} from './voices.js';import {bus,clamp,rand} from '../util.js';import {G} from '../game/state.js';import {seats,seatOf} from '../game/seats.js';import {WEAPONS} from '../weapons/index.js';
 let cardById=null;import('../game/stats.js').then(m=>cardById=m.cardById).catch(()=>{});
 const N=m=>440*2**((m-69)/12),SCALE=[0,2,4,7,9],P=(i,root=72)=>N(root+12*Math.floor(i/5)+SCALE[(i%5+5)%5]);   // P(i): i-th pentatonic note above C5
 
@@ -164,16 +164,18 @@ bus.on('matchpoint',e=>say('say.point',1.1,{arg:{me:mine(e?.a)},delay:.4,must:1,
 bus.on('finalko',()=>{hush();busy=now()+1.2;play('say.final');duck(.2,1.6)});
 let led=null;bus.on('lead',e=>{const was=led,solo=!many();led=e?.a||null;if(mine(led)){if(was!==led&&(!solo||!mine(was)))say('say.lead',.6,{delay:.35,seat:seatOf(led)})}else if(solo&&(mine(was)||(G.me?.kos>0&&G.me.kos===led?.kos-1)))say('say.lost',.6,{delay:.35})});   // together, one trumpet for the new leader is enough
 bus.on('streak',e=>{if(mine(e?.a)&&e.n>(people()>2?2:1))say('say.streak',.7,{arg:e,delay:.24,seat:seatOf(e.a)})});
-bus.on('matchend',e=>{hush();led=null;const w=e?.winner;const who=w?.actor||w;if(who?.look)later(()=>{if(G.phase==='over')playFn(v=>speak(v,voiceOf(who),'win'),{bus:'ui',vol:.8})},2.75);const won=mine(w?.actor||w)||(w?.id!=null&&seats.some(s=>s.actor?.id===w.id));busy=now()+3;play(won?'say.win':'say.lose');if(e?.podium?.pos)later(()=>play('podium.light'),.3);duck(.15,2.8)});
-/** Small answers to clever play. k: back = a stamp comes down and it flies home, pair = one knock, two bells, snatch / missed = a gun out of somebody's hands, saved = a warm hand. */
+bus.on('matchend',e=>{hush();led=null;const w=e?.winner;const who=w?.actor||w;hold(2.7);if(who?.look)utter(who,'win');const won=mine(w?.actor||w)||(w?.id!=null&&seats.some(s=>s.actor?.id===w.id));busy=now()+3;play(won?'say.win':'say.lose');if(e?.podium?.pos)later(()=>play('podium.light'),.3);duck(.15,2.8)});
+/** Small answers to clever play. k: back = a stamp comes down and it flies home, pair = one knock, two bells, snatch / missed = a gun out of somebody's hands, saved = a warm hand, jump = a spring: got them on the way through the air from a jump pad. */
 const DEED={back(v){slap(v,0,.85);wood(v,P(4,60),.1,.3);wood(v,P(2,60),.17,.26);mar(v,P(4),.25,.32);glock(v,P(6,72),.25,.1,.7)},
  pair(v){v.thump(.5,150,.1);mar(v,P(0),0,.3);glock(v,P(3,72),.08,.13,.7);glock(v,P(5,72),.17,.15,.8)},
  snatch(v){v.noise({f:900,f2:4200,q:1.4,t:.09,g:.32,a:.03});wood(v,P(3),.075,.3);wood(v,P(5),.13,.34)},
  missed(v){v.noise({f:3600,f2:800,q:1.4,t:.1,g:.28,a:.01});wood(v,P(3,60),.07,.32);wood(v,P(1,60),.15,.36)},
- saved(v){mar(v,P(0,60),0,.3,1.2);mar(v,P(2,60),.09,.3,1.2);mar(v,P(3),.18,.34,1.3);glock(v,P(5,72),.18,.06)}};
-defSound('say.deed',(v,e)=>{room(v,.14);DEED[e?.k]?.(v)},{...U,vol:.8,min:.1});
+ saved(v){mar(v,P(0,60),0,.3,1.2);mar(v,P(2,60),.09,.3,1.2);mar(v,P(3),.18,.34,1.3);glock(v,P(5,72),.18,.06)},
+ jump(v){v.tone({type:'triangle',f:190,f2:760,t:.13,g:.3,a:.008}).tone({type:'triangle',f:200,f2:640,t:.07,g:.12,delay:.12,a:.006});mar(v,P(3),.14,.28);mar(v,P(5),.2,.3)}};
+const EVEN={back:.9,pair:1.27,snatch:1.95,missed:1.45,saved:1.15,jump:1.33};       // measured: all as loud as a toy's voice (-18 dB, K-weighted, .1 s), the lost gun 2 dB softer; new leader and streak stay 3 dB above them
+defSound('say.deed',(v,e)=>{v.g.gain.value*=EVEN[e?.k]||1;room(v,.14);DEED[e?.k]?.(v)},{...U,vol:.8,min:.1});
 const did=(k,a,delay=0)=>say('say.deed',.35,{arg:{k},delay,seat:many()?seatOf(a):null,dk:.8});
-bus.on('ko',e=>{const a=e?.a,k=e?.ret?'back':e?.one===2?'pair':'';if(k&&a&&a!==e.v&&!e.v?.horde&&a.isMe&&seatOf(a))later(()=>did(k,a,.26),.02)});      // a moment later, so the word for two and more goes first
+bus.on('ko',e=>{const a=e?.a,k=e?.ret?'back':e?.one===2?'pair':a?.offPad&&!a.onGround&&a.airTime<2&&!/burn|poison|thorns|drone|fall/.test(e.kind)?'jump':'';if(k&&a&&a!==e.v&&!e.v?.horde&&a.isMe&&seatOf(a))later(()=>did(k,a,.26),.02)});      // a moment later, so the word for two and more goes first
 bus.on('z:saved',e=>{for(const a of[e.a,e.v])if(seatOf(a))did('saved',a,.12)});
 const SAID=/^(Bank shot|On a roll|Goal!|Hat trick!|Too late|Slalom!|Snooze!)/;           // these already have a sound of their own
 bus.on('notice',e=>{if(e?.snd){did(e.snd,e.a);return}if(now()>busy&&!SAID.test(e?.text||''))play('ui.notice',{seat:many()?seatOf(e?.a):null})});

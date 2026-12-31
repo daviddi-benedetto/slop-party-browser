@@ -148,7 +148,8 @@ Knockout cards (Fresh Mag, On a Roll, Party Pooper, Victory Snack...) can't show
 | Snooze Button | 74% | 61% | none: the difference is chance |
 | Vampire | 42% | 62% | heals 15 -> 25% |
 | Loose Marbles | 41% | 60% | +15 -> +35% damage |
-| Sticky Rounds | 39% | 54% | fire rate -35 -> -20%, fuse .8 -> .6 s |
+| Sticky Rounds | 39% | 54% | fire rate -35 -> -20%, fuse .8 -> .6 s. Dec 31: measured again 43% (+-4, 720 fights); no fire rate cost any more, fuse .4 s, radius 2.2 -> 2.8 m: 51% (+-3, 1080 fights) |
+| Teacup Cannon | 48% (+-4) | 55% (+-3) | Dec 31: health -40 -> -30% |
 | Overdrive | 42% | 49% | makes any gun automatic |
 
 **Open:** the four strongest cards did not get measurably weaker. Health tins (50 health, 15 s), shield (4 s) and dash (3 s) were left as they are and not tested on their own.

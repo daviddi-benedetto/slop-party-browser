@@ -4,7 +4,7 @@
 import {G} from '../game/state.js';import {act,track,hump,ring,throwOut,bringIn,seg as part01} from '../game/reload.js';
 let walnut=null;
 function wood(k){if(walnut)return walnut;let s=7;const R=()=>(s=(s*16807)%2147483647)/2147483647;                  // seeded: every Nosy Neighbour is cut from the same tree
- const map=k.canvasTex(512,256,(g,w,h)=>{g.fillStyle='#96532a';g.fillRect(0,0,w,h);
+ const map=k.canvasTex(512,256,(g,w,h)=>{s=7;g.fillStyle='#96532a';g.fillRect(0,0,w,h);
   for(let i=0;i<9;i++){const y=R()*h,b=g.createLinearGradient(0,y-34,0,y+34),c=i%2?'60,26,10':'205,128,66';b.addColorStop(0,`rgba(${c},0)`);b.addColorStop(.5,`rgba(${c},.38)`);b.addColorStop(1,`rgba(${c},0)`);g.fillStyle=b;g.fillRect(0,y-34,w,68)}
   for(let i=0;i<46;i++){const y=R()*h,a=3+R()*9,p=R()*6;g.strokeStyle=R()<.7?`rgba(58,24,9,${.2+R()*.4})`:`rgba(232,164,96,${.15+R()*.25})`;g.lineWidth=.8+R()*2.6;g.beginPath();for(let x=0;x<=w;x+=16){const v=y+Math.sin(x/w*Math.PI*2+p)*a+Math.sin(x/w*Math.PI*4+p*2)*a*.35;x?g.lineTo(x,v):g.moveTo(x,v)}g.stroke()}},{repeat:[2.6,5.2]});
  walnut=new k.THREE.MeshPhysicalMaterial({map,roughness:.42,clearcoat:.55,clearcoatRoughness:.3});return walnut}

@@ -9,7 +9,7 @@ const edge=n=>`text-shadow:0 .025em 0 var(--bs),0 .05em 0 var(--bs),0 .075em 0 v
 const CSS=`
 .wd,.wd-seat{position:absolute;inset:0;overflow:hidden;pointer-events:none;contain:strict}.wd>div,.wd-seat>div{position:absolute}
 /* 1em = the smallest text in a view (2.3% of its height, never under 13 px; a little more in a shared screen): nothing below may be under 1em */
-.wd-seat{font-size:max(13px,min(calc(var(--vh,1vh)*2.3),calc(var(--vw,1vw)*1.7))*var(--text,1))}.seat:not([data-n="1"])>.wd-seat{font-size:max(13px,min(calc(var(--vh)*3),calc(var(--vw)*2.3))*var(--text,1))}
+.wd-seat{font-size:max(13px,min(calc(var(--vh,1vh)*2.3),calc(var(--vw,1vw)*1.7))*var(--text,1))}.seat:not([data-n="1"])>.wd-seat{font-size:max(13px,min(calc(var(--vh)*3),calc(var(--vw)*2.3))*var(--text,1))}.seat:not([data-n="1"],[data-n="2"])>.wd-seat{font-size:max(14px,min(calc(var(--vh)*3.5),calc(var(--vw)*2.65))*var(--text,1))}
 /* toy letters: a glossy face, a side wall in a darker shade, one ink edge round both */
 .wd-t{display:inline-flex;font:400 1em/1.1 var(--num);white-space:pre;letter-spacing:.035em}
 .wd-t b{position:relative;display:block;font-weight:400;color:var(--bs);transform-origin:50% 85%;${edge(14)};will-change:transform}.wd-mid .wd-t b{transform-origin:50% 50%;${edge(36)}}
@@ -141,7 +141,7 @@ function stamp(P,e,n,L){const c=cause(e),v=e.v,did=verb(deed(e),G.settings?.rude
  const held=c[0]&&c[0]===e.a?.weapon?.def?.id;                       // the gun in your hands needs no caption
  // the third line: how you did it; else another gun than the one in your hands; else, now and then from the third time on, how it stands between you two
  const up=G.match?.ladder&&WEAPONS[G.match.ladder[e.a?.kos]],how=up?'now '+gun(up.name):way||(held?'':c[0]?'with '+gun(WEAPONS[c[0]].name):c[2]==='melee'?'with a knife':c[2]==='fall'?'off the map':'')||(us.news?us.up:''),who=h('div.wd-who',!(tight&&(n>1||G.seats.length>4))&&h('em',tight&&way?lead(way):did),name,!tight&&how&&h('em',how)),row=h('div.wd-row',medal,who);
- if(n>=2){const st=toy((G.settings?.rude===false&&POLITE[k]||STREAK[k])+(n>8?' x'+n:'')+'!',hue,'wd-word'),L=[...st.children],m=(L.length-1)/2;if(!tight)st.style.setProperty('--sz',1.95+.13*k+'em');L.forEach((b,i)=>{const q=(i-m)/m;if(tight)return;b.style.setProperty('--y',(q*q*.3).toFixed(3)+'em');b.style.setProperty('--r',(q*9).toFixed(1)+'deg')});tight?who.prepend(st):P.ko.append(st);hop(st,22);
+ if(n>=2){const st=toy((G.settings?.rude===false&&POLITE[k]||STREAK[k])+(n>8?' \u00d7'+n:'')+'!',hue,'wd-word'),L=[...st.children],m=(L.length-1)/2;if(!tight)st.style.setProperty('--sz',1.95+.13*k+'em');L.forEach((b,i)=>{const q=(i-m)/m;if(tight)return;b.style.setProperty('--y',(q*q*.3).toFixed(3)+'em');b.style.setProperty('--r',(q*9).toFixed(1)+'deg')});tight?who.prepend(st):P.ko.append(st);hop(st,22);
   medal.prepend(h('div.wd-bits',P.bits));P.bits.forEach((b,i)=>{b.style.setProperty('--c',i%3===1?'#fff1d6':hue);if(!i){an(b,[{transform:'scale(.5)',opacity:1},{transform:`scale(${1.5+.12*k})`,opacity:0}],{duration:420,delay:80});return}if(i>4+k){b.getAnimations().forEach(x=>x.cancel());return}
    const a=i/(4+k)*6.283+.4,r=4.2+1.1*(i%2)+.2*k,x=Math.cos(a)*r*1.25,y=Math.sin(a)*r*.62;an(b,[{transform:'scale(.2)',opacity:0},{transform:`translate(${x*.7}em,${y*.7-.9}em) rotate(${i*50}deg) scale(1.15)`,opacity:1,offset:.4,easing:'ease-in'},{transform:`translate(${x}em,${y+1}em) rotate(${i*120}deg) scale(.3)`,opacity:0}],{duration:620,delay:90})})}
  P.ko.append(row);slam(medal,210,1.9);an(who,[{transform:'translateX(-2.4em) scaleX(.5)',opacity:0},{transform:'translateX(.3em) scaleX(1.05)',opacity:1,offset:.6},{transform:'none',opacity:1}],{duration:230,delay:70});
@@ -205,10 +205,10 @@ function dodge(s,P){let tip=null;for(const t of E.tips)if(!t.classList.contains(
  way(L.top,L.now,(y,z)=>{const up=t-g-z,min=E.race&&(L===E||P.top1)||s===corner()?y:H*.04;L.top.style.top=(up>=min?up:u+g)+'px'});
  if(P.mid)way(E.top,E.now,()=>{E.top.style.top=u+g+'px'})}
 /** What you just got, in the first moment back in the arena: name, how many of them, and what it does. */
-let card=null;const place=a=>{const s=!alone()&&a&&seatOf(a);return s?panel(s):E};
-function got(e){const s=seatOf(e?.a);if(!s||!card||G.mode!=='rounds'||G.phase!=='play')return;const i=card(e.id),n=(e.a.cards||[]).filter(x=>x===e.id).length,d=(i.line||i.text||'').replace(/\s*\n\s*/g,', ').trim(),x={text:i.name+(n>1?' x'+n:''),sub:d,color:i.c},hud=hudFor(s);
+let card=null,pair=null;const place=a=>{const s=!alone()&&a&&seatOf(a);return s?panel(s):E};
+function got(e){const s=seatOf(e?.a);if(!s||!card||G.mode!=='rounds'||G.phase!=='play')return;const i=card(e.id),n=(e.a.cards||[]).filter(x=>x===e.id).length,d=pair?.(e.a,e.id)||(i.line||i.text||'').replace(/\s*\n\s*/g,', ').trim(),x={text:i.name+(n>1?' \u00d7'+n:''),sub:d,color:i.c},hud=hudFor(s);
  hud?hud.on.word(x):news(place(e.a),{...x,time:2.4,keep:1})}
-export function init(root){if(E)return;import('./draft.js').then(m=>{card=m.cardInfo}).catch(()=>{});bus.on('card',got);document.head.append(h('style',CSS));E={q:[],now:null,tips:document.getElementsByClassName('zt')};
+export function init(root){if(E)return;import('./draft.js').then(m=>{card=m.cardInfo}).catch(()=>{});import('../game/stats.js').then(m=>{pair=m.pairText}).catch(()=>{});bus.on('card',got);document.head.append(h('style',CSS));E={q:[],now:null,tips:document.getElementsByClassName('zt')};
  E.rows=Array.from({length:7},()=>{const r={t:0,a:null,A:h('span'),V:h('span'),pic:h('canvas'),ico:h('div'),head:h('div',icon('target',{color:true,outline:true})),n:h('u'),W:h('em')};r.pic.width=r.pic.height=112;r.el=h('div.wd-fr',{hidden:true},r.A,r.n,r.pic,r.ico,r.head,r.V,r.W);return r});
  root.append(E.el=h('div.wd',{'aria-live':'polite'},E.feed=h('div.wd-feed',E.rows.map(r=>r.el)),E.top=h('div.wd-top'),E.mid=h('div.wd-mid',E.ring=h('div.wd-ring'))));seated();picture0(root);
  for(const n of['join','leave','seats'])bus.on(n,seated);

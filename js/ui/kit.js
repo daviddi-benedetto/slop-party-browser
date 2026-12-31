@@ -55,6 +55,7 @@ const I={
  pad:['#fff1d6','M9.500 8h13c4 0 6 6 6.500 13 .2 5-4 5.500-6.500 1.500h-13C7 26.500 2.800 26 3 21 3.500 14 5.500 8 9.500 8zM10 11.500v2.300H7.700v2.400H10v2.300h2.400v-2.300h2.300v-2.400h-2.300v-2.300z'+circ(21.500,15,2.200)],
  trophy:['#ffb52e','M8.500 4h15v8c0 5-3 8-7.500 8s-7.500-3-7.500-8z','3.200|M7.500 7H4c0 5 2 7.500 5.500 7.500M24.500 7H28c0 5-2 7.500-5.500 7.500','4|M16 20v4M10.500 27.500h11'],
  music:['#ffb52e',circ(9,24,4),circ(23,21,4),'3.600|M12.400 23V7.500L26.400 5v15'],
+ text:['#fff1d6','3.6|M3 25.500L9.800 7l6.800 18.500M5.400 19.500h8.800','3.200|M28.500 15v10.500M28.500 20.300a4.300 4.700 0 1 1-8.600 0 4.300 4.700 0 1 1 8.600 0z'],
  eye:['#fff1d6','M2.500 16C6 9.500 10.500 6.500 16 6.500S26 9.500 29.500 16C26 22.500 21.500 25.500 16 25.500S6 22.500 2.500 16z'+circ(16,16,5.800),circ(16,16,2)],
  flame:['#ff7a2e','M17 3c1 5.500 8.500 8.500 8.500 16.500 0 5.500-4 9.500-9.500 9.500s-9.500-4-9.500-9.500c0-4 2-6.500 4-8.500.5 2 1.300 3 2.700 3.500C13 10 14 6 17 3zM16.500 17c-2.500 2.500-4 4-4 6 0 2 1.500 3.400 3.600 3.400s3.600-1.400 3.600-3.400c0-2-1.400-3.500-3.200-6z'],
  snow:['#a5e3ff','3.400|M16 4v24M5.600 10l20.800 12M26.400 10L5.600 22M12 5.500l4 3.500 4-3.500M12 26.500l4-3.500 4 3.500'],
@@ -127,7 +128,7 @@ export const RARITY_UI={common:{name:'Common',color:'#3fa766',dark:'#22653d'},ra
 export const TIER_UI=[{name:'Basic',color:'#a9b0b8',dark:'#666e78'},{name:'Rare',color:'#3b85de',dark:'#1f4f8f'},{name:'Epic',color:'#8a51cf',dark:'#532b85'},{name:'Ultimate',color:'#f39a1f',dark:'#a35c08'},{name:'Magical',color:'#e2478f',dark:'#8f2057'}];
 /** A physical card. cardFrame({name,desc,rarity | tier:0..4,art:canvas|img|url,icon,count,key,mini}). Its size follows font-size (15em wide, 21em tall; mini 9 x 12.6em). Not focusable by itself: wrap with focusable(card,{click}). card.art is the picture box, card.setArt(x). */
 export function cardFrame(o){const q=o.tier!=null?TIER_UI[o.tier]:RARITY_UI[o.rarity]||RARITY_UI.common,n=o.tier!=null?o.tier+1:{common:1,rare:2,epic:3}[o.rarity]||1;const art=h('div.sp-card-art');
- const c=h('div.sp-card',{class:(o.mini?'sp-card--mini ':'')+(n>=3?'sp-card--foil':''),style:{'--rc':q.color,'--rd':q.dark}},h('div.sp-card-in',art,h('div.sp-card-name',{class:o.name?.length>13?'long':''},h('span',o.name||'')),!o.mini&&h('div.sp-card-desc',o.desc||''),!o.mini&&h('div.sp-card-foot',h('span.sp-gems',Array.from({length:n},()=>h('i'))),h('span',q.name))),h('i.sp-card-shine'),o.count>1&&h('b.sp-card-count','x'+o.count),o.key&&h('span.sp-card-key',keycap(o.key)));
+ const c=h('div.sp-card',{class:(o.mini?'sp-card--mini ':'')+(n>=3?'sp-card--foil':''),style:{'--rc':q.color,'--rd':q.dark}},h('div.sp-card-in',art,h('div.sp-card-name',{class:o.name?.length>13?'long':''},h('span',o.name||'')),!o.mini&&h('div.sp-card-desc',o.desc||''),!o.mini&&h('div.sp-card-foot',h('span.sp-gems',Array.from({length:n},()=>h('i'))),h('span',q.name))),h('i.sp-card-shine'),o.count>1&&h('b.sp-card-count','\u00d7'+o.count),o.key&&h('span.sp-card-key',keycap(o.key)));
  c.art=art;c.setArt=a=>{art.replaceChildren(typeof a==='string'?h('img',{src:a,alt:'',draggable:false}):a||icon(o.icon||'star',{color:'#fff1d6'}));return c};return c.setArt(o.art)}
 
 // ---------------------------------------------------------------- motion

@@ -5,12 +5,12 @@ const TAU=Math.PI*2,H=Math.PI/2,ZH=-.335,OUT=.018,WY=.074,PUFFS=22,CREAM=0xfff0d
 let tex=null;
 /** Polished mahogany (the grain runs along the piece) and combed horsehair. Made once. */
 function paint(k){if(tex)return tex;let n=11;const R=()=>(n=(n*16807)%2147483647)/2147483647;
- const wood=k.canvasTex(512,512,(g,w,h)=>{g.fillStyle='#96402a';g.fillRect(0,0,w,h);
+ const wood=k.canvasTex(512,512,(g,w,h)=>{n=11;g.fillStyle='#96402a';g.fillRect(0,0,w,h);
   for(let i=0;i<9;i++){const x=R()*w,r=30+R()*60;for(const o of[-w,0,w]){const q=g.createLinearGradient(x+o-r,0,x+o+r,0),c=i%2?'60,18,10':'186,84,48';q.addColorStop(0,`rgba(${c},0)`);q.addColorStop(.5,`rgba(${c},.4)`);q.addColorStop(1,`rgba(${c},0)`);g.fillStyle=q;g.fillRect(x+o-r,0,r*2,h)}}
   for(let i=0;i<120;i++){const x=R()*w,a=3+R()*9,p=R()*6,d=R()<.62;g.strokeStyle=d?`rgba(48,13,7,${.12+R()*.34})`:`rgba(222,124,74,${.1+R()*.22})`;g.lineWidth=.8+R()*(d?3:4.5);for(const o of[-w,0,w]){g.beginPath();for(let y=0;y<=h;y+=8)g.lineTo(x+o+Math.sin(y/h*TAU+p)*a+Math.sin(y/h*TAU*2+p*2)*a*.35,y);g.stroke()}}
   for(const [x,y]of[[120,250],[380,300]])for(let j=0;j<7;j++){g.strokeStyle=`rgba(52,14,8,${.42-j*.04})`;g.lineWidth=3.4-j*.3;g.beginPath();for(let q=-1;q<=1.001;q+=.1)g.lineTo(x+q*(12+j*9),y-120+j*20+q*q*(150+j*16));g.stroke()}
   g.fillStyle='rgba(40,10,5,.34)';for(let i=0;i<420;i++)g.fillRect(R()*w,R()*h,1.2,5+R()*13)},{repeat:[1,1]});
- const hair=k.canvasTex(256,256,(g,w,h)=>{g.fillStyle='#fff3dc';g.fillRect(0,0,w,h);for(let i=0;i<210;i++){const x=R()*w,a=2+R()*7,p=R()*6;g.strokeStyle=R()<.5?`rgba(176,142,98,${.08+R()*.2})`:`rgba(255,255,250,${.25+R()*.5})`;g.lineWidth=.8+R()*2.4;for(const o of[-w,0,w]){g.beginPath();for(let y=0;y<=h;y+=8)g.lineTo(x+o+Math.sin(y/h*TAU+p)*a,y);g.stroke()}}},{repeat:[1,1]});
+ const n1=n,hair=k.canvasTex(256,256,(g,w,h)=>{n=n1;/* each picture starts its row of dice where it did the first time: it is painted again after a lost graphics card */g.fillStyle='#fff3dc';g.fillRect(0,0,w,h);for(let i=0;i<210;i++){const x=R()*w,a=2+R()*7,p=R()*6;g.strokeStyle=R()<.5?`rgba(176,142,98,${.08+R()*.2})`:`rgba(255,255,250,${.25+R()*.5})`;g.lineWidth=.8+R()*2.4;for(const o of[-w,0,w]){g.beginPath();for(let y=0;y<=h;y+=8)g.lineTo(x+o+Math.sin(y/h*TAU+p)*a,y);g.stroke()}}},{repeat:[1,1]});
  return tex={wood,hair}}
 /** A grid of points as a surface: f(i,j) gives [x,y,z, crest 0..1, u,v]. Creases are the colour of old cream. shut = the last column is the first. */
 function skin(k,N,M,f){const {THREE}=k,P=[],U=[],K=[],I=[],W=M+1,lo=new THREE.Color(0xb08d5e),hi=new THREE.Color(0xffffff),c=new THREE.Color();

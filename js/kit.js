@@ -30,6 +30,8 @@ export function mesh(geo,material,x=0,y=0,z=0,rx=0,ry=0,rz=0,s=1){const m=new TH
 export const rbox=(w,h,d,r=.02,seg=3)=>{r=Math.min(r,w/2.01,h/2.01,d/2.01);const k=[w,h,d,r,seg].join();let g=boxes.get(k);if(!g){if(boxes.size>900)boxes.clear();boxes.set(k,g=new RoundedBoxGeometry(w,h,d,seg,r))}   // the same box is asked for hundreds of times and is slow to make: hand out copies
  const o=new THREE.BufferGeometry();for(const n of['position','normal','uv'])o.setAttribute(n,new THREE.BufferAttribute(g.attributes[n].array.slice(),g.attributes[n].itemSize));return o};
 const boxes=new Map();
+/** An arena stands: its boxes are melted into it, and the originals are 3 MB per arena that nobody asks for again. */
+export const dropBoxes=()=>boxes.clear();
 export const cyl=(r1,r2,h,n=24)=>new THREE.CylinderGeometry(r1,r2,h,n);         // along Y
 export const cylZ=(r1,r2,l,n=24)=>new THREE.CylinderGeometry(r1,r2,l,n).rotateX(-Math.PI/2);  // along Z; r1 is the front (-Z) end
 export const ball=(r,n=24)=>new THREE.SphereGeometry(r,n,Math.max(8,n*.6|0));

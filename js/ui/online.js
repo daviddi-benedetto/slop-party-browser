@@ -1,11 +1,12 @@
 // Play online: the card on which you open a room or type a friend's code. What happens in the room is js/net/room.js; while you are in one, the main menu itself is the lobby (menu.js): everybody stands on the island.
 // A link with ?room= and the long code opens this card with the code filled in; whoever has typed a name before goes straight in. While you are a guest the code stays in the address, so a reload brings you back.
-import {h,button,panel,focusScope,toast,replay,TOUCH} from './kit.js';import {bus,save,load} from '../util.js';import {seats} from '../game/seats.js';import * as net from '../net/room.js';import {call} from './customize.js';
+import {h,button,panel,focusScope,toast,replay,hide,TOUCH} from './kit.js';import {bus,save,load} from '../util.js';import {seats} from '../game/seats.js';import * as net from '../net/room.js';import {call} from './customize.js';
 import {playFull} from './full.js';
 const CSS=`.onl{position:fixed;inset:0;z-index:70;pointer-events:auto;display:grid;place-items:center start;background:linear-gradient(90deg,rgba(22,34,52,.62),rgba(22,34,52,.3) 45%,transparent 75%);padding:max(var(--my),env(safe-area-inset-top)) max(var(--mx),env(safe-area-inset-right)) max(var(--my),env(safe-area-inset-bottom)) max(var(--mx),env(safe-area-inset-left));animation:onl-dim .16s ease-out}@keyframes onl-dim{from{background-color:#0000;opacity:0}}@keyframes onl-in{from{transform:translateX(-3rem);opacity:0}}
+.onl.sp-out{pointer-events:none;animation:onl-bye .17s ease-in forwards}.onl.sp-out .sp-panel{animation:onl-off .17s ease-in forwards}@keyframes onl-bye{to{opacity:0}}@keyframes onl-off{to{transform:translateX(-2rem)}}
 .onl .sp-panel{animation:onl-in .3s var(--out);width:min(calc(26rem + 8rem*var(--text)),100%);max-height:100%;overflow:auto;padding:1.2rem 1.5rem 1.6rem}.onl h2{margin:.1rem 0 .7rem;font:400 var(--t5)/1 var(--num);text-align:center}.onl .sp-panel-body{gap:.7rem}
-.onl label{display:block;font-size:var(--t2);font-weight:600;color:#4d4536}.onl-in{display:block;width:100%;margin-top:.25rem;padding:.35rem .9rem .4rem;border:0;border-radius:.85rem;background:#fff;box-shadow:inset 0 .14rem .16rem rgba(130,84,20,.28),0 0 0 .1rem #cfa86c;color:var(--ink);font:400 var(--t4)/1.25 var(--num);user-select:text;-webkit-user-select:text}.onl-in:focus{outline:none;box-shadow:inset 0 .1rem .12rem rgba(130,84,20,.2),0 0 0 .22rem var(--amber)}
-.onl-code{font-size:calc(var(--t5)*1.05);letter-spacing:.24em;text-indent:.24em;text-align:center;text-transform:uppercase}.onl-code::placeholder{color:#d9c9a6;opacity:1}
+.onl label{display:block;font-size:var(--t2);font-weight:600;color:#4d4536}.onl-in{display:block;width:100%;margin-top:.25rem;padding:.35rem .9rem .4rem;border:0;border-radius:.85rem;background:#fff;box-shadow:inset 0 0 0 .1rem var(--cream-side),inset 0 .2rem .16rem rgba(130,84,20,.28);color:var(--ink);font:400 var(--t4)/1.25 var(--num);user-select:text;-webkit-user-select:text}.onl-in:focus{outline:none;box-shadow:inset 0 .1rem .12rem rgba(130,84,20,.2),0 0 0 .22rem var(--amber)}
+.onl-code{font-size:calc(var(--t5)*1.05);letter-spacing:.24em;text-indent:.24em;text-align:center;text-transform:uppercase}.onl-in::placeholder{color:var(--cream-side);opacity:1}
 .onl-or{display:flex;align-items:center;gap:.8rem;margin:.15rem 0 -.1rem;font-size:var(--t2);font-weight:600;color:#7a6442}.onl-or::before,.onl-or::after{content:"";flex:1;height:.14rem;border-radius:1rem;background:#e2cda2}
 .onl-row{display:grid;grid-template-columns:1fr auto;gap:.7rem;align-items:stretch}.onl-row .onl-in{margin:0}.onl .sp-btn{display:block;width:100%}.onl .sp-cap{min-height:3.7rem}.onl .sp-btn--dark .sp-cap{min-height:3rem}
 /* opened with a friend's link: the friend's room comes first, in gold */
@@ -29,7 +30,7 @@ export async function share(code){const url=link(net.room?.full||code);if(TOUCH&
 
 let el=null,scope=null,ui={},wait='';
 export const isOpen=()=>!!el;
-export function close(){if(!el)return;const e=el;el=null;wait='';scope?.release();scope=null;bus.emit('sheet',{el:null});e.remove();scrollTo(0,0)}
+export function close(){if(!el)return;const e=el;el=null;wait='';scope?.release();scope=null;bus.emit('sheet',{el:null});hide(e).then(()=>e.remove());scrollTo(0,0)}
 function say(t='',how=''){ui.say.textContent=t||"You connect straight to each other, so players in a room can see each other's internet address. Share the code only with people you know.";ui.say.className='onl-say '+how}
 /** Everything rests while we are on our way. */
 function busy(w){wait=w;for(const b of[ui.make,ui.join])b.set({disabled:!!w});ui.name.disabled=ui.code.disabled=!!w;ui.back.set({label:w?'Cancel':'Back'});ui.join.set({disabled:!!w||!typed()})}
@@ -56,6 +57,6 @@ async function newest(){const me=el;say('Looking for the new version','wait');co
 bus.on('room',e=>{if(!el||!wait)return;const r=e.room;if(e.what==='gone'){busy('');say(e.text,e.text?'bad':'');note('');if(e.why==='version')ui.back.set({label:'Load the page again',onClick:()=>wait?back():newest()});return}
  if(e.found)say('Found it. Connecting','wait');if(r.state==='lobby'){if(!r.host)note(r.full);close()}});
 bus.on('play',close);
-/** view.html?kind=ui&file=online */
+/** view.html?kind=ui&file=online ; state=bye&wait=60 : on its way out */
 export async function init(){}
-export async function preview(state=''){document.body.style.background='linear-gradient(#4f9fe0,#bfe3fb)';openOnline({code:state})}
+export async function preview(state=''){document.body.style.background='linear-gradient(#4f9fe0,#bfe3fb)';openOnline({code:state==='bye'?'':state});if(state==='bye'){await new Promise(r=>setTimeout(r,600));close()}}

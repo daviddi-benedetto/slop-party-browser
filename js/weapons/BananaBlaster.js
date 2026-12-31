@@ -17,7 +17,7 @@ const SKIN=.78,skinU=th=>((th/(2*PI)+.5)%1)*SKIN,skinV=f=>1-(f-F0)/(F1-F0);   //
 let peelMat=null;
 /** Painted skin: ridges, freckles, bruises and a fruit sticker; one material for everything peel. */
 function peel(k){if(peelMat)return peelMat;let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
- const map=k.canvasTex(1024,1024,(g,w,h)=>{const S=w*SKIN,X=th=>skinU(th)*w;
+ const map=k.canvasTex(1024,1024,(g,w,h)=>{sd=7;/* painted again after a lost graphics card: the same freckles */const S=w*SKIN,X=th=>skinU(th)*w;
   const b=g.createLinearGradient(0,0,0,h);b.addColorStop(0,'#7f8a2a');b.addColorStop(.05,'#b9ac2a');b.addColorStop(.13,'#fcc21a');b.addColorStop(.4,'#ffc60f');b.addColorStop(.8,'#ffbe0c');b.addColorStop(1,'#eeb014');g.fillStyle=b;g.fillRect(0,0,S+8,h);
   for(let i=0;i<46;i++){const x=rnd()*S,y=rnd()*h,r=40+rnd()*110,q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,i%2?'rgba(255,228,90,.35)':'rgba(236,160,12,.22)');q.addColorStop(1,'rgba(255,200,30,0)');g.fillStyle=q;g.fillRect(0,0,S,h)}
   for(let i=-3;i<=3;i++){const x=X(i*2*PI/5+1e-4);for(const[o,l,c]of[[-9,12,'rgba(255,240,150,.55)'],[7,14,'rgba(196,124,8,.32)'],[0,4,'rgba(132,82,18,.75)']]){g.strokeStyle=c;g.lineWidth=l;g.beginPath();for(let y=0;y<=h;y+=32)g.lineTo(x+o+sin(y*.017+i)*3,y);g.stroke()}}

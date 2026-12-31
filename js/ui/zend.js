@@ -1,4 +1,4 @@
-// First steps in Zombies and in Rounds: one short line low in the view of the person it concerns, at the moment it matters. At most six in a night, five in a round match, one at a time.
+// First steps in Zombies, in Rounds and in Gun Game (the moves only): one short line low in the view of the person it concerns, at the moment it matters. At most six in a night, five in a round match, one at a time.
 // Read once, or done once by somebody at this screen, and its line never comes again. School is over after three matches of that mode, in Zombies already after the first real night (round 5). The book (playground.js) keeps it all for reading.
 // To add one: a row in TIPS, for Rounds with in:'rounds'. {use}, {melee} … become the button of that person's device.
 import {Vector3} from 'three';import {bus,save,load} from '../util.js';import {Z,G,team,standing,roomAt} from '../game/zombies/state.js';import {seats,seatOf} from '../game/seats.js';import {h,icon,keycap,replay} from './kit.js';
@@ -6,11 +6,12 @@ const MAX={zombies:6,rounds:5},GAP=9,STAY=8,LEAST={zombies:3,rounds:4},READ=4,EN
 const near=(a,p,r)=>!!p&&Math.abs((p.y||0)-a.pos.y)<3&&Math.hypot(p.x-a.pos.x,p.z-a.pos.z)<r,any=(L,a,r,f)=>(L||[]).find(p=>near(a,p,r)&&(!f||f(p)));
 const crowd=(a,r)=>{let n=0;for(const z of Z.horde)if(z.alive&&z.pos.distanceTo(a.pos)<r)n++;return n},shut=d=>!d.open&&!(d.rooms||[]).every(r=>Z.open.has(r));
 /** What a person did lately in Rounds: jumps without a second one, seconds of sprint, the last shot from the front, the last card, and until when the big words need the place of the strip. */
-const mem=new WeakMap(),of=a=>{let m=mem.get(a);if(!m)mem.set(a,m={jumps:0,jumpAt:-9,front:-9,run:0,card:-99,hush:0});return m};
+const mem=new WeakMap(),of=a=>{let m=mem.get(a);if(!m)mem.set(a,m={jumps:0,jumpAt:-9,front:-9,run:0,walk:0,card:-99,hush:0});return m};
 const O=new Vector3(),D=new Vector3(),ahead=(a,p)=>{const x=p.x-a.pos.x,z=p.z-a.pos.z,d=Math.hypot(x,z);return d<3||(-Math.sin(a.yaw)*x-Math.cos(a.yaw)*z)/d>.35};
 const beside=a=>[1,-1].some(k=>{const w=G.world?.ray(O.set(a.pos.x,a.pos.y+1,a.pos.z),D.set(k*Math.cos(a.yaw),0,-k*Math.sin(a.yaw)),1.7);return w&&Math.abs(w.normal.y)<.3});
 let best=0,record=0;                                                  // the best round on this map with this many people before tonight (results.js keeps it) · seconds until the game says that you just passed it
 let dropAt=-99,words=0;                                                // seconds the big words of zhud.js (round, next round, lives) stay up: no strip meanwhile
+const onPad=a=>{const s=seatOf(a);return s?.device?.kind==='pad'||s?.device?.kind!=='kb'&&G.input?.device==='pad'};
 const touch=()=>seats.length<2&&G.input?.device==='touch';                 // thumbs: words of the touch world, and the picture of the round button instead of a key
 /** when(a) = does it matter to this person now (may return the thing it is about) · say = the words · urgent = pushes another line away · once = reading it is enough */
 export const TIPS=[
@@ -29,30 +30,33 @@ export const TIPS=[
  {id:'knife',when:a=>standing(a)&&Z.round<4&&a.weapon?.def?.cls!=='melee'&&crowd(a,2.7)===1,say:()=>'Up close, {melee} pays the most'},
  {id:'run',once:1,when:a=>standing(a)&&Z.round>3&&crowd(a,9)>5,say:()=>'Too many? Run in a big circle, then shoot'},
  // Rounds. The moves count wherever you learn them: who has dashed at zombies is not told how to dash here
- {in:'rounds',id:'keep',once:1,when:a=>G.time-of(a).card<9,say:()=>'Your card stays until the match is over'},
- {in:'rounds',id:'take',when:a=>a.weapon?.def?.id==='PewPistol'&&any(G.level?.shrines,a,10,p=>p.ready&&ahead(a,p)),say:()=>touch()?'Run through and tap the yellow button for another gun':'Run through and press {use} for another gun'},
- {in:'rounds',id:'shield',when:a=>G.time-of(a).front<2&&!a.shield.on&&!(a.shield.cd>0),say:()=>'{shield} throws bullets back'},
- {in:'rounds',id:'dash',when:a=>G.time-(a.hurtT??-9)<2&&!(a.dash.cd>0),say:()=>'{dash} gets you out of there'},
- {in:'rounds',id:'stab',when:a=>a.weapon?.def?.cls!=='melee'&&G.actors.some(b=>b!==a&&b.alive&&!(b.protect>0)&&b.pos.distanceTo(a.pos)<2.5),say:()=>'This close, use {melee}. Two stabs do it'},
+ {in:'rounds',id:'keep',once:1,when:a=>G.time-of(a).card<9,say:()=>'Cards stay and add up until the match is over'},
+ {in:'rounds',id:'take',when:a=>G.mode==='rounds'&&a.weapon?.def?.id==='PewPistol'&&any(G.level?.shrines,a,10,p=>p.ready&&ahead(a,p)),say:()=>touch()?'In the circle, tap the yellow button for another gun':'In the circle, press {use} for another gun'},
+ {in:'rounds',id:'sprint',when:a=>T.secs>2&&of(a).walk>3,say:(a)=>(onPad(a)?'Press':'Hold')+' {sprint} to run faster'},      // nobody else says it, and without it nobody slides or runs on walls
+ {in:'rounds',id:'shield',when:a=>G.time-of(a).front<2&&!a.shield.on&&!(a.shield.cd>0),say:()=>'{shield} is your shield. It throws bullets back'},
+ {in:'rounds',id:'dash',when:a=>G.time-(a.hurtT??-9)<2&&!(a.dash.cd>0),say:()=>'{dash} is a dash. It gets you out of there'},
+ {in:'rounds',id:'stab',when:a=>a.weapon?.def?.cls!=='melee'&&G.actors.some(b=>b!==a&&b.alive&&!(b.protect>0)&&b.pos.distanceTo(a.pos)<2.5),say:()=>'This close, use {melee}. '+(G.mode==='gungame'?'It costs them a gun':'Two stabs do it')},
  {in:'rounds',id:'air',when:a=>T.secs>15&&of(a).jumps>1&&G.time-of(a).jumpAt<1.5,say:()=>(touch()?'Tap':'Press')+' {jump} again in the air'},
  {in:'rounds',id:'slide',when:a=>T.secs>15&&of(a).run>2.5,say:()=>(touch()?'Tap':'Hold')+' {crouch} while you run: slide'},
  {in:'rounds',id:'wall',when:a=>T.secs>25&&(book().seen.slide||book().done.slide)&&of(a).run>1&&beside(a),say:()=>'Jump along a wall and you run on it'}];
+/** Gun Game is the same fight without cards and circles: the moves are taught there too. */
+const race=()=>G.mode==='rounds'||G.mode==='gungame',school=()=>race()?'rounds':G.mode;
 const byId=Object.fromEntries(TIPS.map(t=>[t.id,t]));
 export const T={now:null,said:0,wait:4,beat:0,secs:0,book:null};     // now = {tip,s,t,off,ok}; secs = how long this match has run (0 = counted); book = {done, seen, over, n: matches of each mode} as saved
 const book=()=>T.book||={done:{},seen:{},over:false,n:{},...load('ztips',{})},keep=s=>{if(!s?.auto)save('ztips',T.book)};
 /** Somebody at this screen did it: never again. If the line stands there right now it gets a tick. */
 export function did(id,a){const s=a&&seatOf(a);if(!s||!byId[id])return;const B=book();if(!B.done[id]){B.done[id]=1;keep(s)}const n=T.now;if(n?.tip.id===id&&!n.ok){n.ok=true;n.t=Math.min(n.t,1.1);tick(n)}}
-const over=()=>G.mode==='rounds'?(book().n.rounds||0)>=SCHOOL:book().over;
-function pickTip(urgent){const B=book(),R=G.mode==='rounds';for(const t of TIPS){if((t.in||'zombies')!==G.mode||urgent&&!t.urgent||B.done[t.id]||(B.seen[t.id]||0)>=1)continue;for(const s of seats){const a=s.actor;if(!a||a.out||a.offer||a.down&&t.id!=='down'||s.busy||R&&(!a.alive||s.draft||of(a).hush>G.time))continue;const x=t.when(a);if(x)return{tip:t,s,a,x}}}return null}
+const over=()=>race()?(book().n.rounds||0)+(book().n.gungame||0)>=SCHOOL:book().over;
+function pickTip(urgent){const B=book(),R=race();for(const t of TIPS){if((t.in||'zombies')!==school()||urgent&&!t.urgent||B.done[t.id]||(B.seen[t.id]||0)>=1)continue;for(const s of seats){const a=s.actor;if(!a||a.out||a.offer||a.down&&t.id!=='down'||s.busy||R&&(!a.alive||s.draft||of(a).hush>G.time))continue;const x=t.when(a);if(x)return{tip:t,s,a,x}}}return null}
 function open(p){const n=T.now={...p,t:STAY,age:0,off:0,ok:false,text:p.tip.say(p.a,p.x)};T.said++;draw(n)}
 function close(){const n=T.now;T.now=null;T.wait=GAP;if(!n)return;const B=book(),id=n.tip.id,read=n.ok||n.age>=READ;B.seen[id]=(B.seen[id]||0)+(read?1:.5);if(n.tip.once&&read)B.done[id]=1;keep(n.s);wipe(n)}
-export function update(dt){const R=G.mode==='rounds',on=(R||Z.on&&G.mode==='zombies')&&G.phase==='play';if(!on){if(T.now)close();return}if(R&&T.now&&!T.now.a.alive)close();if(G.paused||G.draft&&!(R&&seats.length>1))return;T.secs+=dt;if(record>0&&(record-=dt)<=0)bus.emit('notice',{text:'New best',sub:'You never got this far before',color:'#ffb52e'});
- if(R){for(const s of seats){const a=s.actor;if(!a)continue;const m=of(a);m.run=a.sprint&&a.onGround&&a.alive?m.run+dt:0}const n=T.now,q=!!n&&of(n.a).hush>G.time;if(n&&n.hid!==q){n.hid=q;n.el?.classList.toggle('bye',q)}if(q)return}
+export function update(dt){const R=race(),on=(R||Z.on&&G.mode==='zombies')&&G.phase==='play';if(!on){if(T.now)close();return}if(R&&T.now&&!T.now.a.alive)close();if(G.paused||G.draft&&!(R&&seats.length>1))return;T.secs+=dt;if(record>0&&(record-=dt)<=0)bus.emit('notice',{text:'New best',sub:'You never got this far before',color:'#ffb52e'});
+ if(R){for(const s of seats){const a=s.actor;if(!a)continue;const m=of(a);m.run=a.sprint&&a.onGround&&a.alive?m.run+dt:0;if(m.run>1)did('sprint',a);m.walk=!a.sprint&&!touch()&&a.onGround&&a.alive&&a.intent.z>.6&&!(a.ads>.3)&&!a.crouch?m.walk+dt:Math.max(0,m.walk-dt*(a.sprint?9:.5))}const n=T.now,q=!!n&&of(n.a).hush>G.time;if(n&&n.hid!==q){n.hid=q;n.el?.classList.toggle('bye',q)}if(q)return}
  if(words>0){words-=dt;if(T.now)close();T.wait=Math.max(T.wait,.4);return}
  const n=T.now;if(n){n.age+=dt;n.t-=dt;if(!seats.includes(n.s)||n.a.offer||n.a.out||n.a.down&&n.tip.id!=='down'){close();return}}
  if((T.beat-=dt)>0)return;const step=.2-T.beat;T.beat=.2;
- if(n){if(!n.ok&&!n.tip.once&&n.age>LEAST[G.mode]){n.off=n.tip.when(n.a)?0:n.off+step;if(n.off>1.2)n.t=0}if(n.t<=0)close();else if(n.tip.urgent||n.ok)return}
- T.wait-=step;if(over()||T.said>=MAX[G.mode])return;const p=pickTip(!!T.now||T.wait>0);if(p&&p.tip!==T.now?.tip){if(T.now)close();open(p)}}
+ if(n){if(!n.ok&&!n.tip.once&&n.age>LEAST[school()]){n.off=n.tip.when(n.a)?0:n.off+step;if(n.off>1.2)n.t=0}if(n.t<=0)close();else if(n.tip.urgent||n.ok)return}
+ T.wait-=step;if(over()||T.said>=MAX[school()])return;const p=pickTip(!!T.now||T.wait>0);if(p&&p.tip!==T.now?.tip){if(T.now)close();open(p)}}
 
 // ---------------------------------------------------------------- the picture: a small cream strip, the button drawn as on the pad
 const CSS=`
@@ -68,7 +72,7 @@ const CSS=`
 body.touch .seat[data-n="1"] .zt{bottom:auto;top:var(--race,20vh);max-width:min(58vw,30em);font-size:max(14px,calc(var(--u)*3*var(--text,1)))}body.touch .seat[data-n="1"] .zt.deep{top:30vh}@media (orientation:portrait){body.touch .zt{display:none}}
 .zt.ok>i{background:#4c9f36;animation:zt-ok .3s var(--pop,ease-out)}.zt.bye{opacity:0;transform:translateY(.8em)}
 @keyframes zt-in{from{transform:translateY(1.6em) scale(1.06,.8);opacity:0}}@keyframes zt-ok{from{transform:scale(1.7) rotate(-25deg)}}@media(prefers-reduced-motion:reduce){.zt{animation-duration:.01s}}`;
-let root=null;const FALL={use:['F','X'],melee:['V','R3'],dash:['Q','RB'],shield:['E','LB'],jump:['SPACE','A'],crouch:['C','B']};
+let root=null;const FALL={use:['F','X'],melee:['V','R3'],dash:['Q','RB'],shield:['E','LB'],jump:['SPACE','A'],crouch:['C','B'],sprint:['SHIFT','L3']};
 /** The button of an action as this person sees it. */
 function cap(act,s){if(touch()){const v=document.querySelector(`#touch [data-b="${act}"] svg`);if(v){const b=h('b.zt-b');b.append(v.cloneNode(true));return b}}const pad=(s.device?.kind==='pad')||s.device?.kind!=='kb'&&G.input?.device==='pad';let t=null;try{t=G.input?.prompt?.(act,s)}catch{}t=t&&(t!==act.toUpperCase()||G.input?.device==='touch')?t:FALL[act]?.[pad?1:0]||act;const c=keycap(pad?{pad:t}:t);const k=pad?c.querySelector?.('.for-pad')||c:c;k.classList?.remove('for-pad');return k}
 function draw(n){if(!root)return;const words=n.text.split(/\{(\w+)\}/).map((w,i)=>i%2?cap(w,n.s):w);n.el=h('div.zt'+(seats.length>2||n.a?.down?'.up':'')+(Z.on&&(Z.horde.some(z=>z.boss&&z.alive)||Object.values(Z.drops||{}).some(x=>x>0))?'.deep':''),{role:'status'},n.mark=h('i',icon(n.tip.id==='help'||n.tip.id==='down'?'heart':'star')),n.say=h('span',words));(n.s.el||root).append(n.el);snug(n);bus.emit('ui',{name:'hover',seat:n.s})}
@@ -80,7 +84,7 @@ export function init(r){root=r;document.head.append(h('style',CSS))}
 
 // ---------------------------------------------------------------- who has learned what
 const fresh=()=>{if(T.now)close();T.said=0;words=0;T.wait=G.mode==='zombies'?.5:4;T.beat=0;T.secs=0;T.book=null;dropAt=-99;for(const s of seats)if(s.actor)mem.delete(s.actor)};
-bus.on('z:start',()=>{fresh();record=0;best=load('zbest',{})[G.map?.id+':'+seats.length]||0});bus.on('z:round',e=>{if(best>1&&e?.n===best+1)record=3.4});bus.on('countdown',e=>{if(e?.n===0&&G.mode==='rounds')fresh()});
+bus.on('z:start',()=>{fresh();record=0;best=load('zbest',{})[G.map?.id+':'+seats.length]||0});bus.on('z:round',e=>{if(best>1&&e?.n===best+1)record=3.4});bus.on('countdown',e=>{if(e?.n===0&&race())fresh()});
 for(const n of['z:round','z:break','z:life'])bus.on(n,()=>{words=3});
 bus.on('z:drop',()=>{dropAt=G.time});bus.on('z:grab',e=>{dropAt=-99;did('drop',e?.a)});bus.on('z:board',e=>did('board',e?.a));bus.on('z:door',e=>did('door',e?.a));bus.on('z:power',e=>did('power',e?.a||seats[0].actor));
 bus.on('z:drink',e=>{did('drink',e?.a)});bus.on('z:slop',e=>did('slop',e?.a));bus.on('z:buy',e=>{if(e?.what==='gun'||e?.what==='ammo'||e?.what==='box'||e?.what==='door')did(e.what,e.a)});

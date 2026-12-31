@@ -46,6 +46,8 @@ export function get(look,team,late,rank=1){const k=keyOf(look,team),A=peek(look,
  g.p=(async()=>{await begin();let o=await load(k);if(o)stats.kept++;else{if(g.late?.())return null;o=await work(g.job);if(!o)return null;stats.made++;stats.ms.push(Math.round(o.ms));save(k,o)}const A=cast(o,look,team);mem.set(k,A);sweep();return A})().catch(e=>{console.warn('toy: '+(look?.name||look?.race||'?'),e.message||e);return null}).finally(()=>going.delete(k));going.set(k,g);return g.p}
 function sweep(){const most=phone()?KEEP/2:KEEP;if(mem.size<=most)return;for(const[k,A]of mem){if(mem.size<=most)break;if(A.toy.use>0)continue;scrap(k,A)}}
 function scrap(k,A){mem.delete(k);for(const g of A.toy.geo){g.body.dispose();for(const p of g.pile||[])p.dispose()}}
+/** A match stands: whoever is not in it leaves the page and the card, 3 to 4 MB each (the rivals of older matches piled up to 24 of them). They come back from the shelf on the disk (load) in a moment. */
+export function tidy(){for(const[k,A]of mem)if(!(A.toy.use>0))scrap(k,A)}
 /** An invited rival who does not come after all leaves the memory at once, unless somebody wears that toy. */
 export function drop(look,team){const k=keyOf(look,team),A=mem.get(k);if(A&&!(A.toy.use>0))scrap(k,A)}
 // ---- the skeleton, in the same shape as every toy of puppet.js: root > hips > body > chest > head, arms; legs stand on the root. body and chest turn about the hips there, so their bones sit there too

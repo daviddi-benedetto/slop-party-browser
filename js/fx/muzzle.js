@@ -73,17 +73,19 @@ function muzzleOf(a,out,off,me){const s=me?mine(a):null,C=s?.camera;let v=s?(s.v
  lookDir(a,_d);return eyePos(a,out).addScaledVector(_d,.75).add(_r.set(Math.cos(a.yaw)*.2,-.3,-Math.sin(a.yaw)*.2))}
 const aim=(a,out,me)=>{const s=me?mine(a):null;return s?s.camera.getWorldDirection(out):lookDir(a,out)};
 
-const flashes=pool(24,()=>({on:false,a:null,s:null,t:0,seed:0,roll:0,off:new V3,has:false,k:1})),tracers=pool(144,()=>({on:false,a:null,own:false,eye:0,from:new V3,to:new V3,dir:new V3,len:0,t:0,fresh:false,pin:false,s:null,w:.02,seed:0}));
+const flashes=pool(24,()=>({on:false,a:null,s:null,t:0,seed:0,roll:0,off:new V3,has:false,k:1,m:1})),tracers=pool(144,()=>({on:false,a:null,own:false,eye:0,from:new V3,to:new V3,dir:new V3,len:0,t:0,fresh:false,pin:false,s:null,w:.02,seed:0}));
 const smokes=pool(160,()=>({on:false,eye:0,p:new V3,v:new V3,t:0,life:1,r0:.05,r1:.2,al:.3,seed:0,roll:0,own:false,col:new THREE.Color})),heat=new Map();
-const GREY=new THREE.Color(1,.96,.9),WARM=new THREE.Color(1.15,.78,.5);
+const GREY=new THREE.Color(1,.96,.9),WARM=new THREE.Color(1.15,.78,.5),EMBER=new THREE.Color(1.5,.58,.22);
 function smoke(p,v,life,r0,r1,al,own,eye,col=GREY){const s=next(smokes);s.on=true;s.p.copy(p);s.v.copy(v);s.t=0;s.life=life;s.r0=r0;s.r1=r1;s.al=al;s.seed=Math.random();s.roll=rand(TAU);s.own=own;s.eye=eye;s.col.copy(col)}
 // Two real lamps: your own flash and the nearest of the others'. Each person has their own numbers; the lamps take them just before that person's picture is drawn.
 let light,lightO;const lamps=pool(6,()=>({k:0,o:0,by:null,own:null,oth:null,p:new V3,c:new THREE.Color,i:0,op:new V3,oc:new THREE.Color,oi:0}));
 function setLamps(s){const L=lamps[s.i];if(!light)return;light.position.copy(L.p);light.color.copy(L.c);light.intensity=L.i;lightO.position.copy(L.op);lightO.color.copy(L.oc);lightO.intensity=L.oi;light.updateMatrixWorld();lightO.updateMatrixWorld()}
+/** Hot Barrel and Overdrive: embers with every shot, and the smoke afterwards glows. */
+const toasty=a=>!!a.cards&&(a.cards.includes('HotBarrel')||a.cards.includes('Overdrive'));
 function onShot(e){const a=e.a,d=e.def||a?.weapon?.def;if(!a||!d||!geo)return;const s=styleOf(d),me=!!mine(a),far=eyeDist(a.pos);
- if(s.flash!=='none'){let f=flashes.find(f=>f.on&&f.a===a)||next(flashes);f.on=true;f.a=a;f.s=s;f.t=0;f.fresh=true;f.seed=Math.random();f.roll=rand(TAU);f.k=rand(.88,1.14)*(e.last||e.empower?1.4:1);f.has=ok(e.muzzle);if(f.has){local(a,e.muzzle,f.off);if(f.off.lengthSq()>9)f.has=false}
+ if(s.flash!=='none'){let f=flashes.find(f=>f.on&&f.a===a)||next(flashes);f.on=true;f.a=a;f.s=s;f.t=0;f.fresh=true;f.seed=Math.random();f.roll=rand(TAU);f.k=rand(.88,1.14)*(e.last||e.empower?1.4:1)*(f.m=a.stats?.might||1);f.hot=toasty(a);f.has=ok(e.muzzle);if(f.has){local(a,e.muzzle,f.off);if(f.off.lengthSq()>9)f.has=false}
   for(const t of G.seats){const L=lamps[t.i],p=t.camera.position;if(t.actor===a){L.k=1;continue}const d=p.distanceTo(a.pos);if(d<45&&(L.o<.3||L.by===a||!L.by||d<p.distanceTo(L.by.pos))){L.o=1;L.by=a}}}
- let q=heat.get(a.id);if(!q)heat.set(a.id,q={a,h:0,last:0,wisp:0,next:0,big:false});if(s.smoke){q.h=Math.min(9,q.h+s.smoke)}q.last=0;q.wisp=0;q.a=a;
+ let q=heat.get(a.id);if(!q)heat.set(a.id,q={a,h:0,last:0,wisp:0,next:0,big:false});q.hot=s.flash!=='none'&&toasty(a);if(s.smoke||q.hot){q.h=Math.min(9,q.h+(s.smoke||0)+(q.hot?1.1:0))}q.last=0;q.wisp=0;q.a=a;
  if(s.shell)eject(a,s.shell,s.n,s.wait||0,s.scale||1,me,far)}
 function onTracer(e){const d=e.def;if(!d||e.chain||!ok(e.from)||!ok(e.to)||!geo)return;const k=d.proj?.kind;if(k&&k!=='hitscan')return;for(const r of sides(e.a)){const t=next(tracers);t.a=e.a;t.s=styleOf(d);t.from.copy(e.from);t.to.copy(e.to);t.t=0;t.fresh=true;t.on=true;t.seed=Math.random();t.own=r.me;t.eye=r.eye;
  t.pin=false;if(e.a&&!e.drone){eyePos(e.a,_a);t.pin=_a.distanceToSquared(e.from)<(e.a.isMe?2.6:1.4)}   // a drone's shots keep their own start
@@ -96,8 +98,9 @@ function flashFor(f,u,me,eye){const s=f.s,a=f.a,R=me?mine(a).camera.matrixWorld:
  if(f.fresh){const v=_b.copy(a.vel||ZERO);
   if(s.flash==='bloom'||s.big)for(let i=0,n=Math.ceil((s.flash==='bloom'?6:3)*(me?.6:1));i<n;i++){_c.set(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(s.flash==='bloom'?.8:.5).addScaledVector(_d,rand(1,3)).add(v);if(me)_c.addScaledVector(_r.setFromMatrixColumn(R,0),1.3).addScaledVector(_u.setFromMatrixColumn(R,1),-.35);smoke(_o,_c,rand(.35,.7),k*.3,k*rand(.6,1),me?.3:.6,me,eye,i&1?WARM:GREY)}
   if((s.powder&&s.flash!=='lick'||s.big)&&ads<.3)particles.burst?.({pos:_o,n:s.big?8:3,colors:s.powder?[0xffd86a,0xff9a2e]:[C.getHex(),0xffffff],kind:'spark',size:me?.009:.03,size2:.002,speed:s.big?9:6,eye,dir:me?_c.copy(_d).addScaledVector(_r.setFromMatrixColumn(R,0),.8):_d,spread:.3,life:.16,gravity:3,drag:4,stretch:7,glow:3,inherit:v})}
+ if(f.fresh&&f.hot&&ads<.3)particles.burst?.({pos:_o,n:me?3:4,colors:[0xff6a1c,0xffb52e],kind:'glow',size:me?.016:.07,size2:.003,speed:me?.7:1.5,eye,dir:_u.set(0,1,0),spread:.6,life:.5,gravity:-2,drag:1.5,glow:2.4,inherit:a.vel});
  if(s.flash==='lick'){card(T.halo,x,y,z,k*3,0,u,f.seed,C,.25*(1-u),mask);return}
- card(T.halo,x,y,z,k*2.9,0,u,f.seed,C,(me?.13:.5)*(1-u)**1.5,mask);
+ card(T.halo,x,y,z,k*2.9/f.m,0,u,f.seed,C,(me?.13:.5)*(1-u)**1.5,mask);
  if(s.flash==='pop'){const g=1+u*.15;card(T.pop,x,y,z,k*g,0,u,f.seed,C,1-smooth(clamp((u-.2)/.52,0,1)),mask,f.roll);if(u<.72)card(T.star,x,y,z,k*(late?.8:.98),0,late?.6:u,f.seed,C,late?.8:1,mask,f.roll+(late?.6:0));if(!me)card(T.jet,x,y,z,k*2,k*.5,u,f.seed,C,late?.5:.9,mask,0,_d)}
  else if(s.flash==='magic'){card(T.magic,x,y,z,k*(1+u*.35),0,u,f.seed,C,1-u*u,mask,f.roll*.1+u*1.2)}
  else{const j=s.flash==='bloom'?2.2:s.big?2.9:2.4;card(T.jet,x,y,z,k*j*(late?.8:1),k*(s.flash==='bloom'?.75:.5),u,f.seed,C,late?.75:1,mask,0,_d);
@@ -109,7 +112,7 @@ function drawTracer(t,dt){who=t.eye;if(t.fresh){if(t.pin&&t.a)muzzleOf(t.a,t.fro
  if(a<L){_c.copy(t.from).addScaledVector(t.dir,a);card(T.dash,_c.x,_c.y,_c.z,b-a,t.w*(t.own?1:1.5),0,t.seed,s.tracer,1,mask,0,t.dir)}else if(u>=1)t.on=false}
 /** Barrel smoke: guns heat up while firing and let out a curling wisp once you stop. */
 function wisps(dt){for(const[id,q]of heat){const a=q.a;q.last+=dt;if(!a.alive){heat.delete(id);continue}if(q.last<.13)continue;if(q.h>3){q.wisp=Math.min(1.5,.35+q.h*.13);q.next=0}q.h=0;
-  if(q.wisp>0){q.wisp-=dt;q.next-=dt;if(q.next<=0){q.next=.045;for(const r of sides(a)){const me=r.me;if(!me&&eyeDist(a.pos)>20)continue;muzzleOf(a,_o,null,me);const w=G.time*7;_c.copy(a.vel||ZERO).multiplyScalar(.85);_c.x+=Math.sin(w)*.1;_c.z+=Math.cos(w*1.3)*.1;_c.y+=.5;const k=me?1:2;smoke(_o,_c,rand(.6,.9),.014*k,.085*k,(me?.22:.4)*Math.min(1,q.wisp*2),me,r.eye)}}}else if(q.last>3)heat.delete(id)}}
+  if(q.wisp>0){q.wisp-=dt;q.next-=dt;if(q.next<=0){q.next=.045;for(const r of sides(a)){const me=r.me;if(!me&&eyeDist(a.pos)>20)continue;muzzleOf(a,_o,null,me);const w=G.time*7;_c.copy(a.vel||ZERO).multiplyScalar(.85);_c.x+=Math.sin(w)*.1;_c.z+=Math.cos(w*1.3)*.1;_c.y+=.5;const k=me?1:2;smoke(_o,_c,rand(.6,.9),.014*k,.085*k,(me?.22:.4)*Math.min(1,q.wisp*2),me,r.eye,q.hot?EMBER:GREY)}}}else if(q.last>3)heat.delete(id)}}
 function drawSmoke(s,dt){who=s.eye;s.t+=dt;const u=s.t/s.life;if(u>=1){s.on=false;return}s.v.multiplyScalar(Math.exp(-2.6*dt));s.v.y+=.5*dt;s.p.addScaledVector(s.v,dt);card(T.smoke,s.p.x,s.p.y,s.p.z,lerp(s.r0,s.r1,1-(1-u)**2),0,u,s.seed,s.col,s.al*Math.min(1,u*8+.3)*(1-u)**1.3,s.own?.62:0,s.roll+u*.8)}
 
 /* ---- Shells: real little toys that fly out, bounce off the floor and walls, tinkle and lie there for a while. */

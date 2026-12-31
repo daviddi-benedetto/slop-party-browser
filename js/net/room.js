@@ -4,6 +4,8 @@ import {bus,load,save} from '../util.js';import {G} from '../game/state.js';impo
 import {Wires,newCode,readCode,spoken} from './wires.js';import {Link,canLink} from './link.js';import {Net} from './sync.js';
 export {readCode,spoken};
 export const MOST=8;
+/** Is that a toy of mine and one of its four moves? */
+const shows=(s,n)=>Number.isInteger(s)&&s>=0&&s<6&&Number.isInteger(n)&&n>=0&&n<4;
 const num=(v,d=0)=>Number.isFinite(+v)?+v:d,line=(s,n)=>String(s??'').replace(/[\u0000-\u001f\u007f<>&"]/g,'').trim().slice(0,n),dist=(a,b)=>Math.abs((a>>16)-(b>>16))+Math.abs((a>>8&255)-(b>>8&255))+Math.abs((a&255)-(b&255));
 /** What somebody else's browser says about a toy, made harmless: short plain words and numbers only. */
 function cleanLook(l){if(!l||typeof l!=='object')return null;const o={};let n=0;for(const[k,v]of Object.entries(l)){if(!/^\w{1,24}$/.test(k)||k==='__proto__'||++n>40)continue;if(typeof v==='number'&&Number.isFinite(v)||typeof v==='boolean')o[k]=v;else if(typeof v==='string')o[k]=line(v,24)}return o}
@@ -65,14 +67,18 @@ export class Room{
   if(this.host){if(g.p<0){if(k!=='hi')return;const L=(Array.isArray(x?.seats)?x.seats:[]).slice(0,6).map(cleanSeat);if(x.v!==build||!L.length||this.seatsTaken+L.length>MOST){g.link.word(['no',x.v!==build?'version':'full']);setTimeout(()=>g.link.end('no'),400);return}
     let p=1;while(this.people.some(q=>q.p===p))p++;g.p=p;this.people.push({p,seats:L,ping:0,state:'lobby'});g.link.word(['welcome',p,this.opts,this.running?1:0,this.full]);this.who();this.tell('people',{came:this.people.at(-1)});return}
    const p=this.people.find(q=>q.p===g.p);if(k==='me'){const L=(Array.isArray(x)?x:[]).slice(0,6).map(cleanSeat);if(p&&L.length&&this.seatsTaken-p.seats.length+L.length<=MOST&&(p.state==='lobby'||L.length===p.seats.length)){p.seats=L;this.who()}return}
+   if(k==='t'){const t=performance.now();if(p&&shows(x,y)&&p.seats[x]&&!(t-(g.showT||-1e9)<250)){g.showT=t;this.all(['t',p.p,x,y],p.p);this.tell('toy',{p:p.p,s:x,n:y})}return}
    if(k==='bye')return g.link.end('bye');if(k==='in'){if(this.running)G.net?.letIn(g.p,p);return}if(k==='out'){if(p)p.state='lobby';G.net?.left(g.p,p,true);this.who();return}}
   else switch(k){case'welcome':this.me=x|0;this.opts=y||{};this.running=!!m[3];{const c=readCode(m[4]);if(spoken(c)===this.code)this.full=c}save('lastroom',{code:this.full,at:Date.now()});setTimeout(()=>this.wires.close(),3000);this.go('lobby');return;case'no':this.end(words[x]?x:'full');return;case'bye':this.end('closed');return;
    case'who':this.people=(Array.isArray(x)?x:[]).slice(0,8).map(p=>({p:p.p|0,ping:num(p.ping),state:line(p.state,8),seats:(Array.isArray(p.seats)?p.seats:[]).slice(0,6).map(s=>({...cleanSeat(s),team:num(s.team)|0}))}));this.running=!!y;this.tell('people');return;
+   case't':if(shows(y,m[3])&&x!==this.me&&this.people.some(p=>p.p===x&&p.seats[y]))this.tell('toy',{p:x,s:y,n:m[3]});return;
    case'opts':if(x&&typeof x==='object'){this.opts=x;this.tell('opts')}return;case'start':this.running=true;this.begin(...cleanStart(x,y),m[3]);return}
   G.net?.word(m,from)}catch(e){console.error('room '+k,e.stack||e)}}
  /** The people at this screen changed clothes, names or number. */
  setMine(){const L=mySeats();if(this.host){this.people[0].seats=L.map(cleanSeat);this.who()}else if(this.me>=0)this.link.word(['me',L])}
  send(m){if(this.host)this.all(m);else this.link?.word(m)}
+ /** One of my toys shows off (menu, results): s = which of my people, n = which move, 0 to 3. Three a second at most; the ones in between only I see. */
+ show(s,n){const t=performance.now();if(this.gone||this.me<0||!shows(s,n)||t-(this.shown||-1e9)<340)return;this.shown=t;this.send(this.host?['t',0,s,n]:['t',s,n])}
  pulse(){if(this.gone)return;const t=performance.now(),nap=t-(this.woke??t),links=[this.link,...[...this.guests.values()].map(g=>g.link)].filter(Boolean),dead=k=>k.open&&t-k.heard>(document.hidden?60000:20000);this.woke=t;this.n=(this.n||0)+1;
   if(nap>4000)for(const k of links)k.heard=Math.min(t,k.heard+nap);   // our own page stood still (a map being built): the letters of that time are still in the box, nobody else is silent
   if(this.host){for(const g of[...this.guests.values()]){g.link.word(['p',t]);if(dead(g.link))g.link.end('silent')}if(this.n%3===0&&this.people.length>1)this.who()}

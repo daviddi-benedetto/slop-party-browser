@@ -66,7 +66,7 @@ async function night(o){const {boot}=await import('./nodegame.mjs');const quiet=
  const dt=1/60,n=Math.ceil(max/dt);for(let i=0;i<n;i++){const t=performance.now();g.step(dt);const d=performance.now()-t;busy+=d;steps++;if(steps>600)H.push(d);if(f()===false)break}
  H.sort((a,b)=>a-b);if(r&&!r.done)r.secs=G.time-r.t;
  const out={...o,round:Z.round,min:G.time/60,over:!!over||G.phase==='over',hang:R.hang||0,who_:R.who,dull:R.dull,cut:R.slow||0,firsts,rows:R,buys,lives:Z.lives,kos:team().map(a=>[a.isMe?1:0,Z.stats[a.id]?.kos||0,Z.stats[a.id]?.downs||0]),cash:team().map(a=>a.tickets|0),ms:busy/steps,p99:H[H.length*.99|0]||0,errors:g.errors.map(e=>e.slice(0,300))};
- process.stdout.write('\n@@'+JSON.stringify(out)+'\n');process.exit()}
+ process.stdout.write('\n@@'+JSON.stringify(out)+'\n',()=>process.exit())}
 
 // ---- every gun against one plain guest (standing 6 m away, one in four shots to the head for people who aim well)
 async function guns(){console.error=()=>{};const {boot}=await import('./nodegame.mjs');const g=await boot({bots:0,people:1,auto:false}),{G,THREE}=g,Z=G.Z,S=await import('../../js/game/zombies/state.js'),{computeStats}=await import('../../js/game/stats.js'),plan=Z.plan,price=Object.fromEntries((plan.guns||[]).map(q=>[q.id,q.cost])),NS=[1,3,4,6,8,10,13,16,20];
@@ -94,7 +94,7 @@ async function smoke(o){console.error=()=>{};const {boot}=await import('./nodega
   need(!no.length,'never usable: '+no.slice(0,12).map(q=>nm(q[0])+' ('+q[1]+')').join(', '));need(done.size>=(P.guns.length+P.drinks.length+P.doors.length),`plan has ${P.guns.length} guns, ${P.drinks.length} drinks, ${P.doors.length} doors but only ${done.size} things to use`);need([...done].some(q=>q[0].kind==='box'&&q[1]==='ok'),'no prize box could be used');need([...done].some(q=>q[0].kind==='gift'&&q[1]==='ok'),'nobody could be given tickets');need(Z.power,'no power after using everything');need(P.rooms.every(q=>Z.open.has(q.id)),'rooms still shut: '+P.rooms.filter(q=>!Z.open.has(q.id)).map(q=>q.id))}
  // down and up
  if(Z.parts?.downs){const b=T().find(a=>a!==me);b.protect=0;b.status.winds=0;C.damage(b,9999,{a:null,kind:'melee',pos:b.pos.clone()});need(!!b.down,'0 health and not down');g.run(.2);if(b.down){me.pos.copy(b.pos);const u=Z.uses.find(q=>{try{return q.pos.distanceTo(b.pos)<2.5&&q.label(me)&&(kindish(q))}catch{return 0}});if(!u)bad.push('nothing to use beside a fallen friend');else{tk?.useBy(me,u);g.run(.2);need(!b.down&&b.alive,'helped, still on the floor')}}}else bad.push('downs.js missing');
- for(const e of g.errors)if(!/^zombie.*Cannot find module/.test(e))bad.push('error: '+e.replace(/\s+/g,' ').slice(0,260));process.stdout.write('\n@@'+JSON.stringify({map:o.map,bad,good,ev})+'\n');process.exit()}
+ for(const e of g.errors)if(!/^zombie.*Cannot find module/.test(e))bad.push('error: '+e.replace(/\s+/g,' ').slice(0,260));process.stdout.write('\n@@'+JSON.stringify({map:o.map,bad,good,ev})+'\n',()=>process.exit())}
 const kindish=u=>u.kind==='help'||/help|down|revive|up/i.test(String(u.id))||/help/i.test(String(u.label.toString()));
 
 // ---- the parent: many nights side by side, then the verdict

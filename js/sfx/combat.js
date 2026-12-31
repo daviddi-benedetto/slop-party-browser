@@ -6,7 +6,7 @@
 // Zombies (and other crowds) have their own channel with their own voice limit: see horde() at the end.
 import {bus,clamp,lerp,rand} from '../util.js';
 import {Voice,actx,echoOf,defSound,duck,hear,people,earAt,seatPan,share,worldShare} from '../audio.js';
-import {G,mates} from '../game/state.js';import {projectiles} from '../game/combat.js';import {seatOf} from '../game/seats.js';import {beatSound,actSound} from './hands.js';import {speak,voiceOf} from './voices.js';
+import {G,mates} from '../game/state.js';import {projectiles} from '../game/combat.js';import {seatOf} from '../game/seats.js';import {beatSound,actSound} from './hands.js';import {sing,lineOf,temperOf} from './voices.js';
 const now=()=>actx()?.currentTime??0;
 // ---------------------------------------------------------------- mixer
 let mx=null;
@@ -247,8 +247,9 @@ function threat(a,p,dir){const hurt=now()-(foe.get(a)??-9)<3;for(let i=0;i<peopl
   const X=c.x-p.x,Y=c.y-p.y,Z=c.z-p.z,k=X*dir.x+Y*dir.y+Z*dir.z;if(k>0&&X*X+Y*Y+Z*Z-k*k<(1.4+.03*k)**2)return true}return false}
 function gun(e,vol=1){const d=e.def,a=e.a;if(!d?.fire||!a)return;const s=who(a),t=now();if(t-(fired.get(a)||-9)<(s?.03:.075))return;fired.set(a,t);const w=weight(d),T=clamp(a.stats?.interval||60/(d.rpm||300),.03,2),n=people();const lv=LEVEL[d.id]||1,big=/heavy|shotgun|sniper/.test(d.cls);
  if(s){const m=of(s);quiet(m);if(e.last||e.empower)go('own',S.charged,{seat:s,vol:.75,must:1,life:.6});
-  const door=d.cls==='melee'?'own':big?'big':'gun',mag=Math.round(a.stats?.mag||0),n5=Math.min(5,mag/3|0),left=a.weapon?.ammo;
-  go(door,d.fire,{seat:s,vol:vol*lv,p:rand(.975,1.025),send:.05+.16*w+(T>.3?.06:0),must:1,life:n>2&&T<.2?.7:1.8,layers:n>2&&T<.15?6:99});
+  const door=d.cls==='melee'?'own':big?'big':'gun',mag=Math.round(a.stats?.mag||0),n5=Math.min(5,mag/3|0),left=a.weapon?.ammo,mt=a.stats?.might||1;                          // mt: damage cards make the bang deeper, with a kick below it
+  if(mt>1.1&&T>.1)go(door,v=>v.thump(.5*(mt-.7),84,.13),{seat:s,vol:.7,life:.4});
+  go(door,d.fire,{seat:s,vol:vol*lv,p:rand(.975,1.025)*mt**-.25,send:.05+.16*w+(T>.3?.06:0),must:1,life:n>2&&T<.2?.7:1.8,layers:n>2&&T<.15?6:99});
   if(left<n5&&d.cls!=='melee'&&!(G.mode==='practice'&&a.isMe))go('own',v=>ebb(v,n5-1-left,left<=0),{seat:s,vol:1.45,must:1,life:.4,delay:.012});
   if(T>.3&&d.cls!=='melee')go(door,tail,{seat:s,arg:T,x:w,vol:.8,send:.18,must:n<4,life:T+.6});
   if(T>.19)m.mech=go('own',BREATH[ANSWER[d.id]||BYCLASS[d.cls]||'spring'],{seat:s,arg:T,x:w,y:GEM[d.id],vol:1.05,must:1,life:T+.6});return}
@@ -271,13 +272,14 @@ bus.on('ko',e=>{const p=e.pos||(e.v&&chest(e.v)),s=e.a!==e.v?who(e.a):null,vs=wh
  go(own?'own':'world',S.ko,{seat:s,pos:own?null:p,arg:{big:own?1:.8},vol:own?.85:.75,delay:own?.012:0,p:rand(.94,1.07),send:.2,must:own,life:1.1});if(own)duck(alone?.6:.8,.25);
  if(frozen)go('world',S.shatter,{pos:p,vol:.8,life:.9})});
 // ---------------------------------------------------------------- the cast speaks (the lines are in voices.js)
-let mouth=null,mouthT=-9;const times=new WeakMap(),SAYS=.75;
-/** One toy says something: hi · down · win. Never two at once near you: first = it matters more (yours, or the one you just got) and cuts a stranger off; anybody else stays silent while somebody speaks.
+let mouth=null,mouthT=-9;const times=new WeakMap();
+/** One toy says something, each in its own character: ko · win (voices.js, SAY). The same line never comes back within 4 s. Never two at once near you: first = it matters more (yours, or the one you just got) and cuts a stranger off; anybody else stays silent while somebody speaks.
  *  Everybody has a pitch of their own (from the name), giants are deeper. */
-export function talk(a,what,{seat,first,vol=1,delay=0,near=20}={}){if(!a?.pos||a.horde||!mix())return;const t=now(),p=seat?null:chest(a);if(p&&ear(p).d>near||t<mouthT&&!first)return;hush(mouth);mouthT=t+delay+SAYS+.25;let n=0;for(const c of String(a.name||''))n+=c.charCodeAt(0);
- mouth=go(seat?'me':'world',v=>speak(v,voiceOf(a),what),{seat,pos:p,vol,p:(1+.03*(n%7-3))*rand(.97,1.03)*(a.scale||1)**-.3,fall:.05,send:.12,delay,must:!!first,life:1.3})}
+export function talk(a,what,{seat,first,vol=1,delay=0,near=20}={}){if(!a?.pos||a.horde||!mix())return;const t=now(),p=seat?null:chest(a);if(p&&ear(p).d>near||t<mouthT&&!first)return;const m=temperOf(a),i=lineOf(m,what);if(i<0)return;hush(mouth);let len=.75;
+ mouth=go(seat?'me':'world',v=>{len=sing(v,a,m,what,i)},{seat,pos:p,vol,p:rand(.97,1.03)*(a.scale||1)**-.3,fall:.05,send:.12,delay,must:!!first,life:1.5});mouthT=t+delay+len+.25}
 bus.on('ko',e=>{const v=e.v,vs=who(v),own=e.a!==v&&!!who(e.a);if(!v||v.horde)return;const n=times.get(v)||0;times.set(v,n+1);if(n%3===2)return;      // two of three: the seventh quack in a row is no joke any more
- vs?talk(v,'down',{seat:vs,first:1,vol:.8,delay:.3}):talk(v,'down',{first:own,vol:own?1.2:.75,delay:.13,near:own?40:20})});
+ vs?talk(v,'ko',{seat:vs,first:1,vol:.8,delay:.3}):talk(v,'ko',{first:own,vol:own?1.2:.75,delay:.13,near:own?40:20})});
+bus.on('voice',e=>{if(e?.what==='win'&&(G.phase==='play'||G.phase==='countdown'))talk(e.a,'win',{seat:who(e.a),vol:.8})});      // the rest of what is asked for in a match stays unsaid; menus and podium: voices.js
 bus.on('explode',e=>{const r=e.r||3,x=ear(e.pos),near=clamp(1-x.d/28,0,1),P=e.def?.proj||{},el=P.pull?'void':P.frost?'frost':P.burn||P.kind==='flame'?'fire':P.sticky||P.blob?'goo':null;if(!mix())return;if(e.wave){go('world',S.wave,{pos:e.pos,fall:.05,vol:.9,send:.2,life:1.2,must:1,gap:['wave',.05]});return}if(r>2&&x.d<30)boomT=now();
  const v=go('world',S.boom,{pos:e.pos,arg:{r,near,el},fall:.055/clamp(r/4,.6,1.8),vol:clamp(.62+r*.07,.65,1.15),p:rand(.93,1.07),send:.22+.05*r*(1-near*.5),must:r>2.5,life:2.8,delay:Math.min(x.d/340,.16),gap:['boom'+(r>2.5?'':'s'),r>2.5?.035:.06]});
  if(v&&r>2.5&&x.d<r*2.2){const k=clamp(1-x.d/(r*2.2),0,1);duck(1-.65*k,.35);if(k>.35)shock(k*clamp(r/6,.3,1))}});

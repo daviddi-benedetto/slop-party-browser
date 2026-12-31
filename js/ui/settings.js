@@ -50,11 +50,11 @@ const CSS=`
 .st-say{display:flex;align-items:center;gap:.6rem;padding:.1rem .3rem .15rem;font-weight:600;font-size:var(--t2);line-height:1.2;color:var(--ink-soft)}.st-say[hidden]{display:none}.st-say .sp-ico{flex:none;color:#c27a0e}
 .st-by-who{display:flex;align-items:center;gap:.6rem;font-weight:600;font-size:var(--t2);line-height:1.15}.st-by-who i{flex:none;width:1.2rem;height:1.2rem;border-radius:50%;background:var(--c);box-shadow:0 0 0 .16rem #fff}
 .st-place{display:flex;align-items:center;gap:.6rem;padding:0 .2rem;font-weight:600;font-size:var(--t2);color:var(--ink-soft);white-space:nowrap}.st-place b{font:400 var(--t4)/1 var(--num);color:var(--ink)}.st-place .sp-ico{color:#c27a0e;font-size:var(--t3)}
-.st-cards{width:calc(35rem*var(--z));min-width:0}.st-list{display:flex;flex-direction:column;gap:.55rem;max-height:min(calc(35rem*var(--z)),calc(100vh - 2*var(--my) - 7.5rem));margin:0 -.5rem 0 0;padding:.1rem .5rem .2rem 0}
+.st-cards{width:calc(35rem*var(--z));min-width:0}.st-list{display:flex;flex-direction:column;gap:.55rem;max-height:min(calc(35rem*var(--z)),calc(100vh - 2*var(--my) - 7.5rem));margin:0 -.5rem -.9rem 0;padding:.1rem .5rem 1.1rem 0;-webkit-mask:linear-gradient(#000 calc(100% - 1.1rem),transparent);mask:linear-gradient(#000 calc(100% - 1.1rem),transparent)}
 .st-card{position:relative;flex:none;display:flex;align-items:center;gap:.95rem;min-height:5.1rem;padding:.35rem 1rem .4rem .45rem;border-radius:var(--r-m);background:#f6e2bb;box-shadow:inset 0 .14rem .16rem rgba(130,84,20,.24),0 .09rem 0 #fffdf6}
 .st-pic{position:relative;flex:none;width:4.4rem;height:4.4rem;border-radius:.9rem;display:grid;place-items:center;font-size:2rem;color:#fff1d6;background:radial-gradient(circle at 38% 25%,color-mix(in srgb,var(--c),#fff 45%),var(--c) 72%);box-shadow:inset 0 .1rem 0 rgba(255,255,255,.5),0 .2rem 0 color-mix(in srgb,var(--c),#000 42%)}
 .st-pic canvas.ready~.sp-ico{display:none}.st-pic canvas{position:absolute;inset:-.1rem;width:4.6rem;height:4.6rem}
-.st-card b{display:block;font:400 var(--t3)/1.12 var(--num)}.st-card small{display:block;font-size:var(--t2);font-weight:600;line-height:1.15;color:var(--ink-soft);white-space:pre-line}
+.st-card b{display:block;font:400 var(--t3)/1.12 var(--num)}.st-card small{display:block;font-size:var(--t2);font-weight:600;line-height:1.15;color:var(--ink-soft);white-space:pre-line;text-wrap:balance}
 .st-n{flex:none;margin-left:auto;padding:.25rem .6rem .3rem;border-radius:.7rem;background:var(--ink);color:var(--amber);font:400 var(--t3)/1 var(--num)}
 .st-set{width:min(calc(59rem*var(--z)),100%);height:min(calc(50rem*var(--z)),calc(100% - 1.6rem));margin-top:.6rem;display:flex;flex-direction:column;padding:calc(1.1rem + 2.1rem*var(--z)) 1.5rem 1.6rem!important}.st-set>.sp-panel-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:.65rem}
 #ui .st-x{position:absolute;right:-.7rem;top:-.8rem;z-index:4}
@@ -137,9 +137,9 @@ function place(){if(!isRace(G.mode)||!G.me||G.seats?.length>1)return null;const 
 /** With several people: whose button was it? */
 const paused=s=>s&&G.seats?.length>1?h('div.st-by-who',h('i',{style:{'--c':hex(s.team)}}),h('span',(s.name||'Player '+(s.i+1))+' stopped the game')):null;
 function cardList(){const n=new Map();for(const id of G.me?.cards||[])n.set(id,(n.get(id)||0)+1);if(!n.size)return null;
- const list=h('div.st-list.sp-scroll'),p=panel({title:'Your cards',icon:'cards',class:'st-cards'},list);
+ const list=h('div.st-list.sp-scroll'),p=panel({title:'Your cards',icon:'cards',class:'st-cards',screws:false},list);
  Promise.all([import('./draft.js'),import('./cardpics.js')]).then(([d,pics])=>{for(const [id,c] of n){const i=d.cardInfo(id);let art=null;try{art=i.weapon?pics.weaponImage(i.weapon,128):pics.cardImage(id,128)}catch{}
-  list.append(h('div.st-card',h('span.st-pic',{style:{'--c':i.c}},art,icon(i.weapon?'gun':'star')),h('span',h('b',i.name),h('small',i.line||i.desc)),c>1&&h('span.st-n','x'+c)))}}).catch(e=>console.warn('pause cards',e.message));return p}
+  list.append(h('div.st-card',h('span.st-pic',{style:{'--c':i.c}},art,icon(i.weapon?'gun':'star')),h('span',h('b',i.name),h('small',i.line||i.desc)),c>1&&h('span.st-n','\u00d7'+c)))}}).catch(e=>console.warn('pause cards',e.message));return p}
 // Six people, six thumbs: what a person sets here counts for their own gamepad only (input.js reads seat.prefs before the settings). Kept per gamepad until tomorrow, so the next evening's guests start fresh
 const OWN=load('padprefs',{}),own=!(Date.now()-OWN.t<432e5)||!OWN.p||typeof OWN.p!=='object'?{}:OWN.p,MINE=['padSens','invertY','aimAssist','rumble'];
 const prefsOf=s=>{const o=own[s.device.pad],r={};for(const k of MINE){const v=o?.[k];if(typeof v===typeof DEFAULTS[k]&&(typeof v!=='number'||Number.isFinite(v)))r[k]=LIMIT[k]?clamp(v,...LIMIT[k]):v}return r};
@@ -214,7 +214,7 @@ const ops=(...a)=>a.map(([value,label])=>({value,label}));
 const HOLD=ops([false,'Hold'],[true,'Tap']);
 const K={
  // game
- textSize:{label:'Text size',ic:'eye',o:ops([.9,'Small'],[1,'Normal'],[1.15,'Large'],[1.3,'Huge']),why:'Every word and number, in the menus and in the match.'},
+ textSize:{label:'Text size',ic:'text',o:ops([.9,'Small'],[1,'Normal'],[1.15,'Large'],[1.3,'Huge']),why:'Every word and number, in the menus and in the match.'},
  shake:{label:'Camera shake',ic:'boom',f:pct,st:.1,why:'How hard bangs shake your view. Turn it down if you get dizzy.'},
  numbers:{label:'Damage numbers',ic:'bolt',why:'Little numbers jump out of whoever you hit.'},
  rude:{label:'Rude jokes',ic:'ghost',why:'Swear words and dirty jokes on the loading screens and in the big knockout words. Off keeps it clean.'},

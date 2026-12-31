@@ -28,11 +28,11 @@ bus.on('land',e=>{if(here()&&e.a&&SCALE.on(e.a))SCALE.v+=Math.min(9,e.speed*.7)}
 const horn=(f,t)=>v=>{for(const q of[1,1.19,1.5])v.tone({type:'sawtooth',f:f*q*.94,f2:f*q,t,g:.17,a:.03,lp:1500});v.noise({f:2600,q:.6,t:t*.8,g:.16,a:.02})},clang=(f,q)=>v=>{v.tone({f,t:1.6,g:.32*q});v.tone({f:f*2.41,t:.9,g:.15*q});v.tone({f:f*4.2,t:.35,g:.09*q})};
 /* ---------- painted steel: one weathered texture, tinted per colour ---------- */
 let wear;const paints={};
-const wearTex=()=>wear||=canvasTex(1024,512,(g,w,h)=>{const r=rng(7);g.fillStyle='#f4f0ea';g.fillRect(0,0,w,h);
+const wearTex=()=>{if(!wear){wear=canvasTex(1024,512,drawWear);lend([wear],()=>[canvasTex(1024,512,drawWear)])}return wear},drawWear=(g,w,h)=>{const r=rng(7);g.fillStyle='#f4f0ea';g.fillRect(0,0,w,h);
  for(let i=0;i<60;i++){const x=r()*w,s=60+r()*160,y=r()*h,q=g.createRadialGradient(x,y,0,x,y,s);q.addColorStop(0,r()<.5?'rgba(255,255,255,.20)':'rgba(150,130,120,.14)');q.addColorStop(1,'rgba(200,190,180,0)');g.fillStyle=q;g.fillRect(x-s,y-s,s*2,s*2)}
  for(let i=0;i<70;i++){const x=r()*w,l=40+r()*r()*300,ww=2+r()*7,q=g.createLinearGradient(0,0,0,l);q.addColorStop(0,'rgba(120,62,34,.42)');q.addColorStop(1,'rgba(120,62,34,0)');g.fillStyle=q;g.fillRect(x,0,ww,l)}
  let q=g.createLinearGradient(0,h*.72,0,h);q.addColorStop(0,'rgba(90,62,48,0)');q.addColorStop(1,'rgba(84,58,46,.42)');g.fillStyle=q;g.fillRect(0,0,w,h);
- for(let i=0;i<46;i++){const x=r()*w,y=r()<.5?r()*30:h-r()*46,s=2+r()*6;g.fillStyle='rgba(142,78,46,.6)';g.beginPath();g.ellipse(x,y,s,s*.6,r()*3,0,7);g.fill();g.fillStyle='rgba(255,246,232,.55)';g.fillRect(x-s,y-s*.75,s*1.6,2)}});
+ for(let i=0;i<46;i++){const x=r()*w,y=r()<.5?r()*30:h-r()*46,s=2+r()*6;g.fillStyle='rgba(142,78,46,.6)';g.beginPath();g.ellipse(x,y,s,s*.6,r()*3,0,7);g.fill();g.fillStyle='rgba(255,246,232,.55)';g.fillRect(x-s,y-s*.75,s*1.6,2)}};
 let steelW;const paint=c=>{if(paints[c])return paints[c];const o={map:wearTex(),roughness:.52,metalness:.05};steelW||=new THREE.MeshStandardMaterial({...o,vertexColors:true});const m=paints[c]=new THREE.MeshStandardMaterial({color:c,...o});m.same=steelW;return m};   // same: the packer paints all colours with one material
 /** Pressed ribs facing +Z, w wide, h high, centred. */
 function ribs(w,h,d=.09,pitch=.6){const n=Math.round(w/pitch),p=w/n,X=[],pos=[],uv=[];for(let i=0;i<n;i++){const x=-w/2+i*p;X.push([x,0],[x+p*.36,0],[x+p*.5,-d],[x+p*.86,-d])}X.push([w/2,0]);
