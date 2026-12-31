@@ -1,0 +1,2 @@
+# bash cat.sh PID   memory of one page process in one line (macOS)
+footprint -p $1 2>/dev/null | awk '/Footprint:/{for(i=1;i<=NF;i++)if($i=="Footprint:"){t=$(i+1);if($(i+2)=="GB")t*=1024}} function m(v,u){return u=="GB"?v*1024:u=="KB"?v/1024:u=="B"?0:v} /unmapped\) \(graphics/{g=m($1,$2)} /WebKit Malloc/{w=m($1,$2)} /JIT Generated/{i=m($1,$2)} END{printf "total %d | graphics %d | malloc %d | jit %d\n",t,g,w,i}'
