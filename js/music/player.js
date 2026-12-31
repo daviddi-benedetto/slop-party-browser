@@ -32,7 +32,7 @@ function load(d,id){if(d.id===id&&!d.stop)return;clearTimeout(d.stop);d.stop=0;i
 function turnAt(d){const e=d.el;e.preservesPitch=e.webkitPreservesPitch=false;e.defaultPlaybackRate=rate;if(e.playbackRate!==rate)e.playbackRate=rate}
 /** The new song is really sounding now: only then the old one goes, so a slow line never leaves a hole. */
 function rise(d){d.live=true;ramp(d.g.gain,1,FADE*.2);for(const o of decks)if(o!==d&&o.live){o.live=false;ramp(o.g.gain,0,FADE*.3);o.stop=setTimeout(()=>{o.stop=0;o.el.pause();o.id=''},FADE*1700)}
- const s=navigator.mediaSession;if(s&&self.MediaMetadata)s.metadata=new MediaMetadata({title:SONGS[d.id],artist:ARTIST,album:'Slop Party'});
+ const s=navigator.mediaSession;if(s&&self.MediaMetadata)s.metadata=new MediaMetadata({title:SONGS[d.id],artist:ARTIST,album:'incompetech.com, CC BY 4.0'});
  if(want==='match')note(SONGS[d.id])}
 const spare=()=>decks.find(d=>d!==cur);
 /** Get the next song ready on the free deck, so the change itself never waits for the line. */

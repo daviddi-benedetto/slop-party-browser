@@ -1,4 +1,4 @@
-// Card pictures, box 0: long magazine, red dot sight, buckshot shell, piercing bullet, giant block, glass cannon, chain of bombs.
+// Card pictures, box 0: long magazine, red dot sight, shell full of marbles, piercing bullet, giant duck in a tiny tub, teacup cannon, chain of bombs.
 const P=Math.PI,cos=Math.cos,sin=Math.sin;
 /** A curved bar: the piece of a flat ring between two radii and two angles. */
 const arcShape=(k,r0,r1,a0,a1)=>{const s=new k.THREE.Shape();s.absarc(0,0,r1,a0,a1,false);s.absarc(0,0,r0,a1,a0,true);s.closePath();return s};
@@ -45,17 +45,20 @@ export default {
   g.add(...screw(k,-.24,-.5,.33,.055,.5),...screw(k,.24,-.5,.33,.055,-.7),mesh(cyl(.1,.1,.1,6),metal(C.steel),.42,-.5,.1,0,0,P/2),mesh(cyl(.1,.1,.1,6),metal(C.steel),.42,-.5,-.2,0,0,P/2));
   return k.bake(g)}},
 
- // A red shell bursts open: steel shot as always, plus three golden extras.
- LooseMarbles:{rarity:'rare',build(k){const {C,mesh,plastic,metal,matte,lathe,cap,ball,rbox,group}=k,s=group();
+ // A red shell has burst open and spills a pocketful of glass marbles: a handful as always, plus three big ones.
+ LooseMarbles:{rarity:'rare',build(k){const {C,THREE,mesh,plastic,metal,matte,mat,lathe,cap,ball,rbox,group}=k,g=group(),s=group();
   s.add(mesh(lathe([[0,-.8],[.12,-.8],[.13,-.78],[.13,-.8],[.4,-.8],[.45,-.77],[.45,-.7],[.4,-.67],[.4,-.36],[.415,-.33],[.4,-.3],[.37,-.29],[0,-.29]],48),metal(C.gold)),mesh(lathe([[0,-.815],[.1,-.815],[.12,-.79]],24),metal(0xd98a4a)));
-  s.add(mesh(lathe([[.36,-.3],[.375,-.26],[.375,.42],[.39,.46],[.36,.49],[.32,.46],[.31,.1],[0,.1]],48),plastic(C.red)),mesh(lathe([[.31,.42],[.3,.12],[0,.12]],32),matte(0x4a1512)));
+  s.add(mesh(lathe([[.36,-.3],[.375,-.26],[.375,.42],[.39,.46],[.36,.49],[.32,.46],[.31,.1],[0,.1]],48),plastic(C.red)),mesh(lathe([[.31,.42],[.3,.12],[0,.12]],32),matte(0x4a1512)),mesh(lathe([[.38,-.14],[.402,-.13],[.402,0],[.38,.01]],48),plastic(C.cream)));
   for(let i=0;i<20;i++){const a=i/20*2*P;s.add(mesh(cap(.022,.58,8),plastic(C.red),cos(a)*.375,.08,sin(a)*.375))}
-  s.add(mesh(lathe([[.38,-.14],[.402,-.13],[.402,0],[.38,.01]],48),plastic(C.cream)));
-  for(let i=0;i<8;i++){const a=(i+.5)/8*2*P,h=group(mesh(rbox(.25,.26,.055,.026,4),plastic(C.red),0,.09,.05,.85));h.position.set(sin(a)*.36,.45,cos(a)*.36);h.rotation.y=a;s.add(h)} // the crimp, blown open
-  const st=metal(0xc9d2de);
-  [[0,.42,0,.13],[.17,.44,.12,.12],[-.17,.46,.1,.12],[.02,.5,-.17,.12],[.1,.72,.05,.125],[-.2,.78,-.05,.12]].forEach(p=>s.add(mesh(ball(p[3],24),st,p[0],p[1],p[2])));
-  [[.5,.92,.16],[.06,1.24,.12],[-.5,1.0,.16]].forEach(([x,y,z])=>{s.add(mesh(ball(.215,32),metal(C.gold),x,y,z));const l=Math.hypot(x,y-.2),dx=x/l,dy=(y-.2)/l;s.add(mesh(cap(.026,.14,8),plastic(C.cream),x-dx*.33,y-dy*.33,z,0,0,-Math.atan2(dx,dy)))});
-  const o=k.bake(s);o.rotation.set(.2,0,-.5);return group(o)}},
+  for(let i=0;i<8;i++){const a=(i+.5)/8*2*P,h=group(mesh(rbox(.25,.26,.055,.026,4),plastic(C.red),0,.09,.05,.85));h.position.set(sin(a)*.36,.45,cos(a)*.36);h.rotation.y=a;s.add(h)}
+  s.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(.72,-.36,.5).normalize());s.position.set(-.5,.42,-.25);s.scale.setScalar(1.12);g.add(s);
+  // a marble: tinted glass, inside it two fat blades crossed and twisted, one in colour and one white
+  const blade=(r,t0)=>{const p=[],I=[],n=24,m=20;for(let i=0;i<=n;i++){const v=Math.max(-.999,Math.min(.999,i/n*2-1)),R=r*.86*Math.sqrt(1-v*v),t=t0+v*1.7;for(let j=0;j<m;j++){const a=j/m*2*P,x=cos(a)*R,z=sin(a)*(.04*r+.2*R);p.push(cos(t)*x-sin(t)*z,v*r*.86,sin(t)*x+cos(t)*z);if(i<n){const q=(j+1)%m,A=i*m+j,B=i*m+q;I.push(A,A+m,B,B,A+m,B+m)}}}
+   const e=new THREE.BufferGeometry();e.setAttribute('position',new THREE.Float32BufferAttribute(p,3));e.setIndex(I);e.computeVertexNormals();return e};
+  const marble=(x,y,z,r,c,rx,rz)=>{const b=group(mesh(blade(r,0),mat(c,{rough:.3,glow:.22})),mesh(blade(r,P/2),mat(0xffffff,{rough:.3,glow:.15}))),gl=mesh(ball(r,32),mat(c,{rough:.03,opacity:.36,clear:1}));b.add(gl);b.position.set(x,y,z);b.rotation.set(rx,.3,rz);g.add(b)};
+  marble(.4,-.44,.62,.45,0x8fd61c,.5,.6);marble(1.1,.02,.34,.42,0xff8a14,.3,-.7);marble(1.14,-.86,.7,.42,0xff4f9a,-.4,.9);
+  marble(.06,.06,.22,.2,0xff8a14,.2,.4);marble(.34,.24,.12,.2,0xff4f9a,.8,.2);marble(.02,.38,.02,.17,0x8fd61c,.1,1.1);marble(-.3,-.78,.6,.2,0xff8a14,.6,-.4);
+  return k.bake(g)}},
 
  // One gold bullet, two tin targets, two holes.
  PiercingRounds:{rarity:'rare',build(k){const {C,mesh,plastic,metal,matte,glow,lathe,cone,ball,torus,rbox,cyl,group}=k,g=group();
@@ -67,38 +70,50 @@ export default {
   for(const [z,l,r]of[[-.3,.6,.11],[-1.1,.55,.08]])g.add(mesh(k.cap(r,l,14),glow(C.amber,.8),0,0,z,P/2));
   const o=k.bake(g);o.rotation.y=1.12;return group(o)}},
 
- // The same toy block twice: tiny, and enormous.
- Giant:{rarity:'rare',build(k){const {C,mesh,plastic,matte,rbox,extrude,star,group}=k;
-  const block=()=>{const b=group(mesh(rbox(.86,.86,.86,.09,5),plastic(C.cream)));
-   for(const [x,y,z,rx,ry]of[[0,0,1,0,0],[1,0,0,0,P/2],[0,1,0,-P/2,0]]){const f=group();const o=new k.THREE.Shape([[-.4,-.4],[.4,-.4],[.4,.4],[-.4,.4]].map(p=>new k.THREE.Vector2(...p))),h=new k.THREE.Path([[-.3,-.3],[-.3,.3],[.3,.3],[.3,-.3]].map(p=>new k.THREE.Vector2(...p)));o.holes.push(h);
-    f.add(mesh(extrude(o,.06,.03,4),plastic(C.amber)),mesh(extrude(star(.235,.125),.05,.035,4),plastic(C.red),0,-.01,.02));for(const u of[-1,1])for(const v of[-1,1])f.add(mesh(k.ball(.032,12),k.metal(C.gold),u*.355,v*.355,.06));
-    f.position.set(x*.44,y*.44,z*.44);f.rotation.set(rx,ry,0);b.add(f)}return b};
-  const big=block(),small=block(),g=group(big,small);big.scale.setScalar(1.35);big.position.set(.3,.1,0);big.rotation.y=-.12;small.scale.setScalar(.36);small.position.set(-.86,-.36,.5);small.rotation.y=.3;
-  const s=new k.THREE.Shape();s.absarc(0,0,.62,P,P*.62,true);const a=P*.62,q=(r,t)=>[cos(t)*r,sin(t)*r];s.lineTo(...q(.76,a));s.lineTo(...q(.54,a-.42));s.lineTo(...q(.32,a));s.lineTo(...q(.46,a));s.absarc(0,0,.46,a,P,false);s.closePath();
-  g.add(mesh(extrude(s,.09,.035,4),plastic(C.lime),-.36,.08,.72,0,.2,0,1.05));
-  return k.bake(g)}},
+ // A giant rubber duck that insists it still fits its bathtub.
+ Giant:{rarity:'rare',build(k){const {C,mesh,plastic,ball,lathe,torus,group}=k,yel=k.mat(0xffb800,{rough:.42,clear:.45}),or=k.mat(0xff6a10,{rough:.3,clear:.8}),teal=k.mat(0x0a9c8c,{rough:.28,clear:.9}),cream=plastic(C.cream),br=k.mat(0xffb42e,{rough:.24,metal:.5,clear:.6}),suds=k.mat(0xffffff,{rough:.5,clear:.4}),blk=k.mat(C.black,{rough:.12,clear:1}),wet=k.mat(0x35c0ff,{rough:.1,clear:1,glow:.12}),g=group(),d=group();
+  // one moulded skin over soft blobs: walk out from the middle until the skin is reached
+  const len=Math.hypot,oval=(x,y,z,c,r)=>{x-=c[0];y-=c[1];z-=c[2];const a=len(x/r[0],y/r[1],z/r[2]),b=len(x/r[0]**2,y/r[1]**2,z/r[2]**2);return b?a*(a-1)/b:-1},mix=(a,b,q)=>{const h=Math.max(q-Math.abs(a-b),0)/q;return Math.min(a,b)-h*h*q/4};
+  const blob=(f,c,n=96)=>{const s=new k.THREE.SphereGeometry(1,n,n*.7|0),p=s.attributes.position,q=s.attributes.normal,e=.002;for(let i=0;i<p.count;i++){const u=p.getX(i),v=p.getY(i),w=p.getZ(i),F=t=>f(c[0]+u*t,c[1]+v*t,c[2]+w*t);let t=.04;while(F(t)<0&&t<4)t+=.04;let a=t-.04,b=t;for(let j=0;j<14;j++){const m=(a+b)/2;F(m)<0?a=m:b=m}const x=c[0]+u*a,y=c[1]+v*a,z=c[2]+w*a;p.setXYZ(i,x,y,z);const X=f(x+e,y,z)-f(x-e,y,z),Y=f(x,y+e,z)-f(x,y-e,z),Z=f(x,y,z+e)-f(x,y,z-e),l=len(X,Y,Z)||1;q.setXYZ(i,X/l,Y/l,Z/l)}return s};
+  d.add(mesh(blob((x,y,z)=>mix(mix(oval(x,y,z,[0,0,0],[.66,.52,.82]),oval(x,y,z,[0,.36,-.78],[.2,.2,.26]),.4),oval(x,y,z,[0,.8,.34],[.49,.47,.48]),.16),[0,.34,.06]),yel));
+  for(const s of[-1,1]){const w=blob((x,y,z)=>mix(oval(x,y,z,[0,0,0],[.13,.26,.4]),oval(x,y,z,[0,.17,-.36],[.07,.13,.17]),.25),[0,.05,-.1],48);d.add(mesh(w,yel,s*.62,.1,-.12,0,s*-.12,s*-.16));
+   d.add(mesh(ball(.092,24),blk,s*.235,.93,.72,-.15,s*.42,0,[.9,1.15,.5]),mesh(ball(.03,12),suds,s*.235+.035,.975,.765))}
+  d.add(mesh(blob((x,y,z)=>mix(oval(x,y,z,[0,0,0],[.25,.085,.22]),oval(x,y,z,[0,.05,.16],[.17,.055,.12]),.12),[0,.01,.06],56),or,0,.75,.83),mesh(ball(.17,28),or,0,.675,.8,.18,0,0,[1,.42,.95]));
+  // tub: much too small
+  const tub=group(mesh(lathe([[0,-.8],[.3,-.8],[.4,-.75],[.47,-.62],[.505,-.45],[.525,-.3],[.5,-.29],[.3,-.4],[0,-.4]],64),teal),mesh(torus(.535,.06,64),cream,0,-.295,0,Math.PI/2));tub.scale.set(1.04,1.08,1.28);tub.position.y=.02;d.add(tub);
+  for(const x of[-1,1])for(const z of[-1,1])d.add(mesh(ball(.1,20),br,x*.3,-.8,z*.42,0,0,0,[1,1.15,1]),mesh(ball(.085,18),br,x*.35,-.91,z*.49,0,0,0,[1.25,.7,1.35]));
+  for(const [a,r,h] of [[.2,.12,.03],[.45,.09,.1],[.62,.13,-.01],[1.0,.08,.02],[1.75,.1,.02],[2.0,.14,.03],[2.2,.09,.12],[2.45,.11,0],[2.9,.09,.02],[-.3,.1,.02],[3.4,.12,.02]])d.add(mesh(ball(r,20),suds,Math.cos(a)*.6,-.235+h,Math.sin(a)*.73));
+  for(const [a,l] of [[1.35,.2],[.82,.12],[2.65,.15]])d.add(mesh(lathe([[0,-.075],[.04,-.068],[.066,-.035],[.07,0],[.055,.045],[.032,.09],[.022,.13+l],[.03,.17+l],[0,.2+l]],24),wet,Math.cos(a)*.565,-.5-l,Math.sin(a)*.7));
+  // a tap, to show how small the tub is
+  d.add(mesh(k.tube([[.0,-.62,.6],[.0,-.45,.74],[.0,-.22,.82],[.0,-.1,.92],[.0,-.14,1.03],[.0,-.23,1.05]],.052,30),br),mesh(torus(.06,.022,24),br,0,-.235,1.05,Math.PI/2),mesh(k.cyl(.03,.03,.13,16),br,0,-.03,.9),mesh(k.cap(.036,.16,14),k.plastic(C.red),0,.04,.9,0,0,Math.PI/2));
+  d.rotation.y=-.42;g.add(d);return k.bake(g)}},
 
- // A real toy field gun with a barrel of glass: a hot ball inside, a crack running through it.
- TeacupCannon:{rarity:'epic',build(k){const {C,mesh,plastic,metal,matte,glow,mat,lathe,torus,ball,rbox,cyl,tube,extrude,group}=k,g=group(),b=group();
-  const ice=mat(0x2fbcff,{rough:.04,opacity:.42,clear:1}),rim=mat(0xa6ecff,{rough:.08,clear:1,opacity:.92}),white=mat(0xffffff,{rough:.3,glow:.55});
-  const prof=y=>y<-.5?.36:y<.62?.36-(y+.5)*.1:.27;
-  const gl=mesh(lathe([[0,-.66],[.2,-.65],[.32,-.58],[.36,-.48],[.35,-.3],[.3,.2],[.26,.62],[.29,.68],[.36,.76],[.37,.86],[.33,.92],[.24,.92],[.2,.86],[.19,-.36],[.12,-.44],[0,-.46]],56),ice);gl.castShadow=false;b.add(gl);
-  b.add(mesh(torus(.31,.055,48),rim,0,.88,0,P/2),mesh(ball(.12),rim,0,-.78,0),mesh(cyl(.06,.09,.12),rim,0,-.68,0));
-  for(const [y,r]of[[-.44,.365],[.02,.325],[.6,.268]])b.add(mesh(torus(r,.036,48),metal(C.gold),0,y,0,P/2));
-  b.add(mesh(ball(.185,28),plastic(C.black),0,.24,0),mesh(cyl(.165,.165,.34),plastic(C.red),0,-.18,0),mesh(cyl(.172,.172,.07),plastic(C.cream),0,-.18,0));
-  const on=(y,a,o=.006)=>[sin(a)*(prof(y)+o),y,cos(a)*(prof(y)+o)];
-  b.add(mesh(tube([on(-.34,-.95),on(-.15,-.95),on(-.05,-.95)],.032),white),mesh(tube([on(.1,-.95),on(.3,-.95),on(.52,-.95)],.032),white));                     // highlights
-  const cr=(pts,r)=>{for(let i=0;i<pts.length-1;i++)b.add(mesh(tube([on(...pts[i]),on((pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2),on(...pts[i+1])],r,4),white))};
-  cr([[.57,-.1],[.42,.2],[.29,-.18],[.08,.14],[-.04,-.22],[-.3,.06]],.02);cr([[.42,.2],[.36,.5]],.014);cr([[.29,-.18],[.32,-.5]],.014);cr([[.08,.14],[-.04,.45]],.014);   // one long crack from the muzzle back
-  b.rotation.z=-P/2+.42;b.position.set(.08,.34,0);b.scale.setScalar(1.28);g.add(b);
-  for(const [x,y,z,r,s]of[[1.0,1.3,.2,.4,.13],[1.4,1.22,.1,1.6,.1],[.68,1.24,.3,2.4,.1]])g.add(mesh(extrude([[-.6,-.5],[.7,-.3],[.1,.8]],.3,.12,2),rim,x,y,z,.4,.5,r,s));   // chips
-  // carriage: red painted cheeks, wood trail, big wheels
-  const cheek=[[-.95,-.62],[-.72,-.66],[-.1,-.28],[.42,-.28],[.42,-.04],[.2,.12],[-.12,.12],[-.4,-.12],[-.95,-.44]];
-  for(const s of[-1,1])g.add(mesh(extrude(cheek,.07,.025,3),plastic(C.red),0,0,s*.46),mesh(cyl(.09,.09,.1),metal(C.gold),.04,.06,s*.51,P/2));
-  g.add(mesh(rbox(.3,.12,.8,.04),matte(C.wood),-.78,-.54,0),mesh(cyl(.06,.06,1.3),metal(C.steel),-.02,-.36,0,P/2));
-  for(const s of[-1,1]){const w=group(mesh(torus(.4,.075,48),matte(C.wood)),mesh(torus(.46,.04,48),metal(C.gold)),mesh(cyl(.12,.12,.16),plastic(C.red),0,0,0,P/2),mesh(ball(.075),metal(C.gold),0,0,s*.09));
-   for(let i=0;i<8;i++)w.add(mesh(rbox(.06,.3,.06,.02),matte(C.wood),sin(i*P/4)*.24,cos(i*P/4)*.24,0,0,0,-i*P/4));w.scale.setScalar(.82);w.position.set(-.02,-.36,s*.6);g.add(w)}
-  const o=k.bake(g);o.rotation.y=-.3;return group(o)}},
+ // Grandmother's best teacup lies on a red gun carriage and rolls on two saucers: it hits hard, and it already has a crack and a chip.
+ TeacupCannon:{rarity:'epic',build(k){const {C,THREE,mesh,plastic,metal,matte,mat,lathe,torus,ball,rbox,cyl,tube,extrude,group}=k,g=group(),b=group(),china=mat(0xfdfaf4,{rough:.12,clear:1}),blue=mat(0x2b62d9,{rough:.25,clear:.8}),gold=metal(C.gold),red=plastic(C.red);
+  const geo=(p,I)=>{const e=new THREE.BufferGeometry();e.setAttribute('position',new THREE.Float32BufferAttribute(p,3));e.setIndex(I);e.computeVertexNormals();return e};
+  // the cup, opening up +Y: outside, over the lip, inside; the lip dips where the chip is missing
+  const R=y=>y<-.44?.27:.27+.33*Math.sin(Math.min(1,(y+.44)/.98)**.62*P*.5),CH=-.35,top=a=>{const d=Math.abs(Math.atan2(sin(a-CH),cos(a-CH)));return d<.26?.54-.17*(1-(d/.26)**1.6)-.035*(Math.sin(d*40+a*9)>.2?1:0)*(1-d/.26):.54};
+  const N=144,rows=[],y0=-.44,F=(t,a,o)=>{const y=y0+(top(a)-y0)*t;return[R(y)-o,y+(o&&t<.2?.05*(1-t*5):0)]};
+  for(let i=0;i<=22;i++)rows.push(a=>F(i/22,a,0));rows.push(a=>{const[r,y]=F(1,a,.022);return[r,y+.016]});for(let i=22;i>=0;i--)rows.push(a=>F(i/22,a,.045));rows.push(()=>[0,-.39]);
+  const p=[],I=[];rows.forEach((f,i)=>{for(let j=0;j<N;j++){const a=j/N*2*P,[r,y]=f(a);p.push(sin(a)*r,y,cos(a)*r);if(i<rows.length-1){const q=(j+1)%N;I.push(i*N+j,i*N+q,i*N+N+q,i*N+j,i*N+N+q,i*N+N+j)}}});
+  b.add(mesh(geo(p,I),china),mesh(lathe([[0,-.44],[.2,-.44],[.21,-.54],[.25,-.56],[.28,-.54],[.27,-.43]],56),china),mesh(torus(.275,.018,48),gold,0,-.535,0,P/2));
+  const lip=[];for(let i=0;i<=80;i++){const a=CH+.27+i/80*(2*P-.54),r=R(.54)-.02;lip.push([sin(a)*r,.553,cos(a)*r])}b.add(mesh(tube(lip,.03,160),gold));
+  // painted flowers pressed on the wall, the crack, the handle
+  const on=(a,y,h=0)=>{const r=R(y)+h;return[sin(a)*r,y,cos(a)*r]},spot=(a0,y,rx,ry,t,h,m)=>{const q=[...on(a0,y,h)],J=[],n=20;for(const f of[.55,.85,1])for(let j=0;j<n;j++){const u=j/n*2*P,X=cos(u)*rx*f,Y=sin(u)*ry*f,x=cos(t)*X-sin(t)*Y,yy=sin(t)*X+cos(t)*Y;q.push(...on(a0+x/R(y),y+yy,f===1?-.006:h*(f<.6?1:.75)))}
+   for(let j=0;j<n;j++){const z=(j+1)%n;J.push(0,1+j,1+z);for(const o of[0,n])J.push(1+o+j,1+o+n+j,1+o+n+z,1+o+j,1+o+n+z,1+o+z)}return mesh(geo(q,J),m)};
+  const flower=(a,y,s,r0)=>{for(let i=0;i<5;i++){const t=r0+i/5*2*P,d=.082*s;b.add(spot(a+cos(t)*d/R(y),y+sin(t)*d,.068*s,.05*s,t,.018,blue))}b.add(spot(a,y,.042*s,.042*s,0,.032,plastic(C.yellow)))};
+  flower(.34,.1,1.45,.3);flower(-1.0,.16,1.2,.1);flower(.98,.24,.9,.9);flower(-.02,-.24,.75,.5);flower(1.5,.0,1,.2);
+  for(const[a,y,t]of[[.72,.05,.6],[.62,-.12,-.4],[.05,-.05,.9],[-.8,-.06,-.6]])b.add(spot(a,y,.07,.026,t,.012,blue));
+  const cr=[[-.37,.375],[-.46,.29],[-.42,.27],[-.28,.18],[-.44,.07],[-.33,-.03],[-.48,-.14],[-.42,-.26]];for(const L of[cr,[[-.28,.18],[-.13,.15],[-.06,.05]],[[-.44,.07],[-.6,.06]]])for(let i=0;i<L.length-1;i++)b.add(mesh(tube([on(...L[i],.004),on((L[i][0]+L[i+1][0])/2,(L[i][1]+L[i+1][1])/2,.004),on(...L[i+1],.004)],.013,4),matte(0x3a4258)));
+  b.add(mesh(tube([[-.5,.36,0],[-.72,.46,0],[-.95,.38,0],[-1.0,.14,0],[-.86,-.1,0],[-.62,-.2,0],[-.44,-.16,0]],.07,50),china),mesh(ball(.07),china,-.76,.5,0,0,0,.4,[1.5,1,1]),mesh(ball(.36,36),mat(0x2a2e38,{rough:.28,clear:.9}),0,.3,0));
+  b.rotation.z=-P/2+.55;b.position.set(.04,.4,0);b.scale.setScalar(1.3);g.add(b);
+  const bit=group(mesh(extrude([[-.16,.08],[-.13,-.01],[-.07,-.04],[-.03,-.12],[.05,-.07],[.09,.01],[.16,.08]],.03,.012,2),china),mesh(tube([[-.165,.09,0],[0,.098,0],[.165,.09,0]],.026,12),gold));bit.position.set(.84,-.66,.55);bit.rotation.set(-.35,.3,-.32);bit.scale.setScalar(1.25);g.add(bit);    // the missing chip, gold edge and all
+  // carriage and saucers
+  const cheek=[[-1.2,-.66],[-.92,-.72],[-.1,-.3],[.44,-.3],[.46,-.02],[.3,.12],[.05,.02],[-.2,.0],[-.42,-.12],[-1.2,-.44]];
+  for(const s of[-1,1])g.add(mesh(extrude(cheek,.09,.035,4),red,0,0,s*.42));for(const[x,y]of[[-1.04,-.55],[-.3,-.24],[.3,-.09]])g.add(mesh(ball(.05,16),gold,x,y,.51,0,0,0,[1,1,.6]));g.add(mesh(rbox(.26,.16,.78,.05),red,-1.0,-.56,0),mesh(cyl(.06,.06,1.36),metal(C.steel),.14,-.4,0,P/2));
+  for(const s of[-1,1]){const w=group(mesh(lathe([[0,-.03],[.2,-.03],[.24,-.05],[.27,-.02],[.4,.04],[.5,.1],[.51,.125],[.49,.13],[.38,.085],[.26,.035],[.22,.03],[.2,.045],[.18,.03],[0,.03]],64),china,0,0,0,P/2),mesh(torus(.5,.02,64),gold,0,0,.122),mesh(lathe([[.35,.0785],[.36,.086],[.44,.122],[.45,.119]],64),blue,0,0,0,P/2),mesh(ball(.1),gold,0,0,.04,0,0,0,[1,1,.8]));
+   for(let i=0;i<8;i++)w.add(mesh(ball(.034,12),blue,cos(i*P/4)*.285,sin(i*P/4)*.285,.05,0,0,i*P/4,[1.5,.8,.4]));if(s<0)w.rotation.y=P;w.scale.setScalar(.86);w.position.set(.14,-.4,s*.62);g.add(w)}
+  const o=k.bake(g);o.rotation.y=-.12;return group(o)}},
 
  // Three toy bombs on one fuse: the first has gone off and the spark is already on its way.
  ChainReaction:{rarity:'epic',build(k){const {C,mesh,plastic,metal,matte,glow,mat,lathe,torus,ball,cyl,tube,extrude,star,rbox,group}=k,g=group();

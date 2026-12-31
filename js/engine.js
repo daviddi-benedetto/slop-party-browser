@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {EffectComposer,RenderPass,EffectPass,Effect,EffectAttribute,BlendFunction,BloomEffect,SMAAEffect,SMAAPreset,EdgeDetectionMode,FXAAEffect} from 'postprocessing';
 import {N8AOPostPass} from 'n8ao';
-import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,PHONE as ON_PHONE} from './util.js';import {Blur} from './fx/blur.js';import {Sky,SKY_GLSL,lookOf,dropSkies} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
+import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,PHONE as ON_PHONE} from './util.js';import {Blur,COC_FN,PACK} from './fx/blur.js';import {Sky,SKY_GLSL,lookOf,dropSkies} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
 
 /* ---------- 0. Phones and tablets (util.js decides which these are; everybody can ask G.phone) ---------- */
 const PH=G.phone=ON_PHONE;
@@ -81,13 +81,16 @@ ${stock}
 
 /* ---------- 3. Picture finish ---------- */
 /** Haze: reads depth, mixes toward the sky colour in that direction, thinner high up. Runs first, before bloom. */
-class HazeEffect extends Effect{constructor(sky){const v=()=>new THREE.Uniform(new THREE.Vector3());
+class HazeEffect extends Effect{constructor(sky,lens){const v=()=>new THREE.Uniform(new THREE.Vector3());
  super('Haze',SKY_GLSL+`uniform vec3 uCam,uF,uR,uU,uFog,uMistCol,uRoofR;uniform vec2 uFogR;uniform vec4 uMist,uShade;uniform vec3 uHalf;uniform sampler2D uRoof,tShade;uniform highp sampler2D tDeep;
+  /* how blurred this dot will be, for fx/blur.js: here depth and place are at hand anyway */
+  uniform sampler2D tM;uniform vec4 uRect,uW,uStand;uniform vec2 uNF;uniform vec3 uFocus,uLens;uniform float uReady;uniform vec4 uGun;
+`+COC_FN+PACK+`
   /* The ambient shadow comes from n8ao and is laid on here. It is worked out at half size. Of the four nearest spots only those lying on the same surface as this dot count, so its edges stay where the full-size depth has them; where none does (a rim one dot wide) the lightest one speaks, or dark specks would sit on outlines. */
   float shade(vec2 uv,float z){if(uHalf.z<=0.)return texture2D(tShade,uv).r;ivec2 n=textureSize(tShade,0);vec2 q=uv*vec2(n)-.5,f=fract(q),t;ivec2 b=ivec2(floor(q)),p;vec3 P=vec3((uv*2.-1.)*uHalf.xy,-1.)*z;float s=0.,g=0.,h=0.,k=1./(.004+.0025*z);
    for(int i=0;i<4;i++){ivec2 c=ivec2(i&1,i>>1);p=clamp(b+c,ivec2(0),n-1);vec4 a=texelFetch(tShade,p,0);t=((vec2(p)+.5)/vec2(n)*2.-1.)*uHalf.xy;float e=dot(vec3(t,-1.)*-getViewZ(texelFetch(tDeep,p,0).r)-P,a.gba*2.-1.)*k;
     vec2 l=mix(1.-f,f,vec2(c));float w=(l.x*l.y+.02)/(1.+e*e*e*e);s+=a.r*w;g+=w;h=max(h,a.r);}return mix(h,s/g,min(g*8.,1.));}
-  void mainImage(const in vec4 src,const in vec2 uv,const in float depth,out vec4 o){vec4 i=src;if(depth>=.9999999){o=i;return;}
+  void mainImage(const in vec4 src,const in vec2 uv,const in float depth,out vec4 o){vec4 i=src;if(uReady>0.)i.a=pack(uv,depth,uGun.x);if(depth>=.9999999){o=i;return;}
    vec3 ray=uF+(uv.x*2.-1.)*uR+(uv.y*2.-1.)*uU;float z=-getViewZ(depth);if(uShade.w>0.)i.rgb*=mix(uShade.rgb,vec3(1.),pow(shade(uv,z),uShade.w));vec3 w=ray*z;float dist=length(w),y=uCam.y+w.y;vec3 d=w/max(dist,.001);
    float x=max(dist-uFogR.x,0.)/max(uFogR.y-uFogR.x,1.);float f=1.-exp(-x*x*2.1-x*.2);f*=mix(1.,.55,smoothstep(8.,90.,y));f=max(f,.085*(1.-exp(-max(dist-6.,0.)/45.)));
    vec3 c=mix(uFog,skyColor(normalize(vec3(d.x,clamp(d.y,0.,.12),d.z))),.6);vec3 b=i.rgb;
@@ -95,7 +98,7 @@ class HazeEffect extends Effect{constructor(sky){const v=()=>new THREE.Uniform(n
     vec3 p=uCam+w;float t=uMist.z,open=1.-smoothstep(.4,1.8,texture2D(uRoof,vec2(p.x*uRoofR.x+uRoofR.y,uRoofR.z-p.z*uRoofR.x)).r-y),q=.62+.38*sin(p.x*.23+t*.21+1.6*sin(p.z*.17-t*.13))*sin(p.z*.29-t*.16+1.3*sin(p.x*.13+t*.09));
     b=mix(b,uMistCol*(.8+.2*q),min(1.-exp(-n*.085*q),.62)*uMist.x*mix(.12,1.,open));}
    o=vec4(mix(b,c,min(f,.97)),i.a);}`,
-  {blendFunction:BlendFunction.SRC,attributes:EffectAttribute.DEPTH,uniforms:new Map([...['uTop','uHor','uGround','uSunCol','uSunDir'].map(k=>[k,sky.u[k]]),['uCam',v()],['uF',v()],['uR',v()],['uU',v()],['uFog',new THREE.Uniform(new THREE.Color())],['uFogR',new THREE.Uniform(new THREE.Vector2(40,200))],['uMist',new THREE.Uniform(new THREE.Vector4(0,1,0,0))],['uMistCol',new THREE.Uniform(new THREE.Color())],['uRoof',new THREE.Uniform(null)],['uRoofR',new THREE.Uniform(new THREE.Vector3())],['tShade',new THREE.Uniform(null)],['uShade',new THREE.Uniform(new THREE.Vector4())],['tDeep',new THREE.Uniform(null)],['uHalf',new THREE.Uniform(new THREE.Vector3())]])})}
+  {blendFunction:BlendFunction.SRC,attributes:EffectAttribute.DEPTH,uniforms:new Map([...['uTop','uHor','uGround','uSunCol','uSunDir'].map(k=>[k,sky.u[k]]),['uCam',v()],['uF',v()],['uR',v()],['uU',v()],['uFog',new THREE.Uniform(new THREE.Color())],['uFogR',new THREE.Uniform(new THREE.Vector2(40,200))],['uMist',new THREE.Uniform(new THREE.Vector4(0,1,0,0))],['uMistCol',new THREE.Uniform(new THREE.Color())],['uRoof',new THREE.Uniform(null)],['uRoofR',new THREE.Uniform(new THREE.Vector3())],['tShade',new THREE.Uniform(null)],['uShade',new THREE.Uniform(new THREE.Vector4())],['tDeep',new THREE.Uniform(null)],['uHalf',new THREE.Uniform(new THREE.Vector3())],['uReady',new THREE.Uniform(0)],...['tM','uRect','uW','uStand','uNF','uFocus','uLens','uGun'].map(k=>[k,lens.u[k]])])})}
  aim(c){const U=this.uniforms,e=c.matrixWorld.elements,t=Math.tan(c.fov*DEG/2)/c.zoom;U.get('uCam').value.setFromMatrixPosition(c.matrixWorld);U.get('uF').value.set(-e[8],-e[9],-e[10]);U.get('uR').value.set(e[0],e[1],e[2]).multiplyScalar(t*c.aspect);U.get('uU').value.set(e[4],e[5],e[6]).multiplyScalar(t)}}
 /** Film curve and grade. Colours stay saturated (toys), whites roll off softly, shadows lift toward cool blue, lights lean warm. Output is gamma 2 for AA. */
 class FilmEffect extends Effect{constructor(){super('Film',`uniform float uExp,uGrey,uPop,uCool;uniform vec3 uTune;
@@ -209,11 +212,11 @@ export class Engine{
   const C=this.composer=new EffectComposer(r,{frameBufferType:THREE.HalfFloatType,multisampling:0});
   this.renderPass=new RenderPass(S,this.camera);C.addPass(this.renderPass);
   this.ao=new N8AOPostPass(S,this.camera,4,4);this.ao.autoDetectTransparency=false;Object.assign(this.ao.configuration,{aoRadius:1.5,distanceFalloff:.7,intensity:3.2,color:new THREE.Color(0x1d1626),gammaCorrection:false});this.ao.onlyShade=true;C.addPass(this.ao);
-  this.haze=new HazeEffect(this.sky);this.film=new FilmEffect();this.lens=new LensEffect();
+  this.blur=new Blur();this.haze=new HazeEffect(this.sky,this.blur);this.film=new FilmEffect();this.lens=new LensEffect();
   this.bloom=new BloomEffect({blendFunction:BlendFunction.ADD,mipmapBlur:true,intensity:.75,radius:.72,levels:6});
   this._glow();
   this.mainPass=new EffectPass(this.camera,this.haze,this.bloom,this.film);C.addPass(this.mainPass);
-  this.blur=new Blur();this.hazePass=new EffectPass(this.camera,this.haze);this.gradePass=new EffectPass(this.camera,this.bloom,this.film);C.addPass(this.hazePass);C.addPass(this.gradePass);this._studio();   // depth of field sits between haze and glow, so blurred lights glow as discs
+  this.hazePass=new EffectPass(this.camera,this.haze);this.gradePass=new EffectPass(this.camera,this.bloom,this.film);C.addPass(this.hazePass);C.addPass(this.gradePass);this._studio();   // depth of field sits between haze and glow, so blurred lights glow as discs
   this.mid=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,depthBuffer:false});   // the depth texture hangs on the first buffer, so the pass that reads it must write elsewhere
   this.fin=[0,1].map(()=>{const t=new THREE.WebGLRenderTarget(4,4,{depthBuffer:false});t.texture.internalFormat='RGB10_A2';t.texture.type='UNSIGNED_INT_2_10_10_10_REV';return t});   // after the film curve everything lies between 0 and 1: ten bits per colour are four times finer than the screen and half the data to move
   this.aaPasses={};this.lensPass=new EffectPass(this.camera,this.lens);C.addPass(this.lensPass);
@@ -266,13 +269,15 @@ export class Engine{
   // turn the square map until the arena fits it best: an oblong arena seen at a slant would waste a fifth of its sharpness
   let half=1e9,best=0;const box=t=>{const ct=Math.cos(t),st=Math.sin(t);let hx=0,hy=0;for(let i=0;i<8;i++){Z.set(i&1?b.max.x:b.min.x,i&2?b.max.y:b.min.y,i&4?b.max.z:b.min.z).sub(c);const x=Z.dot(X),y=Z.dot(Y);hx=Math.max(hx,Math.abs(x*ct+y*st));hy=Math.max(hy,Math.abs(y*ct-x*st))}return Math.max(hx,hy)};
   for(let i=0;i<45;i++){const h=box(i*2*DEG);if(h<half-1e-6){half=h;best=i*2*DEG}}const up=this._sunUp||=new THREE.Vector3();up.copy(Y).multiplyScalar(Math.cos(best)).addScaledVector(X,-Math.sin(best));
-  const sun=this.sun,px=Math.min(this.q.sun,this.renderer.capabilities.maxTextureSize);if(sun.shadow.mapSize.x!==px){sun.shadow.mapSize.set(px,px);sun.shadow.map?.dispose();sun.shadow.map=null}
+  const sun=this.sun,px=Math.min(this.q.sun,this.renderer.capabilities.maxTextureSize);if(sun.shadow.mapSize.x!==px||sun.shadow.map){sun.shadow.mapSize.set(px,px);sun.shadow.map?.dispose();sun.shadow.map=null}
   this._sunC=c;this._sunH=half+.5;this._aim(sun,c,this._sunH,220,up);
   const hid=[],hide=o=>{if(o.visible){o.visible=false;hid.push(o)}};for(const o of this.scene.children)if(o!==L.root&&!o.isLight)hide(o);for(const o of L.dynamic?.children||[])if(!this._statics.includes(o)&&!o.isLight)hide(o);
   for(const m of this._statics)m.castShadow=true;sun.shadow.needsUpdate=true;
-  const r=this.renderer,rt=this._tiny||=new THREE.WebGLRenderTarget(4,4),ac=r.autoClear;this._topCam.updateMatrixWorld();r.setRenderTarget(rt);this.scene.overrideMaterial=this._flat||=new THREE.MeshBasicMaterial({fog:false,toneMapped:false});r.render(this.scene,this._topCam);this.scene.overrideMaterial=null;r.setRenderTarget(null);r.autoClear=ac;   // only the shadow map matters: one plain material instead of a set of throwaway shaders
+  const r=this.renderer,rt=this._tiny||=new THREE.WebGLRenderTarget(4,4),ac=r.autoClear;this._topCam.updateMatrixWorld();r.setRenderTarget(rt);this.scene.overrideMaterial=this._flat||=new THREE.MeshBasicMaterial({fog:false,toneMapped:false});r.render(this.scene,this._topCam);this.scene.overrideMaterial=null;this._depthless(sun.shadow.map);r.setRenderTarget(null);r.autoClear=ac;   // only the shadow map matters: one plain material instead of a set of throwaway shaders
  
   for(const o of hid)o.visible=true;for(const m of this._statics)m.castShadow=false}
+ /** This map is drawn once and then only read: its depth buffer (144 MB on ultra) can go. Every byte counts: at about 1.9 GB for the whole page Safari was seen compiling the game's code anew every 30 seconds, with a late picture each time (most likely its memory guard). A new bake starts with a new map. */
+ _depthless(t){const r=this.renderer,g=r.getContext(),p=t&&r.properties.get(t),b=p?.__webglDepthbuffer;if(!b||Array.isArray(b)||Array.isArray(p.__webglFramebuffer))return;r.setRenderTarget(t);g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.RENDERBUFFER,null);g.deleteRenderbuffer(b);p.__webglDepthbuffer=undefined}
  /** Shadows off: every point lies outside both maps, so the shader leaves at its first line. No new shaders, no stutter. */
  _noSun(){const z=l=>{l.shadow.needsUpdate=false;l.shadow.matrix.elements.fill(0)};z(this.sun);z(this.sunLive)}
  _heightRig(){const o={type:THREE.HalfFloatType,format:THREE.RGBAFormat,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:false};
@@ -330,7 +335,7 @@ export class Engine{
  /** Size of one view and of all pictures behind it. Cheap when nothing changed. */
  _fit(n,v){const r=this.renderer,s=this.pacer.scale;r.getDrawingBufferSize(_v2);const W=_v2.x,H=_v2.y;if(n===this.views&&s===this._s&&W===this._W&&H===this._H)return;if(n!==this._nv){this._nv=n;this._apply(n)}
   this.views=n;this._s=s;this._W=W;this._H=H;const cols=Math.round(1/v.w),rows=Math.round(1/v.h),gap=n>1?Math.max(2,Math.round(H/540)):0,cw=Math.floor((W-gap*(cols-1))/cols),ch=Math.floor((H-gap*(rows-1))/rows);this.cell.set(cw,ch);
-  const k=s*(n>1?SPLIT(n).sharp:1),x=Math.max(2,Math.round(cw*k)),y=Math.max(2,Math.round(ch*k)),C=this.composer;for(const t of[C.inputBuffer,C.outputBuffer,this.mid,...this.fin])t.setSize(x,y);for(const q of C.passes)q.setSize(x,y);
+  const k=s*(n>1?SPLIT(n).sharp:1),x=Math.max(2,Math.round(cw*k)),y=Math.max(2,Math.round(ch*k)),C=this.composer;for(const t of[C.inputBuffer,this.mid,...this.fin])t.setSize(x,y);C.outputBuffer.setSize(1,1);for(const q of C.passes)q.setSize(x,y);
   this.camera.aspect=cw/ch;this.camera.updateProjectionMatrix()}
  /** Compile the materials of things that are hidden or not in the scene yet (weapons, effects), so their first appearance does not stutter.
   *  Same target and tone mapping as the real picture, or three.js would build a different shader and compile again later. */
@@ -408,8 +413,7 @@ export class Engine{
   q.A=A;q.visible=true;try{this._more(A,4)}finally{q.visible=false;q.A=null}if(q.soft){q.soft.samples=0;q.soft.dispose();q.soft=null}}      // that picture is smooth already: no need to take four samples of it
  /** Bloom in our own order: picking out what shines (strongest channel, not brightness: a pure blue glow counts too, sunlit white does not) and the first halving are one step, and the soft pictures are kept in the small float format. */
  _glow(){const b=this.bloom,P=b.mipmapBlurPass,m=new THREE.ShaderMaterial({uniforms:{tC:{value:null}},depthTest:false,depthWrite:false,blending:THREE.NoBlending,toneMapped:false,vertexShader:'varying vec2 u;void main(){u=position.xy*.5+.5;gl_Position=vec4(position.xy,1.,1.);}',
-   fragmentShader:`uniform sampler2D tC;varying vec2 u;void main(){ivec2 n=textureSize(tC,0),b=ivec2(floor(u*vec2(n)+.25))-2;vec3 s=vec3(0.);for(int i=0;i<16;i++){ivec2 k=ivec2(i&3,i>>2);vec3 c=texelFetch(tC,clamp(b+k,ivec2(0),n-1),0).rgb;float m=max(c.r,max(c.g,c.b));if(!(m>1.55&&m<1e5))continue;
-     vec2 w=.25+.03571*(1.-2.*abs(step(vec2(.5),abs(vec2(k)-1.5)-.5)));s+=c*min(1.,5./m)*smoothstep(1.55,2.6,m)*w.x*w.y;}gl_FragColor=vec4(s,1.);}`});
+   fragmentShader:`uniform sampler2D tC;varying vec2 u;void main(){ivec2 n=textureSize(tC,0);int w=dFdx(u.x)*float(n.x)<2.2?2:4;ivec2 b=ivec2(floor(u*vec2(n)+.25))-w/2;vec3 s=vec3(0.);for(int i=0;i<w*w;i++){vec3 c=texelFetch(tC,clamp(b+ivec2(i%w,i/w),ivec2(0),n-1),0).rgb;float m=max(c.r,max(c.g,c.b));if(m>1.55&&m<1e5)s+=c*(min(1.,5./m)*smoothstep(1.55,2.6,m));}s/=float(w*w);gl_FragColor=vec4(s,1.);}`});
   const small=t=>{if(t.texture.type===THREE.HalfFloatType){t.texture.format=THREE.RGBFormat;t.texture.type=THREE.UnsignedInt101111Type;t.dispose()}};
   b.update=(r,input)=>{const D=P.downsamplingMipmaps,U=P.upsamplingMipmaps,d=P.downsamplingMaterial,u=P.upsamplingMaterial,go=(M,to)=>{P.fullscreenMaterial=M;r.setRenderTarget(to);r.render(P.scene,P.camera)};let from=D[0];for(const t of D)small(t);for(const t of U)small(t);
    m.uniforms.tC.value=input.texture;go(m,from);for(let i=1;i<D.length;i++){d.setSize(from.width,from.height);d.inputBuffer=from.texture;go(d,D[i]);from=D[i]}
@@ -434,8 +438,8 @@ export class Engine{
   const tm=r.toneMapping,ac=r.autoClear;r.toneMapping=THREE.NoToneMapping;
   try{const A=this.composer.inputBuffer,M=this.mid,[P,Q]=this.fin;const dof=this.blur.aim(cam,k,this.dof,A.height,A.width,seat),late=dof&&!this.blur.w.all;if(late&&this._n%40===1&&seat===G.seats[0]||!this._fx)this._sortFx();const lens=this._glass?.some(shown);cam.layers.mask=late||lens?1:3;
    this.renderPass.render(r,A,M,k);for(const e of r.renderLists.get(S,0).transmissive)this._toGlass(e.object);if(lens){this._drawGlass(A);if(!late)this._more(A,2)}{const h=this.haze.uniforms,w=h.get('uShade').value,o=this.ao;if(o.enabled){o.render(r,A,M,k);h.get('tShade').value=o.writeTargetInternal.texture;const t=Math.tan(cam.fov*DEG/2)/cam.zoom,f=o.configuration.halfRes;h.get('uHalf').value.set(t*cam.aspect,t,f?1:0);h.get('tDeep').value=f?o.depthDownsampleTarget.textures[0]:null;const c=this._cc.copy(o.configuration.color).convertSRGBToLinear();w.set(c.r,c.g,c.b,o.configuration.intensity)}else w.w=0}
-   if(dof){this.hazePass.render(r,A,M,k);this.blur.render(r,M,this.composer.depthTexture,this._bare(A),this.dof);
-    if(late&&this._fx.some(o=>o.visible))this._more(A,2);
+   this.haze.uniforms.get('uReady').value=dof?1:0;if(dof){this.hazePass.render(r,A,M,k);const more=late&&this._fx.some(o=>o.visible);this.blur.render(r,M,this.composer.depthTexture,more?A:this._bare(A),this.dof,undefined,true,more);
+    if(more)this._more(A,2);
     this.gradePass.render(r,A,P,k)}
    else this.mainPass.render(r,A,P,k);if(this.aa)this.aa.render(r,P,Q,k);this.lensPass.render(r,this.aa?Q:P,null,k)}finally{S.matrixWorldAutoUpdate=n<2;cam.layers.mask=7;r.toneMapping=tm;r.autoClear=ac;r.setRenderTarget(null)}}
 }

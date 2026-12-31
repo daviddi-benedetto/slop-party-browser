@@ -1,6 +1,6 @@
 // The prize box: a fat glass claw machine on rubber shoes with a propeller hat. Pay, the claw rummages while guns flash by, then it lifts one: take it in time or it sinks back into the toys.
-// After a few goes it fishes out a rubber duck in a tie: tickets back, the machine folds and flies off through the ceiling to another place of plan.boxes. Fire sale (Z.drops.sale): one at every place for a few tickets.
-// The whole machine is one skinned mesh (every part hangs on its own bone), plus glass, plus the beam of light, plus the gun: 5 draw calls. For others: boxes, where(), price(), odds(round), offer(bot), model(k,arg).
+// After a few goes it fishes out a rubber duck in a tie: tickets back, the machine folds and flies off through the ceiling to another place of plan.boxes. The duck's day off (Z.drops.dayoff): nobody takes your tickets away, so there is one at every place for a few of them.
+// The whole machine is one skinned mesh (every part hangs on its own bone), plus glass, plus two show searchlights and the pool of light, plus the gun: 5 draw calls. For others: boxes, where(), price(), odds(round), offer(bot), model(k,arg).
 // 'z:box' {box,state,id,a}: box has pos, ry, room, state, id. Besides the five states in state.js: 'swap' (another gun hangs in the claw) and 'here' (it has landed at a new place).
 import * as K from '../../kit.js';
 import {Z,G,bus,RULES,HORDE,addUse,dropUse,reachable,standing,team,stat} from './state.js';
@@ -10,9 +10,9 @@ import {giveWeapon,damage} from '../combat.js';import {rollGun,shares,LEAN} from
 const {THREE,rbox,cyl,ball,torus,cone,lathe,extrude,tube,star}=K,PI=Math.PI,{sin,cos,abs,min,max,pow}=Math;
 let shake=null;import('../camera.js').then(m=>shake=m.shake).catch(()=>{});
 // ---------- rules (the price is RULES.BOX)
-export const SALE=10,RUN=4,TAKE=8,ALONE=5;                // tickets in a fire sale, seconds the claw works, seconds to take the gun, seconds that only the buyer may
+export const AWAY=50,RUN=4,TAKE=8,ALONE=5;                // tickets while the duck is on holiday, seconds the claw works, seconds to take the gun, seconds that only the buyer may
 const USES=()=>4+(Math.random()*5|0),W=1.9,D=1.42,H=2.7;    // goes until the duck comes (4 to 8), the solid block people bump into
-export const price=()=>Z.drops.sale>0?SALE:RULES.BOX;
+export const price=()=>Z.drops.dayoff>0?AWAY:RULES.BOX;
 /** The game's one table of odds (../odds.js), leaned your way: you paid. A little luck in round 1, all the luck there is from round 9. */
 export const luck=n=>clamp(.12+(n-1)*.027,0,LEAN);
 /** Chances in per cent for Basic, Rare, Epic, Ultimate, Magical in round n. */
@@ -52,7 +52,7 @@ function duckInto(S,bone,x,y,z,k,ry,full){const M=new THREE.Matrix4().makeRotati
  put(tube([[0,.46,-.12],[.02,.53,-.11],[.06,.55,-.09]],.018,8),COL.yellow,0,0,0);put(torus(.135,.026,22),0xffffff,0,.165,-.1,PI/2-.18,0,0,[1,1,1.2]);for(const s of[-1,1])put(extrude([[0,0],[s*.1,.015],[s*.075,-.065]],.014,.008,2),0xffffff,0,.165,-.262,-.2);
  put(rbox(.062,.05,.045,.018,3),0x24407a,0,.135,-.275,-.1);put(extrude([[-.022,0],[.022,0],[.052,-.2],[0,-.26],[-.052,-.2]],.014,.012,2),0x24407a,0,.12,-.292,.16);for(const q of[-.06,-.12,-.18])put(rbox(.075-q*.12,.018,.012,.005,1),COL.amber,0,.12+q,-.312+q*.12-.002,.16,0,.35)}
 let geo=null;
-function buildGeo(){if(geo)return geo;const S=new Soup(true),A=(...a)=>S.add(...a),C=COL,R=rng(11),torus=(R,r,n)=>new THREE.TorusGeometry(R,r,7,n),ball=(r,n)=>K.ball(r,Math.ceil(n*.78)),rbox=(w,h,d,r,n)=>{const m=max(w,h,d);return K.rbox(w,h,d,r,m>1.2?min(n,3):m>.35?min(n,2):1)};      // small parts get few edges: six machines stand there in a fire sale
+function buildGeo(){if(geo)return geo;const S=new Soup(true),A=(...a)=>S.add(...a),C=COL,R=rng(11),torus=(R,r,n)=>new THREE.TorusGeometry(R,r,7,n),ball=(r,n)=>K.ball(r,Math.ceil(n*.78)),rbox=(w,h,d,r,n)=>{const m=max(w,h,d);return K.rbox(w,h,d,r,m>1.2?min(n,3):m>.35?min(n,2):1)};      // small parts get few edges: six machines stand there on the duck's day off
  // cabinet: red tub, cream belt, brass lip
  A('base',rbox(1.86,.88,1.38,.18,4),C.red,0,.67,0);A('base',rbox(1.9,.1,1.42,.05,2),C.cream,0,.4,0);A('base',rbox(1.93,.1,1.45,.05,2),C.brass,0,1.08,0,0,0,0,1,1);A('base',rbox(1.5,.1,1.1,.04,2),C.dark,0,.22,0,0,0,0,1,-1);
  A('base',rbox(1.56,.46,.07,.05,3),C.cream,0,.71,-.685);for(const x of[-.71,.71])for(const y of[.55,.87])A('base',ball(.024,8),C.brass,x,y,-.722,0,0,0,[1,1,.6],1);
@@ -93,10 +93,15 @@ function buildGeo(){if(geo)return geo;const S=new Soup(true),A=(...a)=>S.add(...
  // the place without a machine: a rubber mat, and a folding board with the duck on it: "gone fishing"
  const F=new Soup(),B=new Soup();F.add('base',rbox(2.12,.04,1.72,.02,2),0x33404f,0,.02,0,0,0,0,1,-1);F.add('base',rbox(1.96,.02,1.56,.01,1),C.amber,0,.036,0,0,0,0,1,-1);F.add('base',rbox(1.84,.02,1.44,.01,1),0x2b3644,0,.042,0,0,0,0,1,-1);clawIcon(F,'base',0,.05,.06,1.35,C.cream,-1,0,.12,PI/2);for(const x of[-.66,.66])for(const z of[-.48,.48])F.add('base',torus(.15,.016,18),C.amber,x,.052,z,PI/2,0,0,1,-1);
  for(const s of[-1,1]){B.add('base',rbox(.56,.78,.035,.016,2),C.amber,0,.39,s*.13,-s*.3);B.add('base',rbox(.46,.5,.02,.01,2),C.cream,0,.43,s*.135,-s*.3);const p=(x,y,sx,sy,c)=>B.add('base',ball(1,12),c,x,y,s*(.29-y*.309),-s*.3,0,0,[sx,sy,.03]);p(0,.36,.14,.085,C.yellow);p(-.08*s,.47,.075,.07,C.yellow);p(-.165*s,.455,.045,.02,0xff7a2a);p(-.1*s,.485,.012,.014,C.dark);p(.12*s,.41,.05,.035,C.yellow)}
- // light: a column from the roof up to the sky, and a soft pool on the floor (v from 2 to 3)
- const beam=new THREE.CylinderGeometry(1,.5,27,28,1,true).translate(0,13.5+3.1,0),pool=new THREE.RingGeometry(.3,2.5,36,1).rotateX(-PI/2).translate(0,.07,0),pp=pool.attributes.position,pu=pool.attributes.uv;for(let i=0;i<pp.count;i++)pu.setXY(i,0,2+(Math.hypot(pp.getX(i),pp.getZ(i))-.3)/2.2);const n0=beam.attributes.position.count,bg=new THREE.BufferGeometry();
+ // light: two thin show searchlights, 12 m long, from the brim of the hat, crossed (u 0 to 1 amber, 2 to 3 teal; the shader swings them), and a soft pool on the floor (v from 2 to 3)
+ const beam=lights(),pool=new THREE.RingGeometry(.3,2.5,36,1).rotateX(-PI/2).translate(0,.07,0),pp=pool.attributes.position,pu=pool.attributes.uv;for(let i=0;i<pp.count;i++)pu.setXY(i,0,2+(Math.hypot(pp.getX(i),pp.getZ(i))-.3)/2.2);const n0=beam.attributes.position.count,bg=new THREE.BufferGeometry();
  for(const[k,s]of[['position',3],['normal',3],['uv',2]]){const a=new Float32Array((n0+pp.count)*s);a.set(beam.attributes[k].array);a.set(pool.attributes[k].array,n0*s);bg.setAttribute(k,new THREE.BufferAttribute(a,s))}bg.setIndex([...beam.index.array,...[...pool.index.array].map(i=>i+n0)]);
+ bg.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,7.5,0),9.5);           // the shader swings the lights: the size is told, not measured
  return geo={paint:S.melt(),glass:Q.melt(),mat:F.melt(),board:B.melt(),beam:bg}}
+/** Both cones stand upright at the hat, HAT high. Everything else happens in beamMat. */
+const HAT=2.86,LONG=12;
+function lights(){const one=k=>{const g=new THREE.CylinderGeometry(.62,.055,LONG,18,1,true).translate(0,LONG/2,0),u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setX(i,u.getX(i)*.999+k*2);return g},a=one(0),b=one(1),n=a.attributes.position.count,g=new THREE.BufferGeometry();
+ for(const[k,s]of[['position',3],['normal',3],['uv',2]]){const q=new Float32Array(n*2*s);q.set(a.attributes[k].array);q.set(b.attributes[k].array,n*s);g.setAttribute(k,new THREE.BufferAttribute(q,s))}g.setIndex([...a.index.array,...[...b.index.array].map(i=>i+n)]);return g}
 const paint=()=>{const u={uT:{value:0},uMode:{value:0},uCol:{value:AMBER.clone()},uGlow:{value:.5}},m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.36});m.name='prizebox';m.userData.u=u;m.customProgramCacheKey=()=>'prizebox';
  m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vK;').replace('#include <begin_vertex>','#include <begin_vertex>\nvK=uv;');
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vK;uniform float uT,uMode,uGlow;uniform vec3 uCol;')
@@ -107,8 +112,10 @@ let glassM=null,beamV=null;
 const glassMat=()=>{if(glassM)return glassM;const m=glassM=new THREE.MeshStandardMaterial({color:0xe6f6ff,roughness:.06,transparent:true,depthWrite:false,opacity:.2});m.name='prizebox glass';m.customProgramCacheKey=()=>'prizeglass';m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vK;').replace('#include <begin_vertex>','#include <begin_vertex>\nvK=uv;');
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vK;').replace('#include <opaque_fragment>','{float f=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.5),q=vK.x*.9+vK.y*.55,s=smoothstep(.62,.63,q)-smoothstep(.74,.75,q)+smoothstep(.79,.8,q)-smoothstep(.83,.84,q);outgoingLight+=vec3(.75,.9,1.)*s*.12;diffuseColor.a=mix(.1,.62,f)+s*.13;}\n#include <opaque_fragment>')};return m};
 const beamMat=()=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{uCol:{value:AMBER.clone()},uT:{value:0},uA:{value:0},uR:{value:9},uP:{value:0},uO:{value:1}},
- vertexShader:'varying vec2 vU;varying float vF;void main(){vU=uv;vec4 p=modelViewMatrix*vec4(position,1.);vF=abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));gl_Position=projectionMatrix*p;}',
- fragmentShader:'uniform vec3 uCol;uniform float uT,uA,uR,uP,uO;varying vec2 vU;varying float vF;float line(float r,float at,float w){r=(r-at)/w;return exp(-r*r);}void main(){float a;vec3 more=vec3(0.);if(vU.y>1.5){a=pow(clamp(3.-vU.y,0.,1.),2.2)*.55;float r=.3+(vU.y-2.)*2.2,edge=1.-smoothstep(2.2,2.48,r),head=line(r,uR,.055),tail=step(uR,r)*exp(-(r-uR)*2.8)*.5,o=line(r,mix(.8,2.4,1.-(1.-uO)*(1.-uO)),.09)*(1.-uO);more=(mix(vec3(1.,.62,.24),vec3(1.,.9,.7),head)*(head*1.8+tail*.7)*uP+mix(uCol,vec3(1.,.9,.7),.5)*o*2.)*edge;}else{float s=.8+.2*sin(vU.x*25.13+uT*.9)*sin(vU.x*43.98-uT*.6);a=pow(1.-vU.y,1.4)*smoothstep(0.,.03,vU.y)*pow(vF,2.)*s*.8;}a*=uA;gl_FragColor=vec4(uCol*a*a*.6+more*min(1.,uA),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
+ vertexShader:`uniform float uT;varying vec2 vU;varying float vF;void main(){vU=uv;vec3 q=position,n=normal;
+  if(uv.y<1.5){float s=uv.x>1.5?-1.:1.,a=s*(.36+.17*sin(uT*.55+s*.7)),b=.2*sin(uT*.41+s*1.9),c=cos(a),d=sin(a),e=cos(b),f=sin(b);q=vec3(q.x*c+q.y*d,q.y*c-q.x*d,q.z);n=vec3(n.x*c+n.y*d,n.y*c-n.x*d,n.z);q=vec3(q.x,q.y*e-q.z*f,q.z*e+q.y*f);n=vec3(n.x,n.y*e-n.z*f,n.z*e+n.y*f);q+=vec3(-s*.3,${HAT.toFixed(2)},.12);}
+  vec4 p=modelViewMatrix*vec4(q,1.);vF=abs(dot(normalize(normalMatrix*n),normalize(-p.xyz)));gl_Position=projectionMatrix*p;}`,
+ fragmentShader:'uniform vec3 uCol;uniform float uT,uA,uR,uP,uO;varying vec2 vU;varying float vF;float line(float r,float at,float w){r=(r-at)/w;return exp(-r*r);}void main(){float a;vec3 more=vec3(0.),tone=uCol;if(vU.y>1.5){a=pow(clamp(3.-vU.y,0.,1.),2.2)*.55;float r=.3+(vU.y-2.)*2.2,edge=1.-smoothstep(2.2,2.48,r),head=line(r,uR,.055),tail=step(uR,r)*exp(-(r-uR)*2.8)*.5,o=line(r,mix(.8,2.4,1.-(1.-uO)*(1.-uO)),.09)*(1.-uO);more=(mix(vec3(1.,.62,.24),vec3(1.,.9,.7),head)*(head*1.8+tail*.7)*uP+mix(uCol,vec3(1.,.9,.7),.5)*o*2.)*edge;}else{float s=.88+.12*sin(vU.x*25.13+uT*.9);a=pow(1.-vU.y,1.15)*smoothstep(0.,.02,vU.y)*pow(vF,1.6)*s*1.05;if(vU.x>1.5)tone=vec3(.045,.44,.42);}a*=uA;gl_FragColor=vec4(tone*a*a*.6+more*min(1.,uA),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
 
 // ---------- the guns: the ones the toys carry, already melted to one or two meshes by puppet.js and already on the graphics card's list
 const guns={};let lender=null;
@@ -139,7 +146,7 @@ class Box{
    a.pos.addScaledVector(this.fwd,D/2+r+.05-f);a.vel.addScaledVector(this.fwd,5);a.vel.y=max(a.vel.y,2.5)}}
  come(fly){this.fly=fly;this.to('in');this.fold=1;this.up=fly?16:0;this.goes=USES();this.id=null;this.who=null;this.duckNow=false;this.wear(null);this.thud=false}
  go(fly){this.fly=fly;this.to('out');this.wear(null)}
- pay(a){this.who=a;this.paid=price();this.goes--;this.duckNow=this.goes<0&&!(Z.drops.sale>0)&&places.length>1;this.id=this.duckNow?null:draw(a);if(this.id){const l=last.get(a)||[];l.push(this.id);last.set(a,l.slice(-2))}this.out=0;
+ pay(a){this.who=a;this.paid=price();this.goes--;this.duckNow=this.goes<0&&!(Z.drops.dayoff>0)&&places.length>1;this.id=this.duckNow?null:draw(a);if(this.id){const l=last.get(a)||[];l.push(this.id);last.set(a,l.slice(-2))}this.out=0;
   const C=this.cuts;C.length=0;for(let t=.5;t<3.3;){C.push(t);const u=(t-.5)/2.8;t+=u<.4?lerp(.3,.085,u/.4):lerp(.085,.5,pow((u-.4)/.6,1.6))}C.push(3.4);this.cut=0;this.press=1;this.to('run');this.say('open',{cost:this.paid});bus.emit('z:buy',{a,what:'box',id:this.id,cost:this.paid});play('zbox.pop',{pos:this.pos});return true}
  may(a){return a===this.who||!this.who||!standing(this.who)||!G.actors.includes(this.who)||this.t>ALONE&&!a.bot}
  take(a){if(this.state!=='ready'||!this.id||!this.may(a))return false;const id=this.id,A=Z.parts?.armory;if(A?.give)A.give(a,id);else{if(a.reserve)delete a.reserve[id];giveWeapon(a,id)}
@@ -197,7 +204,7 @@ class Box{
    h.visible=k>.02&&f<.3;h.scale.setScalar(k)}else h.visible=false}
  cutAge(){return this.cut?this.t-this.cuts[this.cut-1]:9}
  // ---------- what the button offers this person
- label(a){if(this.state==='open')return{text:Z.drops.sale>0?'Prize box: fire sale':'Prize box: a surprise gun',cost:price(),icon:'box'};if(this.state!=='ready'||!this.may(a))return null;
+ label(a){if(this.state==='open')return{text:Z.drops.dayoff>0?'Prize box: the duck is away':'Prize box: a surprise gun',cost:price(),icon:'box'};if(this.state!=='ready'||!this.may(a))return null;
   const n=WEAPONS[this.id].name,full=(a.slots?.length||0)>=(a.carry||1),w=a.weapon?.def?.name;return{text:full&&w?`Take ${n}, leave ${w}`:`Take ${n}`,cost:0,icon:'gun',tier:WEAPONS[this.id].tier}}
  act(a){if(this.state==='open')return this.pay(a);return this.take(a)}
  free(){dropUse(this.use);this.solid(false);this.g?.removeFromParent();this.beam?.removeFromParent();this.beam?.material.dispose();this.m?.dispose();this.body?.skeleton.dispose()}}
@@ -209,10 +216,10 @@ let places=[],home=-1,wait=0,root=null,mats=null,boards=null,warm=null,warmT=0,f
 export const boxes=places;
 /** The place where the prize box is, or null while it flies: {pos,room,state,…}. */
 export const where=()=>places[home]?.state==='off'?null:places[home]||null;
-/** Has it moved at least once? (the fire sale only makes sense then) */
+/** Has it moved at least once? (the duck's day off only makes sense then) */
 export const moves=()=>flights;
 /** For helping bots: the machine they may use now, or null. keep = tickets they should have left afterwards. Then walk to .pos + .fwd and Z.parts.tickets.useBy(a,box.use). */
-export function offer(a,keep=700){const t=a.tickets||0;let b=null,d=1e9;for(const q of places){if(q.state!=='open'||!reachable(q.pos))continue;const l=q.pos.distanceTo(a.pos);if(l<d){d=l;b=q}}if(!b||t<price()+(Z.drops.sale>0?0:keep))return null;
+export function offer(a,keep=700){const t=a.tickets||0;let b=null,d=1e9;for(const q of places){if(q.state!=='open'||!reachable(q.pos))continue;const l=q.pos.distanceTo(a.pos);if(l<d){d=l;b=q}}if(!b||t<price()+(Z.drops.dayoff>0?0:keep))return null;
  const own=(a.slots||[]).map(id=>WEAPONS[id]?.tier||0);if(own.length>=(a.carry||1)&&min(...own)>=3)return null;for(const s of G.seats)if(s.actor&&standing(s.actor)&&s.actor.pos.distanceTo(b.pos)<3.5&&s.actor.tickets>=price())return null;return b}      // a person who stands there with enough tickets goes first
 function moved(b){wait=2.5;flights++;const L=places.filter(q=>q!==b),near=L.filter(q=>reachable(q.pos));home=(near.length&&Math.random()<.75?pick(near):pick(L)).i}
 export function start(){clear();const P=Z.plan?.boxes||[];if(G.level?.shrines)for(const s of G.level.shrines)s.off=true;if(!P.length)return;
@@ -225,10 +232,10 @@ export function start(){clear();const P=Z.plan?.boxes||[];if(G.level?.shrines)fo
  warm=new THREE.Group();for(const id in WEAPONS)for(const p of gun(id)?.parts||[]){const m=new THREE.Mesh(p.g,p.m);m.scale.setScalar(.001);m.frustumCulled=false;m.castShadow=true;warm.add(m)}warm.position.copy(places[home].pos);warm.position.y+=1.4;root.add(warm);warmT=.4;boardsNow()}
 function boardsNow(){if(!boards)return;let ch=false;for(const b of places){const k=b.state==='off'?1:0;if(k===b.brd)continue;b.brd=k;ch=true;boards.setMatrixAt(b.i,m4.compose(v1.copy(b.pos).addScaledVector(b.fwd,.1),q4.setFromAxisAngle(v2.set(0,1,0),b.ry+.35),v3.setScalar(k||1e-4)))}if(ch)boards.instanceMatrix.needsUpdate=true}
 export function step(dt){if(!places.length)return;if(warm&&(warmT-=dt)<0){warm.removeFromParent();warm=null}
- const sale=Z.drops.sale>0;wait=max(0,wait-dt);
- for(const b of places){const main=b.i===home&&wait<=0;b.step(dt,main&&!sale?'fly':main||sale?'pop':null);b.pose(dt)}boardsNow()}
+ const away=Z.drops.dayoff>0;wait=max(0,wait-dt);
+ for(const b of places){const main=b.i===home&&wait<=0;b.step(dt,main&&!away?'fly':main||away?'pop':null);b.pose(dt)}boardsNow()}
 export function clear(){for(const b of places)b.free();places.length=0;last.clear();home=-1;wait=0;warm=null;mats?.dispose();boards?.dispose();mats?.material.dispose();mats=boards=null;root?.removeFromParent();root=null}
-/** For the viewer and the book: arg = open | run | ready | duck | fold | mat, or ready:Smoothie. */
+/** For the viewer and the book: arg = open | light (open, with its searchlights) | run | ready | duck | fold | mat, or ready:Smoothie. */
 export async function model(k,arg='open'){if(!Object.keys(WEAPONS).length)await(await import('../../weapons/index.js')).loadWeapons();const[s,id='Smoothie']=String(arg).split(':'),out=new THREE.Group(),A=buildGeo();if(s==='mat'){out.add(new THREE.Mesh(A.mat,paint()),new THREE.Mesh(A.board,paint()));out.rotation.y=PI;return out}
- const b=new Box({x:0,y:0,z:0,ry:PI},0).build(out);b.fold=0;const go=(q,f)=>{for(let i=0;i<q*60;i++){b.t+=1/60;f?.();b.pose(1/60)}};b.beam.removeFromParent();
+ const b=new Box({x:0,y:0,z:0,ry:PI},0).build(out);b.fold=0;const go=(q,f)=>{for(let i=0;i<q*60;i++){b.t+=1/60;f?.();b.pose(1/60)}};if(s!=='light')b.beam.removeFromParent();
  if(s==='run'){b.id=id;b.cuts=[.5];b.cut=1;b.to('run');b.wear(id);go(1.9)}else if(s==='ready'){b.id=id;b.to('ready');b.wear(id);go(1.6)}else if(s==='duck'){b.to('duck');go(.35);b.hop=.5;go(.1)}else if(s==='fold'){b.fly=true;b.to('out');go(1.15)}else{b.to('open');go(1)}return out}

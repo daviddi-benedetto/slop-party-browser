@@ -123,18 +123,31 @@ export default {
   for(const [x,y,z,s,r] of[[-1.2,.12,.3,.25,.2],[1.12,.2,.35,.28,-.25],[.95,.72,.1,.17,.3]])g.add(mesh(puff(k,k.star(s,s*.52),.07,.04),yel,x,y,z,0,-.1,r));
   g.rotation.set(0,.42,0);return done(k,g)}},
 
- // A heart wearing riveted steel armour, chained to an iron ball
- CouchPotato:{rarity:'epic',build(k){const {C,mesh,rbox,plastic,metal,matte}=k,g=k.group(),steel=k.mat(0xc3cdd9,{rough:.32,metal:.7}),gold=metal(C.gold),iron=k.mat(0x3a4150,{rough:.35,metal:.35,clear:.6}),red=k.mat(0xf5141c,{rough:.14,clear:1});
-  const h=k.group();h.add(mesh(puff(k,heart(.74),.2,.24,10),red),mesh(slice(k,puff(k,heart(.74),.22,.285,10),-9,.02),steel),mesh(slice(k,puff(k,heart(.74),.24,.325,10),-.07,.07),gold));
-  // front centre plate, plus badge, rivets, plate seams
-  h.add(mesh(puff(k,[[-.2,.04],[-.2,-.42],[0,-.62],[.2,-.42],[.2,.04]],.05,.04),steel,0,-.02,.4),mesh(puff(k,plus(.27,.095),.06,.04),gold,0,.18,.47),mesh(puff(k,plus(.215,.05),.05,.025),k.mat(C.white,{rough:.3,clear:.6}),0,.18,.515));
-  for(const s of[-1,1]){for(let i=0;i<5;i++)h.add(mesh(k.ball(.04,14),gold,s*(.33+i*.125),0,.445));h.add(mesh(k.ball(.032,12),gold,s*.15,-.12,.47),mesh(k.ball(.032,12),gold,s*.15,-.38,.47));
-   h.add(mesh(rbox(.42,.022,.03,.008),matte(C.grey),s*.42,-.26,.37,0,s*.12,s*.0));for(const x of[.3,.56])h.add(mesh(k.ball(.03,12),steel,s*x,-.17,.385),mesh(k.ball(.03,12),steel,s*(x-.06),-.36,.375))}
-  h.rotation.z=.07;g.add(h);
-  // chain and ball
-  const L=[[.3,-.83,.12],[.44,-.96,.18],[.6,-1.02,.22]];g.add(mesh(k.torus(.12,.05,24),gold,.12,-.86,.05,0,.3,0));L.forEach((p,i)=>g.add(mesh(k.torus(.105,.042,24),steel,...p,i%2?.2:1.35,0,-.5,[1.3,1,1])));
-  g.add(mesh(k.ball(.37,40),iron,.98,-.88,.22),mesh(k.torus(.373,.035,48),gold,.98,-.88,.22,1.2,.5,0),mesh(k.cyl(.12,.14,.1,24),steel,.66,-.97,.24,0,0,PI/2-.25));
-  g.rotation.set(0,.12,0);return done(k,g)}},
+ // A huge lumpy potato sunk into a much too small armchair, a heart for a cushion, one slipper about to drop. It will not move, and nothing will move it.
+ CouchPotato:{rarity:'epic',build(k){const {C,mesh,rbox,plastic,matte,THREE}=k,g=k.group(),ch=k.group(),teal=k.mat(C.teal,{rough:.55,clear:.25}),deep=k.mat(0x128374,{rough:.6,clear:.2}),wood=k.mat(C.darkwood,{rough:.5,clear:.3}),red=k.mat(0xf0202a,{rough:.3,clear:.7}),cream=matte(C.cream),spud=k.mat(0xc07c36,{rough:.7,clear:.15}),dark=matte(0x6b3c18);
+  const G=(p,c,r)=>Math.exp(-((p.x-c[0])**2+(p.y-c[1])**2+(p.z-c[2])**2)/r/r);
+  // the armchair: padded back with buttons, rolled arms, low seat, feet that give way
+  const bk=new THREE.Shape();bk.moveTo(-.74,-.5);bk.lineTo(-.78,.28);bk.bezierCurveTo(-.78,.72,-.4,.82,0,.82);bk.bezierCurveTo(.4,.82,.78,.72,.78,.28);bk.lineTo(.74,-.5);bk.closePath();
+  ch.add(mesh(toCreasedNormals(k.extrude(bk,.2,.12,6),.75),teal,0,.1,-.5,-.1),mesh(rbox(1.5,.36,1.12,.12,5),teal,0,-.55,.0),mesh(rbox(1.16,.2,.98,.095,5),deep,0,-.34,.1));
+  for(const s of[-1,1]){const a=k.group(mesh(k.cap(.2,.74,24),teal,0,.02,0,PI/2),mesh(rbox(.34,.62,1.06,.1,4),teal,0,-.3,0),mesh(k.torus(.15,.026,32),deep,0,.02,.545),mesh(k.ball(.05,18),deep,0,.02,.57,0,0,0,[1,1,.6]));at(a,s*.8,-.14,.06,0,0,-s*.24);ch.add(a);
+   for(const z of[-.4,.42])ch.add(mesh(k.lathe([[0,-.26],[.06,-.26],[.075,-.22],[.06,-.14],[.1,-.03],[.1,.04],[0,.04]],24),wood,s*.68,-.74,z,z>0?-.12:.12,0,s*.3))}
+  g.add(ch);
+  // the potato: one clay lump with dents (the eyes of a potato) and two sprouts
+  const e=new THREE.SphereGeometry(1,72,52),p=e.attributes.position,v=new THREE.Vector3(),eyes=[[-.45,.62,.62],[.42,.3,.84],[.2,.86,.45],[-.05,.42,.9],[.8,.45,.4],[-.8,.25,.5],[-.12,.95,.2],[.62,.68,.3]];
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);let r=1+.07*Math.sin(v.x*3.1+1)*Math.cos(v.y*2.7)+.05*Math.sin(v.y*4.6+v.z*2.2)+.05*Math.cos(v.x*4.9-v.z*3.4+v.y);for(const c of eyes)r+=.045*G(v,c,.2)-.12*G(v,c,.08);
+   const w=1-.13*v.y*(v.y>0?1:.2);p.setXYZ(i,v.x*r*.94*w+.07*v.y,v.y*r*.96,v.z*r*.66*w)}e.computeVertexNormals();
+  {const n=e.attributes.normal,W=73;for(let j=0;j<=52;j++){const a=j*W,b=a+72;v.fromBufferAttribute(n,a).add(new THREE.Vector3().fromBufferAttribute(n,b)).normalize();n.setXYZ(a,v.x,v.y,v.z);n.setXYZ(b,v.x,v.y,v.z)}}
+  const pot=k.group(mesh(e,spud));for(const c of eyes){const q=new THREE.Vector3(...c).normalize(),w=1-.13*q.y*(q.y>0?1:.2);pot.add(mesh(k.ball(.036,14),dark,q.x*.94*w*.98+.07*q.y,q.y*.96*.98,q.z*.66*w*(q.z>.8?1.03:.98),0,0,q.x*2,[1.5,.6,.7]))}
+  const spr=(x,y,z,r,h)=>{const a=k.group(mesh(k.tube([[0,-.05,0],[.01,h*.5,0],[.06,h,.01]],.03,12),k.plastic(C.lime)),mesh(k.ball(.055,16),k.plastic(C.lime),.08,h+.02,.01,0,0,-.7,[1.5,.75,.8]),mesh(k.ball(.045,16),k.plastic(C.lime),-.01,h*.8,.01,0,0,.8,[1.5,.75,.8]));return at(a,x,y,z,0,0,r)};
+  pot.add(spr(.17,.93,.17,-.1,.17));at(pot,.02,.36,.1,-.1,0,-.07);g.add(pot);
+  // heart cushion with the plus, slipper dangling from the edge of the seat
+  const h=k.group(mesh(puff(k,heart(.4),.07,.12,8),red),mesh(puff(k,plus(.15,.05),.05,.03),k.mat(C.lime,{rough:.3,clear:.7,glow:.12}),0,.03,.16));at(h,-.26,.04,.86,-.3,.05,.2);g.add(h);
+  const sl=k.group(),so=new THREE.Shape();so.moveTo(-.34,0);so.bezierCurveTo(-.34,.13,-.2,.13,-.05,.1);so.bezierCurveTo(.12,.09,.36,.2,.4,0);so.bezierCurveTo(.36,-.2,.12,-.09,-.05,-.1);so.bezierCurveTo(-.2,-.13,-.34,-.13,-.34,0);   // toe along +X
+  sl.add(mesh(toCreasedNormals(k.extrude(so,.05,.03,4),.75),cream,0,0,0,PI/2));
+  const up=new THREE.SphereGeometry(1,36,20,0,PI*2,0,PI*.5);sl.add(mesh(up,red,.16,.03,0,0,0,0,[.25,.22,.165]),mesh(k.torus(.125,.055,30),cream,.0,.16,0,PI/2,-.62,0,[1.1,1,1]));
+  for(let i=0;i<16;i++){const y=1-i/15*1.5,q=Math.sqrt(Math.max(0,1-y*y)),t=i*2.4;sl.add(mesh(k.ball(.034,10),cream,.24+Math.cos(t)*.055*q,.25+y*.05,Math.sin(t)*.055*q))}
+  g.add(mesh(k.tube([[.34,-.12,.5],[.42,-.2,.8],[.45,-.34,.95],[.42,-.52,.98],[.36,-.6,.99]],.09,30),spud));sl.scale.setScalar(1.12);at(sl,.36,-.72,1.0,0,PI-.42,.0);sl.rotation.order='YXZ';sl.rotation.z=-.3;g.add(sl);
+  g.rotation.set(0,.1,0);return done(k,g)}},
 
  // A bomb-bullet glued to a plank by dripping goo, fuse lit
  StickyRounds:{rarity:'epic',build(k){const {C,mesh,rbox,plastic,metal,matte}=k,g=k.group(),goo=k.mat(0x62c40a,{rough:.12,clear:1,glow:.08}),wood=k.mat(0xe0a463,{rough:.55,clear:.2}),dw=k.mat(C.darkwood,{rough:.6}),gold=metal(C.gold),red=plastic(RED),dark=plastic(C.charcoal);

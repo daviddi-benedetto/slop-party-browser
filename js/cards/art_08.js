@@ -49,18 +49,33 @@ export default {
   const b=bullet(k,C.gold);b.scale.set(1.1,.7,1.1);b.position.set(1.08,1.08,.94);b.rotation.set(-.8,0,2.45);g.add(b,mesh(k.extrude(k.star(.34,.2,8),.06,.05,4),plastic(C.orange),.6,.55,.3,-.35,.35,.2));
   g.rotation.y=.12;return k.bake(g)}},
 
- // A vinyl ghost at full tilt; a bullet goes straight through its tail and does nothing
- GhostDash:{rarity:'rare',build(k){const {mesh,ball,torus,plastic,C}=k,g=k.group(),w=k.mat(0xf6fbff,{rough:.3,clear:.8}),ice=k.mat(0xa9ecff,{rough:.35,clear:.5});
-  g.add(mesh(worm(k,[[.62,.62,.1],[.6,.58,.1],[.5,.44,.08],[.3,.2,.04],[.02,-.08,0],[-.35,-.3,0],[-.75,-.36,0],[-1.1,-.2,0],[-1.24,.02,0]],[0,.2,.44,.5,.45,.35,.23,.1,0],64,40,.16),w));
-  g.add(mesh(worm(k,[[-.02,-.36,-.2],[-.35,-.58,-.24],[-.72,-.66,-.24],[-1.02,-.56,-.2]],[0,.15,.09,0],26,18),w),mesh(worm(k,[[-.05,.16,-.22],[-.45,.08,-.26],[-.85,.1,-.26],[-1.08,.26,-.2]],[0,.17,.1,0],26,18),w));
-  const f=k.group();f.position.set(.42,.34,.08);f.rotation.set(.02,.42,-.12);const e=k.mat(C.black,{rough:.12,clear:1});
-  for(const s of[-1,1])f.add(mesh(ball(.085,20),e,s*.155,.08,.455,0,s*.3,0,[.85,1.45,.45]),mesh(ball(.027,12),plastic(C.white),s*.155+.03,.145,.495),mesh(ball(.07,16),plastic(C.pink),s*.3,-.075,.39,0,s*.65,0,[1.1,.7,.3]),
-   mesh(k.cap(.022,.1,10),e,s*.16,.265,.425,-.4,0,PI/2+s*.3));
-  f.add(mesh(ball(.09,20),k.matte(0x6b1f33),0,-.11,.475,.15,0,0,[1.1,.85,.35]),mesh(ball(.055,16),plastic(C.coral),0,-.145,.492,.15,0,0,[1,.6,.35]));g.add(f);
-  g.add(mesh(k.cap(.105,.17,16),w,.86,-.02,.34,.3,0,-1.15),mesh(k.cap(.1,.15,16),w,.2,-.12,.5,.9,0,-.7));
-  const b=bullet(k);b.scale.setScalar(1.3);b.position.set(-.74,-.92,.05);b.rotation.set(0,0,-.3);g.add(b);
-  g.add(...[[-.655,-.645],[-.47,-.045]].map(([x,y])=>{const o=k.group(mesh(torus(.3,.042,32),ice,0,0,0,PI/2));o.position.set(x,y,.05);o.rotation.z=-.3;return o}));
-  [[-.62,.62,.62],[-.95,.42,.36],[-.3,.86,.4]].forEach(([x,y,l])=>g.add(mesh(k.cap(.042,l,12),plastic(C.amber),x,y,-.05,0,0,PI/2-.0)));
+ // The oldest ghost costume there is: a bed sheet with two holes and a patch, late for something in red sneakers. Nobody is under it.
+ GhostDash:{rarity:'rare',build(k){const {mesh,plastic,C,THREE}=k,g=k.group(),V=(...a)=>new THREE.Vector3(...a),white=k.mat(0xf1f6ff,{rough:.55,clear:.25}),dark=k.matte(0x1b1f33),red=k.mat(0xd8241a,{rough:.42,clear:.5}),cream=plastic(C.cream),amber=k.mat(0xffb01e,{rough:.7});
+  // the sheet: a(round the body), v(0 top .. 1 hem) -> a point
+  const K=[[.36,1.02,0],[.36,1.015,.13],[.35,.965,.27],[.33,.86,.385],[.29,.7,.45],[.22,.46,.475],[.12,.18,.5],[.0,-.1,.55],[-.13,-.36,.63],[-.24,-.56,.72]],key=(v,i)=>{const q=v*(K.length-1),n=Math.min(K.length-2,q|0),t=q-n,at=j=>K[Math.min(K.length-1,Math.max(0,j))][i],a=at(n-1),b=at(n),c=at(n+1),d=at(n+2);return .5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t)};
+  const S=(a,v,o=0)=>{const w=max(0,(v-.3)/.7),r=max(0,key(v,2))*(1+.17*w*w*cos(a*7+1.2+w*1.4))+o,back=max(0,-cos(a-.15));return V(key(v,0)+cos(a)*r-.42*back*w**2.2,key(v,1)+.05*w*w*cos(a*7+2.2)+.24*back*w**2.4,sin(a)*r*.92)};
+  const N=(a,v)=>{const e=.012,x=S(a+e,v).sub(S(a-e,v)),y=S(a,v+e).sub(S(a,v-e));return x.cross(y).normalize()};
+  const on=(a,v,o)=>S(a,v).addScaledVector(N(a,v),o);
+  const rows=(v0,v1,n,o=0,m=112)=>Array.from({length:n+1},(_,i)=>Array.from({length:m},(_,j)=>S(-j/m*TAU,v0+(v1-v0)*i/n,o))),cap=skin(k,rows(0,.875,56));g.add(mesh(cap,white));
+  const inside=skin(k,rows(.45,1,24,-.02).reverse());g.add(mesh(inside,dark));
+  // checked hem, woven of two colours, on a thin roll
+  const cells=odd=>{const p=[],ix=[],n=32,h=.0625;for(let i=0;i<n;i++)for(let r=0;r<2;r++){if((i+r)%2!==odd)continue;const o=p.length/3;for(let y=0;y<=3;y++)for(let x=0;x<=4;x++){const q=S(-(i+x/4)/n*TAU,.875+(r+y/3)*h,.006);p.push(q.x,q.y,q.z)}for(let y=0;y<3;y++)for(let x=0;x<4;x++){const a=o+y*5+x,b=a+5;ix.push(a,b,a+1,a+1,b,b+1)}}
+   const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(p,3));q.setIndex(ix);q.computeVertexNormals();return q};g.add(mesh(cells(0),red),mesh(cells(1),cream));
+  const loop=(f,r,m,n=120)=>mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({length:n},(_,i)=>f(i/n)),true),n*2,r,8,true),m);g.add(loop(t=>S(t*TAU,1),.02,red,160),loop(t=>on(t*TAU,.872,.004),.011,red,160));
+  // two holes, cut by hand: not the same size, not quite level
+  const patch=(f,o,m,n=40)=>{const p=[],ix=[];for(let r=0;r<=6;r++)for(let i=0;i<n;i++){const q=on(...f(i/n*TAU,r/6),o);p.push(q.x,q.y,q.z)}for(let r=0;r<6;r++)for(let i=0;i<n;i++){const a=r*n+i,b=r*n+(i+1)%n;ix.push(a,a+n,b,b,a+n,b+n)}const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(p,3));q.setIndex(ix);q.computeVertexNormals();return mesh(q,m)};
+  for(const [a0,v0,w,h,t] of [[.72,.425,.2,.078,.12],[1.4,.44,.225,.088,-.1]]){const f=(q,r)=>{const x=cos(q)*w*r,y=sin(q)*h*r*(1+.05*cos(q*3));return[a0+x*cos(t)-y*2.5*sin(t),v0+y*cos(t)+x*.4*sin(t)]};g.add(patch(f,.008,dark),loop(q=>on(...f(q*TAU,1.04),.006),.017,cream,44))}
+  // the patch, sewn on in a hurry
+  const sq=(q,r)=>{const c=cos(q),s=sin(q),m=Math.max(Math.abs(c),Math.abs(s))**.8;return[1.66+c/m*.235*r-s*.09*r,.69+s/m*.056*r]};g.add(patch(sq,.012,amber,48));
+  for(let i=0;i<12;i++){const q=(i+.5)/12*TAU,a=on(...sq(q,.8),.02),b=on(...sq(q,1.17),.014);g.add(mesh(k.tube([a.toArray(),a.clone().lerp(b,.5).toArray(),b.toArray()],.0155,6),red))}
+  // sneakers
+  const len=Math.hypot,oval=(x,y,z,c,r)=>{x-=c[0];y-=c[1];z-=c[2];const a=len(x/r[0],y/r[1],z/r[2]),b=len(x/r[0]**2,y/r[1]**2,z/r[2]**2);return b?a*(a-1)/b:-1},mix=(a,b,q)=>{const h=max(q-Math.abs(a-b),0)/q;return Math.min(a,b)-h*h*q/4};
+  const blob=(f,c,n=64)=>{const s=new THREE.SphereGeometry(1,n,n*.7|0),p=s.attributes.position,q=s.attributes.normal,e=.002;for(let i=0;i<p.count;i++){const u=p.getX(i),v=p.getY(i),w=p.getZ(i),F=t=>f(c[0]+u*t,c[1]+v*t,c[2]+w*t);let t=.02;while(F(t)<0&&t<4)t+=.02;let a=t-.02,b=t;for(let j=0;j<14;j++){const m=(a+b)/2;F(m)<0?a=m:b=m}const x=c[0]+u*a,y=c[1]+v*a,z=c[2]+w*a;p.setXYZ(i,x,y,z);const X=f(x+e,y,z)-f(x-e,y,z),Y=f(x,y+e,z)-f(x,y-e,z),Z=f(x,y,z+e)-f(x,y,z-e),l=len(X,Y,Z)||1;q.setXYZ(i,X/l,Y/l,Z/l)}return s};
+  const plan=(s=1)=>{const o=new THREE.Shape();o.moveTo(-.33*s,0);o.bezierCurveTo(-.34*s,.15*s,-.16*s,.14*s,-.02*s,.125*s);o.bezierCurveTo(.12*s,.12*s,.2*s,.18*s,.32*s,.17*s);o.bezierCurveTo(.5*s,.15*s,.5*s,-.15*s,.32*s,-.17*s);o.bezierCurveTo(.2*s,-.18*s,.12*s,-.12*s,-.02*s,-.125*s);o.bezierCurveTo(-.16*s,-.14*s,-.34*s,-.15*s,-.33*s,0);return o};
+  const shoe=()=>{const s=k.group();s.add(mesh(blob((x,y,z)=>Math.max(mix(oval(x,y,z,[.08,.02,0],[.36,.19,.155]),oval(x,y,z,[-.17,.2,0],[.15,.3,.14]),.16),-.0-y),[-.08,.1,0]),red),mesh(blob((x,y,z)=>Math.max(oval(x,y,z,[.09,.02,0],[.37,.19,.165]),.25-x+y*.5,-y),[.36,.05,0],36),cream));
+   s.add(mesh(k.extrude(plan(1),.07,.03,4),cream,0,-.035,0,PI/2),mesh(k.extrude(plan(.985),.014,.036,3),red,0,-.045,0,PI/2));for(const[x,y]of[[.17,.175],[.09,.205],[.01,.26]])s.add(mesh(k.cap(.021,.12,10),cream,x,y,0,PI/2,0,0));return s};
+  const a=shoe(),b=shoe();a.position.set(.5,-.74,.12);a.rotation.set(0,-.12,.5);b.position.set(-.46,-.9,.1);b.rotation.set(0,.05,-1.0);a.scale.setScalar(1.12);b.scale.setScalar(1.12);g.add(a,b);
+  for(const[x,y,z,l]of[[-1.12,.42,0,.5],[-.98,.16,.1,.3],[-.86,.7,-.1,.34]])g.add(mesh(k.cap(.042,l,12),amber,x,y,z,0,0,PI/2));
   return k.bake(g)}},
 
  // A shield with a vacuum cleaner's mouth: two board-game pawns are being slurped in
@@ -88,9 +103,18 @@ export default {
   const d=k.group(mesh(k.lathe([[0,-.24],[.09,-.225],[.17,-.17],[.215,-.08],[.215,.01],[.17,.11],[.1,.22],[.045,.33],[0,.42]],32),jam),mesh(plus(k,.09,.03),plastic(C.yellow),.03,-.005,.21,-.1,.14,0));d.scale.setScalar(1.25);d.position.set(-.86,-1.22,.42);g.add(d);
   return k.bake(g)}},
 
- // A sun made of a shield and its twelve bullets, all leaving at once
- Sunflower:{rarity:'epic',build(k){const {mesh,plastic,torus,C}=k,g=k.group();const s=round(k,.52,C.red,C.cream);g.add(s,mesh(k.extrude(k.star(.27,.135),.07,.035,4),k.mat(C.gold,{rough:.28,metal:.55}),0,-.01,.2));
-  g.add(mesh(torus(.63,.035,56),k.glow(C.amber,1.5),0,0,-.02));
-  for(let i=0;i<12;i++){const a=i/12*TAU,b=bullet(k,0xe23a22);b.scale.set(.68,.56,.68);b.position.set(-sin(a)*.7,cos(a)*.7,0);b.rotation.z=a;g.add(b)}
-  return k.bake(g)}},
+ // A sunflower with teeth: between its twelve petals stand twelve bullets, ready to go off in every direction
+ Sunflower:{rarity:'epic',build(k){const {mesh,plastic,matte,ball,torus,lathe,C,THREE}=k,g=k.group(),h=k.group(),seed=k.mat(0x7a4522,{rough:.6,clear:.2}),dot=k.mat(C.cream,{rough:.4,clear:.4}),pet=k.mat(0xffb01e,{rough:.38,clear:.5}),leaf=k.mat(0x57b947,{rough:.42,clear:.5});
+  const Z=r=>.05+.2*Math.sqrt(Math.max(0,1-(r/.52)**2));
+  h.add(mesh(lathe([[0,-.12],[.44,-.12],[.5,-.06],[.52,.02],[.5,.09],...[.46,.42,.36,.28,.2,.1,0].map(r=>[r,Z(r)])],64),seed,0,0,0,PI/2));
+  for(let i=0;i<70;i++){const r=.4*Math.sqrt((i+.4)/70),a=i*2.39996;h.add(mesh(ball(.02+.013*r/.4,8),dot,cos(a)*r,sin(a)*r,Z(r)+.004))}
+  for(let i=0;i<30;i++){const a=i/30*TAU;h.add(mesh(ball(.036,10),k.mat(0x5a3016,{rough:.6,clear:.2}),cos(a)*.462,sin(a)*.462,Z(.462)-.005))}
+  // a petal: a folded pillow, lifted at the tip
+  const P=k.THREE,N=20,rows=[];for(let i=0;i<=13;i++){const t=i/13,w=.165*Math.sin(PI*Math.min(1,.16+t*.84))**.72*(1-.0*t),y=.4+.6*t,z=.02+.13*Math.sin(t*2.2)-.1*t*t;rows.push(Array.from({length:N},(_,j)=>{const a=-j/N*TAU,x=cos(a)*max(w,.002),b=sin(a)*.045*(1-.5*t)*(i===13?0:1);return new P.Vector3(x,y,z+b+1.3*x*x-.02*Math.exp(-(x*x)/.0012)*(sin(a)>0?1:0))}))}
+  const steel=k.mat(0xc9d2de,{rough:.25,metal:.5}),red=plastic(0xf0301c),case_=lathe([[0,0],[.17,0],[.17,.07],[.14,.1],[.14,.13],[.168,.16],[.168,.54],[.146,.6],[.156,.61],[.15,.64],[0,.64]],20),nose=lathe([[.145,.62],[.15,.68],[.136,.79],[.1,.9],[.05,.98],[0,1.01]],20);
+  for(let i=0;i<12;i++){const a=i/12*TAU,p=mesh(skin(k,rows),pet);p.rotation.z=a;h.add(p);const b=k.group(mesh(case_,steel),mesh(nose,red)),q=k.group(b);b.scale.set(.74,.7,.74);b.position.set(0,.52,-.07);q.rotation.z=a+TAU/24;h.add(q)}
+  h.add(mesh(torus(.56,.07,40),leaf,0,0,-.13));h.position.y=.32;h.rotation.set(-.06,.24,.04);g.add(h);
+  g.add(mesh(k.tube([[0,.3,-.2],[.0,-.3,-.2],[-.05,-.9,-.12],[.06,-1.4,-.02]],.075,40),leaf));
+  const lf=(x,y,r,s)=>{const R=[];for(let i=0;i<=18;i++){const t=i/18,w=.2*Math.sin(PI*Math.min(1,.05+t*.95))**.8;R.push(Array.from({length:22},(_,j)=>{const a=-j/22*TAU,X=cos(a)*max(w,.002);return new P.Vector3(X,t*.72,.03*sin(a)*(i%18?1:0)+.16*Math.sin(t*PI)+1.1*X*X-.022*Math.exp(-X*X/.0007)*(sin(a)>0?1:0))}))}const m=mesh(skin(k,R),leaf,x,y,-.08);m.rotation.set(.35,0,r);m.scale.setScalar(s);return m};
+  g.add(lf(-.02,-1.18,1.12,1),lf(.02,-1.02,-1.05,.86));return k.bake(g)}},
 };

@@ -6,7 +6,7 @@ import {Vector3} from 'three';
 import {Z,G,bus,RULES,TEAM,standing,stat,addUse,dropUse,reachable} from './state.js';import {clamp,damp,lerp,smooth} from '../../util.js';
 import {giveWeapon,damage,freeze} from '../combat.js';import {resetMovement} from '../movement.js';import {refreshStats} from '../stats.js';
 const T={EYE:.46,FALL:.42,RISE:.8,CRAWL:1,WALK:5,         // eye height on the floor, seconds to drop and to stand up, crawling and crouching speed (WALK = movement.js T.crouch)
- BREATH:1.8,WAVE:15,THROW:15,SELF:5,                      // seconds everybody lies there before a shared life is spent; how far and how hard the wave throws; seconds to stand up alone (Buddy Brew)
+ BREATH:1.8,WAVE:15,THROW:15,SELF:5,                      // seconds everybody lies there before a shared life is spent; how far and how hard the wave throws; seconds to stand up alone (Pick-Me-Up)
  FIGHT:6,NEED:5,NEED1:2,MORE:3,SHOTS:5,ROOM:3.6,TIRED:.35,         // ... and before it is spent when somebody can still fight; knockouts that lift you, the same when nobody stands; seconds one of them buys; hits the pistol on the floor needs for a plain guest; how far you push them when you get up; the health you have then (a friend's help gives half, so help stays the better way)
  PROTECT:2,AGAIN:3,RIDE:5,REACH:2,LAST:'PewPistol'};      // seconds nobody can hurt you after help / after a shared life; the ride over the lost map; how close a helper must be
 const A=new Vector3(),B=new Vector3(),GLITTER=[0xffd24a,0xfff3c4,0xff8fb0,0x7fd0ff];
@@ -40,7 +40,7 @@ function save(v,o={}){if(!Z.on||!mate(v))return false;const fell=o.kind==='fall'
 function rescue(v){const p=v.sure2||v.sure;if(p)v.pos.copy(p);else Z.ctx?.place(v);v.vel.set(0,0,0);v.airTime=0;v.onGround=true}
 /** To the floor. by = the zombie that did it, or null. */
 export function down(v,by=null){if(v.down||!v.alive||!mate(v))return false;
- const self=!!Z.parts?.drinks?.pickup?.(v),s=v.status;                   // ask Buddy Brew first: z:down takes the drinks away
+ const self=!!Z.parts?.drinks?.pickup?.(v),s=v.status;                   // ask Pick-Me-Up first: z:down takes the drinks away
  if(v.shield.on){v.shield.on=false;bus.emit('shield',{a:v,on:false,broken:true})}
  v.melee.t=-1;v.guard=false;v.ads=0;v.weapon.burstLeft=0;v.weapon.reload=-1;v.hp=1;s.burn=s.poison=s.frost=0;v.vel.multiplyScalar(.12);v.vel.y=Math.min(0,v.vel.y);resetMovement(v);v.streak=0;const keep=lend(v);
  const d=v.down={t:RULES.DOWN_TIME,by,help:0,helper:null,self,age:0,lift:0,selfT:0,said:-9,keep,use:null,fight:0,need:v.isMe&&!self&&v.fought!==Z.round&&Z.phase==='fight'?clamp(Z.left,1,each(b=>b!==v&&isUp(b))?T.NEED:T.NEED1):0,last:null,won:false};lay(v);if(d.need){v.mods||=[];if(!v.mods.includes(grit))v.mods.push(grit);refreshStats(v)}

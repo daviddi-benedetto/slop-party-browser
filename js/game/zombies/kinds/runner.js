@@ -1,4 +1,4 @@
-// "Sugar rush": a thin party guest wired on sweets, with somebody's lolly stuck in the hair. Fast from the first step; in the last metres it zigzags, so you have to lead your shots or wait for it.
+// "Lolly Legs": a thin party guest wired on sweets, with somebody's lolly stuck in the hair. Fast from the first step; in the last metres it zigzags, so you have to lead your shots or wait for it.
 // Also exports the modelling helpers of the three freaks (runner, bouncer, gassy).
 import {G,bus} from '../state.js';
 /** kit.js with cheaper round things: forty of them have to walk at once. */
@@ -28,7 +28,7 @@ export const at=(o,x,y,z,rx=0,ry=0,rz=0)=>{o.position.set(x,y,z);o.rotation.set(
 export const stuffing=(k,r,n=4,c=0xfff1d6)=>k.group([...Array(n).keys()].map(i=>k.mesh(k.ball(r*(.55+.3*(i*7%3)/2),8),k.matte(c),Math.cos(i*2.4)*r*.8,Math.sin(i*2.4)*r*.8,-(i%2)*r*.35)));
 
 const SKIN=0xa9cf86,PINK=0xe0567f,CREAM=0xfff1d6,TEAL=0x23808a,HAIR=0xe8742a;
-export default {id:'runner',name:'Sugar rush',hp:.6,damage:.7,tickets:1,speed:[8.5,10.4],height:1.6,radius:.33,reach:1.45,swing:.6,first:3,weight:n=>n<3?0:Math.min(.7,.22+.045*(n-3)),looks:1,
+export default {id:'runner',name:'Lolly Legs',hp:.6,damage:.7,tickets:1,speed:[8.5,10.4],height:1.6,radius:.33,reach:1.45,swing:.6,first:3,weight:n=>n<3?0:Math.min(.7,.22+.045*(n-3)),looks:1,
  build(kit){const k=lite(kit),{root,parts,J}=joints(k),m=k.mesh,skin=k.matte(SKIN);
   // thin body, bent forward like a sprinter, in a striped shirt that is too small
   const chest=[[.001,-.03],[.085,-.02],[.1,.06],[.095,.16],[.125,.3],[.135,.4],[.09,.49],[.05,.52]],lean={sz:.8,n:20,f:v=>{v.z-=v.y*v.y*.42}},st=[];for(let i=0;i<8;i++)st.push([i%2?CREAM:PINK,.09+i*.053,.09+(i+1)*.053]);

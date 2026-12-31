@@ -1,6 +1,6 @@
-// Zombies: eight drink machines. Each one is the thing it sells (a can on tank tracks, a lemon press, two gum globes, a rocket, milk bottles, a barrel in dungarees, a diving bell, an owl).
+// Zombies: eight drink machines. Each one is the thing it sells (a can on tank tracks, a lemon press, two globes of peas and meatballs, a rocket, milk bottles, a barrel in dungarees, a diving bell, an owl).
 // Pay, a can rolls out, your gun sinks, your head tips back, gulp, burp: from then on you are better at one thing until you go down. Numbers change through a.mods, see mod().
-// For other parts: DRINKS, ICONS[id], model(k,id), has(a,id), give(a,id), loseAll(a), helpSpeed(a) (2 = helps twice as fast), pickup(a) (alone with Buddy Brew: may stand up by themselves).
+// For other parts: DRINKS, ICONS[id], model(k,id), has(a,id), give(a,id), loseAll(a), helpSpeed(a) (2 = helps twice as fast), pickup(a) (alone with Pick-Me-Up: may stand up by themselves).
 import * as THREE from 'three';import * as K from '../../kit.js';import {coarse} from './armory.js';
 import {Z,G,bus,RULES,addUse,dropUse,team,seatOf,V} from './state.js';import {refreshStats} from '../stats.js';import {explode} from '../combat.js';
 import {burst,beforeView} from '../../fx/particles.js';import {playFn} from '../../audio.js';import {clamp,lerp,smooth,rand,TAU} from '../../util.js';
@@ -8,24 +8,24 @@ const {rbox,cyl,ball,cap,torus,cone,lathe,extrude,tube,mesh,bake}=K,HALF=Math.PI
 
 /** Everything about a drink in words and numbers. short = in the prompt, text = in the book. */
 export const DRINKS=[
- {id:'tank',name:'Tank Tonic',cost:2500,color:0xe2432f,short:'twice the health',text:'You have twice the health.'},
- {id:'slick',name:'Slick Fingers',cost:2500,color:0xffcf2e,short:'reload twice as fast',text:'You reload and change guns twice as fast.'},
- {id:'double',name:'Double Bubble',cost:2000,color:0xff6fa8,short:'more bullets',text:'Automatic guns fire a third faster. All other guns fire one more bullet.'},
- {id:'zoom',name:'Zoomies',cost:2000,color:0xff8427,short:'run and slide faster',text:'You run, slide and dash faster and further.'},
- {id:'buddy',name:'Buddy Brew',cost:1500,color:0x63b8f2,short:'help friends up twice as fast',alone:'get up by yourself',text:'You help friends up twice as fast. Alone, you get up by yourself, three times a night.'},
- {id:'pocket',name:'Deep Pockets',cost:4000,color:0x4f9a52,short:'carry a third gun',text:'You carry three guns.'},
- {id:'splash',name:'Belly Flop',cost:2000,color:0x2467c9,short:'land and slide with a bang',text:'Hard landings and slides knock zombies over. Your own blasts never slow you.'},
- {id:'eagle',name:'Eagle Eyes',cost:1500,color:0x7d57cf,short:'better headshots, see through walls',text:'Headshots hurt more, aiming is easier, and near zombies glow through walls.'}];
+ {id:'tank',name:'Tank Tonic',cost:2000,color:0xe2432f,short:'twice the health',text:'You have twice the health.'},
+ {id:'slick',name:'Slick Fingers',cost:2600,color:0xffcf2e,short:'reload twice as fast',text:'You reload and change guns twice as fast.'},
+ {id:'second',name:'Second Helping',cost:2400,color:0xff6fa8,short:'more bullets',text:'Automatic guns fire a quarter faster. All other guns fire one more bullet.'},
+ {id:'zoom',name:'Zoomies',cost:1800,color:0xff8427,short:'run and slide faster',text:'You run, slide and dash faster and further.'},
+ {id:'buddy',name:'Pick-Me-Up',cost:1200,color:0x63b8f2,short:'help friends up twice as fast',alone:'get up by yourself',text:'You help friends up twice as fast. Alone, you get up by yourself, three times a night.'},
+ {id:'pocket',name:'Deep Pockets',cost:3600,color:0x4f9a52,short:'carry a third gun',text:'You carry three guns.'},
+ {id:'splash',name:'Big Splash',cost:1700,color:0x2467c9,short:'land and slide with a bang',text:'Hard landings and slides knock zombies over. Your own blasts never slow you.'},
+ {id:'eagle',name:'Eagle Eyes',cost:1900,color:0x7d57cf,short:'better headshots, see through walls',text:'Headshots hurt more, aiming is easier, and near zombies glow through walls.'}];
 const D=Object.fromEntries(DRINKS.map(d=>[d.id,d]));
 const POCKETS=[5000,10000],LATE=15;                              // late in the night there is still something to want: a fifth and a sixth place for a drink, for good, from round LATE
-const ALONE=500,ALONE_UPS=3,SIP=.32,GULP=.62,DONE=1.22;          // Buddy Brew's price and rescues when alone; seconds: can in hand, it works, gun back up
+const ALONE=600,ALONE_UPS=3,SIP=.32,GULP=.62,DONE=1.22;          // Pick-Me-Up's price and rescues when alone; seconds: can in hand, it works, gun back up
 
 // ---------------------------------------------------------------- pictures for the HUD (32 x 32, the machine's own shape)
 const svg=s=>`<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" stroke="#23262e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none">${s}</svg>`;
 export const ICONS={
  tank:svg('<path d="M8 6h16v19H8z" fill="#e2432f"/><path d="M7 4.5h18v3H7zM7 24h18v4H7z" fill="#d5dce6"/><path d="M16 21.5c-7-4.600-5.200-9-2.500-9 1.500 0 2.500 1.400 2.500 1.400s1-1.400 2.500-1.400c2.700 0 4.500 4.400-2.500 9z" fill="#fff1d6" stroke-width="1.500"/>'),
  slick:svg('<path d="M4 17C4 9 10 6 17 6c3 0 5 1 7 2l4-1-1 4c1 2 1 4 1 6-1 7-6 10-12 10S4 24 4 17z" fill="#ffcf2e"/><path d="M9 17c0-4 3-6 6-6.500" stroke="#fff8d0" stroke-width="2.500"/><path d="M20 7c-1-3 1-5 5-5 0 3-2 5-5 5z" fill="#5fae4a" stroke-width="1.500"/>'),
- double:svg('<circle cx="11.500" cy="13" r="8.500" fill="#ff6fa8"/><circle cx="22" cy="20" r="7" fill="#ffa3c8"/><path d="M7 11.500c.5-2 2-3.500 4-3.700M18.500 19c.4-1.500 1.500-2.500 3-2.700" stroke="#fff" stroke-width="2.200"/>'),
+ second:svg('<path d="M20.500 15 27 3.500" stroke="#23262e" stroke-width="5"/><path d="M20.500 15 27 3.500" stroke="#d5dce6" stroke-width="2"/><circle cx="8.500" cy="15" r="3.700" fill="#7cc142" stroke-width="1.700"/><circle cx="14" cy="11.500" r="3.700" fill="#94d14f" stroke-width="1.700"/><circle cx="20" cy="15.500" r="5.400" fill="#8a4f2c"/><path d="M17.800 14c.4-1 1.200-1.600 2.300-1.700" stroke="#d09a6c" stroke-width="1.500"/><path d="M3 17h26c0 6-4 10-9 11h-8c-5-1-9-5-9-11z" fill="#fff1d6"/><path d="M6 22.500h3.500V26M13 22.500h5.500V28M22 22.500h4" stroke="#ff6fa8" stroke-width="2.600"/>'),
  zoom:svg('<path d="M11 23 5 27l1-9 5-4zM21 23l6 4-1-9-5-4z" fill="#1fb5a3"/><path d="M16 2c5 4 6 9 6 13l-2 9h-8l-2-9c0-4 1-9 6-13z" fill="#ff8427"/><circle cx="16" cy="12.500" r="3" fill="#cfeefb"/><path d="M13.500 26.500 16 31l2.500-4.500z" fill="#ffd84a" stroke-width="1.500"/>'),
  buddy:svg('<path d="M8 3h7v6c0 3 4 4 4 9v11H4V18c0-5 4-6 4-9z" fill="#fff"/><path d="M22 12h5v4c0 2 2.500 3 2.500 6v7H19.500v-7c0-3 2.500-4 2.500-6z" fill="#fff"/><path d="M7.500 1.500h8V6h-8zM21.500 10.500h6V14h-6z" fill="#63b8f2"/><path d="M8 21c3-2 6 0 5 3s-6 2-5-3z" fill="#63b8f2" stroke="none"/>'),
  pocket:svg('<path d="M5 6h22v14c0 5-5 9-11 9S5 25 5 20z" fill="#4f9a52"/><path d="M5 6h22v6H5z" fill="#66b768"/><path d="M8.500 16v4c0 3 3 5.500 7.500 5.500s7.500-2.500 7.500-5.500v-4" stroke="#fff1d6" stroke-width="1.500" stroke-dasharray="2 2.500"/><circle cx="16" cy="9" r="1.700" fill="#f0b64a" stroke-width="1.300"/>'),
@@ -87,14 +87,24 @@ const BUILD={
     ...ring(10,a=>P(cap(.03,.14,8),CREAM,Math.cos(a)*.12,1.5,.05+Math.sin(a)*.12,Math.sin(a)*.5,0,-Math.cos(a)*-.5)),S(tube([[0,1.36,.5],[0,1.38,.62],[0,1.3,.69],[0,1.24,.69]],.045,16),CHROME),P(ball(.035,12),0xffc21f,0,1.17,.69),
     k.hatch(.5,.45),k.name(.98,.5,.86),k.slot(.4,.55,.46),lever,fruit],
    move(t,b){const d=Math.sin(Math.min(1,(1-b)*2.2)*Math.PI)*(b>0);lever.rotation.x=.3*d+Math.sin(t*1.3)*.012;fruit.position.y=1.79-.17*d;fruit.scale.set(1+.13*d,1-.3*d,1+.13*d)}}},
- double(k){const c=0xff6fa8,w=0xffd9e8,G6=[0xef4b3f,0xffd84a,0x4db8ff,0x7ed957,0xffffff,0xa565e8,0xff9130],rnd=K.THREE.MathUtils.seededRandom;K.THREE.MathUtils.seededRandom(41);
-  const gum=(R,n,r)=>{const L=[];for(let i=0;i<900&&L.length<n;i++){const a=rnd()*TAU,u=Math.sqrt(rnd())*(R-r-.02),y=-R+r+.03+rnd()*R*1.35;const p=[Math.cos(a)*u,y,Math.sin(a)*u];if(Math.hypot(...p)>R-r-.015||L.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2])<r*1.72))continue;L.push(p)}return L.map((p,i)=>P(ball(r,12),G6[i%7],...p))};
-  const globe=(x,y,z,R,n,r)=>{const b=part(x,y,z,gum(R,n,r));return{b,o:[W(ball(R,36),x,y,z),b,P(lathe([[R*.72,0],[R*.8,.05],[R*.66,.14],[R*.3,.2],[0,.21]],32),c,x,y+R*.62,z),S(torus(R*.77,.022,32),BRASS,x,y+R*.64,z,HALF),P(ball(R*.17,16),0xffd84a,x,y+R*.62+.25,z),P(lathe([[R*.9,.06],[R*.84,0],[R*.4,-.1],[R*.3,-.2]],32),c,x,y-R*.62-.02,z),S(torus(R*.86,.024,32),BRASS,x,y-R*.56,z,HALF)]}};
-  const A=globe(-.23,1.92,-.02,.47,46,.1),B=globe(.42,1.68,.16,.3,24,.075);
-  return{o:[P(lathe([[0,0],[.58,0],[.62,.05],[.6,.13],[.5,.2],[0,.2]],40),INK),P(lathe([[.5,.18],[.52,.24],[.47,.34],[.47,.72],[.42,1.2],[.46,1.27],[.44,1.34],[0,1.34]],44),c),S(torus(.505,.024,40),BRASS,0,.24,0,HALF),S(torus(.45,.022,40),BRASS,0,1.27,0,HALF),
-    ...ring(8,a=>P(rbox(.05,.66,.03,.014),w,Math.sin(a+.39)*.462,.76,Math.cos(a+.39)*.462,0,a+.39)),P(cyl(.16,.2,.26,24),c,-.2,1.44,0),P(cyl(.1,.14,.22,20),c,.3,1.33,.1,0,0,-.5),
-    k.hatch(.56,.45,.42,.28,w),k.name(1.03,.52,.86),k.slot(.4,.6,.36,.8),A.o,B.o,...ring(3,(a,i)=>P(ball(.05,14),G6[i],-.12+i*.1,.47,.56))],
-   move(t,b){const v=b*b*9;A.b.rotation.y+=v*.016;B.b.rotation.y-=v*.022;A.b.position.y=1.92+Math.abs(Math.sin(t*22))*.03*b;B.b.position.y=1.68+Math.abs(Math.sin(t*25+1))*.03*b}}},
+ second(k){const c=0xfff1d6,pink=0xff6fa8,pea=[0x5fa326,0x74b833,0x4b8c1c],meat=[0x8a4f2c,0x9c5c34],w=0xffd9e8,rnd=K.THREE.MathUtils.seededRandom;K.THREE.MathUtils.seededRandom(41);
+  // two glass globes like in a canteen that never closes: peas in the big one, meatballs in the small one, and one of each in the wrong place
+  const food=(R,n,r,big)=>{const L=[];for(let i=0;i<1400&&L.length<n;i++){const a=rnd()*TAU,u=Math.sqrt(rnd())*(R-r-.02),y=-R+r+.03+rnd()*R*1.35,p=[Math.cos(a)*u,y,Math.sin(a)*u];if(Math.hypot(...p)>R-r-.015||L.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2])<r*1.72))continue;L.push(p)}
+   return L.map((p,i)=>big?F(ball(r*(1+.12*(i%3)),11),meat[i%2],...p,i,i*2,0,[1,.9,1.06]):P(ball(r,8),pea[i%3],...p))};
+  const globe=(x,y,z,R,kids)=>{const b=part(x,y,z,kids);return{b,o:[W(ball(R,36),x,y,z),b,P(lathe([[R*.72,0],[R*.8,.05],[R*.66,.14],[R*.3,.2],[0,.21]],32),c,x,y+R*.62,z),S(torus(R*.77,.022,32),CHROME,x,y+R*.64,z,HALF),P(lathe([[R*.9,.06],[R*.84,0],[R*.4,-.1],[R*.3,-.2]],32),c,x,y-R*.62-.02,z),S(torus(R*.86,.024,32),CHROME,x,y-R*.56,z,HALF)]}};
+  const A=globe(-.23,1.92,-.02,.47,[food(.47,78,.067,false),F(ball(.105,16),meat[0],.12,-.1,.31)]),B=globe(.42,1.68,.16,.3,[food(.3,15,.098,true),P(ball(.05,12),pea[1],-.06,.06,.2)]);
+  // the ladle hangs at the side where other machines have their knob. After a sale it scoops
+  const ladle=part(.5,1.18,.26,S(tube([[0,.02,-.02],[.02,.09,0],[.05,.07,.05],[.05,0,.06],[.05,-.34,.06],[.05,-.46,.08]],.023,40),CHROME),S(lathe([[0,-.115],[.06,-.105],[.105,-.06],[.125,0],[.117,0],[.098,-.055],[.055,-.095],[0,-.103]],28),CHROME,.05,-.47,.17),...[[-.04,.02],[.05,.03],[.0,-.05],[.045,-.045]].map(([x,z],i)=>P(ball(.05,12),pea[i%3],.05+x,-.49+.012*i,.17+z)),F(ball(.062,14),meat[1],.045,-.445,.185));
+  // pink check, like a canteen tablecloth, all around the body
+  const R=y=>y<.72?.47:lerp(.47,.42,(y-.72)/.48),check=[];for(let r=0;r<6;r++)for(let i=0;i<22;i++)if((i+r)%2){const a=(i+.5)/22*TAU,y=.4+r*.135;if(Math.cos(a)>.72&&y<.8)continue;check.push(P(new THREE.BoxGeometry(.128,.128,.014),r%2?pink:0xff93bd,Math.sin(a)*(R(y)+.003),y,Math.cos(a)*(R(y)+.003),0,a))}
+  return{o:[P(lathe([[0,0],[.58,0],[.62,.05],[.6,.13],[.5,.2],[0,.2]],40),INK),P(lathe([[.5,.18],[.52,.24],[.47,.34],[.47,.72],[.42,1.2],[.46,1.27],[.44,1.34],[0,1.34]],44),c),S(torus(.505,.024,40),CHROME,0,.24,0,HALF),S(torus(.45,.022,40),CHROME,0,1.27,0,HALF),check,
+    P(cyl(.16,.2,.26,24),c,-.2,1.44,0),P(cyl(.1,.14,.22,20),c,.3,1.33,.1,0,0,-.5),S(cyl(.03,.03,.09,12),CHROME,.47,1.19,.2,HALF),
+    // a pan lid with a knob on the big one, a paper chef's hat on the small one
+    P(ball(.07,16),pink,-.23,2.45,-.02),S(torus(.06,.014,18),CHROME,-.23,2.4,-.02,HALF),P(cyl(.12,.11,.1,24),0xffffff,.42,2.1,.16),...ring(6,a=>P(ball(.075,14),0xffffff,.42+Math.sin(a)*.075,2.19,.16+Math.cos(a)*.075)),P(ball(.09,14),0xffffff,.42,2.22,.16),
+    k.hatch(.56,.45,.42,.28,w),k.name(1.03,.52,.86),k.slot(-.4,.6,.36,-.8),A.o,B.o,ladle,
+    // a plate below the hatch: the first helping
+    P(lathe([[0,.012],[.1,.012],[.15,.035],[.155,.028],[.11,0],[0,0]],28),0xffffff,0,.205,.53),...ring(6,(a,i)=>P(ball(.026,10),pea[i%3],Math.sin(a)*.055-.03,.235,.53+Math.cos(a)*.055)),F(ball(.043,14),meat[0],.055,.255,.545)],
+   move(t,b){const v=b*b*9;A.b.rotation.y+=v*.016;B.b.rotation.y-=v*.022;A.b.position.y=1.92+Math.abs(Math.sin(t*22))*.03*b;B.b.position.y=1.68+Math.abs(Math.sin(t*25+1))*.03*b;const d=Math.sin(Math.min(1,(1-b)*1.7)*Math.PI)*(b>0);ladle.rotation.set(-.75*d,0,Math.sin(t*1.7)*.035+.25*d);ladle.position.y=1.18+.16*d;ladle.scale.setScalar(1.3)}}},
  zoom(k){const c=0xff8427,teal=0x1fb5a3,fin=()=>extrude([[0,.62],[.1,.5],[.36,.12],[.42,-.22],[.34,-.26],[.2,-.06],[0,.02]],.075,.03,4);
   const fire=part(0,.36,0,k.L(lathe([[0,-.3],[.09,-.2],[.2,-.04],[.21,0],[0,0]],22),0xff9a2a),k.L(lathe([[0,-.22],[.06,-.14],[.12,0],[0,0]],16),0xfff0a0,0,-.005,.12));
   return{o:[P(lathe([[.34,0],[.62,0],[.66,.05],[.62,.11],[.36,.11]],40),INK),...ring(12,(a,i)=>P(rbox(.12,.03,.1,.012,1),i%2?0xffcf2e:INK,Math.sin(a)*.52,.115,Math.cos(a)*.52,0,a)),
@@ -170,7 +180,7 @@ export const has=(a,id)=>!!a?.drinks?.includes(id);
 function mod(s,def,a){const d=a?.drinks;if(!d?.length)return;for(const id of d)switch(id){
  case'tank':s.maxHp+=100;break;
  case'slick':s.reload=Math.max(.15,s.reload*.5);s.swap=2;break;
- case'double':if(s.melee){s.meleeCd=Math.max(.14,s.meleeCd/1.33);s.interval=s.meleeCd}else if(def?.auto||def?.proj?.kind==='chain'||def?.proj?.kind==='flame')s.interval=Math.max(.03,s.interval/1.33);else if(s.burst>1)s.burst++;else if(def){s.pellets=Math.min(24,s.pellets+1);s.spread=Math.max(s.spread,.5)}break;
+ case'second':if(s.melee){s.meleeCd=Math.max(.14,s.meleeCd/1.25);s.interval=s.meleeCd}else if(def?.auto||def?.proj?.kind==='chain'||def?.proj?.kind==='flame')s.interval=Math.max(.03,s.interval/1.25);else if(s.burst>1)s.burst++;else if(def){s.pellets=Math.min(24,s.pellets+1);s.spread=Math.max(s.spread,.5)}break;
  case'zoom':s.moveSpeed=Math.min(2.4,s.moveSpeed*1.17);s.slideBoost=Math.min(2.5,s.slideBoost*1.3);break;
  case'eagle':s.head*=1.5;s.aimHelp=.6;s.spread*=.7;break}}                    // aimHelp: extra pull of the gamepad's aim help, read by input.js
 const join=a=>{a.drinks||=[];if(!a.mods)a.mods=[];if(!a.mods.includes(mod))a.mods.push(mod)};
@@ -186,9 +196,9 @@ export function lose(a,id){const i=a.drinks?.indexOf(id)??-1;if(i<0)return;a.dri
  refreshStats(a);bus.emit('z:lose',{a,id})}
 export function loseAll(a){for(const id of(a?.drinks||[]).slice())lose(a,id)}
 const ups=new Map(),alone=()=>team().length<2;
-/** How fast somebody helps a friend up: 2 with Buddy Brew, else 1. */
+/** How fast somebody helps a friend up: 2 with Pick-Me-Up, else 1. */
 export const helpSpeed=a=>has(a,'buddy')?2:1;
-/** Down and alone: does Buddy Brew lift them? Counts one of three. Works before and after the drink wore off. */
+/** Down and alone: does Pick-Me-Up lift them? Counts one of three. Works before and after the drink wore off. */
 export function pickup(a){const n=ups.get(a)||0;if(!alone()||n>=ALONE_UPS||!(has(a,'buddy')||a.selfUp))return false;a.selfUp=false;ups.set(a,n+1);return true}
 export const costOf=id=>id==='buddy'&&alone()?ALONE:D[id].cost;
 

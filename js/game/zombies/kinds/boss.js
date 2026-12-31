@@ -1,4 +1,4 @@
-// The Birthday Boy, the boss of every fifth round: 4.2 m of spoiled birthday child with a squashed cake for a hat. Four candles are his health: every quarter you take blows one out.
+// The Guest of Honour, the boss of every fifth round: 4.2 m of spoiled birthday child with a squashed cake for a hat. Four candles are his health: every quarter you take blows one out.
 // He walks at you, stamps a ring you can jump over, swings his present on its ribbon, throws cake that sticks to the floor and slows you, hops to people on high places, and at half health has a tantrum and then runs.
 // Everything he needs is in this file: numbers, behaviour (think), pose, model, and what he leaves in the world (rings, flying slices, cake on the floor).
 import {Z,G,bus,RULES,team,people,standing,stat} from '../state.js';import {damage,shove} from '../../combat.js';import {refreshStats} from '../../stats.js';import {shake} from '../../camera.js';import {burst} from '../../../fx/particles.js';
@@ -10,7 +10,7 @@ export const BOSS={HP:17,PER:.5,                       // guests' worth of healt
  SWING:{at:5.4,warn:.8,sweep:.46,time:2.05,cd:5.5,r:4.35,wide:.95,dmg:42,arc:1.95},
  CAKE:{from:5.5,to:26,warn:.62,time:1.25,cd:4.2,dmg:16,puddle:1.5,life:9,slow:.5},
  HOP:{cd:7,warn:.6,air:.85,dmg:30},BUMP:30,TANTRUM:4.3,RUNS:6,TIRED:2,STAGGER:1.25,TICKETS:500};
-const NAME='The Birthday Boy',T1=new Vector3(),T2=new Vector3(),T3=new Vector3(),UP=new Vector3(0,1,0);
+const NAME='The Guest of Honour',T1=new Vector3(),T2=new Vector3(),T3=new Vector3(),UP=new Vector3(0,1,0);
 const boss=v=>v?.kind==='boss',dmg=n=>Math.min(BOSS.MAX,n*(1+.04*Math.max(0,Z.round-5))),flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const say=(v,what)=>bus.emit('z:voice',{v,what});
 const thud=(p,n,R)=>{for(const a of people())if(a){const k=1-a.pos.distanceTo(p)/R;if(k>0)shake(n*k,a)}};

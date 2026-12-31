@@ -108,8 +108,8 @@ defSound('say.streak',(v,e)=>{const n=clamp((e?.n||2)-2,0,6),len=3+Math.min(n,4)
  if(n>0)chord(v,[root,root+7,root+12].slice(0,1+Math.min(n,2)),at,{t:.16+.06*n,g:.1,bright:6+n*.5,fall:n>3?5:0});if(n>2){crash(v,at,.1+.02*n,.8);for(let i=0;i<n;i++)glock(v,P(n+i,72),at+.08+i*.05,.06)}},{...U,vol:0.55,min:.3});
 /** The last knockout, as time slows down: one huge drum, a cymbal that keeps ringing and an open fifth holding its breath for the fanfare. */
 defSound('say.final',v=>{room(v,.3);v.thump(.7,120,.3);timp(v,N(36),0,.62,2);timp(v,N(43),.02,.4,1.6);crash(v,0,.16,1.8);chord(v,[48,55],.05,{t:.95,g:.12,bright:4});glock(v,N(79),.05,.09,1.6)},{...U,vol:.8,min:2});
-/** Win: a small toy marching band, about 3 s. */
-defSound('say.win',v=>{room(v,.26);const T=.135,mel=[[67,0,.8],[67,1,.8],[67,2,.8],[72,3,2.6],[67,6,1.6],[72,8,.9],[76,9,.9],[79,10,7]],H=[[[52,55,60],3,2.6],[[53,57,60],6,1.6],[[55,59,62],8,1.7],[[48,55,64,72],10,7]];
+/** Win: a small toy marching band, about 3 s. It starts with the G A B of our own 3, 2, 1 and lands on the C of FIGHT. */
+defSound('say.win',v=>{room(v,.26);const T=.135,mel=[[67,0,.8],[69,1,.8],[71,2,.8],[72,3,2.6],[67,6,1.6],[72,8,.9],[76,9,.9],[79,10,7]],H=[[[52,55,60],3,2.6],[[53,57,60],6,1.6],[[55,59,62],8,1.7],[[48,55,64,72],10,7]];
  for(const[m,b,l]of mel){brass(v,N(m),b*T,{t:l*T,g:.2,bright:8,fall:0});mar(v,N(m),b*T,.24);glock(v,N(m+12),b*T,.05)}for(const[ns,b,l]of H)chord(v,ns,b*T,{t:l*T,g:.085,bright:5.5});
  for(const[m,b,g]of[[43,0,.4],[43,1,.35],[43,2,.4],[36,3,.7],[41,6,.55],[43,8,.55],[43,9,.55],[36,10,.85]])timp(v,N(m),b*T,g);crash(v,3*T,.13,.8);crash(v,10*T,.2,1.6);
  talk(v,[[11.5*T,.2,72,'oo','b'],[13.4*T,.5,79,'oo>ah','f',84]],.5);for(let i=0;i<9;i++)glock(v,P(5+i,72),10.4*T+i*.058,.055)},{...U,vol:0.55,min:2});

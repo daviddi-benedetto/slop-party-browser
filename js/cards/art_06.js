@@ -92,21 +92,18 @@ export default {
   pin.scale.setScalar(1.35);pin.position.set(1.12,.93,.2);pin.rotation.set(.1,0,-1.15);g.add(pin);
   return k.group(k.bake(g))}},
 
- // A furious toy bull; five stars above it grow with every knockout.
- OnARoll:{rarity:'epic',build(k){const {C}=k,V=new k.THREE.Vector3(),g=k.group(),red=k.mat(0xcf271d,{rough:.36,clear:.6}),dark=k.plastic(0x7d1512),snout=k.plastic(0xffcf9e),brass=k.mat(C.gold,{rough:.22,metal:.5,clear:.7});
-  g.add(k.mesh(warp(k.ball(.56,44),v=>{const t=v.y/.56;v.x*=1.02+.12*t;v.y*=.98;v.z*=.86;if(v.z>0)v.z+=.04*(1-t*t)},V),red,0,.02,0));
-  g.add(k.mesh(warp(k.ball(.4,36),v=>{v.y*=.74;v.z*=.82;v.x*=1.02+.12*Math.max(0,-v.y/.3)},V),snout,0,-.36,.36));
-  g.add(k.mesh(k.tube([[-.2,-.5,.63],[-.08,-.545,.68],[.08,-.545,.68],[.2,-.5,.63]],.018,20),k.plastic(0x7a2a20)));
-  for(const s of [-1,1]){
-   g.add(k.mesh(k.ball(.085,20),k.plastic(0x3a0f0c),s*.16,-.29,.64,0,s*.3,s*-.5,[1,.72,.55]),k.mesh(k.torus(.085,.026,24),snout,s*.16,-.29,.655,-.1,s*.3,s*-.5,[1,.75,1]));
-   g.add(k.mesh(k.ball(.15,24),k.mat(0xffe89a,{glow:.35,rough:.25,clear:.8}),s*.22,.1,.42,0,0,0,[1,1,.7]),k.mesh(k.ball(.07,18),k.plastic(C.black),s*.185,.075,.505,0,0,0,[1,1,.6]),k.mesh(k.ball(.02,10),k.glow(C.white,1),s*.185+.03,.105,.545));
-   g.add(k.mesh(k.cap(.078,.27,14),dark,s*.235,.235,.47,.15,0,s*-1.12));
-   g.add(k.mesh(taper(k,[[s*.4,.3,-.02],[s*.66,.36,0],[s*.86,.5,.04],[s*.88,.76,.1],[s*.78,.93,.14]],t=>.155*(1-t*.8)),k.plastic(C.cream)),k.mesh(taper(k,[[s*.872,.7,.085],[s*.85,.83,.115],[s*.775,.955,.145]],t=>.078*(1-t*.86)+.008,14),brass),k.mesh(k.torus(.15,.042,28),brass,s*.5,.32,-.01,0,PI/2,0));
-   g.add(k.mesh(k.ball(.19,22),red,s*.68,.08,-.04,0,s*-.2,s*-.28,[1.15,.6,.4]),k.mesh(k.ball(.13,18),snout,s*.7,.075,.02,0,s*-.2,s*-.28,[1.15,.52,.35]));
-   for(const [x,y,z,r] of [[.36,-.42,.7,.085],[.5,-.46,.72,.115],[.67,-.42,.7,.145],[.62,-.55,.72,.1],[.8,-.52,.68,.09]])g.add(k.mesh(k.ball(r,16),k.mat(C.white,{rough:.75}),s*x,y,z))}
-  g.add(k.mesh(k.torus(.15,.032,36),brass,0,-.52,.72,-.12));
-  for(const [x,r,l] of [[-.14,.5,.24],[0,.05,.32],[.14,-.45,.24]])g.add(k.mesh(k.cap(.085,l,14),dark,x,.56,.18,.45,0,r));
-  const cols=[0xffd640,0xffb41e,0xff8a14,0xf55a12,0xe02a14];
-  for(let i=0;i<5;i++){const a=(i-2)*.33+.02,R=.12+i*.028;g.add(k.mesh(k.extrude(k.star(R,R*.52),.05,.028),k.mat(cols[i],{rough:.35,clear:.6,glow:.12+i*.09}),Math.sin(a)*.94,.26+Math.cos(a)*.94,.02+i*.03,0,0,-a*.7))}
-  g.position.y=-.2;g.rotation.y=.08;return k.group(k.bake(k.group(g)))}},
+ // A roll of toilet paper that got away: downhill, faster and faster, four gold stars on its tail and the end of it on fire.
+ OnARoll:{rarity:'epic',build(k){const {C,THREE}=k,V=(...a)=>new THREE.Vector3(...a),{sin,cos}=Math,g=k.group(),W=.8,R=.7,pap=k.mat(0xf3f6fb,{rough:.55,clear:.15}),line=k.matte(0xa9bdd6),gold=k.mat(0xffb81e,{rough:.22,metal:.45,clear:.8});
+  g.add(k.mesh(k.lathe([[.26,-W/2],[R-.07,-W/2],[R-.02,-W/2+.02],[R,-W/2+.07],[R,W/2-.07],[R-.02,W/2-.02],[R-.07,W/2],[.26,W/2]],96).rotateX(PI/2),pap),k.mesh(k.lathe([[.2,-W/2-.015],[.265,-W/2-.02],[.275,0],[.265,W/2+.035],[.2,W/2+.03],[.2,-W/2-.015]],56).rotateX(PI/2),k.mat(0xb9743c,{rough:.7})));
+  g.add(k.mesh(k.tube(Array.from({length:90},(_,i)=>{const t=i/89,a=t*PI*7+PI/2,r=.31+t*.33;return[cos(a)*r,sin(a)*r,W/2+.001]}),.01,220),line));                          // the layers
+  for(let i=0;i<20;i++)for(let j=0;j<4;j++){const a=(i+(j%2)*.5)/20*PI*2;g.add(k.mesh(k.ball(.022,8),line,cos(a)*R*.992,sin(a)*R*.992,(j-1.5)*.18))}                     // quilted
+  // the tail: leaves the top of the roll and turns its face to us on the way up
+  const c=new THREE.CatmullRomCurve3([V(.14,R-.012,0),V(-.12,R+.008,0),V(-.5,.72,.04),V(-.95,.7,.12),V(-1.42,.86,.2),V(-1.74,1.24,.2),V(-1.84,1.66,.16)]),Z=V(0,0,1),fr=t=>{const o=c.getPointAt(t),T=c.getTangentAt(t),N=V().crossVectors(Z,T).normalize().multiplyScalar(-1),s=Math.min(1,Math.max(0,(t-.08)/.24)),w=Z.clone().lerp(N,.93*s*s*(3-2*s)).normalize();w.addScaledVector(T,-w.dot(T)).normalize();return{o,T,w,n:V().crossVectors(w,T).normalize()}};
+  const strip=(a,b,m,n=70)=>{const p=[],ix=[],h=W/2-.02,d=.02;for(let i=0;i<=n;i++){const f=fr(a+(b-a)*i/n);for(const [u,v,x,y] of [[-h,d,h,d],[h,d,h,-d],[h,-d,-h,-d],[-h,-d,-h,d]])for(const [q,r] of [[u,v],[x,y]]){const e=f.o.clone().addScaledVector(f.w,q).addScaledVector(f.n,r);p.push(e.x,e.y,e.z)}}
+   for(let i=0;i<n;i++)for(let s=0;s<4;s++){const e=i*8+s*2;ix.push(e,e+8,e+1,e+1,e+8,e+9)}const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(p,3));q.setIndex(ix);q.computeVertexNormals();return k.mesh(q,m)};
+  g.add(strip(0,.9,pap),strip(.9,.96,k.matte(0x8a5a34),8),strip(.96,1,k.matte(0x2b2320),4));
+  const on=(o,t,u,z)=>{const f=fr(t),x=f.T.clone().multiplyScalar(-1);o.position.copy(f.o).addScaledVector(f.w,u).addScaledVector(f.n,z);o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,V().crossVectors(f.n,x),f.n));return o};
+  for(let i=0;i<4;i++){const t=.285+i*.18,s=k.group(k.mesh(k.extrude(k.star(.222,.117),.05,.035,4),gold));s.children[0].rotation.z=i*.3-.4;g.add(on(s,t,0,.055));if(i<3)for(let j=0;j<7;j++)g.add(on(k.group(k.mesh(k.rbox(.02,.062,.014,.005),line)),t+.09,(j-3)*.105,.022))}
+  const e=fr(1);for(const [u,h,w,q,r,z] of [[-.27,.78,.22,1,.36,0],[.03,1.1,.3,-1,.06,.06],[.3,.76,.22,1,-.24,.02],[-.1,.5,.17,1,.16,.2],[.18,.44,.16,-1,-.12,.22]]){const f=flame(k,h,w,q);f.position.copy(e.o).addScaledVector(e.w,u).addScaledVector(e.T,-.12);f.position.z+=z;f.rotation.z=r;g.add(f)}
+  g.rotation.set(.04,-.06,-.04);return k.bake(k.group(g))}},
 };

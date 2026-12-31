@@ -54,6 +54,7 @@ export const JOKES=[
  'Hold the Minigun with both hands. That is what they are both for.',
  'The Court Order has no safety. It has no danger either. It is a hammer. Swing it.',
  'The Smoothie counts as one of your five a day. Getting hit by it does not.',
+ 'Flying Saucers: somewhere a grandmother is very, very disappointed.',
  'Static Cling tickles. Then it does not. Then you are a smell.',
  'Throwing Knives: for when you want to lose your weapon and the fight.',
  'Shawty the shotgun solves arguments at exactly the distance where you should be hugging.',
@@ -80,7 +81,7 @@ export const JOKES=[
  'Stack five of the same card. Balance is for bicycles.',
  // arenas and modes
  'Castle: thick walls, narrow stairs, one toilet. Defend the toilet.',
- 'Frost Line: nipples are a legal weapon here.',
+ 'Cold Feet: nipples are a legal weapon here.',
  'Suburb: mow the lawn, wave at the neighbour, put a rocket through his kitchen.',
  'Neon Yard: if the floor is sticky, keep your shoes on and ask nothing.',
  'Toybox Stadium: the crowd is on your side. The crowd is stuffed.',

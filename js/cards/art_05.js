@@ -1,5 +1,5 @@
 // Card pictures 05: Spring Legs (boot on a spring), Quick Jab (glove with a stopwatch), Frost Rounds (ice-tipped bullet),
-// Grudge (shield firing a super bullet), Backstab (dagger in a dummy's back), Snooze Button (toy heart zapper).
+// Grudge (angry bullet behind a dented shield), Backstab (dagger in a dummy's back), Snooze Button (alarm clock with a heart for a dial).
 import {THREE,C,mat,plastic,matte,metal,glow,mesh,rbox,cyl,ball,cap,torus,cone,lathe,extrude,tube,star,group,bake} from '../kit.js';
 import {toCreasedNormals} from '../../vendor/addons/BufferGeometryUtils.js';
 const PI=Math.PI,{sin,cos}=Math;
@@ -67,17 +67,26 @@ FrostRounds:{rarity:'rare',build(){const ice=mat(0xc4f1ff,{rough:.1,clear:1,flat
  const fl=group();for(let i=0;i<6;i++){const a=group(mesh(rbox(.075,.34,.075,.03),snow,0,.17,0),mesh(rbox(.06,.15,.07,.025),snow,.05,.24,0,0,0,-.85),mesh(rbox(.06,.15,.07,.025),snow,-.05,.24,0,0,0,.85));a.rotation.z=i*PI/3;fl.add(a)}
  fl.add(mesh(cyl(.09,.09,.09,6),ice,0,0,.02,PI/2));put(fl,-.52,.42,.1,0,0,.2,.95);g.add(fl);return bake(g)}},
 
-Grudge:{rarity:'rare',build(){const red=mat(C.red,{rough:.3,clear:.8}),cream=plastic(C.cream),g=group(),s=group();
- s.add(mesh(soft(HEATER(1.05),.14,.07,6),brass()),mesh(soft(HEATER(.93),.1,.04,5),red,0,0,.085));
- const half=shape(q=>{q.moveTo(0,.6);q.quadraticCurveTo(.24,.47,.5,.45);q.bezierCurveTo(.55,-.1,.32,-.44,0,-.66);q.closePath()});s.add(mesh(soft(half,.03,.012,3),cream,0,0,.16));    // two-tone enamel
- for(const [x,y] of [[-.55,.47],[.55,.47],[-.5,-.05],[.5,-.05],[0,-.71],[0,.65]])s.add(mesh(ball(.05,16),chrome(),x,y,.14));
- s.add(mesh(soft(star(.52,.27,9),.05,.03,4),plastic(C.orange),0,-.02,.2,0,0,.2),mesh(soft(star(.38,.2,9),.05,.03,4),hot(C.yellow,0xffa000,.5),0,-.02,.25,0,0,.05));                            // the muzzle burst
- put(s,-.18,-.12,-.1,0,-.12,.06);g.add(s);
- const b=group(casing(.25,.86),mesh(lathe([[.2,0],[.215,.03],[.215,.12],[.19,.3],[.13,.45],[.06,.53],[0,.55]],40),mat(0xff6a1c,{rough:.22,clear:1,emissive:0xff3a00,glow:.35}),0,.85,0));
- b.add(mesh(torus(.262,.03,40),hot(0xffe04a,0xffb000,.9),0,.62,0,PI/2));                                                      // the charge ring
- aim(b,.62,.76,.16);b.position.set(-.66,-.76,.34);b.scale.setScalar(1.12);g.add(b);
- for(const [x,y,k,a] of [[-.72,.56,.5,.35],[.66,-.42,.44,.3]])g.add(mesh(soft(BOLT(k),.05,.028,4),hot(0xffd21f,0xffa000,.6),x,y,.3,0,0,a));
- return bake(g)}},
+// A fat bullet leans out from behind the shield it was fired at: a crossed plaster on its head, two thick clay eyebrows, and it has not forgotten.
+Grudge:{rarity:'rare',build(){const g=group(),s=group(),b=group(),G=(x,y,X,Y,r)=>Math.exp(-((x-X)**2+(y-Y)**2)/r/r);
+ /** Clay pressed onto a curved wall: an outline [[x,y],…] with a soft bulge of height h; on(x,y,h) says where that is in space. */
+ const stick=(o,h,on,m,p=3,q=9)=>{const n=o.length,P=[...on(0,0,h)],I=[];for(let r=1;r<=q;r++)for(const[x,y]of o){const f=r/q;P.push(...on(x*f,y*f,h*(1-f**p)**.6-.012))}
+  for(let i=0;i<n;i++){const j=(i+1)%n;I.push(0,1+i,1+j);for(let r=0;r<q-1;r++){const a=1+r*n+i,c=1+r*n+j;I.push(a,a+n,c+n,a,c+n,c)}}const e=new THREE.BufferGeometry();e.setAttribute('position',new THREE.Float32BufferAttribute(P,3));e.setIndex(I);e.computeVertexNormals();return mesh(e,m)};
+ // the shield, beaten: one deep dent in the face, one in the edge
+ const O=HEATER(1.12).getSpacedPoints(110).slice(0,110).map(p=>[p.x,p.y]);if(THREE.ShapeUtils.area(O.map(p=>({x:p[0],y:p[1]})))<0)O.reverse();
+ const dent=(x,y,z)=>{const a=G(x,y,-.12,-.06,.19),e=G(x,y,-.62,.5,.24);return[x+e*.13,y-e*.17,z-a*.24-e*.16]};
+ s.add(stick(O,.2,(x,y,h)=>dent(x*.95,y*.95,h+.03),mat(C.teal,{rough:.28,clear:.9}),2.6,26));
+ const rim=O.filter((_,i)=>i%2===0).map(p=>new THREE.Vector3(...dent(p[0],p[1],.03)));s.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim,true),130,.085,12,true),plastic(C.cream)));
+ for(const[x,y]of[[-.58,.5],[.58,.5],[-.5,-.12],[.5,-.12],[0,-.78],[0,.68]])s.add(mesh(ball(.048,16),brass(),...dent(x,y,.12)));
+ put(s,-.3,-.34,.34,.02,-.1,.13);g.add(s);
+ // the bullet
+ const R=y=>y<.86?.4:.375*Math.sqrt(Math.max(0,1-((y-.86)/.92)**2.3)),on=(a0,y0,t)=>(x,y,h)=>{const u=cos(t)*x-sin(t)*y,v=y0+sin(t)*x+cos(t)*y,r=R(v),a=a0+u/Math.max(.2,r),ny=Math.min(.8,Math.max(0,(v-.86)*.62));return[sin(a)*(r+h),v+h*ny,cos(a)*(r+h)]};
+ b.add(casing(.4,.86),mesh(lathe(Array.from({length:25},(_,i)=>{const y=.86+.92*(i/24)**.8;return[i===24?0:R(y+.0001),y]}),56),mat(0xf03a24,{rough:.25,clear:1})),mesh(torus(.38,.04,48),plastic(C.cream),0,.87,0,PI/2));
+ const brow=[[-.2,.0],[-.17,.055],[-.08,.085],[.04,.095],[.15,.09],[.205,.045],[.2,-.03],[.14,-.075],[.02,-.055],[-.1,-.045],[-.17,-.035]],B=shape(q=>{q.setFromPoints?.(new THREE.CatmullRomCurve3(brow.map(p=>new THREE.Vector3(...p,0)),true).getPoints(44).map(p=>new THREE.Vector2(p.x,p.y)))}).getPoints().map(p=>[p.x,p.y]).slice(0,44).reverse(),clay=matte(0x2b2430);
+ for(const x of[-1,1]){const o=x<0?B:B.map(p=>[-p[0],p[1]]).reverse();b.add(stick(o,.15,on(x*.6+.08,1.2,x*.42),clay,3.5))}
+ const strip=(l,w)=>{const o=[];for(let i=0;i<40;i++){const a=i/40*2*PI,c=cos(a),d=sin(a),e=(v,p)=>Math.sign(v)*Math.abs(v)**p;o.push([e(c,.35)*l,e(d,.35)*w])}return o},skinny=matte(0xffd9a0);
+ b.add(stick(strip(.25,.078),.035,on(.5,1.56,.62),skinny,9),stick(strip(.25,.078),.05,on(.5,1.56,-.75),skinny,9),stick(strip(.07,.07),.066,on(.5,1.56,-.75),matte(0xf0b878),9));
+ put(b,.02,-.95,-.32,.08,.1,-.3,1.12);g.add(b);return bake(g)}},
 
 Backstab:{rarity:'rare',build(){const cloth=matte(0xf0d6a4),dark=matte(0x8a5a34),wood=mat(C.wood,{rough:.5,clear:.3}),g=group();
  g.add(mesh(loft([[0,-.62,.02,.02,0],[0,-.61,.3,.2,0],[0,-.56,.37,.25,0],[0,-.35,.36,.25,0],[0,-.12,.35,.235,0],[0,.14,.45,.27,0],[0,.36,.54,.27,0],[0,.5,.5,.23,0],[0,.6,.3,.17,0],[0,.68,.15,.14,0],[0,.76,.13,.13,0],[0,.77,.01,.01,0]],48,6,.9),cloth));
@@ -91,13 +100,17 @@ Backstab:{rarity:'rare',build(){const cloth=matte(0xf0d6a4),dark=matte(0x8a5a34)
  d.add(mesh(lathe([[0,.73],[.075,.74],[.095,.87],[.085,.99],[.095,1.11],[.07,1.16],[0,1.17]],28),plastic(C.navy)));for(let i=0;i<4;i++)d.add(mesh(torus(.088,.016,24),brass(),0,.8+i*.095,0,PI/2));d.add(mesh(ball(.115,24),plastic(C.red),0,1.22,0),mesh(torus(.085,.022,24),brass(),0,1.155,0,PI/2));
  aim(d,.68,.5,.5);d.rotateY(.7);d.position.set(.0,.1,.3);d.scale.setScalar(1.12);g.add(d);return bake(g)}},
 
-SnoozeButton:{rarity:'epic',build(){const cream=plastic(C.cream),red=mat(C.red,{rough:.3,clear:.8}),dark=plastic(C.charcoal),g=group();
- g.add(mesh(rbox(1.3,.78,.5,.13,6),cream,0,-.45,0),mesh(rbox(1.36,.16,.56,.07,5),red,0,-.78,0),mesh(rbox(1.36,.12,.56,.06,5),red,0,-.12,0));
- g.add(mesh(soft(HEART(.72),.08,.05,6),red,-.3,-.45,.27));
- g.add(mesh(rbox(.56,.42,.06,.05,4),dark,.33,-.45,.25),mesh(tube([[.1,-.47,.29],[.19,-.47,.29],[.24,-.4,.29],[.3,-.6,.29],[.37,-.31,.29],[.43,-.52,.29],[.47,-.47,.29],[.56,-.47,.29]],.017,60),glow(C.lime,1.8)));
- for(const x of [-1,1]){const p=group(mesh(cyl(.27,.27,.05,40),chrome(),0,-.02,0),mesh(lathe([[0,.02],[.29,.0],[.31,.04],[.3,.1],[.2,.17],[0,.18]],40),red,0,0,0),mesh(torus(.3,.02,40),cream,0,.045,0,PI/2));
-  p.add(mesh(tube([[-.17,.1,0],[-.17,.3,0],[-.1,.38,0],[.1,.38,0],[.17,.3,0],[.17,.1,0]],.06,40),dark),mesh(ball(.055,16),plastic(C.yellow),0,.44,0));
-  p.rotation.z=-x*(PI/2-.28);p.position.set(x*.36,.5,.02);g.add(p);
-  g.add(mesh(tube(Array.from({length:60},(_,i)=>{const t=i/59,a=t*7*2*PI;return[x*(.62+.12*sin(t*PI))+cos(a)*.05,-.08+t*.52,-.02+sin(a)*.05]}),.02,150),dark))}
- g.add(mesh(soft(BOLT(.78),.07,.035,4),hot(0xffd21f,0xffa000,.6),0,.52,.05,0,0,-.08));return bake(g)}},
+// A fat alarm clock with a heart for a dial. Somebody has the huge button on top halfway down: five more minutes.
+SnoozeButton:{rarity:'epic',build(){const red=mat(0xd4261c,{rough:.26,clear:1}),cream=plastic(C.cream),dark=plastic(C.charcoal),br=mat(0xffb42e,{rough:.3,metal:.45,clear:.35}),knob=mat(0xfbeacb,{rough:.6,clear:.2}),g=group(),R=.68,round=p=>lathe(new THREE.SplineCurve(p.map(q=>new THREE.Vector2(...q))).getPoints(48).map(q=>[Math.max(0,q.x),q.y]),88);
+ g.add(mesh(lathe([[0,-.34],[R*.7,-.34],[R*.9,-.29],[R*1.02,-.17],[R*1.06,0],[R*1.03,.16],[R*.96,.26],[R*.87,.29],[R*.85,.2],[0,.2]],80),red,0,0,0,PI/2));                             // the drum
+ g.add(mesh(torus(R*.905,.062,72),br,0,0,.275),mesh(lathe([[R*.88,.2],[R*.6,.225],[R*.3,.238],[0,.242]],64),cream,0,0,0,PI/2));
+ for(let i=0;i<12;i++){const a=i*PI/6,q=i%3?0:1;g.add(mesh(cap(q?.024:.017,q?.05:.02,10),dark,sin(a)*.525,cos(a)*.525,.225,0,0,-a))}
+ g.add(mesh(soft(HEART(.86),.03,.07,8),red,0,.0,.27));                                                                          // the dial
+ g.add(mesh(cap(.027,.27,12),cream,-sin(.52)*.15,cos(.52)*.15+.02,.385,0,0,.52),mesh(cap(.034,.14,12),cream,-sin(2.7)*.09,cos(2.7)*.09+.02,.385,0,0,2.7),mesh(lathe([[0,-.02],[.06,-.02],[.062,.015],[.045,.04],[0,.05]],28),br,0,.02,.39,PI/2)); // five to
+ for(const x of [-1,1]){const b=group(mesh(cyl(.05,.05,.2,18),dark,0,-.06,0),mesh(round([[0,.02],[.29,.0],[.335,-.012],[.352,.022],[.34,.08],[.305,.17],[.23,.255],[.12,.31],[0,.327]]),br),mesh(ball(.062,20),red,0,.345,0));
+  put(b,x*.62,.6,-.02,0,0,-x*.78);g.add(b);
+  g.add(mesh(loft([[x*.36,-.52,.1,.1,0],[x*.44,-.68,.095,.095,0],[x*.52,-.82,.075,.075,0],[x*.53,-.835,.01,.01,0]],24),br),mesh(ball(.1,22),dark,x*.53,-.85,0,0,0,0,[1.1,.75,1.1]))}
+ const top=group(mesh(round([[0,-.1],[.25,-.1],[.3,-.05],[.3,.02],[.26,.06],[0,.06]]),dark),mesh(helix(.19,.05,.25,2.6,.034),chrome()));
+ const push=group(mesh(round([[0,-.07],[.4,-.07],[.455,-.03],[.47,.05],[.445,.13],[.36,.2],[.2,.245],[0,.258]]),knob),mesh(torus(.458,.026,72),br,0,-.03,0,PI/2));put(push,.0,.29,0,.05,0,-.13);top.add(push);put(top,0,.76,0);g.add(top);
+ g.rotation.z=.07;return bake(group(g))}},
 };

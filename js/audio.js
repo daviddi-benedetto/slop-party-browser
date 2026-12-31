@@ -7,7 +7,7 @@ export const volumes=load('vol',{master:.8,sfx:.9,music:.5,ui:.8});
 export const actx=()=>ctx;
 export const musicBus=()=>buses.music;
 export const sfxBus=()=>buses.sfx;
-const SAMPLES={block:3,boom:4,bounce:2,cannon:2,card:1,crumble:4,door:2,glass:4,hurt:4,join:1,jump:3,land:3,mod_boom:2,pad:2,reload:2,shot_rail:3,shot_zapper:4,slash:2,step:5,swing:3,thump:3,tick:3,wood:4,zap:2};
+const SAMPLES={block:3,boom:4,cannon:2,card:1,crumble:4,door:2,glass:4,hurt:4,jump:3,land:3,mod_boom:2,pad:2,reload:2,shot_zapper:4,slash:2,step:5,swing:3,thump:3,tick:3,wood:4,zap:2};
 const phone=!!self.matchMedia?.('(hover:none) and (pointer:coarse)').matches,CROWD=phone?48:120;   // a phone mixes on one small core: how many voices at once before far ones stay silent
 /** Call from a click, a key or a finger going UP (Safari gives no sound to a finger going down). Safe to call again. */
 export function startAudio(){if(ctx){if(ctx.state!=='running'||stuck)wakeAudio(true);return}
@@ -79,7 +79,7 @@ export class Voice{
  /** Filtered noise burst sweeping f -> f2. type: lowpass|bandpass|highpass */
  noise({type='bandpass',f=1200,f2,q=.8,t=.12,g=.4,delay=0,a=.001}={}){const o=ctx.createBufferSource();o.buffer=noiseBuf;o.loop=true;const b=ctx.createBiquadFilter(),s=this.t+delay;b.type=type;b.Q.value=q;b.frequency.setValueAtTime(f,s);if(f2)b.frequency.exponentialRampToValueAtTime(Math.max(20,f2),s+t);
   o.connect(b);this.env(b,g,t,delay,a);o.start(s,Math.random()*1.5);o.stop(s+t+.02);return this}
- /** A recorded sample by name (random take): block boom bounce cannon card crumble door glass hurt join jump land mod_boom pad reload shot_rail shot_zapper slash step swing thump tick wood zap */
+ /** A recorded sample by name (random take): block boom cannon card crumble door glass hurt jump land mod_boom pad reload shot_zapper slash step swing thump tick wood zap */
  sample(n,{g=1,rate=1,delay=0,lp}={}){const a=samples[n];if(!a)return this;const o=ctx.createBufferSource();o.buffer=pick(a);o.playbackRate.value=rate*rand(.95,1.05);const e=ctx.createGain();e.gain.value=g;let k=o;if(lp){const b=ctx.createBiquadFilter();b.type='lowpass';b.frequency.value=lp;o.connect(b);k=b}k.connect(e);e.connect(this.g);o.start(this.t+delay);return this}
  /** A throat: buzzing cords and breath through three moving formants. syl = [[vowel from, vowel to, pitch from, pitch to, seconds, pause after],…] (pitch = times f; vowels a o u e i x(uh) A(ae) m(shut)).
   *  rough 0..1 growl, breath 0..1 whisper, size >1 = bigger head (darker), shake {f,d} = tremble (d = share of the pitch), lp = heard through cloth. Counts as one layer. */

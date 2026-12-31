@@ -92,7 +92,7 @@ const shed=(p,n=8,r=.5)=>burst?.({pos:p,n,colors:[0xffffff,0xeef3fc],kind:'puff'
 /** Strike a bell: a hum, a bright partial and the clank of the clapper. */
 const bell=(f,q)=>v=>{v.tone({f,t:1.9,g:.34*q});v.tone({f:f*2.41,t:1.1,g:.16*q});v.tone({f:f*4.2,t:.4,g:.09*q})};
 
-export default {id:'FrostLine',name:'Frost Line',blurb:'Ski down, ride the walls, stay warm',bot:5,
+export default {id:'FrostLine',name:'Cold Feet',blurb:'Ski down, ride the walls, stay warm',bot:5,
  sky:{top:0x4f8fd6,horizon:0xffdcc0,ground:0xb9c6de,sun:{az:-32,el:38,color:0xffd2a0,intensity:3.2},fog:{color:0xe9dfe6,near:55,far:330},ambient:.95,clouds:.45,exposure:.92},
  build(L){seed=7;TOYS=[];FX.clear();CUP?.();
  /* ---- materials ---- */

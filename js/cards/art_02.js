@@ -110,17 +110,29 @@ Overdrive:{rarity:'epic',build(k){const {mesh,C}=k,g=k.group(),st=steel(k),br=br
  for(const [x,y,z,a] of [[.42,1.02,0,.6],[.8,.78,0,-.5],[.86,1.2,-.1,1.3]])w.add(mesh(shell(k,.075,.27),br,x,y,z,.2,0,a));
  return k.bake(w)}},
 
-// A battering ram with a furious bull for a nose.
-BullRush:{rarity:'epic',build(k){const {mesh,C}=k,g=k.group(),h=k.group(),rd=red(k),cr=k.plastic(C.cream),dk=k.plastic(C.charcoal),br=brass(k);
- h.add(mesh(alongZ(k,[[-.42,0,.06,.2,.2],[-.38,0,.06,.4,.38],[-.2,0,.07,.53,.5],[.05,0,.06,.54,.5],[.3,0,-.02,.44,.42],[.52,0,-.12,.36,.33],[.68,0,-.17,.3,.26],[.72,0,-.17,.1,.1]],2.5),rd));
- h.add(mesh(alongZ(k,[[.42,0,-.2,.2,.14],[.46,0,-.2,.36,.25],[.6,0,-.21,.42,.29],[.76,0,-.22,.41,.27],[.88,0,-.22,.3,.19],[.91,0,-.22,.1,.06]],2.6),cr));
- for(const s of [-1,1]){h.add(mesh(k.ball(.085),dk,s*.17,-.13,.875,0,0,0,[1,.7,.6]),mesh(horn(k,[[s*.36,.3,-.05,.17],[s*.62,.38,-.02,.165],[s*.88,.5,.08,.13],[s*.98,.76,.2,.085],[s*.92,.98,.28,.02]]),cr),mesh(k.torus(.165,.045,24),br,s*.52,.35,-.03,0,PI/2,s*.3));
-  h.add(mesh(k.ball(.15),k.plastic(C.white),s*.25,.17,.43,0,0,0,[1,1,.85]),mesh(k.ball(.08),dk,s*.23,.16,.535,0,0,0,[1,1.1,.6]),mesh(k.cap(.07,.22),dk,s*.235,.32,.49,0,0,s*(PI/2+.0)+.45*1*(s>0?1:-1)));
-  h.add(mesh(k.ball(.2),rd,s*.66,.08,-.12,0,s*.3,-s*.45,[1.15,.62,.4]),mesh(k.ball(.14),k.plastic(C.coral),s*.68,.07,-.06,0,s*.3,-s*.45,[1.1,.55,.35]))}
- h.add(mesh(k.torus(.15,.045,28),br,0,-.34,.93,.2));for(const [x,z,s] of [[0,.12,.17],[-.14,.02,.14],[.14,.02,.14],[0,-.1,.16]])h.add(mesh(k.ball(s,16),dk,x,.55,z,0,0,0,[1,.8,1]));
- h.scale.setScalar(1.08);h.position.z=.35;g.add(h);
- g.add(mesh(k.cylZ(.36,.36,1.0,28),k.mat(0xc47a35,{rough:.6}),0,.02,-.42));for(const z of [-.2,-.52,-.88])g.add(mesh(k.lathe([[.34,-.08],[.385,-.08],[.41,-.05],[.41,.05],[.385,.08],[.34,.08]],36).rotateX(PI/2),steel(k),0,.02,z));
- for(const [x,y,z,l] of [[.62,.42,-.55,.7],[.7,-.12,-.5,.55],[-.5,.5,-.5,.7]])g.add(mesh(k.cap(.05,l,12),k.matte(C.white),x,y,z-l/2,PI/2));
- g.rotation.set(.14,-.52,0);const w=k.group(g);
- return k.bake(w)}},
+// A hobby horse, only it is a bull: brown felt head on a broomstick, one wheel, and a rocket strapped on for the last six metres.
+BullRush:{rarity:'epic',build(k){const {mesh,C}=k,g=k.group(),h=k.group(),felt=k.mat(0x8a4a22,{rough:.62,clear:.2}),fur=k.mat(0x4a2614,{rough:.75}),cr=k.plastic(C.cream),wood=k.mat(0xe0a55c,{rough:.45,clear:.35}),rd=k.mat(0xd8241a,{rough:.28,clear:.8}),dk=k.plastic(C.charcoal),br=brass(k);
+ const len=Math.hypot,oval=(x,y,z,c,r)=>{x-=c[0];y-=c[1];z-=c[2];const a=len(x/r[0],y/r[1],z/r[2]),b=len(x/r[0]**2,y/r[1]**2,z/r[2]**2);return b?a*(a-1)/b:-1},mix=(a,b,q)=>{const e=Math.max(q-abs(a-b),0)/q;return Math.min(a,b)-e*e*q/4};
+ const blob=(f,c,n=88)=>{const s=new k.THREE.SphereGeometry(1,n,n*.7|0),p=s.attributes.position,q=s.attributes.normal,e=.002;for(let i=0;i<p.count;i++){const u=p.getX(i),v=p.getY(i),w=p.getZ(i),F=t=>f(c[0]+u*t,c[1]+v*t,c[2]+w*t);let t=.03;while(F(t)<0&&t<4)t+=.03;let a=t-.03,b=t;for(let j=0;j<14;j++){const m=(a+b)/2;F(m)<0?a=m:b=m}const x=c[0]+u*a,y=c[1]+v*a,z=c[2]+w*a;p.setXYZ(i,x,y,z);const X=f(x+e,y,z)-f(x-e,y,z),Y=f(x,y+e,z)-f(x,y-e,z),Z=f(x,y,z+e)-f(x,y,z-e),l=len(X,Y,Z)||1;q.setXYZ(i,X/l,Y/l,Z/l)}return s};
+ // head: skull, cheeks and a stuffed neck in one skin, muzzle on top. It looks along +Z
+ h.add(mesh(blob((x,y,z)=>mix(mix(oval(x,y,z,[0,.05,0],[.46,.42,.46]),oval(x,y,z,[0,-.14,.36],[.3,.27,.4]),.25),oval(x,y,z,[0,-.3,-.24],[.36,.44,.36]),.22),[0,-.06,.02]),felt));
+ h.add(mesh(blob((x,y,z)=>mix(oval(x,y,z,[0,-.2,.66],[.4,.28,.25]),oval(x,y,z,[0,-.34,.6],[.31,.17,.24]),.1),[0,-.23,.64],64),cr));
+ for(const s of[-1,1]){h.add(mesh(k.ball(.06,18),fur,s*.18,-.13,.875,.2,s*.3,0,[1.1,.8,.55]),mesh(horn(k,[[s*.3,.31,-.02,.155],[s*.52,.39,-.02,.155],[s*.76,.48,.04,.13],[s*.88,.68,.12,.085],[s*.84,.88,.18,.02]]),cr),mesh(k.torus(.157,.038,30),br,s*.44,.375,-.02,0,PI/2,s*.32));
+  h.add(mesh(k.ball(.115,28),cr,s*.27,.13,.36,-.1,s*.5,0,[1,1,.62]),mesh(k.ball(.066,20),dk,s*.268,.115,.425,-.1,s*.45,0,[1,1.08,.6]),mesh(k.ball(.018,10),k.glow(C.white,.8),s*.268+.022,.145,.462),mesh(k.cap(.05,.2,12),fur,s*.285,.275,.375,.25,s*.75,s*-1.2));
+  h.add(mesh(k.ball(.19,22),felt,s*.6,.12,-.1,0,s*.35,-s*.35,[1.2,.55,.36]),mesh(k.ball(.13,18),k.plastic(C.coral),s*.62,.115,-.045,0,s*.35,-s*.35,[1.15,.5,.3]))}
+ h.add(mesh(k.torus(.13,.038,32),br,0,-.36,.9,.25));for(const[x,y,z,r]of[[0,.5,.12,.15],[-.13,.45,.04,.13],[.13,.45,.04,.13],[0,.46,-.12,.16],[0,.36,-.3,.15],[0,.2,-.44,.14],[0,.0,-.53,.13],[0,.38,.26,.1]])h.add(mesh(k.ball(r,18),fur,x,y,z));
+ h.add(mesh(k.torus(.385,.042,48),rd,0,-.21,.47,0,0,0,[.98,.86,1]));for(const s of[-1,1])h.add(mesh(k.ball(.06,18),br,s*.375,-.2,.47));                                      // bridle
+ h.rotation.set(.1,-.95,0);h.position.set(-.42,.4,.1);h.scale.setScalar(1.2);g.add(h);
+ // stick down to the wheel; along +X from the neck
+ const st=k.group(mesh(k.cyl(.085,.085,1.9,24),wood,0,-.8,0),mesh(k.lathe([[0,-.13],[.2,-.12],[.27,-.09],[.3,0],[.28,.09],[.2,.1]],40),rd,0,-.42,0),mesh(k.cap(.06,.62,16),rd,0,-.62,0,PI/2),mesh(k.ball(.075,18),br,0,-.62,.38));
+ const wh=k.group(mesh(k.torus(.27,.085,44),dk),mesh(k.lathe([[0,-.05],[.2,-.05],[.235,-.03],[.235,.03],[.2,.05],[0,.05]],40).rotateX(PI/2),rd),mesh(k.ball(.075,20),br,0,0,.06));for(let i=0;i<5;i++)wh.add(mesh(k.cyl(.036,.036,.04,16),cr,cos(i/5*T)*.14,sin(i/5*T)*.14,.045,PI/2));
+ for(const s of[-1,1])st.add(mesh(k.rbox(.14,.46,.05,.02),wood,0,-1.72,s*.13));wh.position.y=-1.88;wh.scale.setScalar(1.2);st.add(wh);
+ // rocket, belted on
+ const ro=k.group(mesh(k.lathe([[0,-.42],[.15,-.42],[.2,-.36],[.215,-.1],[.21,.16],[.17,.36],[.09,.52],[0,.6]],44),cr),mesh(k.lathe([[.183,.3],[.15,.42],[.09,.535],[0,.615]],40),rd),mesh(k.lathe([[.1,-.42],[.17,-.55],[.15,-.55],[.08,-.42]],32),dk));
+ for(let i=0;i<4;i++){const a=i*PI/2+PI/4;ro.add(mesh(k.extrude([[.16,-.12],[.38,-.42],[.38,-.58],[.16,-.4]],.035,.02),rd,0,0,0,0,-a,0))}for(const y of[-.16,.14])ro.add(mesh(k.lathe([[.213,-.035],[.232,-.03],[.232,.03],[.213,.035]],40),dk,0,y,0));
+ for(const[r,l,c,w]of[[.13,.62,0xff4a12,.3],[.09,.44,0xffa31a,.6],[.05,.28,0xfff0a0,.9]])ro.add(mesh(k.lathe([[0,-l],[r*.35,-l*.72],[r*.85,-l*.36],[r,-l*.14],[r*.7,0],[0,.02]],28),k.mat(c,{rough:.4,glow:w}),0,-.54,(.13-r)*1.2));
+ ro.position.set(.35,-1.0,.08);ro.scale.setScalar(.88);st.add(ro);
+ st.rotation.set(0,0,.86);st.position.set(-.3,.12,-.1);g.add(st);
+ for(const[x,y,l]of[[.5,.86,.5],[.72,.62,.34],[-.5,-.8,.4]])g.add(mesh(k.cap(.04,l,12),cr,x,y,-.1,0,0,PI/2+.02));
+ return k.bake(g)}},
 };

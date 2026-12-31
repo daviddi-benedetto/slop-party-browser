@@ -154,21 +154,26 @@ function stepWaves(dt){for(const w of waves){if(!w.wait)continue;w.t+=dt;if(w.t<
 
 // ---- buddy drone ---------------------------------------------------------------------------------------------------
 export const DRONE={id:'BuddyDrone',name:'Buddy Drone',cls:'drone',damage:14,knock:.35,range:18,proj:{kind:'hitscan',color:0x7be4ff,length:.5,radius:.03}};
-/** A chubby toy helicopter: team-colour shell, cream belly, one big glass eye, brass trim, propeller, little gun. About 40 cm. Faces -Z. */
-export function buildDrone(kit=k,team=0x2f8bff){const {mesh:m,C}=kit,shell=kit.plastic(team),cream=kit.plastic(C.cream),brass=kit.metal(C.gold),dark=kit.mat(C.charcoal,{rough:.5}),g=new THREE.Group(),st=new THREE.Group();
- st.add(m(kit.ball(.15,28),shell,0,0,0,0,0,0,[1,.92,1.08]),m(new THREE.SphereGeometry(.152,28,12,0,TAU,PI*.6,PI*.4),cream,0,-.004,0,0,0,0,[1.02,.95,1.1]),m(kit.torus(.146,.011,36),brass,0,-.05,0,PI/2,0,0,[1,1.08,1]));
- // eye: brass ring, dark socket, glass lens with a fixed glint
- st.add(m(kit.torus(.078,.02,32),brass,0,.025,-.142,-.12),m(kit.cylZ(.076,.085,.04),dark,0,.025,-.133,-.12));
- const eye=new THREE.Group();eye.add(m(kit.ball(.066,24),kit.mat(0x123044,{rough:.08,clear:1}),0,0,0,0,0,0,[1,1,.5]),m(kit.ball(.036,28),kit.glow(0x59dcff,1.7),0,0,-.021,0,0,0,[1,1,.45]),m(kit.ball(.014,10),kit.glow(0xffffff,1.6),.024,.026,-.03));eye.position.set(0,.025,-.155);eye.rotation.x=-.12;eye.userData.keep=true;
- // side fans in fat rings, tail boom with a fin, skids, antenna
- for(const s of[-1,1]){st.add(m(kit.torus(.062,.02,26),cream,s*.205,.0,.02,PI/2),m(kit.rbox(.05,.03,.05,.012),dark,s*.155,0,.02),m(kit.ball(.018,12),brass,s*.205,0,.02),m(kit.rbox(.115,.008,.02,.004),dark,s*.205,0,.02,0,.7),m(kit.rbox(.115,.008,.02,.004),dark,s*.205,0,.02,0,-.87));
-  st.add(m(kit.tube([[s*.075,-.12,-.05],[s*.1,-.175,-.05],[s*.1,-.185,0],[s*.1,-.175,.06],[s*.075,-.12,.05]],.011,18),brass),m(kit.ball(.012,10),brass,s*.1,.075,-.085))}
- st.add(m(kit.cylZ(.045,.026,.15),shell,0,.02,.205),m(kit.torus(.04,.009,20),brass,0,.02,.15),m(kit.extrude([[-.015,-.01],[.055,-.01],[.085,.09],[.04,.105]],.014,.008),cream,0,.04,.225,0,-PI/2),m(kit.ball(.03,14),kit.plastic(C.amber),0,.02,.285));
- st.add(m(kit.cyl(.045,.06,.03),dark,0,.143,0),m(kit.cyl(.014,.014,.07),brass,0,.17,0));
- const gun=new THREE.Group();gun.add(m(kit.rbox(.06,.05,.08,.018),dark,0,0,0),m(kit.cylZ(.024,.028,.1),brass,0,0,-.075),m(kit.torus(.024,.009,18),kit.plastic(C.amber),0,0,-.125),m(kit.cylZ(.014,.014,.012),kit.mat(C.black),0,0,-.124));gun.position.set(0,-.135,-.06);gun.userData.keep=true;
- const rotor=new THREE.Group();for(let i=0;i<3;i++){const a=i*TAU/3,b=m(kit.rbox(.2,.012,.05,.006),cream,cos(a)*.11,0,-sin(a)*.11,.22,a,0),t=m(kit.rbox(.04,.014,.052,.006),kit.plastic(C.amber),cos(a)*.215,0,-sin(a)*.215,.22,a,0);b.rotation.order=t.rotation.order='YXZ';rotor.add(b,t)}rotor.add(m(kit.ball(.03,16),kit.plastic(C.amber),0,.012,0,0,0,0,[1,.8,1]));
- const R=kit.bake(rotor);R.position.y=.205;R.userData.keep=true;const gb=kit.bake(gun);gb.position.copy(gun.position);const eb=kit.bake(eye);eb.position.copy(eye.position);eb.rotation.copy(eye.rotation);
- g.add(kit.bake(st),R,gb,eb);g.userData={rotor:R,gun:gb,eye:eb};return g}
+/** A fat clockwork bumblebee: two round eyes, a key in its back, a gun for a sting; propellers and scarf in the team colour. About 40 cm. Faces -Z. */
+export function buildDrone(kit=k,team=0x2f8bff){const {mesh:m,C}=kit,amb=kit.plastic(0xffb000),dark=kit.mat(0x2b2f3a,{rough:.5}),col=kit.plastic(team),brass=kit.metal(C.gold),g=new THREE.Group(),st=new THREE.Group();
+ // body: six stuffed rings, amber and charcoal in turn, then the round head
+ const Z=[-.07,-.02,.035,.09,.145,.2,.262],rad=z=>.158*Math.sqrt(max(0,1-((z-.03)/(z<.03?.24:.236))**2));
+ for(let i=0;i<6;i++){const p=[];for(let j=0;j<=6;j++){const z=Z[i]+(Z[i+1]-Z[i])*j/6;p.push([rad(z)*(1+.05*sin(j/6*PI)),z])}if(i===5)p.push([0,.266]);st.add(m(kit.lathe(p,30).rotateX(PI/2),i%2?amb:dark))}
+ st.add(m(kit.ball(.137,30),amb,0,.018,-.1,0,0,0,[1.05,.98,.95]));
+ for(const s of[-1,1])st.add(m(kit.tube([[s*.04,.13,-.125],[s*.052,.185,-.15],[s*.088,.215,-.18]],.0085,10),dark),m(kit.ball(.021,12),dark,s*.09,.218,-.183),m(kit.tube([[s*.085,.115,.03],[s*.135,.165,.03],[s*.18,.205,.025]],.014,8),dark),m(kit.lathe([[0,-.018],[.022,-.016],[.026,.004],[.018,.026],[0,.03]],16),brass,s*.185,.217,.024,0,0,-s*.2));
+ // scarf, both ends flying behind
+ st.add(m(kit.torus(.137,.03,34),col,0,.012,-.045,.06));for(const [a,b,c] of[[.07,.05,.2],[.05,-.035,.17]]){const P=[.11,-.035,-.035];st.add(m(kit.tube([P,[P[0]+a*.6,P[1]+b*.2,.03],[P[0]+a*.9,P[1]+b*1.2,c*.5],[P[0]+a*1.25,P[1]+b,c]],.024,16),col),m(kit.ball(.03,14),col,P[0]+a*1.25,P[1]+b,c))}st.add(m(kit.ball(.036,16),col,.115,-.035,-.045));
+ // key
+ st.add(m(kit.cyl(.012,.012,.09,12),brass,0,.185,.1,.35),m(kit.torus(.034,.012,20),brass,-.034,.253,.125,.35),m(kit.torus(.034,.012,20),brass,.034,.253,.125,.35));
+ // the arm of the sting comes round from behind
+ st.add(m(kit.tube([[0,-.03,.17],[0,-.1,.225],[0,-.17,.12],[0,-.172,.01]],.026,18),dark));
+ const eye=new THREE.Group();for(const s of[-1,1])eye.add(m(kit.ball(.045,22),kit.mat(C.black,{rough:.08,clear:1}),s*.058,0,.004,.05,s*-.42,0,[.95,1.12,.5]),m(kit.ball(.012,10),kit.glow(0xffffff,1.2),s*.058+.013,.02,-.018));eye.position.set(0,.035,-.212);eye.userData.keep=true;
+ const gun=new THREE.Group();gun.add(m(kit.rbox(.06,.054,.09,.018),dark,0,0,.03),m(kit.cylZ(.023,.026,.11),brass,0,0,-.06),m(kit.torus(.027,.011,20),brass,0,0,-.118),m(kit.cylZ(.016,.016,.012),dark,0,0,-.115));gun.position.set(0,-.172,-.06);gun.userData.keep=true;
+ // propellers for wings, each on its own mast, leaning outwards; they turn against each other
+ const sh=new THREE.Shape();sh.moveTo(.012,-.013);sh.bezierCurveTo(.05,-.04,.135,-.052,.15,0);sh.bezierCurveTo(.147,.038,.06,.028,.012,.013);
+ const wing=s=>{const w=new THREE.Group();for(let i=0;i<3;i++){const q=new THREE.Group();q.add(m(kit.extrude(sh,.006,.004,2),col,0,0,0,PI/2-.26*s));q.rotation.y=i*TAU/3;w.add(q)}const b=kit.bake(w);b.position.set(s*.19,.238,.024);b.rotation.order='ZXY';b.rotation.z=-s*.2;b.userData.keep=true;return b};
+ const R=wing(-1),L=wing(1),gb=kit.bake(gun);gb.position.copy(gun.position);const eb=kit.bake(eye);eb.position.copy(eye.position);
+ g.add(kit.bake(st),R,L,gb,eb);g.userData={rotor:R,rotor2:L,gun:gb,eye:eb};return g}
 function makeDrone(team){const o=buildDrone(k,team);o.rotation.order='YXZ';S.add(o);return{o,team,pos:V(),vel:V(),yaw:0,pitch:0,fire:0,cool:rand(.4,.9),blink:rand(2,5),near:null,look:0,born:0}}
 const chest=(a,o)=>o.set(a.pos.x,a.pos.y+a.height*.55,a.pos.z);
 function stepDrone(a,F,d,i,n,dt){const s=now*2.2/1.6+i*TAU/n+a.id,yaw=a.yaw,fx=-sin(yaw),fz=-cos(yaw),rx=cos(yaw),rz=-sin(yaw);let side,fw,up;
@@ -185,7 +190,7 @@ function stepDrone(a,F,d,i,n,dt){const s=now*2.2/1.6+i*TAU/n+a.id,yaw=a.yaw,fx=-
  let dy=(ty-d.yaw)%TAU;if(dy>PI)dy-=TAU;if(dy<-PI)dy+=TAU;d.yaw+=dy*(1-exp(-12*dt));d.pitch=damp(d.pitch,tp,12,dt);d.fire=max(0,d.fire-dt*7);d.blink-=dt;if(d.blink<-.13)d.blink=rand(1.8,5);
  const o=d.o,u=o.userData,lv=v3.copy(d.vel),lx=lv.x*cos(d.yaw)-lv.z*sin(d.yaw),lz=-lv.x*sin(d.yaw)-lv.z*cos(d.yaw),sc=easeOutBack(d.born)*(a.isMe?.8:1.1);
  o.position.copy(d.pos);o.position.x+=sin(d.yaw)*d.fire*.09;o.position.z+=cos(d.yaw)*d.fire*.09;o.rotation.set(d.pitch*.8-clamp(lz*.035,-.4,.4)+d.fire*.22,d.yaw,-clamp(lx*.05,-.5,.5)+.05*sin(s*2.7));o.scale.setScalar(sc);
- u.rotor.rotation.y+=dt*38;u.gun.position.z=-.06+d.fire*.05;const bl=d.blink<0?.12:1+d.fire*.15;u.eye.scale.set(1,bl,1)}
+ u.rotor.rotation.y+=dt*38;u.rotor2.rotation.y-=dt*38;u.gun.position.z=-.06+d.fire*.05;const bl=d.blink<0?.12:1+d.fire*.15;u.eye.scale.set(1,bl,1)}
 function droneFire(a,d,b){d.fire=1;v1.set(-sin(d.yaw)*.2,-.11,-cos(d.yaw)*.2).add(d.pos);const from=v1.clone(),to=chest(b,V()),dir=to.clone().sub(from).normalize();
  bus.emit('tracer',{from,to,def:DRONE,a,drone:true});burst({pos:from,n:4,colors:[0xc9f5ff,0x59dcff],kind:'spark',size:.07,speed:4,dir,spread:.35,life:.14,glow:2});
  damage?.(b,DRONE.damage*(tough?.(b,240)??1),{a,def:DRONE,pos:to,dir,head:false,melee:false,kind:'drone'});

@@ -1,0 +1,65 @@
+// The new cast in the game: ask for a look and a team colour, get a finished toy (a promise), or see whether it is there already (peek). By Tobias. Used by js/game/puppet.js only.
+// The clay is modelled in one or two workers. Finished toys stay in memory (24, the ones in use never leave) and in the browser's own store (40), so the second start of the game does not model anything.
+import * as THREE from 'three';import {lookKey} from '../look.js';import {BONES} from './body.js';import * as SKIN from './skin.js';import {place,Face,aimedAt} from './face.js';
+/** Raise this number whenever anything in this folder changes how a toy looks: what browsers have kept is thrown away then. */
+export const CODE=2;
+const KEEP=24,STORE=40,V3=THREE.Vector3,phone=()=>{try{return matchMedia('(pointer:coarse)').matches||/[?&]phone=1/.test(location.search)}catch{return false}},local=/^(localhost|127\.|\[::1|192\.168\.)/.test(self.location?.hostname||'');
+export {aimedAt,SKIN,Face,place};
+export const keyOf=(look,team)=>lookKey(look)+'|'+team;
+export const stats={made:0,kept:0,ms:[],size:0};
+// ---- the store in the browser: {k: code|key, at, o}. Everything may fail (private windows, full disks): then there is no store
+let db=null;const open=()=>db||=new Promise(ok=>{if(local&&!/[?&]keep=1/.test(location.search))return ok(null);      // while we work on the toys nothing old may come back
+ try{const r=indexedDB.open('slop-toys',1);r.onupgradeneeded=()=>r.result.createObjectStore('toys',{keyPath:'k'}).createIndex('at','at');r.onsuccess=()=>{ok(r.result);setTimeout(()=>prune(r.result),8000)};r.onerror=r.onblocked=()=>ok(null)}catch{ok(null)}});
+const ask=f=>open().then(d=>d?new Promise(ok=>{try{const r=f(d);r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch{ok(null)}}):null).catch(()=>null);
+const load=k=>ask(d=>d.transaction('toys').objectStore('toys').get(CODE+'|'+k)).then(r=>{if(r)ask(d=>d.transaction('toys','readwrite').objectStore('toys').put({...r,at:Date.now()}));return r?.o||null});
+const save=(k,o)=>ask(d=>d.transaction('toys','readwrite').objectStore('toys').put({k:CODE+'|'+k,at:Date.now(),o}));
+/** Only the newest 40 stay, and nothing of an older version. */
+function prune(d){try{const s=d.transaction('toys','readwrite').objectStore('toys'),r=s.index('at').openKeyCursor(null,'prev');let n=0;r.onsuccess=()=>{const c=r.result;if(!c)return;if(!String(c.primaryKey).startsWith(CODE+'|')||++n>STORE)s.delete(c.primaryKey);c.continue()}}catch{}}
+// ---- the workers
+const pool=[],jobs=[],wait=new Map();let no=0,broken=typeof Worker==='undefined';
+function hire(){const w={w:null,job:null,race:'',up:false};try{w.w=new Worker(new URL('./worker.js',import.meta.url),{type:'module',name:'toys'})}catch(e){broken=true;return null}
+ w.w.onmessage=e=>{const m=e.data;if(m.up){w.up=true;if(w.job)send(w);return}const j=w.job;w.job=null;if(j)m.err?j.no(new Error(m.err)):j.ok(m.o);next()};
+ w.w.onerror=e=>{e.preventDefault?.();if(!w.up){broken=true;console.warn('toy: no worker here',e.message||'')}const j=w.job;w.job=null;pool.splice(pool.indexOf(w),1);w.w.terminate();if(j)jobs.unshift(j);next()};pool.push(w);return w}
+/** The next piece of work goes to whoever made the same race last: most of its pieces lie ready there. */
+function next(){if(!jobs.length)return;if(broken){const j=jobs.shift();import('./forge.js').then(m=>j.sheet?m.sheetData():m.forge(j.look,j.team)).then(j.ok,j.no).finally(()=>setTimeout(next,30));return}
+ let w=pool.find(w=>!w.job&&w.race===jobs[0].look?.race)||pool.find(w=>!w.job);if(!w&&pool.length<(phone()?1:2))w=hire();if(!w)return broken?next():undefined;const j=jobs.shift();w.job=j;w.race=j.look?.race||w.race;if(w.up)send(w);if(jobs.length)next()}
+/** Not before it says it is there: what is sent while its files are still loading is lost. */
+const send=w=>{const j=w.job;w.w.postMessage({id:++no,look:j.look,team:j.team,sheet:j.sheet})};
+const work=j=>new Promise((ok,no)=>{jobs.push({...j,ok,no});next()});
+// ---- finished toys
+const mem=new Map(),going=new Map();
+let ready=null;/** The cloth sheet first: made next door, so the page does not stop for it. */
+export const begin=()=>ready||=work({sheet:1}).then(d=>{SKIN.sheetTex(d)},e=>{console.warn('toy: sheet',e.message);SKIN.sheetTex()});
+/** There already? Then at once. */
+export function peek(look,team){const k=keyOf(look,team),A=mem.get(k);if(A){mem.delete(k);mem.set(k,A)}return A||null}
+/** A finished toy, sooner or later; null if it could not be made. late = nobody wants it any more (asked just before the work starts). */
+export function get(look,team,late){const k=keyOf(look,team),A=peek(look,team);if(A)return Promise.resolve(A);let g=going.get(k);if(g){g.late=late&&g.late?()=>late()&&g.late0():null;return g.p}g={late,late0:late};
+ g.p=(async()=>{await begin();let o=await load(k);if(o)stats.kept++;else{if(g.late?.())return null;o=await work({look,team});stats.made++;stats.ms.push(Math.round(o.ms));save(k,o)}const A=cast(o,look,team);mem.set(k,A);sweep();return A})().catch(e=>{console.warn('toy: '+(look?.name||look?.race||'?'),e.message||e);return null}).finally(()=>going.delete(k));going.set(k,g);return g.p}
+function sweep(){if(mem.size<=KEEP)return;for(const[k,A]of mem){if(mem.size<=KEEP)break;if(A.toy.use>0)continue;mem.delete(k);for(const g of A.toy.geo){g.body.dispose();for(const p of g.pile||[])p.dispose()}A.hull?.dispose()}}
+// ---- the skeleton, in the same shape as every toy of puppet.js: root > hips > body > chest > head, arms; legs stand on the root. body and chest turn about the hips there, so their bones sit there too
+const UPP={hips:'root',body:'hips',chest:'body',belly:'body',head:'chest',armL:'chest',armR:'chest',elbowL:'armL',elbowR:'armR',handL:'elbowL',handR:'elbowR',legL:'root',legR:'root',kneeL:'legL',kneeR:'legR',footL:'kneeL',footR:'kneeR',tail:'hips',tail2:'tail',earL:'head',earR:'head',lidL:'head',lidR:'head',hairL:'head',hairR:'head',hairB:'head',hat:'head'},DANGLE=['hairL','hairR','hairB','hat'];
+/** Old chest space: today's grips are written down for a shoulder .365 above the hips. */
+const SHOULDER=.365;
+const basis=(x,y)=>{const X=x.clone().normalize(),Z=new V3().crossVectors(X,y).normalize(),Y=new V3().crossVectors(Z,X);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z))};
+function cast(o,look,team){const{J,F,info}=o,at={...J,root:[0,0,0],body:J.hips,chest:J.hips},root=new THREE.Group(),N={root},bones=[root];root.userData={bone:0,part:[]};
+ let jig=0;const hats=[];for(let i=1;i<BONES.length;i++){const b=BONES[i],g=N[b]=new THREE.Group();bones.push(g);g.userData={bone:i,part:[b]};if(DANGLE.includes(b)&&info.used[i]){g.userData.part.push('jig'+jig++);hats.push(b==='hat'?1:0)}}
+ for(let i=1;i<BONES.length;i++){const b=BONES[i],p=UPP[b];N[p].add(N[b]);N[b].position.set(at[b][0]-at[p][0],at[b][1]-at[p][1],at[b][2]-at[p][2])}
+ for(const[b,i]of[['tail',18],['tail2',19],['earL',20],['earR',21]])if(!info.used[i]){N[b].userData.part=[]}
+ const rack=new THREE.Group(),hand=new THREE.Group(),sy=J.armR[1]-J.hips[1];rack.position.set(0,sy-SHOULDER,J.armR[2]);rack.userData={part:['rack']};hand.userData={part:['hand']};N.chest.add(rack);rack.add(hand);
+ const inv=bones.map((b,i)=>new THREE.Matrix4().makeTranslation(-at[BONES[i]][0],-at[BONES[i]][1],-at[BONES[i]][2])),geo=o.G.map(SKIN.geometry),V=(a,b)=>new V3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),arm={};
+ // arms: how long, which way they point at rest, where the elbow points then (back), where the middle of the palm is
+ for(const s of['L','R']){const u=V(J['arm'+s],J['elbow'+s]),f=V(J['elbow'+s],J['hand'+s]),back=new V3(0,0,1),d=f.clone().normalize(),z=(info.scale||1)*.062;arm[s]={a:u.length(),b:f.length(),qu:basis(u,back).invert(),qf:basis(f,back).invert(),qh:basis(f,new V3(0,0,-1)).invert(),palm:d.multiplyScalar(z*(o.hand||1))}}
+ // how a hand lies on a gun, in the gun's own space: right = round the grip, left0 = round the right hand, left1 = under the barrel, palm up
+ const on=(s,F,T)=>basis(new V3(...F),new V3(...T)).multiply(arm[s].qh),under=(F,P)=>{const f=new V3(...F),t=new V3(...P).cross(f);return[f.x,f.y,f.z,t.x,t.y,t.z]},u=under([.28,.05,-.96],[.5,.86,0]),grip={R:on('R',[-.1,-.34,-1],[0,1,0]),L0:on('L',[.38,-.26,-.95],[-.1,1,0]),L1:on('L',u.slice(0,3),u.slice(3))};
+ const hip=J.hips[1],l1=J.legR[1]-J.kneeR[1],l2=J.kneeR[1]-J.footR[1],reach=arm.R.a+arm.R.b;
+ const A={toy:{geo,F,J,info,arm,rack:rack.position.clone(),reach,grip,use:0,l1,l2,ank:J.footR[1]},root,parts:[{kind:'toy',mat:null,shadow:true,near:geo[0].body,far:geo[1].body}],whole:geo[2].body,inv,hats,jig,legs:J.legR[1],shape:tumble(J,info,reach),name:look?.name||'',n:bones.length,colors:[],wild:info.wild,
+  push:Math.max(-.12,Math.min(.15,info.front-.23+(reach-.42))),back:info.back||.29,flop:Math.min(1.5,Math.max(.8,info.ears/.17)),wag:Math.min(1.7,Math.max(.8,info.tail/.3)),fold:info.fold,team,si:0,eyeY:(info.skullTop-J.head[1])*.52,ms:o.ms,tris:o.tris};      // eyeY: the middle of the head, that is where a head shot is aimed
+ return A}
+/** Its rag doll: eight balls and sticks between them (see Doll in puppet.js), measured on this very body. */
+function tumble(J,I,reach){const h=J.hips[1],hd=(I.skullTop+J.head[1]+.06)/2,sx=J.armR[0],sy=J.armR[1],k=Math.max(.13,Math.min(.33,I.skull)),t=Math.max(.12,Math.min(.3,(I.front+I.back)*.47)),px=sx+reach*.62,py=sy-reach*.76,fx=J.footR[0],at=[[0,h,0],[0,hd,0],[-sx,sy,0],[sx,sy,0],[-px,py,-.05],[px,py,-.05],[-fx,.075,0],[fx,.075,0]],D=(a,b)=>Math.hypot(at[a][0]-at[b][0],at[a][1]-at[b][1],at[a][2]-at[b][2]),S=[];
+ const st=(a,b,lo,hi)=>{const d=D(a,b);if(lo)S.push([a,b,d*lo,1]);if(hi)S.push([a,b,d*hi,-1])};
+ st(0,1,.72,1.02);st(1,2,.84,1.08);st(1,3,.84,1.08);st(0,2,.86,1.05);st(0,3,.86,1.05);st(2,3,.9,1.04);st(2,4,.5,1.04);st(3,5,.5,1.04);st(0,4,.8);st(0,5,.8);st(1,4,.75);st(1,5,.75);st(4,5,.42);const f=h-.075;S.push([0,6,f*1.06,-1],[0,7,f*1.06,-1],[0,6,f*.5,1],[0,7,f*.5,1],[1,6,(hd-.075)*.62,1],[1,7,(hd-.075)*.62,1],[6,7,fx*1.6,1],[6,7,Math.max(.4,f*1.4),-1],[2,7,(sy-.075)*.62,1],[3,6,(sy-.075)*.62,1]);
+ return{rb:[t,k,.13,.13,.075,.075,.08,.08],at,hip:h,up:hd-h,fold:h+.1,star:.2+k,st:S}}
+/** Two crumbs of the material (body and pile) for the list that the graphics card prepares while loading. */
+let crumbs=null;export function crumb(){if(!crumbs){const one=(w,T=Float32Array)=>new T(3*w),l={position:one(3),normal:one(4,Int8Array),aTint:one(4,Uint8Array),aSurf:one(4,Uint8Array),uv:one(2),skinIndex:one(4,Uint8Array),skinWeight:one(4,Uint8Array),index:new Uint16Array([0,1,2]),fur:new Uint16Array([0,1,2])};crumbs=SKIN.geometry(l)}
+ const g=new THREE.Group(),bone=new THREE.Bone(),sk=new THREE.Skeleton([bone]),U=SKIN.knobs();g.add(bone);for(const m of SKIN.wear([crumbs],U)){m.bind(sk,new THREE.Matrix4());m.visible=true;g.add(m)}g.name='toy crumbs';return g}

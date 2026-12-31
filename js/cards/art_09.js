@@ -20,14 +20,25 @@ const plus=(r,d,m)=>group(mesh(rbox(r*2,r*.72,d,r*.2,4),m),mesh(rbox(r*.72,r*2,d
 /** Flat zigzag bolt through points, thick at the start and pointed at the end. */
 function zig(pts,w,depth=.09){const L=[],R=[],n=pts.length;pts.forEach((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy),q=w*(1-.72*i/(n-1));L.push([p[0]-dy/l*q,p[1]+dx/l*q]);R.unshift([p[0]+dy/l*q,p[1]-dx/l*q])});return extrude([...L,...R],depth,.03,4)}
 
-// ---- Victory Snack: a knocked-out rival's little gravestone, dug up: a fat heart pops out of the fresh earth
-function scavenger(){const stone=matte(0xd9d3c4),dark=matte(0x9c9485),earth=matte(0x8a5230),slab=shape(s=>{s.moveTo(-.5,-.6);s.lineTo(-.5,.22);s.bezierCurveTo(-.5,.86,.5,.86,.5,.22);s.lineTo(.5,-.6);s.closePath()}),inner=shape(s=>{s.moveTo(-.37,-.5);s.lineTo(-.37,.2);s.bezierCurveTo(-.37,.68,.37,.68,.37,.2);s.lineTo(.37,-.5);s.closePath()});
- const grave=group(mesh(extrude(slab,.2,.06,5),stone),mesh(extrude(inner,.02,.012),dark,0,0,.165),mesh(rbox(1.24,.2,.46,.07,4),stone,0,-.56,0),mesh(extrude(star(.17,.085),.04,.02),brass(),0,.36,.2),
-  mesh(tube([[.56,.3,.12],[.42,.24,.18],[.38,.1,.17],[.3,.02,.19]],.014),matte(0x6b6458)));grave.position.set(-.12,.18,-.3);grave.rotation.z=.09;
- const soil=group(mesh(ball(1,40),earth,0,-.62,.05,0,0,0,[.92,.3,.62]),many(34,i=>{const a=i*2.4,r=.3+.58*Math.sqrt(i/34);return mesh(new THREE.IcosahedronGeometry(.085+.05*Math.sin(i*3),1),matte(i%3?0x8a5230:0xa8683f),Math.cos(a)*r,-.36-.26*r*r,.08+Math.sin(a)*r*.62,i,i*2,0,[1.2,.85,1])}),[[-.72,.3],[.5,.5],[-.35,.6]].map(([x,z])=>many(4,i=>mesh(cone(.05,.3,10),matte(0x9bd63c),x+(i-1.5)*.07,-.42,z,0,0,(1.5-i)*.28))).flat());
- const h=group(mesh(puff(heart(.48),.23),gloss(RED)),(p=>{p.position.set(0,.05,.23);return p})(plus(.13,.09,gloss(C.cream))),mesh(cap(.035,.1),gloss(0xffb0a4),-.3,.24,.135,0,.3,-.75));h.position.set(0,.02,.42);h.rotation.set(-.12,.12,-.1);
- const spade=group(mesh(cyl(.045,.045,.95,16),mat(C.wood,{rough:.5}),0,.1),mesh(torus(.12,.042,28),gloss(C.amber),0,.68,0,0,0,0,[1.15,.9,1]),mesh(cyl(.06,.06,.12,16),gloss(C.amber),0,.55),mesh(cyl(.06,.075,.18,16),metal(),0,-.32),mesh(rbox(.36,.42,.06,.1,4),metal(0xc8d2de),0,-.56,0));spade.position.set(.66,.12,.0);spade.rotation.set(-.1,0,-.24);
- return bake(group(grave,soil,h,spade))}
+// ---- Victory Snack: the winner's cup, and what winners really want: a pink iced doughnut, one bite gone
+function victorySnack(){const gold=mat(0xffbf2e,{rough:.2,metal:.55,clear:.8}),dough=mat(0xe8a552,{rough:.6,clear:.15}),crumb=matte(0xffe2a8),ice=mat(0xff6fae,{rough:.2,clear:1}),base=mat(0x5a3423,{rough:.35,clear:.6}),lime=mat(C.lime,{rough:.3,clear:.7,glow:.12}),g=group();
+ g.add(mesh(lathe([[0,-1.12],[.46,-1.12],[.5,-1.08],[.5,-.94],[.46,-.9],[0,-.9]],56),base),mesh(lathe([[0,-.9],[.4,-.9],[.42,-.86],[.38,-.8],[.2,-.74],[.11,-.66],[.09,-.56],[.15,-.52],[.17,-.47],[.15,-.42],[.1,-.38],[.12,-.33],[.3,-.26],[.45,-.12],[.54,.08],[.57,.3],[.6,.33],[.6,.38],[.56,.4],[.53,.37],[.5,.1],[0,-.05]],64),gold));
+ for(const s of[-1,1])g.add(mesh(tube([[s*.54,.24,0],[s*.74,.3,0],[s*.9,.2,0],[s*.88,-.02,0],[s*.7,-.16,0],[s*.44,-.14,0]],.06,44),gold),mesh(ball(.075,18),gold,s*.86,.3,0));
+ const pl=plus(.2,.1,lime);pl.position.set(.05,.05,.53);pl.rotation.set(.16,.1,0);g.add(pl);
+ // the doughnut: a ring whose skin is pulled back to the bite marks (three round bites) wherever it lies inside one
+ const R=.44,r=.255,bites=[[.3,.66,.1,.25],[.52,.5,.06,.27],[.69,.25,.1,.25]].map(b=>[V(b[0],b[1],b[2]),b[3]]),ring=(rad,v0,v1,m,n,drip)=>{const p=[],hit=[],I=[[],[]],dense=t=>t<.55?-.25+2.2*t/.55:1.95+(2*PI-2.2)*(t-.55)/.45;   // most of the rows where the bites are
+  for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){const u=dense(i%n/n),w=drip?drip(u):0,v=v0-w+(v1-v0+2*w)*j/m,edge=drip?Math.min(1,Math.min(j,m-j)/2.2):1,q=rad*(drip?.93+.07*Math.sqrt(1-(1-edge)**2):1),skin=(U,W)=>V((R+q*Math.cos(W))*Math.cos(U),(R+q*Math.cos(W))*Math.sin(U),q*Math.sin(W)*.92),P=skin(u,v),K=V(Math.cos(u),Math.sin(u),0).multiplyScalar(R-r*.55),d=P.clone().sub(K);let t=1,h=0;
+   const gap=Math.min(...bites.map(([b,s])=>P.distanceTo(b)-s));if(Math.abs(gap)<.017){for(let k=0;k<6;k++){const[b,s]=bites.reduce((A,B)=>P.distanceTo(A[0])-A[1]<P.distanceTo(B[0])-B[1]?A:B);P.sub(b).setLength(s).add(b);const U=Math.atan2(P.y,P.x),W=Math.atan2(P.z/.92,Math.hypot(P.x,P.y)-R);P.copy(skin(U,W))}h=1}   // a corner close to the edge of a bite goes exactly onto it
+   else if(gap<0){h=2;for(const[b,s]of bites){const f=K.clone().sub(b),A=d.dot(d),B=f.dot(d),D=B*B-A*(f.dot(f)-s*s);if(D>0){const x=(-B-Math.sqrt(D))/A;if(x>0&&x<t)t=x}}P.copy(K).addScaledVector(d,t)}
+   hit.push(h);p.push(P.x,P.y,P.z)}
+  for(let i=0;i<n;i++)for(let j=0;j<m;j++){const a=i*(m+1)+j,b=a+1,c=a+m+1,d=c+1;for(const T of[[a,c,b],[b,c,d]])I[+(T.every(x=>hit[x])&&T.some(x=>hit[x]>1))].push(...T)}
+  return I.map(ix=>{const e=new THREE.BufferGeometry();e.setAttribute('position',new THREE.Float32BufferAttribute(p,3));e.setIndex(ix);return e.toNonIndexed()})};
+ const smooth=e=>{const w=new THREE.BufferGeometry(),M=new Map(),p=e.attributes.position,P=[],I=[];for(let i=0;i<p.count;i++){const h=[p.getX(i),p.getY(i),p.getZ(i)].map(x=>x.toFixed(4)).join();if(!M.has(h)){M.set(h,P.length/3);P.push(p.getX(i),p.getY(i),p.getZ(i))}I.push(M.get(h))}w.setAttribute('position',new THREE.Float32BufferAttribute(P,3));w.setIndex(I);w.computeVertexNormals();return w};
+ const wave=u=>.12*Math.sin(u*5+.6)+.09*Math.sin(u*8+2),[body,bit]=ring(r,-PI,PI,44,150),[top]=ring(r+.03,.12,PI-.25,20,170,wave),d=group(mesh(smooth(body),dough),mesh(smooth(bit),crumb),mesh(smooth(top),ice));
+ const cols=[C.cream,C.yellow,C.teal,C.cream].map(gloss);many(46,i=>{const u=i*.7549%1*2*PI,v=.5+1.9*(i*.5698%1),q=r+.036,c=V(Math.cos(u),Math.sin(u),0),P=c.clone().multiplyScalar(R+q*Math.cos(v)).setZ(q*Math.sin(v)*.92);if(bites.some(([b,s])=>P.distanceTo(b)<s+.05))return;const n=c.multiplyScalar(Math.cos(v)).setZ(Math.sin(v)),s=mesh(cap(.02,.06,8),cols[(i*i+(i>>2))%4]);s.position.copy(P);s.quaternion.setFromUnitVectors(V(0,0,1),n.normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(V(0,0,1),i*1.7));d.add(s)});
+ d.position.set(0,.74,.08);d.rotation.set(-.5,.12,0);g.add(d);
+ for(const[x,y,z,s]of[[.78,.98,.2,.05],[.92,.78,.24,.035],[.36,-.86,.36,.05],[.52,-.88,.2,.035],[.98,1.08,.1,.028]])g.add(mesh(new THREE.IcosahedronGeometry(s,1),crumb,x,y,z,x*5,y*4,0,[1.2,.9,1]));
+ return bake(g)}
 
 // ---- Shock Guard: a shield with a loudspeaker in it, booming rings of force
 function shockGuard(){const g=group(mesh(loft(shield(1),RIM),brass()),mesh(loft(shield(1),FACE.map(([t,z])=>[t,.06+z*.25])),gloss(RED)),many(7,i=>{const p=shield(.9).getSpacedPoints(7)[i];return mesh(ball(.045,14),metal(0xfff0c0),p.x,p.y,.18)}));
@@ -74,4 +85,4 @@ function echoGuard(){const one=(rim,face,mark)=>group(mesh(loft(shield(.78),RIM.
  a.position.set(-.34,-.12,.36);b.position.set(.08,.08,-.16);c.position.set(.46,.27,-.68);const am=gloss(C.amber),ar=group(mesh(tube([[-.02,-.82,.3],[.3,-.84,.05],[.6,-.66,-.3],[.74,-.42,-.5]],.055,30),am),mesh(ball(.055,14),am,-.02,-.82,.3),mesh(cone(.15,.26,24),am,.78,-.3,-.56,-.25,0,-.3)),g=group(a,b,c,ar);g.rotation.y=-.2;return bake(group(g))}
 const glass2=(c,o)=>mat(c,{rough:.12,opacity:o});
 
-export default {VictorySnack:{rarity:'common',build:scavenger},ShockGuard:{rarity:'rare',build:shockGuard},ThickSkin:{rarity:'rare',build:thickSkin},ChainLightning:{rarity:'rare',build:chainLightning},Jetpack:{rarity:'epic',build:jetpack},DoubleTake:{rarity:'epic',build:echoGuard}};
+export default {VictorySnack:{rarity:'common',build:victorySnack},ShockGuard:{rarity:'rare',build:shockGuard},ThickSkin:{rarity:'rare',build:thickSkin},ChainLightning:{rarity:'rare',build:chainLightning},Jetpack:{rarity:'epic',build:jetpack},DoubleTake:{rarity:'epic',build:echoGuard}};

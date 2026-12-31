@@ -4,16 +4,16 @@
 import * as THREE from 'three';import * as kit from '../../kit.js';import {mergeGeometries} from '../../../vendor/addons/BufferGeometryUtils.js';
 import {Z,G,bus,TEAM,V,team,standing,reachable} from './state.js';import {damage,kill} from '../combat.js';import {burst} from '../../fx/particles.js';import {rand,clamp,easeOut,easeOutBack,smooth} from '../../util.js';
 /** time = seconds it runs (none: it happens at once). */
-export const DROPS={insta:{id:'insta',name:'One Tap',text:'Every hit pops a zombie',color:0xff5a48,time:30},double:{id:'double',name:'Double Tickets',text:'Everything pays twice',color:0xffb52e,time:30},
- ammo:{id:'ammo',name:'Full Bags',text:'All your guns are full again',color:0x4db8ff},popper:{id:'popper',name:'Party Popper',text:'Every zombie bursts',color:0xff7fb6,tickets:400},
- boards:{id:'boards',name:'Handyman',text:'Every window is boarded up',color:0xffd84a,tickets:200},sale:{id:'sale',name:'Fire Sale',text:'The prize box is cheap and everywhere',color:0xff8a2b,time:30}};
+export const DROPS={tap:{id:'tap',name:'One Tap',text:'Every hit pops a zombie',color:0xff5a48,time:30},double:{id:'double',name:'Double Tickets',text:'Everything pays twice',color:0xffb52e,time:30},
+ ammo:{id:'ammo',name:'Full Bags',text:'All your guns are full again',color:0x4db8ff},popper:{id:'popper',name:'Party Popper',text:'Every zombie bursts',color:0xff7fb6,tickets:300},
+ boards:{id:'boards',name:'Handyman',text:'Every window is boarded up',color:0xffd84a,tickets:250},dayoff:{id:'dayoff',name:"Duck's Day Off",text:'The duck is away. Prize boxes everywhere, almost free',color:0x2fbfae,time:25}};
 const IDS=Object.keys(DROPS),LIFE=26,BLINK=6,EVERY=[20,30],FIRST=[12,18],MOST=4,TOUCH=1.05,HOVER=1.08,SHARE=.25,GLASS=.5,BOTS_WAIT=9;   // a bot leaves it to people for the first 9 s
 export const lying=[];
 let bag=[],last='',due=0,fell=0,moved=false,show=null,glass=false;const pops=[];
 
 // ---------------------------------------------------------------- when one falls
 /** Can this one do anything just now? Nothing useless falls. */
-const useful=id=>!lying.some(d=>d.id===id)&&(id!=='sale'||moved&&Z.plan?.boxes?.length>0)&&(id!=='boards'||!!Z.plan?.windows?.some(w=>!(w.n>=6)))&&(id!=='ammo'||team().some(a=>(a.slots?.length||0)>1||a.slots?.[0]&&a.slots[0]!=='PewPistol'));
+const useful=id=>!lying.some(d=>d.id===id)&&(id!=='dayoff'||moved&&Z.plan?.boxes?.length>0)&&(id!=='boards'||!!Z.plan?.windows?.some(w=>!(w.n>=6)))&&(id!=='ammo'||team().some(a=>(a.slots?.length||0)>1||a.slots?.[0]&&a.slots[0]!=='PewPistol'));
 /** Each kind once, in a new order, then again: no long wait for your favourite, never the same twice in a row. */
 function next(){for(let go=0;go<2;go++){const i=bag.findIndex(id=>id!==last&&useful(id));if(i>=0)return bag.splice(i,1)[0];bag=IDS.slice();for(let j=bag.length;j>1;){const k=Math.random()*j--|0;[bag[j],bag[k]]=[bag[k],bag[j]]}}return null}
 const spread=()=>Math.max(rand(...EVERY),(Z.left||0)/MOST*rand(.75,1));                                        // big late rounds: the four are spread over the whole round
@@ -43,16 +43,16 @@ function bang(){const{to:p,yaw}=show;for(const z of Z.horde)if(z.alive)pops.push
 function popping(dt){for(let i=pops.length-1;i>=0;i--){const q=pops[i];if((q.t-=dt)>0)continue;pops.splice(i,1);const z=q.z;if(!z.alive)continue;const c=V(z.pos.x,z.pos.y+z.height*.6,z.pos.z),dir=c.clone().sub(show?.to||c).setY(0);dir.lengthSq()>.01?dir.normalize():dir.set(0,1,0);
   if(big(z)){damage(z,Math.min(z.maxHp*SHARE,z.hp-1),{pos:c,dir,kind:'popper',knock:0});burst({pos:c,kind:'star',n:12,size:.2,speed:7,life:1})}else kill(z,{pos:c,dir,kind:'popper',knock:2})}}
 /** One Tap: guests turn to glass. Their health is put aside, so the hit itself stays an ordinary hit (true numbers, one hit event, no giant damage for lifesteal or lightning to copy). Bosses keep theirs. */
-function tap(on){if(!on&&!glass)return;glass=on;for(const z of Z.horde){if(!z.alive||big(z))continue;if(on){if(z.hp>GLASS){z.whole=Math.max(z.whole||0,z.hp);z.hp=GLASS}}else if(z.whole){z.hp=z.whole;z.whole=0}}}
+function glassy(on){if(!on&&!glass)return;glass=on;for(const z of Z.horde){if(!z.alive||big(z))continue;if(on){if(z.hp>GLASS){z.whole=Math.max(z.whole||0,z.hp);z.hp=GLASS}}else if(z.whole){z.hp=z.whole;z.whole=0}}}
 
 // ---------------------------------------------------------------- the game
 export function start(){reset();moved=false;bag=[];last='';due=rand(...FIRST)}
 function reset(){lying.length=ghosts.length=pops.length=0;show=null;glass=false;fell=0;draw()}
-bus.on('z:round',()=>{fell=0;if(due<1)due=rand(8,16)});bus.on('z:box',e=>{if(e.state==='gone')moved=true});bus.on('z:spawn',e=>{if(Z.drops.insta>0&&e.v)tap(true)});
+bus.on('z:round',()=>{fell=0;if(due<1)due=rand(8,16)});bus.on('z:box',e=>{if(e.state==='gone')moved=true});bus.on('z:spawn',e=>{if(Z.drops.tap>0&&e.v)glassy(true)});
 export function step(dt){
- for(const id in Z.drops){if((id==='insta'||id==='double')&&Z.phase==='break'&&!(Z.left>0))continue;                   // nothing to shoot between rounds: their clock waits for you
+ for(const id in Z.drops){if((id==='tap'||id==='double')&&Z.phase==='break'&&!(Z.left>0))continue;                   // nothing to shoot between rounds: their clock waits for you
   if((Z.drops[id]-=dt)<=0){delete Z.drops[id];bus.emit('z:dropend',{id})}}
- tap(Z.drops.insta>0);
+ glassy(Z.drops.tap>0);
  for(let i=lying.length-1;i>=0;i--){const d=lying[i];d.t-=dt;d.age+=dt;d.spin+=dt*1.7;if(d.t<=0){lying.splice(i,1);burst({pos:d.pos,kind:'puff',n:7,colors:[0xfff1d6,0xffe2a0],size:.3,speed:1.4,life:.6});continue}
   if(d.age<.35)continue;let who=null,bd=1e9;const nobody=!G.actors.some(a=>a.isMe&&standing(a)&&!a.out);for(const a of G.actors){if(a.side!==TEAM||!a.alive||a.out||a.horde||!a.isMe&&(a.down||d.age<BOTS_WAIT&&!nobody))continue;                    // somebody on the floor may crawl onto one
    const x=a.pos.x-d.pos.x,z=a.pos.z-d.pos.z,q=x*x+z*z,r=TOUCH+(a.radius||.4);if(q<r*r&&q<bd&&Math.abs(a.pos.y+.8-d.pos.y)<1.7){bd=q;who=a}}
@@ -60,7 +60,7 @@ export function step(dt){
  for(let i=ghosts.length-1;i>=0;i--)if((ghosts[i].t+=dt/.38)>=1)ghosts.splice(i,1);
  if(show){show.t+=dt;if(!show.shot&&show.t>.42){show.shot=true;bang()}if(show.t>2.1&&!pops.length)show=null}
  popping(dt);clock.value+=dt;draw()}
-export function clear(){tap(false);reset();bus.emit('z:dropend',{id:null})}
+export function clear(){glassy(false);reset();bus.emit('z:dropend',{id:null})}
 
 // ---------------------------------------------------------------- how they are drawn: one mesh per toy that is there, one for all the light
 const clock={value:0},toys={},M4=new THREE.Matrix4(),TINT=new THREE.Color();let light=null,cam=null;
@@ -108,7 +108,7 @@ const TMP=V();
 // ---------------------------------------------------------------- the six toys, about 60 cm, made to be read from every side
 const BUILD={
  /** One Tap: the buzzer of a game show on a burst plate, with a fat 1 on the button. */
- insta(k){const{C}=k,g=k.group(),q=k.group();g.add(q);q.rotation.x=.82;q.position.y=-.02;
+ tap(k){const{C}=k,g=k.group(),q=k.group();g.add(q);q.rotation.x=.82;q.position.y=-.02;
   q.add(k.mesh(k.extrude(k.star(.33,.25,11),.035,.014),k.plastic(C.orange),0,-.155,0,Math.PI/2),k.mesh(k.extrude(k.star(.27,.21,11),.03,.01),k.plastic(C.cream),0,-.12,0,Math.PI/2,0,.14));
   q.add(k.mesh(k.lathe([[0,-.12],[.205,-.12],[.222,-.105],[.222,-.07],[.205,-.055],[0,-.055]],40),k.plastic(C.charcoal)),k.mesh(k.lathe([[.21,-.06],[.205,-.03],[.182,.03],[.17,.05],[.16,.055],[0,.055]],40),k.plastic(C.amber)),k.mesh(k.torus(.166,.02,40),k.metal(C.gold),0,.055,0,Math.PI/2));
   q.add(k.mesh(k.lathe([[.148,.05],[.15,.1],[.146,.125],[.13,.158],[.1,.184],[.06,.2],[0,.206]],40),k.mat(C.red,{rough:.22,clear:.6})));for(let i=0;i<10;i++){const a=i/10*6.283;q.add(k.mesh(k.ball(.0155,12),i%2?k.glow(0xfff0b8,1.6):k.glow(0xffb52e,.9),Math.cos(a)*.2,-.008,Math.sin(a)*.2))}
@@ -139,20 +139,43 @@ const BUILD={
   const curl=(a,c,len,out)=>{const P=[];for(let i=0;i<=16;i++){const t=i/16,r=.05+out*t,w=t*11,z=.03*Math.min(1,t*4);P.push([Math.cos(a)*r+Math.cos(w)*z,.08+len*t-.09*t*t,Math.sin(a)*r+Math.sin(w)*z])}q.add(k.mesh(k.tube(P,.0135,34),k.plastic(c)),k.mesh(k.ball(.0135,10),k.plastic(c),...P[16]))};
   [[.3,C.sky,.3,.17],[1.6,C.amber,.35,.12],[2.8,C.pink,.29,.18],[4,C.green,.33,.16],[5.2,C.coral,.36,.1]].forEach(a=>curl(...a));
   q.add(k.mesh(k.ball(.075,20),k.glow(0xffe08a,1.3),0,.1,0,0,0,0,[1,.7,1]));const bit=[C.red,C.sky,C.amber,C.green,C.pink,C.violet];for(let i=0;i<16;i++){const a=i*2.4,h=.17+(i*.618%1)*.2,r=.05+(i*.37%1)*.16;q.add(i%4?k.mesh(k.rbox(.042,.028,.011,.004,1),k.plastic(bit[i%6]),Math.cos(a)*r,h,Math.sin(a)*r,i,i*2,i*3):k.mesh(k.extrude(k.star(.034,.016),.013,.004),k.metal(C.gold),Math.cos(a)*r,h+.05,Math.sin(a)*r,.3,i*2,i))}return g},
- /** Handyman: a claw hammer with a smile, and the plank it is about to nail up. */
+ /** Handyman: a claw hammer with a badge that sticks its tongue out while it aims, and the plank it is about to nail up. */
  boards(k){const{C}=k,g=k.group(),q=k.group();g.add(q);q.rotation.z=.3;q.position.set(.02,0,0);const st=k.metal(0xb9c4d2),dk=k.metal(0x76818f);
   q.add(k.mesh(k.lathe([[0,-.31],[.026,-.31],[.036,-.3],[.038,-.27],[.03,-.15],[.026,.02],[.03,.1],[.03,.2],[0,.2]],24),k.plastic(C.wood),0,0,0,0,0,0,[1,1,.85]));q.add(k.mesh(k.lathe([[.036,-.302],[.044,-.29],[.045,-.13],[.036,-.115]],24),k.plastic(C.coral),0,0,0,0,0,0,[1,1,.88]));for(let i=0;i<5;i++)q.add(k.mesh(k.torus(.044,.0065,24),k.plastic(C.red),0,-.27+i*.031,0,Math.PI/2,0,0,[1,.88,1]));
   q.add(k.mesh(k.rbox(.13,.14,.125,.034,3),st,0,.17,0),k.mesh(k.cyl(.036,.05,.05,24),dk,-.085,.17,0,0,0,Math.PI/2),k.mesh(k.lathe([[0,-.045],[.066,-.045],[.08,-.034],[.082,.0],[.082,.03],[.07,.045],[0,.045]],32),st,-.145,.17,0,0,0,Math.PI/2),k.mesh(k.torus(.082,.007,32),dk,-.14,.17,0,0,Math.PI/2),k.mesh(k.rbox(.05,.022,.075,.008),k.plastic(C.darkwood),0,.245,0));
   const cl=new THREE.Shape();cl.moveTo(0,.055);cl.quadraticCurveTo(.12,.06,.185,-.075);cl.quadraticCurveTo(.1,-.012,0,-.052);cl.closePath();const claw=cl.getPoints(8).map(p=>[p.x,p.y]);for(const z of[-.034,.034])q.add(k.mesh(k.extrude(claw,.028,.011,3),st,.055,.175,z,0,z*-3,0));
-  for(const f of[1,-1]){const b=k.group();b.position.set(0,.17,f*.064);b.rotation.y=f<0?Math.PI:0;b.rotation.z=-.3*f;const ink=k.plastic(C.charcoal);b.add(k.mesh(k.cyl(.062,.062,.012,32),k.plastic(C.yellow),0,0,.002,Math.PI/2),k.mesh(k.torus(.06,.006,32),k.plastic(C.cream),0,0,.005));for(const x of[-.021,.021])b.add(k.mesh(k.ball(.0095,12),ink,x,.017,.009,0,0,0,[.85,1.35,.6]));b.add(k.mesh(k.tube([[-.032,-.008,.009],[-.02,-.026,.01],[0,-.033,.01],[.02,-.026,.01],[.032,-.008,.009]],.0058,20),ink));q.add(b)}
+  for(const f of[1,-1]){const b=k.group();b.position.set(0,.17,f*.064);b.rotation.y=f<0?Math.PI:0;b.rotation.z=-.3*f;const ink=k.plastic(C.charcoal);b.add(k.mesh(k.cyl(.062,.062,.012,32),k.plastic(0x1fb5a3),0,0,.002,Math.PI/2),k.mesh(k.torus(.06,.006,32),k.plastic(C.cream),0,0,.005),k.mesh(k.ball(.0125,14),ink,.021,.017,.009,0,0,0,[.9,1.25,.6]),k.mesh(k.ball(.004,8),k.glow(0xffffff,.8),.018,.023,.016));      // one eye open, one shut: it is aiming at the nail
+   b.add(k.mesh(k.tube([[-.036,.022,.009],[-.022,.013,.011],[-.036,.004,.009]],.0052,12),ink),k.mesh(k.tube([[-.034,-.014,.009],[-.014,-.023,.0105],[.012,-.022,.0105],[.03,-.012,.009]],.0052,18),ink),k.mesh(k.cap(.0125,.014,12),k.plastic(C.pink),.012,-.035,.0095,0,0,.18,[1,1,.55]),k.mesh(k.cap(.0022,.014,6),k.plastic(0xd0527f),.012,-.034,.0165,0,0,.18));q.add(b)}
   const p=k.group();p.rotation.z=-.62;p.position.set(0,-.07,-.075);p.add(k.mesh(k.rbox(.56,.125,.05,.014),k.plastic(0xd9a45c)));for(const f of[1,-1]){for(const[y,x,l]of[[.034,-.05,.36],[.004,.07,.3],[-.03,-.03,.42]])p.add(k.mesh(k.rbox(l,.0075,.006,.003,1),k.matte(C.wood),x,y,f*.025));p.add(k.mesh(k.torus(.018,.0045,16),k.matte(C.wood),.12,.012,f*.0255,0,0,0,[1.5,1,1]));for(const x of[-.225,.225])for(const y of[-.028,.03])p.add(k.mesh(k.cyl(.0145,.0145,.014,14),k.metal(),x,y,f*.028,Math.PI/2))}g.add(p);return g},
- /** Fire Sale: a price tag that is burning and does not mind. */
- sale(k){const{C}=k,g=k.group(),fl=(s)=>{const f=new THREE.Shape();f.moveTo(0,-.3*s);f.bezierCurveTo(.2*s,-.3*s,.3*s,-.17*s,.27*s,0);f.bezierCurveTo(.26*s,.08*s,.22*s,.13*s,.225*s,.22*s);f.bezierCurveTo(.16*s,.18*s,.13*s,.14*s,.12*s,.09*s);f.bezierCurveTo(.12*s,.22*s,.06*s,.29*s,-.02*s,.37*s);f.bezierCurveTo(-.02*s,.28*s,-.07*s,.23*s,-.11*s,.16*s);f.bezierCurveTo(-.14*s,.2*s,-.15*s,.23*s,-.205*s,.27*s);f.bezierCurveTo(-.19*s,.17*s,-.28*s,.09*s,-.28*s,-.04*s);f.bezierCurveTo(-.29*s,-.19*s,-.18*s,-.3*s,0,-.3*s);return f.getPoints(6).slice(0,-1).map(p=>[p.x,p.y])};
-  g.add(k.mesh(k.extrude(fl(1),.07,.03,4),k.mat(C.red,{rough:.3,clear:.6,glow:.35})),k.mesh(k.extrude(fl(.82),.1,.026,3),k.mat(C.orange,{rough:.3,clear:.6,glow:.6}),0,-.025,0),k.mesh(k.extrude(fl(.6),.13,.02,3),k.glow(C.yellow,.9),0,-.055,0));
-  const t=k.group();t.position.y=-.06;t.rotation.z=.16;g.add(t);const tag=w=>{const s=new THREE.Shape(),a=.12*w,b=.145*w,c=.075*w;s.moveTo(-a+.02,-b);s.lineTo(a-.02,-b);s.quadraticCurveTo(a,-b,a,-b+.02);s.lineTo(a,c);s.lineTo(.05*w,b+.03);s.quadraticCurveTo(0,b+.05,-.05*w,b+.03);s.lineTo(-a,c);s.lineTo(-a,-b+.02);s.quadraticCurveTo(-a,-b,-a+.02,-b);return s.getPoints(4).slice(0,-1).map(p=>[p.x,p.y])};
-  t.add(k.mesh(k.extrude(tag(1),.17,.012),k.plastic(C.red)),k.mesh(k.extrude(tag(.87),.19,.01),k.plastic(C.cream)));
-  for(const f of[1,-1]){const b=k.group();b.position.z=f*.108;b.rotation.y=f<0?Math.PI:0;const ink=k.plastic(C.red);b.add(k.mesh(k.torus(.02,.009,24),k.metal(C.gold),0,.118,.002),k.mesh(k.cyl(.013,.013,.01,16),k.matte(C.black),0,.118,.001,Math.PI/2),k.mesh(k.cap(.0135,.15,12),ink,0,-.03,.006,0,0,-.6),k.mesh(k.torus(.027,.0125,24),ink,-.05,.02,.006),k.mesh(k.torus(.027,.0125,24),ink,.05,-.08,.006));t.add(b)}
-  t.add(k.mesh(k.tube([[0,.118,.12],[.01,.19,.105],[.03,.25,.03],[.03,.25,-.03],[.01,.19,-.105],[0,.118,-.12]],.0085,24),k.matte(0xf0d9a8)));return g}};
+ /** Duck's Day Off: the duck who takes your tickets away is on holiday. Belly up on a striped towel, sunglasses on, one wing behind the head, the tie hangs over the other one, a paper parasol beside it. */
+ dayoff(k){const{C}=k,g=k.group(),T=k.THREE,yel=k.mat(0xffd02e,{rough:.3,clear:.6}),wing=k.mat(0xf5b91c,{rough:.35,clear:.5}),org=k.mat(0xff7a2a,{rough:.35,clear:.5}),teal=k.matte(0x1c9fa6),cream=k.matte(C.cream),ink=k.mat(0x181b22,{rough:.08,clear:1}),navy=k.matte(0x24407a);
+  // the towel: a soft band that lies flat in front and climbs up behind the back, seven stripes, fringes at both ends
+  const w=.5,n=7,line=new T.CatmullRomCurve3([[0,-.225,.35],[0,-.235,.2],[0,-.225,.03],[0,-.15,-.12],[0,.0,-.2],[0,.17,-.245]].map(p=>new T.Vector3(...p))),P=line.getSpacedPoints(16);
+  for(let i=0;i<n;i++){const V=[],I=[],x0=-w/2+i*w/n,x1=x0+w/n,h=.013;P.forEach((p,q)=>{const a=P[Math.max(0,q-1)],b=P[Math.min(P.length-1,q+1)],dy=b.y-a.y,dz=b.z-a.z,l=Math.hypot(dy,dz),ny=-dz/l,nz=dy/l;for(const[x,s]of[[x0,1],[x1,1],[x1,-1],[x0,-1]])V.push(x,p.y+ny*h*s,p.z+nz*h*s)});
+   for(let q=0;q<P.length-1;q++)for(let c=0;c<4;c++){const a=q*4+c,b=q*4+(c+1)%4;I.push(a,a+4,b,b,a+4,b+4)}const e=(P.length-1)*4;I.push(0,1,2,0,2,3,e,e+2,e+1,e,e+3,e+2);let G2=new T.BufferGeometry();G2.setAttribute('position',new T.Float32BufferAttribute(V,3));G2.setIndex(I);G2=G2.toNonIndexed();G2.computeVertexNormals();g.add(k.mesh(G2,i%2?cream:teal))}
+  for(let i=0;i<13;i++){const x=(i-6)*w/13;g.add(k.mesh(new T.BoxGeometry(.017,.045,.013),cream,x,-.226,.372,Math.PI/2+.1),k.mesh(new T.BoxGeometry(.017,.045,.013),cream,x,.193,-.25,.12))}
+  // the duck leans back against it
+  const d=k.group();g.add(d);d.position.set(-.04,-.03,.03);
+  d.add(k.mesh(k.ball(1,22),yel,0,-.055,-.01,-.5,0,0,[.17,.145,.2]),k.mesh(k.ball(.128,22),yel,0,.135,-.07),k.mesh(k.tube([[0,.25,-.08],[.015,.295,-.075],[.05,.305,-.06]],.015,10),yel));
+  d.add(k.mesh(k.ball(1,18),org,0,.103,.062,-.12,0,0,[.075,.022,.075]),k.mesh(k.ball(1,14),k.mat(0xff9440,{rough:.35,clear:.5}),0,.08,.05,.12,0,0,[.056,.018,.056]));                                  // a beak that smiles
+  for(const s of[-1,1])d.add(k.mesh(k.ball(.021,10),org,s*.042,.09,.085,0,0,0,[1,.6,.8]));
+  // sunglasses: two fat lenses, a coral frame, a glint
+  for(const s of[-1,1]){const l=k.group(k.mesh(k.ball(1,14),k.plastic(C.coral),0,0,-.006,0,0,0,[.063,.05,.024]),k.mesh(k.ball(1,16),ink,0,0,.004,0,0,0,[.052,.04,.024]),k.mesh(k.cap(.005,.026,6),k.glow(0xffffff,.9),-.016,.013,.026,0,.1,-.7));l.position.set(s*.058,.165,.046);l.rotation.set(-.1,s*.38,-s*.1);d.add(l,k.mesh(k.cap(.008,.1,6),k.plastic(C.coral),s*.121,.17,-.02,Math.PI/2,0,0))}
+  d.add(k.mesh(k.cap(.009,.03,6),k.plastic(C.coral),0,.172,.064,0,0,Math.PI/2));
+  // one wing behind the head, one on the belly with the loosened tie over it
+  d.add(k.mesh(k.ball(1,14),wing,-.158,.055,-.075,.15,0,.62,[.04,.105,.07]),k.mesh(k.ball(1,12),wing,-.165,.16,-.115,.1,.2,-.5,[.034,.09,.055]),k.mesh(k.ball(1,14),wing,.155,-.045,.035,-.35,.3,.5,[.046,.12,.075]));
+  // where the belly is at (x,y): the tie lies on it
+  const on=(x,y,o)=>{const c=Math.cos(.5),n=Math.sin(.5);for(let z=.3;z>-.1;z-=.004){const Y=y+.055,Z=z+.01,u=Y*c-Z*n,v=Y*n+Z*c;if((x/.17)**2+(u/.145)**2+(v/.2)**2<1)return[x,y,z+o]}return[x,y,.05]};
+  d.add(k.mesh(k.torus(.118,.021,28),k.plastic(0xffffff),0,.056,-.028,Math.PI/2+.34,0,-.1,[1,1,1.2]));for(const s of[-1,1])d.add(k.mesh(k.extrude([[0,.012],[s*.062,.02],[s*.044,-.036]],.014,.006,2),k.plastic(0xffffff),.01,.06,.106,-.45,0,-.08));
+  const tie=[on(.024,.045,.012),on(.066,.018,.014),on(.112,-.016,.016),[.166,-.05,.135],[.205,-.105,.13],[.215,-.185,.122]],W=[.017,.02,.025,.031,.037,.042];for(let i=0;i<5;i++){const a=tie[i],b=tie[i+1],m=a.map((v,q)=>(v+b[q])/2),dir=new T.Vector3(...b).sub(new T.Vector3(...a)),L=dir.length(),t=k.group(k.mesh(k.rbox(L+.024,W[i]+W[i+1],.016,.007,2),navy),k.mesh(k.rbox(.014,W[i]+W[i+1]+.004,.0185,.004,1),k.matte(C.amber),0,0,0,0,0,.4));
+   const X=dir.normalize(),N=new T.Vector3(.35,.1,1).addScaledVector(X,-X.dot(new T.Vector3(.35,.1,1))).normalize();t.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,new T.Vector3().crossVectors(N,X),N));t.position.set(...m);d.add(t)}
+  d.add(k.mesh(k.rbox(.05,.046,.036,.015,3),navy,...on(.008,.054,.012),-.5,0,-.35),k.mesh(k.extrude([[-.04,.004],[.04,.004],[0,-.044]],.012,.005),navy,.217,-.2,.121,0,.3,.03));
+  // two webbed feet in the sun
+  for(const s of[-1,1]){const f=k.group(k.mesh(k.extrude([[0,-.04],[.024,-.022],[.064,.058],[.052,.066],[.027,.032],[.007,.078],[-.007,.078],[-.027,.032],[-.052,.066],[-.064,.058],[-.024,-.022]],.012,.0085,3),org),k.mesh(k.cap(.017,.07,10),org,0,-.02,-.045,Math.PI/2+.3));f.position.set(s*.082,-.09,.232+.02*s);f.rotation.set(-.22,s*.12,-s*.28);d.add(f)}
+  // the paper parasol: eight folds, a wooden stick, a little ring
+  const p=k.group();g.add(p);p.position.set(.215,-.21,-.06);p.rotation.set(-.1,0,-.05);p.add(k.mesh(k.cyl(.0085,.0085,.6,8),k.matte(0xd9a45c),0,.29,0),k.mesh(k.cyl(.02,.02,.035,12),k.matte(C.coral),0,.46,0));
+  const R=.2,H=.095;for(let i=0;i<8;i++){const a=i/8*6.2832,b=a+.7854,m=(a+b)/2,q=[0,.02,0],e=[[a,0],[m,-.022],[b,0]].map(([v,o])=>[Math.cos(v)*R,-H+o,Math.sin(v)*R]),V=[...q,...e[1],...e[0],...q,...e[2],...e[1],...q,...e[0],...e[1],...q,...e[1],...e[2]];const G2=new T.BufferGeometry();G2.setAttribute('position',new T.Float32BufferAttribute(V,3));G2.computeVertexNormals();p.add(k.mesh(G2,k.matte([C.coral,C.cream,C.amber,C.cream][i%4]),0,.565,0),k.mesh(k.cap(.004,R*.98,5),k.matte(0xd9a45c),Math.cos(a)*R/2,.565-H/2+.012,Math.sin(a)*R/2,0,-a,Math.PI/2-.52))}
+  p.add(k.mesh(k.ball(.014,10),k.matte(C.coral),0,.592,0));return g}};
 /** For the viewer and the book: one toy in the game's own paint, without arg all six in two rows; 'light' adds the golden light. */
 export function model(k=kit,arg){const [id,lit]=(arg||'').split('+'),one=i=>new THREE.Mesh(melt(BUILD[i](k)),skin()),g=new THREE.Group();if(BUILD[id])g.add(one(id));else IDS.forEach((i,n)=>{const m=one(i);m.position.set((n%3-1)*.78,n<3?.4:-.4,0);g.add(m)});
  if(lit){const L=lamp(1);L.count=1;g.children[0].position.y=HOVER;shine(L,0,0,0,0,HOVER,1,DROPS[id]?.color||0xffffff);g.add(L)}return g}
@@ -160,9 +183,9 @@ export function model(k=kit,arg){const [id,lit]=(arg||'').split('+'),one=i=>new 
 // ---------------------------------------------------------------- small pictures for the screen, 32 x 32
 const ico=s=>`<svg class="sp-ico" viewBox="0 0 32 32" aria-hidden="true" stroke="#2e333d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${s}</svg>`;
 export const ICONS={
- insta:ico('<path fill="#ffb52e" d="M4 21h24l1.500 6.500h-27z"/><path fill="#ef4b3f" d="M6.500 21c0-9 3.500-15 9.500-15s9.500 6 9.500 15z"/><path fill="none" stroke="#fff1d6" stroke-width="3" d="M13.800 11.800L16.600 10v7.500"/>'),
+ tap:ico('<path fill="#ffb52e" d="M4 21h24l1.500 6.500h-27z"/><path fill="#ef4b3f" d="M6.500 21c0-9 3.500-15 9.500-15s9.500 6 9.500 15z"/><path fill="none" stroke="#fff1d6" stroke-width="3" d="M13.800 11.800L16.600 10v7.500"/>'),
  double:ico('<path fill="#ef4b3f" d="M7 5l22 4-2 10-22-4z"/><path fill="#ffb52e" d="M3 13.500h25V27H3v-4a2.800 2.800 0 0 0 0-5.500z"/><path fill="none" stroke-width="2.600" d="M9.500 18l4.500 5M14 18l-4.500 5M17.500 18.500c1.500-2 5-1.500 4.800.6-.2 1.700-3 2.400-4.800 4.400h5.200"/>'),
  ammo:ico('<path fill="#ffc53a" d="M7 14V8c0-3 1.500-5 3-5s3 2 3 5v6zM13 14V6.500C13 4 14.500 2 16 2s3 2 3 4.500V14zM19 14V8c0-3 1.500-5 3-5s3 2 3 5v6z"/><path fill="#2f7fea" d="M4.500 13h23l-1.500 14c-.2 1.500-1 2.500-2.500 2.500h-15c-1.500 0-2.300-1-2.500-2.500z"/><path fill="none" stroke="#fff1d6" d="M10 18c1.500 3.500 10.500 3.500 12 0"/>'),
  popper:ico('<path fill="#ef4b3f" d="M3.500 28.500L10 11.500l11 11z"/><path fill="none" stroke="#fff1d6" stroke-width="2.600" d="M8.300 18l6 6"/><path fill="none" stroke="#4db8ff" stroke-width="2.800" d="M15.500 14c0-4 4-3.500 3-8"/><path fill="none" stroke="#ffb52e" stroke-width="2.800" d="M19 17c4.500 1 4.500-3.500 9-2"/><circle cx="25" cy="7.500" r="2.600" fill="#ff7fb6"/>'),
- boards:ico('<path fill="#d9a45c" d="M2.500 22.500l24-6.500 1.800 6.500-24 6.500z"/><path fill="#ff7a59" d="M14 12h5v17h-5z"/><path fill="#c3cdd9" d="M5 4h14c5 0 8 2.500 9.500 8-3-2-6-2.500-9.500-2.500V13H5z"/><circle cx="14.500" cy="8.500" r="1.400" fill="#ffd84a"/>'),
- sale:ico('<path fill="#ff7a2e" d="M17 2c1 5 11 8 11 17.500C28 26 23 30 16 30S4 26 4 19.500C4 14 7 11.500 9 8.500c.7 2 1.500 3 3 3.500C12 8 14 5 17 2z"/><path fill="#fff1d6" d="M10.500 16.500L16 12l5.500 4.500V27h-11z"/><path fill="none" stroke="#ef4b3f" stroke-width="2.200" d="M18.500 18.500l-5 6M13.700 19h.1M18.300 24h.1"/>')};
+ boards:ico('<path fill="#d9a45c" d="M2.500 22.500l24-6.500 1.800 6.500-24 6.500z"/><path fill="#ff7a59" d="M14 12h5v17h-5z"/><path fill="#c3cdd9" d="M5 4h14c5 0 8 2.500 9.500 8-3-2-6-2.500-9.500-2.500V13H5z"/><circle cx="14.500" cy="8.500" r="1.400" fill="#1fb5a3"/>'),
+ dayoff:ico('<circle cx="16" cy="16" r="14" fill="#1c9fa6"/><path fill="#ffd02e" d="M6.500 27.500C5 19 6 7.500 15.500 7.500c7.500 0 9.500 6 8.500 11-.6 4 0 6.500 1.500 9-5.500 3.200-13.500 3.400-19 0z"/><path fill="#ff7a2a" d="M17 19.500c4-1.500 8.500-1.300 11.500.5-1.500 3.500-7.500 4.500-11.500 2z"/><path fill="#181b22" d="M7.500 12.500h17.500c.3 3.500-1.500 5.500-4 5.500s-4-1.500-4.500-3.500c-.7 2-2.200 3.500-4.700 3.500s-4.500-2-4.300-5.500z"/><path fill="none" stroke="#fff" stroke-width="1.500" d="M10 14.500l1.500 1.500M19 14.500l1.500 1.500"/>')};

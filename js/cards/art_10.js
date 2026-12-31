@@ -75,32 +75,41 @@ export default {
     k.mesh(k.lathe([[0,-L+.3],[.03,-L+.32],[.15,-.36],[.13,-.24],[0,-.2]],20),k.mat(C.amber,{glow:.5,rough:.4})));c.position.copy(e);g.add(c)});
   return k.bake(g)}},
 
- // A brass cartridge with a cartoon bomb for a nose, fuse burning, and the blast already behind it.
- Firecrackers:{rarity:'epic',build(k){const {C,THREE}=k,b=k.group(),brass=k.metal(C.gold);
-  b.add(k.mesh(k.lathe([[0,-1.02],[.36,-1.02],[.41,-.99],[.41,-.9],[.36,-.87],[.32,-.84],[.32,-.8],[.375,-.75],[.375,-.12],[.34,-.02],[.34,.06],[.38,.09],[.38,.15],[.33,.18],[0,.18]],44),brass));
-  for(const y of [-.62,-.24])b.add(k.mesh(k.cyl(.383,.383,y<-.5?.1:.06,44),k.plastic(C.red),0,y,0));
-  b.add(k.mesh(k.ball(.47,44),k.mat(0x2b303c,{rough:.22,clear:1}),0,.48,0),k.mesh(k.lathe([[.0,.88],[.17,.88],[.19,.9],[.19,1],[.165,1.03],[.09,1.03],[.08,.98],[0,.98]],28),k.plastic(C.steel)));
-  b.add(k.mesh(k.tube([[0,.96,0],[-.01,1.12,0],[-.09,1.25,.03],[-.22,1.3,.05],[-.33,1.24,.06]],.045,30),k.matte(0xf3dcae)));
-  const sp=(R,m,z)=>k.mesh(k.extrude(k.star(R,R*.48,8),.03,.02),m,-.38,1.22,.07+z);b.add(sp(.22,k.plastic(C.orange),0),sp(.14,k.glow(0xffe98a,1.3),.05));
-  turn(b,.2,.1,-.5,[-.12,-.12,.2]);
-  const burst=(R,n,m,z,q)=>{const s=new THREE.Shape();for(let i=0;i<=n*2;i++){const a=i/n*P+q,r=R*(i%2?.66:(i%4?.9:1.06));i?s.lineTo(Math.cos(a)*r,Math.sin(a)*r):s.moveTo(Math.cos(a)*r,Math.sin(a)*r)}return k.mesh(k.extrude(s,.09,.06,4),m,.17,.2,z)};
-  return k.bake(k.group(b,burst(.86,11,k.plastic(C.red),-.5,.1),burst(.7,11,k.plastic(C.orange),-.36,.2),burst(.52,11,k.plastic(C.yellow),-.22,.35)))}},
+ // A brass round dressed up for new year: a string of red paper crackers wound round it, the first one already going off.
+ Firecrackers:{rarity:'epic',build(k){const {C,THREE}=k,b=k.group(),V=(...a)=>new THREE.Vector3(...a),{sin,cos}=Math,brass=k.mat(0xffb42e,{rough:.24,metal:.5,clear:.6}),gold=k.mat(0xffcf4a,{rough:.3,metal:.35,clear:.6}),red=k.mat(0xd4201a,{rough:.5,clear:.4}),cream=k.plastic(C.cream),cord=k.matte(0xf3dcae);
+  b.add(k.mesh(k.lathe([[0,-1.05],[.37,-1.05],[.42,-1.02],[.42,-.93],[.37,-.9],[.33,-.87],[.33,-.82],[.385,-.77],[.385,.3],[.375,.36],[.33,.44],[.33,.5],[0,.5]],56),brass),k.mesh(k.lathe(new THREE.SplineCurve([[.31,.46],[.325,.5],[.32,.66],[.285,.85],[.215,1.02],[.12,1.13],[.04,1.17],[0,1.172]].map(q=>new THREE.Vector2(...q))).getPoints(40).map(q=>[Math.max(0,q.x),q.y]),64),cream),k.mesh(k.torus(.328,.03,48),brass,0,.5,0,P/2));
+  // the string winds down the case, a cracker at every knot
+  const at=t=>{const a=-.5+t*P*2*2.35;return V(cos(a)*.42,.42-t*1.12,sin(a)*.42)},n=13,pts=[];for(let i=0;i<=90;i++)pts.push(at(i/90).toArray());b.add(k.mesh(k.tube(pts,.03,240),cord));
+  const cracker=()=>{const g=k.group(k.mesh(k.lathe([[0,0],[.095,0],[.11,.015],[.11,.465],[.095,.48],[0,.48]],26),red));for(const y of[.055,.425])g.add(k.mesh(k.lathe([[.11,-.03],[.119,-.024],[.119,.024],[.11,.03]],26),gold,0,y,0));g.add(k.mesh(k.cyl(.066,.066,.012,20),cord,0,.48,0),k.mesh(taper(k,[[0,0,0],[.012,-.06,0],[0,-.12,0]],()=>.022,8),cord));g.scale.setScalar(1.3);return g};
+  for(let i=0;i<n;i++){const t=(i+.4)/n,p=at(t),o=V(p.x,0,p.z).normalize(),side=V(-o.z,0,o.x).multiplyScalar(i%2?.32:-.22),c=cracker(),d=o.clone().multiplyScalar(.72).add(side).add(V(0,-.78,0)).normalize();aim(k,c,d);c.position.copy(p).addScaledVector(d,.1);b.add(c)}
+  // from the last knot up over the nose: the lit end
+  const s=at(0);b.add(k.mesh(taper(k,[s.toArray(),[.46,.62,-.1],[.36,.95,.1],[.42,1.2,.2],[.6,1.3,.22]],()=>.032,40),cord));
+  const sp=(R,m,z,q)=>k.mesh(k.extrude(k.star(R,R*.48,8),.04,.025),m,.62,1.32,.24+z,0,.1,q);b.add(sp(.27,k.plastic(C.orange),0,0),sp(.17,k.glow(0xffe98a,1.2),.06,.35));
+  turn(b,.12,0,.3,[.0,0,0]);
+  // the last one is off already
+  const bang=(x,y,z,s,q)=>{const g=k.group();[[.46,k.plastic(0xf0441c),0],[.34,k.plastic(C.orange),.08],[.21,k.glow(0xffe98a,1),.16]].forEach(([R,m,d],i)=>g.add(k.mesh(k.extrude(k.star(R,R*.6,10),.05,.035,4),m,0,0,d,0,0,i*.3)));g.scale.setScalar(s);return turn(g,-.15,.25,q,[x,y,z])};
+  return k.bake(k.group(b,bang(-.52,-.86,.42,1.12,.1)))}},
 
- // A round flying buddy: four ducted fans, one big lens, a pocket blaster and a heart badge.
- BuddyDrone:{rarity:'epic',build(k){const {C,THREE}=k,g=k.group(),shell=k.plastic(C.cream),trim=k.plastic(C.orange),dark=k.plastic(C.charcoal);
-  g.add(k.mesh(k.ball(.46,44),shell,0,0,0,0,0,0,[1.05,.92,1]),k.mesh(k.lathe([[.0,-.44],[.2,-.42],[.36,-.31],[.455,-.13],[.485,-.02],[.49,.03],[.47,.05]],44),trim),k.mesh(k.torus(.487,.022,48),dark,0,.045,0,P/2));
-  g.add(k.mesh(k.lathe([[0,.43],[.12,.42],[.14,.45],[.12,.49],[0,.5]],24),trim),k.mesh(k.tube([[0,.48,0],[.0,.6,-.02],[.03,.72,-.05]],.02,12),dark),k.mesh(k.ball(.065,18),k.glow(C.red,.7),.035,.77,-.055));
-  const eye=k.group(k.mesh(k.lathe([[.3,-.1],[.32,-.02],[.31,.05],[.27,.08],[.23,.05],[.22,0],[0,0]],40),dark),k.mesh(k.ball(.235,32),k.mat(0x1ba8f0,{rough:.08,clear:1,glow:.35}),0,-.02,0,0,0,0,[1,.42,1]),k.mesh(k.torus(.12,.016,28),k.glow(0xaef0ff,1),0,.065,0,P/2),k.mesh(k.ball(.05,14),k.glow(0xffffff,1),.085,.075,-.085,0,0,0,[1,.4,1]));
-  eye.scale.setScalar(1.08);g.add(turn(eye,P/2,0,0,[0,.06,.49]),k.mesh(k.cylZ(.3,.36,.24,40),shell,0,.06,.36));
-  for(const x of [-1,1])for(const z of [-1,1]){const r=k.group(),X=x*.72,Z=z*.34-.1;
-   g.add(k.mesh(taper(k,[[x*.34,.1,z*.22],[x*.55,.24,z*.28-.05],[X,.24,Z]],t=>lerp(.085,.05,t),12),dark));
-   r.add(k.mesh(k.lathe([[.29,-.07],[.33,-.08],[.355,-.04],[.355,.05],[.33,.09],[.29,.08],[.28,0],[.29,-.07]],40),trim),k.mesh(k.lathe([[0,-.09],[.07,-.08],[.075,.06],[.05,.11],[0,.12]],18),dark));
-   for(let i=0;i<3;i++){const b=k.mesh(k.rbox(.21,.022,.1,.011),shell,.15,.05,0,.35);r.add(turn(k.group(b),0,i/3*P*2+x+z*.4,0))}
-   r.scale.setScalar(.76);g.add(turn(r,z*.1,0,-x*.16,[X,.32+(z<0?.1:0),Z]))}
-  const gun=k.group(k.mesh(k.rbox(.2,.17,.34,.05),dark,0,0,-.03),k.mesh(k.cylZ(.075,.075,.3),k.metal(C.steel),0,0,.2),k.mesh(k.torus(.075,.032,24),k.plastic(C.amber),0,0,.36),k.mesh(k.torus(.08,.02,24),k.plastic(C.amber),0,0,.2),k.mesh(k.cylZ(.05,.05,.02),k.mat(C.black),0,0,.35));
-  g.add(turn(gun,.06,0,0,[0,-.5,.14]),k.mesh(k.cyl(.07,.09,.12),dark,0,-.42,.08));
-  const h=new THREE.Shape();h.moveTo(0,-.1);h.bezierCurveTo(-.2,.03,-.1,.16,0,.06);h.bezierCurveTo(.1,.16,.2,.03,0,-.1);
-  const q=k.mesh(k.extrude(h,.02,.014),k.plastic(C.red));g.add(turn(k.group(q),-.42,.68,0,[.285,-.17,.345]));
-  const fl=k.group(k.mesh(k.extrude(k.star(.2,.09,7),.03,.02),k.plastic(C.orange)),k.mesh(k.extrude(k.star(.12,.055,7),.03,.015),k.glow(0xffe98a,1.2),0,0,.04));g.add(turn(fl,0,0,.2,[0,-.52,.62]));
-  return k.bake(k.group(turn(g,.08,.16,.08)))}},
+ // A drone is a bee: a fat clockwork bumblebee with propellers for wings, a key in its back, a scarf, and a gun for a sting.
+ BuddyDrone:{rarity:'epic',build(k){const {C,THREE}=k,g=k.group(),V=(...a)=>new THREE.Vector3(...a),{sin,cos}=Math,amb=k.mat(0xffb000,{rough:.42,clear:.55}),dark=k.mat(0x2b2f3a,{rough:.42,clear:.55}),cream=k.plastic(C.cream),wing=k.mat(0xf6e3bd,{rough:.6}),red=k.mat(0xd8241a,{rough:.4,clear:.5}),br=k.mat(0xffc24a,{rough:.24,metal:.55,clear:.6}),blk=k.mat(C.black,{rough:.08,clear:1}),steel=k.mat(0xcfd7e2,{rough:.22,metal:.45,clear:.7});
+  // body along Z, face to +Z: rings striped amber and charcoal, all one plump shape
+  const K=[[-.86,-.12,.0],[-.84,-.12,.07],[-.74,-.08,.2],[-.55,-.02,.37],[-.3,.02,.5],[-.02,.03,.55],[.2,.03,.52],[.36,.04,.45]],key=(t,i)=>{const q=t*(K.length-1),n=Math.min(K.length-2,q|0),u=q-n,at=j=>K[Math.min(K.length-1,Math.max(0,j))][i],a=at(n-1),b=at(n),c=at(n+1),d=at(n+2);return .5*(2*b+(c-a)*u+(2*a-5*b+4*c-d)*u*u+(3*b-a-3*c+d)*u*u*u)};
+  const band=(t0,t1,m)=>{const p=[],ix=[],n=56,N=12;for(let j=0;j<=N;j++){const t=t0+(t1-t0)*j/N,puff=1+.05*sin(j/N*P);for(let i=0;i<=n;i++){const a=i/n*P*2,r=Math.max(0,key(t,2))*puff;p.push(cos(a)*r,key(t,1)+sin(a)*r*.97,key(t,0))}}for(let j=0;j<N;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;ix.push(a,a+1,b,a+1,b+1,b)}const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(p,3));q.setIndex(ix);q.computeVertexNormals();return k.mesh(q,m)};
+  [0,.3,.44,.58,.72,.86,1].forEach((t,i,a)=>i&&g.add(band(a[i-1],t,i%2?dark:amb)));
+  const f=k.group();f.position.set(0,.1,.4);f.add(k.mesh(k.ball(.47,56),amb,0,0,0,0,0,0,[1.04,.95,.9]));
+  for(const s of[-1,1]){f.add(k.mesh(k.ball(.15,32),blk,s*.2,.05,.37,-.1,s*.42,0,[.95,1.12,.5]),k.mesh(k.ball(.043,14),k.glow(C.white,.8),s*.2+.05,.12,.44),k.mesh(k.ball(.075,20),k.plastic(C.coral),s*.33,-.13,.29,0,s*.8,0,[1.1,.75,.35]));
+   f.add(k.mesh(taper(k,[[s*.13,.38,.1],[s*.17,.58,.16],[s*.29,.7,.26]],t=>.028,20),dark),k.mesh(k.ball(.068,20),dark,s*.3,.71,.27))}
+  g.add(f);
+  // scarf with two flying ends
+  g.add(k.mesh(k.torus(.44,.1,56),red,0,.045,.17,.06,0,0,[1.06,1.02,1]));for(const[a,b,z]of[[.66,.24,0],[.56,-.1,.08]]){const t=u=>[.38+u*a,-.12+b*u*1.2+.07*sin(u*6.5),.18-u*.4-z],cut=(u,v)=>Array.from({length:7},(_,i)=>t(u+(v-u)*i/6)),R=q=>.07+.045*q;for(const[u,v,m]of[[0,.62,red],[.62,.78,cream],[.78,1,red]])g.add(k.mesh(taper(k,cut(u,v),q=>R(u+(v-u)*q)+(m===cream?.009:0),16),m));g.add(k.mesh(k.ball(.115,20),red,...t(1)))}
+  g.add(k.mesh(k.ball(.12,20),red,.4,-.12,.22));
+  // propellers: round tips, three blades, on two little masts
+  for(const s of[-1,1]){const r=k.group();for(let i=0;i<3;i++){const a=i/3*P*2+(s<0?-.4:-.55),q=k.group(k.mesh(k.extrude((()=>{const o=new THREE.Shape();o.moveTo(.03,-.04);o.bezierCurveTo(.16,-.12,.42,-.17,.47,0);o.bezierCurveTo(.46,.12,.2,.09,.03,.04);return o})(),.02,.014,3),wing,0,0,0,P/2-.28));q.rotation.y=a;r.add(q)}
+   r.add(k.mesh(k.lathe([[0,-.06],[.075,-.05],[.085,.02],[.06,.08],[0,.1]],28),br));r.position.set(s*.62,.72,-.08);r.rotation.set(.12,0,-s*.24);g.add(r,k.mesh(taper(k,[[s*.3,.4,-.1],[s*.46,.56,-.1],[s*.6,.7,-.08]],t=>.062-.02*t,14),dark))}
+  // key
+  const ky=k.group(k.mesh(k.cyl(.045,.045,.3,18),steel,0,.0,0),k.mesh(k.torus(.115,.045,30),steel,-.125,.24,0),k.mesh(k.torus(.115,.045,30),steel,.125,.24,0),k.mesh(k.cyl(.09,.1,.05,24),steel,0,-.1,0));g.add(turn(ky,-.35,.2,0,[0,.66,-.38]));
+  // the sting
+  const gun=k.group(k.mesh(k.rbox(.2,.18,.34,.05),dark),k.mesh(k.cylZ(.075,.085,.34,28),steel,0,0,.3),k.mesh(k.lathe([[.06,-.05],[.1,-.05],[.13,.03],[.12,.07],[.08,.07],[.05,.02]],32).rotateX(P/2),br,0,0,.48),k.mesh(k.torus(.09,.024,28),red,0,0,.2),k.mesh(k.cylZ(.05,.05,.02),blk,0,0,.5));
+  g.add(k.mesh(taper(k,[[0,-.14,-.78],[0,-.36,-.72],[0,-.52,-.46],[0,-.58,-.1]],t=>.13-.035*t,24),dark),turn(gun,.05,0,0,[0,-.6,.05]));
+  return k.bake(k.group(turn(g,.1,-.42,.06)))}},
 };

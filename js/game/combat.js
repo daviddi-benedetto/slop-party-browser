@@ -115,7 +115,7 @@ export function damage(v,amount,o={}){
  let killed=amount>=v.hp;
  if(killed&&endless(v)){amount=Math.max(0,v.hp-1);killed=false}                   // Practice: you never go down
  else if(killed&&v.status.winds>0){v.status.winds--;amount=Math.max(0,v.hp-1);killed=false;v.protect=Math.max(v.protect,.8);v.status.burn=v.status.poison=0;
-  if(v.isMe)bus.emit('notice',{a:v,text:'Second wind',sub:'Still standing',color:'#ffb52e'});bus.emit('heal',{a:v,amount:1,wind:true})}
+  if(v.isMe)bus.emit('notice',{a:v,text:'Snooze!',sub:'Five more minutes',color:'#ffb52e'});bus.emit('heal',{a:v,amount:1,wind:true})}
  v.hp-=amount;v.hurtT=G.time;if(a&&!self){v.lastHitBy=a;v.lastHitT=G.time}
  if(!soft){const w=o.knock??1,big=amount>=38||w>=1.5||o.throwBy>5;
   if(o.throwBy||o.up)shove(v,d,o.throwBy||0,o.up||0);else shove(v,d,w*KNOCK,0,o.def?.rpm>400&&!(o.def.pellets>1));

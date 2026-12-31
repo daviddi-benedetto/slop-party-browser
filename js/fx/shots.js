@@ -96,7 +96,7 @@ const plain={   // used when a weapon brings no model of its own
  ball(r,c){return group(mesh(K.ball(r),K.plastic(c)),mesh(K.torus(r*.97,r*.13),K.plastic(C.cream),0,0,0,Math.PI/2),mesh(K.cyl(r*.3,r*.3,r*.2),K.metal(C.gold),0,r*.94,0))},
  rocket(r,c){return group(mesh(K.lathe([[0,-r*4.6],[r*.55,-r*3.9],[r,-r*2.6],[r*1.05,-r*1.6]]),K.plastic(c),0,0,0,Math.PI/2),mesh(K.cylZ(r,r*.95,r*3.8),K.plastic(C.cream),0,0,r*.3),mesh(K.torus(r*1.02,r*.14),K.metal(C.gold),0,0,-r*1.6),mesh(K.torus(r,r*.12),K.plastic(c),0,0,r*1.3),mesh(K.cylZ(r*.6,r*.95,r*.8),K.metal(C.charcoal),0,0,r*2.6),
   [0,1,2,3].map(i=>{const f=mesh(K.extrude([[0,0],[r*1.3,-r*.9],[r*1.3,-r*1.9],[0,-r*1.6]],r*.16,r*.06),K.plastic(c));const p=group(f);f.rotation.x=-Math.PI/2;f.position.set(r*.8,0,r*.6);p.rotation.z=i*Math.PI/2+.78;return p}))},
- disc(r,c){const s=new THREE.Shape();for(let i=0;i<14;i++){const t=i/14*TAU,u=(i+.62)/14*TAU;s[i?'lineTo':'moveTo'](Math.cos(t)*r*.8,Math.sin(t)*r*.8);s.lineTo(Math.cos(u)*r*1.05,Math.sin(u)*r*1.05)}s.closePath();return group(mesh(K.extrude(s,r*.09,r*.03),K.metal(),0,0,0,Math.PI/2),mesh(K.cyl(r*.42,r*.46,r*.24),K.plastic(c)),mesh(K.cyl(r*.14,r*.14,r*.3),K.metal(C.gold)),mesh(K.torus(r*.62,r*.05),K.plastic(c),0,r*.04,0,Math.PI/2))}};
+ disc(r,c){return group(mesh(K.lathe([[0,-r*.06],[r*.36,-r*.06],[r*.4,0],[r,r*.17],[r*.99,r*.21],[r*.42,r*.06],[0,r*.04]],36),K.plastic(c)),mesh(K.torus(r*.99,r*.035),K.metal(C.gold),0,r*.19,0,Math.PI/2))}};
 const ring3=f=>[0,1,2].map(i=>{const p=group(f());p.rotation.z=i/3*TAU;return p});
 /** What the shot cards bolt onto a shot; made for a radius of 1, flying toward -Z. */
 const hoop=(R0,r)=>new THREE.TorusGeometry(R0,r,7,20);
@@ -184,7 +184,7 @@ function warm(){for(const d of Object.values(WEAPONS)){const k=d.proj?.kind;if(d
 /** First sight of a shot: decide its look once. Shot sizes and the muzzle offset (p.off) come from combat.js. */
 function adopt(p){const d=p.def,pr=d.proj||{},o=p.owner,kind=p.kind||pr.kind||'bolt',R0=pr.radius||.07,tint=p.reflected?o?.team:undefined;   // a shot that was sent back wears the colour of whoever sent it
  const v=p._shot||{last:V(),q:new THREE.Quaternion(),fly:V(),in:false};   // projectiles are recycled by combat.js, their notes with them
- v.id=p.id;v.def=d;v.owner=o;v.kind=kind;v.look=lookOf(p,o,d);v.last.copy(p.pos);v.q.identity();v.dist=p.dist||0;v.emit=v.emit2=v.tx=v.fz=v.age=v.stuck=v.air=0;v.hn=p.hits?.length||0;v.spin=R01()*TAU;v.wake=null;v.pool=null;v.gone=false;v.fly.copy(p.vel).normalize();v.col=col(tint??pr.color??0xffb52e);v.seed=R01()*50;
+ v.id=p.id;v.def=d;v.owner=o;v.kind=kind;v.look=lookOf(p,o,d);v.last.copy(p.pos);v.q.identity();v.dist=p.dist||0;v.emit=v.emit2=v.tx=v.fz=v.age=v.stuck=v.air=0;v.hn=p.hits?.length||0;v.spin=R01()*TAU;v.wake=null;v.pool=null;v.gone=false;v.bn=v.bt=0;v.fly.copy(p.vel).normalize();v.col=col(tint??pr.color??0xffb52e);v.seed=R01()*50;
  v.k=clamp((p.radius||R0)/R0,.3,6);v.r=R0*v.k;const w=v.wake=freshWake();if(w){w.mine=!!o?.isMe;w.who=sides(o);w.look=v.look;w.r=v.r;w.k=v.k;w.main=pr.trail||(kind==='bolt'?null:{width:v.r*.8/v.k,life:.22,color:pr.color});if(tint!==undefined)w.main={width:.07,life:.35};w.c=col(tint??w.main?.color??pr.color??0xffb52e)}
  if(kind!=='bolt'||pr.build&&!p.frag)v.pool=modelOf(d,kind);
  p._shot=v;return v}
@@ -196,7 +196,8 @@ function drawShot(p,dt){const d=p.def,pr=d.proj||{};if(!d)return;let v=p._shot;
  if(!v||v.id!==p.id||v.def!==d||v.owner!==p.owner||v.gone){if(v&&!v.gone)release(v);v=adopt(p)}seen.add(v);
  v.age+=dt;v.dist+=a.copy(p.pos).sub(v.last).length();v.last.copy(p.pos);const pos=P0.copy(p.pos);if(p.off)pos.add(p.off);const hole=p.hole>0?Math.min(1,(.9-p.hole)*7)*Math.min(1,p.hole*9):0,grow=Math.min(1,.35+v.age*14),spd=p.vel.length(),r=v.r*grow*(1+1.6*hole);
  if(!p.stuck&&spd>.1){dir.copy(p.vel).divideScalar(spd);v.fly.copy(dir);if(Math.abs(dir.y)>.999)q.setFromUnitVectors(FWD,dir);else{M.lookAt(b.set(0,0,0),dir,Y);q.setFromRotationMatrix(M)}
-  v.spin+=(pr.spin??(v.kind==='rocket'?5:0))*dt;if(v.kind==='disc'){v.spin+=pr.spin?0:28*dt;q.multiply(q2.setFromAxisAngle(Y,v.spin))}else if(v.kind==='rocket')q.multiply(q2.setFromAxisAngle(Z,v.spin));else if(pr.spin)q.multiply(q2.setFromAxisAngle(X,-v.spin));v.q.copy(q)}
+  v.spin+=(pr.spin??(v.kind==='rocket'?5:0))*dt;if(v.kind==='disc'){v.spin+=pr.spin?0:28*dt;const n=p.bounced|0;if(n!==v.bn){v.bn=n;v.bt=v.age}const t=.09+(n?.5*Math.exp(-(v.age-v.bt)*7):0),w=v.age*19+v.seed;q.multiply(q2.setFromAxisAngle(X,.3+t*Math.cos(w))).multiply(q2.setFromAxisAngle(Z,t*Math.sin(w))).multiply(q2.setFromAxisAngle(Y,v.spin))}   // a thrown plate: nose up, so you see its face; it wobbles a little, and reels after every wall
+  else if(v.kind==='rocket')q.multiply(q2.setFromAxisAngle(Z,v.spin));else if(pr.spin)q.multiply(q2.setFromAxisAngle(X,-v.spin));v.q.copy(q)}
  dir.copy(FWD).applyQuaternion(v.kind==='bolt'?v.q:q.identity());if(spd>.1)dir.copy(p.vel).divideScalar(spd);
  if(v.wake){pushPoint(v.wake,pos,.12);v.wake.bank=Math.min(3,p.bounced|0)}const k=v.look,c0=v.col,o_=!!p.owner?.isMe&&!v.pool,cam=G.camera?eyeDist(pos):10;
  if(k.heavy&&!p.frag&&!p.stuck&&v.dist>v.air){v.air=v.dist+3.2;if(cam<26&&(!p.owner?.isMe||v.dist<5))puffRing(pos,dir,Math.max(.16,r*2.4)*(p.owner?.isMe?.7:1),CREAM,.26,sides(p.owner))}
@@ -219,7 +220,10 @@ function drawShot(p,dt){const d=p.def,pr=d.proj||{};if(!d)return;let v=p._shot;
   for(let s=0;s<7;s++){const u=(v.age*1.5+s/7)%1,n=12,o=s*2.4+v.seed+(v.age*1.5+s/7|0)*1.7;q.setFromEuler(eu.set(o*1.3,o*.7,o));for(let j=0;j<n;j++){const f=clamp(u*1.35-j*.035,0,1),R0=r*lerp(5.2,1.05,f*f),t=f*f*7.5;c.set(Math.cos(t)*R0,0,Math.sin(t)*R0).applyQuaternion(q).add(pos);Q[j*3]=c.x;Q[j*3+1]=c.y;Q[j*3+2]=c.z;W[j]=r*.13*(j?1-j/n:.12);Al[j]=Math.min(1,u*4)*(1-u*u)*(1-j/n)}R.strip(Q,n,W,Al,s%3?VOID:AMBER,1)}
   D.add(pos,pos,r*1.2,r,DARK,0,0,1);D.add(pos,pos,r*1.5,r,VOID,.3,2,0)}}
 const eu=new THREE.Euler();
-function release(v){v.gone=true;if(v.wake)v.wake.live=false}
+/** China does not vanish, it breaks: white and coral pieces, a few of gold. */
+function crash(v){const n=eyeDist(v.last)>26?.5:1;puffs({pos:v.last,n:13*n|0,colors:CHIPS,kind:'shard',size:.21,size2:.09,speed:[2,6.5],dir:b.copy(v.fly).multiplyScalar(-.5).add(Y),spread:.8,life:.85,gravity:15});puffs({pos:v.last,n:8*n|0,colors:CHIPS,kind:'chunk',size:.085,size2:.03,speed:[2,5],dir:Y,spread:.9,life:.7,gravity:14});puffs({pos:v.last,n:2,colors:[0xfffaf0],kind:'puff',size:.12,size2:.3,speed:.6,life:.3})}
+const CHIPS=[0xfff8ec,0xfff8ec,0xfff8ec,0xef5a4e,0xef5a4e,0xf0b445];
+function release(v){if(!v.gone&&v.kind==='disc'&&v.dist>.4&&G.phase==='play')crash(v);v.gone=true;if(v.wake)v.wake.live=false}
 
 // ---------------------------------------------------------------- lightning
 const arcs=[];

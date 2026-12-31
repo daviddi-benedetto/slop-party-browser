@@ -264,7 +264,7 @@ bus.on('explode',e=>{const r=e.r||3,x=ear(e.pos),near=clamp(1-x.d/28,0,1),P=e.de
  const v=go('world',S.boom,{pos:e.pos,arg:{r,near,el},fall:.055/clamp(r/4,.6,1.8),vol:clamp(.62+r*.07,.65,1.15),p:rand(.93,1.07),send:.22+.05*r*(1-near*.5),must:r>2.5,life:2.8,delay:Math.min(x.d/340,.16),gap:['boom'+(r>2.5?'':'s'),r>2.5?.035:.06]});
  if(v&&r>2.5&&x.d<r*2.2){const k=clamp(1-x.d/(r*2.2),0,1);duck(1-.65*k,.35);if(k>.35)shock(k*clamp(r/6,.3,1))}});
 bus.on('impact',e=>{if(!e.pos)return;const m=later().imp,i=m.get(e.a);if(i)i.n++;else m.set(e.a,{e,n:1})});
-bus.on('bounce',e=>{if(e.pos&&ear(e.pos).d<30)go('world',S.bounce,{pos:e.pos,arg:{k:clamp((e.def?.damage||20)/80,0,1)},vol:.75,p:rand(.95,1.06)*1.12**clamp((e.n||1)-1,0,5),life:.5,gap:['bnc',.045]})});
+bus.on('bounce',e=>{if(e.pos&&e.def?.id!=='FlyingSaucers'&&ear(e.pos).d<30)go('world',S.bounce,{pos:e.pos,arg:{k:clamp((e.def?.damage||20)/80,0,1)},vol:.75,p:rand(.95,1.06)*1.12**clamp((e.n||1)-1,0,5),life:.5,gap:['bnc',.045]})});
 // a shot that passes close to somebody's head (not the shooter's own)
 bus.on('tracer',e=>{if(!e.from||!e.to||e.chain)return;const f=e.from,x=e.to.x-f.x,y=e.to.y-f.y,z=e.to.z-f.z,L=x*x+y*y+z*z;if(!L)return;let best=2.2,bp=null;
  for(let i=0;i<people();i++){const c=earAt(i);if(c.seat?c.seat.actor===e.a:who(e.a))continue;const t=((c.x-f.x)*x+(c.y-f.y)*y+(c.z-f.z)*z)/L;if(t<=.05||t>=.98)continue;const px=f.x+x*t,py=f.y+y*t,pz=f.z+z*t,d=Math.hypot(px-c.x,py-c.y,pz-c.z);if(d<best){best=d;bp={x:px,y:py,z:pz}}}

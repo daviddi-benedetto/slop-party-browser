@@ -4,7 +4,7 @@
 // Zombies that got lost come in again near the people. Whatever breaks elsewhere, a round always ends.
 // Also emits: z:ambush{a,n} (a group comes from behind this person) · z:cards{a,hand} (three cards lie there) · z:carded{a,id} · z:lost{v} (a lost one comes in again). A zombie with z.last===true is one of the last few.
 import {Z,G,bus,RULES,team,standing,reachable} from './state.js';import {KINDS,pickKind} from './kinds.js';import {spawn,relocate,api} from './brain.js';
-import {rand,pick,clamp} from '../../util.js';import {seatOf} from '../seats.js';import {drawHand} from '../stats.js';import {pickCard} from '../match.js';import {kill} from '../combat.js';
+import {rand,pick,clamp} from '../../util.js';import {seatOf} from '../seats.js';import {drawHand} from '../stats.js';import {pickCard} from '../match.js';import {kill} from '../combat.js';import {burst} from '../../fx/particles.js';
 /** The rhythm in numbers: seconds and metres (how many zombies and how strong stands in RULES). */
 export const BEAT={NEAR:6,CLEAR:15,BEST:20,FAR:45,             // never closer than NEAR (behind a window), out of the ground CLEAR and more if there is such a place, best walk to the people, further away than FAR = left behind
  LAST:3,AGAIN:8,WAIT:20,                                        // the last LAST zombies run and hunt: out of touch for AGAIN s = comes in again close by, for WAIT s = bursts, so no round waits longer for one zombie
@@ -31,8 +31,14 @@ export function begin(n){const p=Math.max(1,team().length);Z.round=n;Z.kind=RULE
  Object.assign(R,{gap:BEAT.QUIET(n),group:0,size:0,peak:0,breath:0,breathed:9,behind:false,rest:Math.max(R.rest,15),calm:0,quiet:0,fail:0,last:0,tries:0,first:null,mixed:false,end:null,cards:false,fast:false});
  Z.left=R.todo+R.bosses+living();bus.emit('z:round',{n,kind:Z.kind});if(Z.twist)bus.emit('z:twist',{n,kind:Z.twist})}
 function finish(){Z.phase='break';Z.left=0;Z.twist=null;const n=Z.round,cards=RULES.CARD(n);R.wait=cards?HAND.AFTER+BEAT.CARD+HAND.SHOP:RULES.BREAK;R.cards=cards;R.since=0;
- if(Z.kind==='pinata'){const p=R.end&&reachable(R.end)?R.end:G.nav?.near((standers()[0]||team()[0])?.pos);if(p)Z.parts?.drops?.drop?.('ammo',p.clone?.()||p)}
+ if(Z.kind==='pinata'){const p=R.end&&reachable(R.end)?R.end:G.nav?.near((standers()[0]||team()[0])?.pos);if(p)sweets(p)}
  bus.emit('z:clear',{n});bus.emit('z:break',{n:n+1,left:R.wait});if(cards)for(const a of team())a.offer={hand:null,left:BEAT.CARD,max:BEAT.CARD,t:0}}
+
+/** The last piñata was the fat one: a heap of sweets that heals everybody and pays. Bullets come from the ordinary draw. */
+function sweets(p){const at={x:p.x,y:(p.y||0)+.7,z:p.z};for(const a of team()){if(a.out)continue;if(standing(a))a.hp=Math.max(a.hp,a.maxHp);Z.parts?.tickets?.give?.(a,RULES.SWEETS,'drop',a.pos)}
+ for(const[kind,n,size,speed,life]of[['chunk',44,[.07,.15],[4,10],3.4],['star',16,.15,[4,8],1.8],['puff',8,.5,3,.8]])burst({pos:at,kind,n,size,speed,life,colors:kind==='puff'?[0xfff1d6,0xffd9e8]:SWEET,dir:UP,spread:.45,gravity:kind==='puff'?0:11,drag:kind==='puff'?2:.7,bounce:kind!=='puff',spin:8});
+ bus.emit('z:sweets',{pos:at})}
+const SWEET=[0xff7fb6,0xffd84a,0x4db8ff,0x9bd63c,0xfff1d6,0xff9130],UP={x:0,y:1,z:0};
 
 export function step(dt){hands(dt);if(R.over)return;R.rest-=dt;R.calm+=dt;R.hurt=Math.max(0,R.hurt-dt*14);R.quiet+=dt;
  if(Z.phase==='break'){R.wait-=dt;R.since+=dt;if(R.cards&&!team().some(a=>a.offer&&seatOf(a))){R.cards=false;R.wait=Math.min(R.wait,Math.max(HAND.SHOP,RULES.BREAK-R.since))}if(R.wait<=0)begin(Z.round+1);return}

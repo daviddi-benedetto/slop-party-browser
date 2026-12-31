@@ -74,31 +74,40 @@ export default {
   e.position.set(0,.8,-.05);e.rotation.y=.62;g.add(e);
   const ye=k.plastic(C.amber);g.add(mesh(arrow(k,.46,.18,.22,.24,.13),ye,-.5,1.6,.1,0,0,-P/2-.62),mesh(arrow(k,.46,.18,.22,.24,.13),ye,.66,1.74,.1,0,0,P/2+.62));
   return k.bake(g)}},
- // A toy missile that has turned right round to find its target
- NosyBullets:{rarity:'epic',build(k){const {C,mesh}=k,g=k.group(),P=Math.PI,T=k.group(),red=k.plastic(C.red),white=k.plastic(C.white),amber=k.plastic(C.amber);
-  T.add(mesh(k.lathe([[0,-.1],[.44,-.1],[.5,-.06],[.51,0],[.49,.05],[.44,.065],[.38,.05],[0,.05]],56),red),mesh(k.lathe([[.385,.03],[.375,.07],[.27,.07],[.26,.03]],56),white),mesh(k.lathe([[.265,.03],[.255,.085],[.15,.085],[.14,.03]],56),red),mesh(k.lathe([[.145,.03],[.135,.1],[.07,.125],[0,.13]],40),k.plastic(C.yellow)));
-  const t=k.group(T);T.rotation.x=P/2;t.position.set(.74,.6,-.12);t.rotation.set(-.1,-.42,0);g.add(t);
-  const m=k.group(),body=k.plastic(C.cream);
-  m.add(mesh(k.lathe([[0,-.36],[.13,-.36],[.17,-.3],[.2,-.15],[.205,.05],[.195,.16]],40),body),mesh(k.lathe([[.197,.15],[.185,.24],[.15,.34],[.1,.41],[0,.41]],40),red),mesh(k.lathe([[.205,-.07],[.214,-.06],[.216,.03],[.205,.04]],40),k.plastic(C.teal)),
-   mesh(k.torus(.105,.03,28),k.plastic(C.charcoal),0,.4,0,P/2),mesh(k.ball(.092,24),k.glow(C.lime,1),0,.405,0),mesh(k.lathe([[.1,-.34],[.12,-.4],[.155,-.47],[.13,-.47],[.08,-.38]],32),k.metal(0xcfd7e2)),mesh(k.lathe([[0,-.74],[.04,-.68],[.1,-.56],[.11,-.46],[.06,-.4],[0,-.4]],24),k.plastic(C.orange)),mesh(k.lathe([[0,-.7],[.05,-.56],[.06,-.46],[0,-.4]],20),k.glow(C.yellow,1.6)));
-  for(let i=0;i<4;i++){const f=k.group(mesh(k.extrude([[.14,-.08],[.36,-.26],[.38,-.44],[.3,-.46],[.14,-.33]],.045,.018),amber));f.rotation.y=i*P/2+P/4;m.add(f)}
-  for(let i=0;i<6;i++){const a=i/6*TAU;m.add(mesh(k.ball(.018,8),k.plastic(C.steel),Math.cos(a)*.203,.105,Math.sin(a)*.203))}
-  m.position.set(-.33,.2,.24);m.rotation.set(-.12,.3,-1.12);m.scale.setScalar(1.36);g.add(m);
-  // the way it came: a fat swoosh with a bright core, thin where the turn began
-  const way=[[-1.02,-.2,.2],[-1.3,-.42,.12],[-1.26,-.78,.05],[-.86,-.98,.03],[-.36,-.9,.04],[.1,-.66,.04],[.58,-.62,.02]];
-  g.add(mesh(taper(k,way,t=>(.12-.1*t)*Math.min(1,.3+t*16),0,90,18),k.plastic(C.orange)),mesh(taper(k,way.slice(0,6).map(([x,y,z])=>[x,y+.015,z+.075]),t=>(.06-.05*t)*Math.min(1,.2+t*12),0,80,14),k.plastic(C.amber)));
-  return k.bake(g)}},
- // A bomb that already has its halo and wings, and is about to go off anyway
- PartyPooper:{rarity:'epic',build(k){const {C,mesh}=k,g=k.group(),P=Math.PI,steel=k.mat(0xcfd7e2,{rough:.22,metal:.45,clear:.7}),body=k.mat(0x343a47,{rough:.25,clear:1}),hot=k.mat(0xff7a1c,{glow:.75,rough:.4});
-  g.add(mesh(k.ball(.52,56),body,0,-.22,0));const n=k.group(mesh(k.lathe([[.2,.46],[.21,.52],[.19,.56],[.17,.57],[.17,.64],[.14,.67],[.07,.67],[.05,.62],[0,.62]],36),steel),mesh(k.torus(.205,.03,36),k.plastic(C.red),0,.5,0,P/2));n.position.y=-.22;g.add(n);
-  g.add(mesh(taper(k,[[0,.38,0],[.01,.55,.01],[.1,.68,.02],[.1,.82,.02],[.2,.93,.02]],.04,.036,40),k.matte(0xe9c48c)));
-  g.add(mesh(burst(k,.25,.12,8,.05),k.plastic(C.orange),.22,.97,0,0,.2,.1),mesh(burst(k,.13,.06,8,.06),k.glow(C.amber,1),.22,.97,.05,0,.2,.5));
-  g.add(mesh(k.torus(.36,.05,56),k.mat(C.gold,{rough:.2,glow:.45,clear:1}),0,.66,0,P/2+.32,-.12,0));
-  // glowing cracks running over the shell
-  const on=(a,e,r=.522)=>[Math.sin(a)*Math.cos(e)*r,Math.sin(e)*r-.22,Math.cos(a)*Math.cos(e)*r];
-  for(const c of [[[.15,.55],[.32,.3],[.12,.08],[.36,-.16],[.22,-.42]],[[.12,.08],[-.16,-.04],[-.3,-.24]],[[.36,-.16],[.62,-.1],[.78,-.28]]]){const p=c.map(q=>on(...q));for(let i=0;i<p.length-1;i++){const a=c[i],b=c[i+1];g.add(mesh(taper(k,[p[i],on((a[0]+b[0])/2,(a[1]+b[1])/2),p[i+1]],.03-.004*i,.026-.004*i,8,8),hot))}p.forEach((q,i)=>g.add(mesh(k.ball(.03-.004*i,10),hot,...q)))}
-  const wh=k.mat(C.white,{rough:.5,clear:.3}),cr=k.mat(0xffe9c9,{rough:.5,clear:.3}),fe=k.lathe([[0,0],[.045,.03],[.075,.14],[.088,.3],[.07,.42],[.035,.485],[0,.5]],18);
-  for(const s of [-1,1]){const w=k.group();[[6,.98,1.2,-.2,1.12,0,wh],[5,.72,1.1,-.1,1,.055,cr],[4,.46,1.05,0,.95,.1,wh]].forEach(([c,l,a0,a1,wd,z,m])=>{for(let i=0;i<c;i++){const t=i/(c-1),a=a0+(a1-a0)*t,q=mesh(fe,m,Math.cos(1.1)*.12*(1-t),.13*(1-t)-.02,z+i*.004,0,0,a-P/2);q.scale.set(wd,l*(1.32-.42*t),.42);w.add(q)}});
-   w.add(mesh(k.ball(.1,20),wh,.02,.06,.1,0,0,0,[1,1.3,.7]));w.position.set(s*.42,-.1,-.12);w.scale.set(s*1.32,1.32,1.32);w.rotation.y=-s*.18;g.add(w)}
+ // A little rocket with an enormous wet dog's nose, sniffing its way along a trail of scent to the target
+ NosyBullets:{rarity:'epic',build(k){const {C,mesh,THREE}=k,g=k.group(),P=Math.PI,m=k.group(),cream=k.plastic(C.cream),amber=k.plastic(C.amber),teal=k.plastic(C.teal),clay=k.mat(0x34303c,{rough:.22,clear:1}),hole=k.matte(0x0c0a10);
+  // the rocket, nose up +Y
+  m.add(mesh(k.lathe([[0,-.7],[.16,-.7],[.2,-.65],[.26,-.45],[.29,-.15],[.295,.1],[.285,.28],[.25,.44],[.17,.57],[.08,.63],[0,.64]],48),cream),mesh(k.lathe([[.293,-.12],[.312,-.1],[.314,.07],[.297,.09]],48),teal));
+  const tail=k.group(mesh(k.lathe([[.13,-.4],[.15,-.46],[.21,-.55],[.18,-.55],[.1,-.44]],36),k.metal(0xcfd7e2)),mesh(k.lathe([[0,-1.12],[.05,-1.0],[.14,-.78],[.16,-.62],[.09,-.5],[0,-.5]],28),k.mat(0xff7a1c,{glow:.75,rough:.4})));tail.position.y=-.28;m.add(tail);
+  for(let i=0;i<4;i++){const f=k.group(mesh(k.extrude([[.22,.0],[.5,-.26],[.55,-.54],[.44,-.58],[.16,-.36]],.07,.03,4),amber));f.rotation.y=i*P/2+P/4;f.position.y=-.26;m.add(f)}
+  // the snout and the nose: one shiny lump, wide on top, with a groove and two pressed nostrils (local +Y = forward, +Z = down)
+  for(const s of[-1,1]){m.add(mesh(k.ball(.235,32),cream,s*.165,.5,.17,0,0,0,[1,.95,.95]));for(const[x,y,z]of[[.2,.7,.25],[.3,.66,.2],[.25,.665,.31]])m.add(mesh(k.ball(.02,8),hole,s*x,y,z))}
+  const e=new THREE.SphereGeometry(1,80,56),p=e.attributes.position,W=81,ix=[],cut=[[.36,-.02],[.46,.02],[.56,-.02],[.65,-.12],[.7,-.26]];
+  const at=(x,y,z)=>{let r=1;const f=Math.max(0,z);r-=.13*f*Math.exp(-((x/.07)**2))*Math.min(1,Math.max(0,.35-y)*3);let q=9;for(const[a,b]of cut)q=Math.min(q,Math.hypot(Math.abs(x)-a,y-b));if(z>0)r+=.03*Math.exp(-(((q-.28)/.1)**2))-.13*Math.exp(-((q/.15)**2));
+   const S=v=>Math.sign(v)*Math.abs(v)**.86;return[S(x)*.3*(1+.24*y)*r,S(y)*.235*r,z*.23*r]};
+  for(let i=0;i<p.count;i++)p.setXYZ(i,...at(p.getX(i),p.getY(i),p.getZ(i)));for(let j=0;j<56;j++)for(let i=0;i<80;i++){const A=j*W+i,B=j*W+(i+1)%80,c=A+W,D=B+W;ix.push(A,c,B,B,c,D)}
+  const w=new THREE.BufferGeometry();w.setAttribute('position',p);w.setIndex(ix);w.computeVertexNormals();const n=k.group(mesh(w,clay));
+  for(const s of[-1,1]){const L=cut.map(([a,b])=>at(s*a,b,Math.sqrt(1-a*a-b*b)));n.add(mesh(k.tube(L,.042,16),hole));for(const i of[0,4])n.add(mesh(k.ball(.042,12),hole,...L[i]))}
+  n.position.set(0,.7,-.1);n.rotation.x=-P/2-.1;n.scale.setScalar(1.12);m.add(n);
+  const Y=new THREE.Vector3(.72,-.12,.68).normalize(),X=new THREE.Vector3().crossVectors(Y,new THREE.Vector3(0,-1,0)).normalize();m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,new THREE.Vector3().crossVectors(X,Y)));m.position.set(-.38,.2,-.2);m.scale.setScalar(1.5);g.add(m);
+  // the scent, and what it smells of
+  const c=new THREE.CatmullRomCurve3([[.46,-.68,.6],[.72,-.86,.5],[1.04,-.8,.35],[1.22,-.46,.2],[1.24,-.08,.05]].map(p=>new THREE.Vector3(...p)));for(let i=0;i<7;i++){const p=c.getPointAt(i/6);g.add(mesh(k.ball(.085-.005*i,20),k.mat(C.lime,{rough:.3,clear:.7,glow:.15}),p.x,p.y,p.z))}
+  const T=k.group(mesh(k.lathe([[0,-.1],[.44,-.1],[.5,-.06],[.51,0],[.49,.05],[.44,.065],[.38,.05],[0,.05]],56),teal),mesh(k.lathe([[.385,.03],[.375,.07],[.27,.07],[.26,.03]],56),cream),mesh(k.lathe([[.265,.03],[.255,.085],[.15,.085],[.14,.03]],56),teal),mesh(k.lathe([[.145,.03],[.135,.1],[.07,.125],[0,.13]],40),k.plastic(C.yellow)));T.rotation.x=P/2;
+  const t=k.group(T);t.position.set(1.16,.42,-.15);t.rotation.set(-.1,-.1,0);t.scale.setScalar(.66);g.add(t);return k.bake(g)}},
+ // The bomb nobody should have invited: a party hat with the fuse where the pompom belongs, and a paper blower in full blast.
+ PartyPooper:{rarity:'epic',build(k){const {C,mesh}=k,g=k.group(),P=Math.PI,{sin,cos}=Math,body=k.mat(0x343a47,{rough:.22,clear:1}),pink=k.mat(0xe8246e,{rough:.32,clear:.8}),yel=k.mat(0xffbe12,{rough:.32,clear:.8}),cream=k.plastic(C.cream),lime=k.plastic(0x7fce1e);
+  g.add(mesh(k.ball(.6,64),body,0,-.24,0));
+  // hat: a cone wound with stripes, frill at the foot
+  const hat=k.group(),cone=(odd,n=10,H=.92,R=.4)=>{const p=[],ix=[];for(let s=odd;s<n;s+=2){const o=p.length/3;for(let j=0;j<=24;j++)for(let i=0;i<=6;i++){const v=j/24,a=-(s+i/6)/n*TAU-v*2.1,r=R*(1-v)+.035*v;p.push(cos(a)*r,v*H,sin(a)*r)}for(let j=0;j<24;j++)for(let i=0;i<6;i++){const a=o+j*7+i,b=a+7;ix.push(a,a+1,b,a+1,b+1,b)}}
+   const q=new k.THREE.BufferGeometry();q.setAttribute('position',new k.THREE.Float32BufferAttribute(p,3));q.setIndex(ix);q.computeVertexNormals();return q};
+  hat.add(mesh(cone(0),pink),mesh(cone(1),yel));for(let i=0;i<18;i++){const a=i/18*TAU;hat.add(mesh(k.ball(.072,16),cream,cos(a)*.405,.015+(i%2)*.02,sin(a)*.405))}
+  hat.add(mesh(taper(k,[[0,.88,0],[.01,1,0],[.07,1.08,.01],[.08,1.17,.02]],.036,.032,20),k.matte(0xe9c48c)),mesh(burst(k,.27,.13,8,.05),k.plastic(C.orange),.08,1.24,.02,0,.2,.1),mesh(burst(k,.15,.075,8,.06),k.glow(0xffdf5a,1),.08,1.24,.075,0,.2,.5));
+  hat.position.set(-.2,.2,.06);hat.rotation.set(.12,0,.38);g.add(hat);
+  // blower: mouthpiece, then a fat paper tube in stripes that rolls up at its end
+  const pts=[],c=[1.12,.0],n=70;for(let i=0;i<=n;i++){const t=i/n;if(t<.4){const u=t/.4;pts.push([.42+(c[0]-.42)*u,-.36+.07*u-.05*sin(u*P),.62+.06*u])}else{const u=(t-.4)/.6,a=-P/2+u*P*3.1,r=.29*(1-u*.7);pts.push([c[0]+cos(a)*r,c[1]+sin(a)*r,.68+.02*u])}}
+  const m=14;for(let i=0;i<m;i++){const a=i/m*n|0,b=(i+1)/m*n|0;g.add(mesh(taper(k,pts.slice(a,Math.min(n,b+1)+1),t=>{const q=(i+t)/m;return .112-.056*q+.004*sin(q*P*m)},0,10,16),i%2?yel:pink))}
+  g.add(mesh(k.ball(.05,16),pink,...pts[n]));
+  const mp=k.group(mesh(k.lathe([[0,-.17],[.085,-.17],[.1,-.13],[.085,-.08],[.07,-.02],[.085,.09],[.128,.12],[.14,.15],[.14,.2],[.125,.225],[0,.225]],36),cream));mp.position.set(.34,-.375,.57);mp.quaternion.setFromUnitVectors(new k.THREE.Vector3(0,1,0),new k.THREE.Vector3(.86,.0,.35).normalize());g.add(mp);
+  for(const [x,y,z,a,b,q] of [[-.72,.62,.1,.5,.4,0],[-.86,.16,.2,1.1,.3,1],[.5,.72,.1,.3,-.6,2],[.78,.46,.2,-.5,.4,1],[-.62,-.68,.45,.2,.9,2],[.36,1.02,0,1,.2,0],[-1.0,.46,0,-.4,.2,2],[.74,-.62,.3,.8,.4,0]])g.add(mesh(q===1?k.cyl(.078,.078,.03,24):k.rbox(.18,.105,.03,.014),[pink,yel,lime][q],x,y,z,q===1?1.2:a*.5,b,a));
   return k.bake(g)}},
 };
