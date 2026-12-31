@@ -41,9 +41,9 @@ const PARTS={
    for(const[x,y,w,h]of[[.085,1.7,.17,3.34],[.985,3.27,1.94,.17],[.985,.09,1.94,.17],[1.925,1.7,.07,3.34]])g.push(k.mesh(k.rbox(w,h,.07,.022,2),pl(DEEP),x,y,z));
    for(let i=0;i<4;i++){const a=H+(i*2+.55)*H/7.3,b=a+H/7.3,A=edge(a),B=edge(b),pts=[[X+cos(a)*.52,Y+sin(a)*.52],A,...(corner>a&&corner<b?[[x0,y1]]:[]),B,[X+cos(b)*.52,Y+sin(b)*.52]];if(B[1]<Y+.02)B[1]=Y+.02;g.push(k.mesh(k.extrude(pts,.016,.008,1),pl(CREAM,.5),0,0,z+s*.006))}
    const sun=[];for(let i=0;i<=14;i++){const a=H+i/14*H;sun.push([X-.0+cos(a)*(.42+(i%2)*.035),Y-.3+sin(a)*(.42+(i%2)*.035)*1.5])}g.push(k.mesh(k.extrude([[X,Y-.3],...sun],.03,.012,2),pl(k.C.amber),0,0,z+s*.012));
-   g.push(k.mesh(k.rbox(1.6,.3,.03,.012,2),mt(BRASS),.98,.32,z+s*.03),k.mesh(ring(.31,.062),mt(BRASS),.98,1.86,z+s*.03),k.mesh(ring(.235,.022),pl(INK),.98,1.86,z+s*.035),k.mesh(k.cylZ(.27,.27,.02,24),gl(0x7fb7e6,.35),.98,1.86,z+s*.012));
+   g.push(k.mesh(k.rbox(1.6,.3,.03,.012,2),mt(BRASS),.98,.32,z+s*.03),k.mesh(ring(.31,.062),mt(BRASS),.98,1.86,z+s*.03),k.mesh(ring(.235,.022),pl(INK),.98,1.86,z+s*.035),k.mesh(k.cylZ(.27,.27,.02,24),gl(0x7fb7e6,.35),.98,1.86,z+s*.017));
    for(let i=0;i<8;i++){const a=i*PI/4+.2;g.push(k.mesh(k.ball(.022,8),mt(0xffd27a),.98+cos(a)*.31,1.86+sin(a)*.31,z+s*.09))}
-   g.push(k.mesh(k.extrude([[-.2,.16],[-.12,.05],[-.02,.09],[.05,-.03],[.17,-.1],[.06,-.055],[-.02,.05],[-.12,.02]],.004,0,1),pl(0xffffff),.98,1.86,z+s*.026));                       // a crack in the glass
+   g.push(k.mesh(k.extrude([[-.2,.16],[-.12,.05],[-.02,.09],[.05,-.03],[.17,-.1],[.06,-.055],[-.02,.05],[-.12,.02]],.004,0,1),pl(0xffffff),.98,1.86,z+s*.031));                       // a crack in the glass (the glass lies 5 mm before the sun's rays: at the same depth the two flickered through each other)
    g.push(k.mesh(k.cap(.05,1.22,10),mt(0xc9d2de,.25),1,1.14,z+s*.15,0,0,H));for(const x of[.42,1.58])g.push(k.mesh(k.rbox(.13,.2,.17,.04,2),pl(INK),x,1.14,z+s*.08));                                      // push bar
    for(const y of[.35,1.7,3.05])g.push(k.mesh(k.cyl(.055,.055,.24,10),mt(BRASS),.02,y,z+s*.05));
    for(const[x,y,r]of[[.55,.36,.3],[1.3,.29,-.2],[1.42,.36,-.25]])g.push(k.mesh(k.rbox(.24,.014,.006,.003,1),pl(0x8a5f22),x,y,z+s*.047,0,0,r))}

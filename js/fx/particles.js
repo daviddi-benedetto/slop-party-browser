@@ -100,7 +100,7 @@ function simulate(dt){let asked=0;
      else{vy[i]=hit*(k===SPARK?.5:.42);vx[i]*=.66;vz[i]*=.66;spin[i]*=-.65}}}}}}
 
 const bucket=new Uint32Array(513),ord=new Uint16Array(MAX),dep=new Uint16Array(MAX),fwd=new THREE.Vector3();
-const TIGHT=!OLD('puffs'),FILL=1.6;let trim=1;   // soft cards are eight-sided (no empty corners); when the clouds near the eyes would cover the picture more than FILL times, those shrink together
+const TIGHT=!OLD('puffs'),FILL=2.6;let trim=1;   // soft cards are eight-sided (no empty corners); when the clouds near the eyes would cover the picture more than FILL times, those shrink together
 function pack(){const A=SB.array,B=OB.array,c=G.camera;let ns=0,no=0,cx=0,cy=0,cz=0,full=0;const P5=c?c.projectionMatrix.elements[5]*.5:.5,wide=c?c.projectionMatrix.elements[0]*.5:.5;if(c){fwd.set(0,0,-1).applyQuaternion(c.quaternion);cx=c.position.x;cy=c.position.y;cz=c.position.z}
  // far ones first: a counting sort on depth, no allocation
  // with several people one order must do for all views: distance to the nearest eyes, right for whoever stands close to a cloud
@@ -121,7 +121,7 @@ function pack(){const A=SB.array,B=OB.array,c=G.camera;let ns=0,no=0,cx=0,cy=0,c
   if(TIGHT&&(k<=1||k===GLOW)){const b=(511-dep[i])/48,h=s/Math.max(.15,b*b);if(h*P5>.35){full+=Math.min(1,h*P5)*Math.min(1,h*wide);const f=1-(1-trim)*Math.min(1,(h*P5-.35)*2);s*=f;o*=f}}
   const p=ns++*STEP;A[p]=px[i];A[p+1]=py[i];A[p+2]=pz[i];A[p+3]=s;A[p+4]=dx;A[p+5]=dy;A[p+6]=dz;A[p+7]=rot[i];A[p+8]=cr;A[p+9]=cg;A[p+10]=cb;A[p+11]=o;A[p+12]=k;A[p+13]=seed[i];A[p+14]=t;A[p+15]=g;A[p+16]=shd[i];A[p+17]=flr[i];A[p+18]=who[i];A[p+19]=r1[i];A[p+20]=g1[i];A[p+21]=b1[i]}
  const up=(m,b,n,z)=>{m.visible=n>0;m.geometry.instanceCount=n;if(n){b.clearUpdateRanges();b.addUpdateRange(0,n*z);b.needsUpdate=true}};
- trim+=((full>FILL?Math.max(.6,Math.sqrt(FILL/full)):1)-trim)*.3;up(sprites,SB,ns,STEP);up(solids,OB,no,SOL)}
+ trim+=((full>FILL?Math.max(.72,Math.sqrt(FILL/full)):1)-trim)*.3;up(sprites,SB,ns,STEP);up(solids,OB,no,SOL)}
 
 export function update(dt){if(!sprites)return;time+=dt;asks=12;if((scan-=dt)<=0){scan=1;findLights()}if(!count){sprites.visible=solids.visible=false;return}
  simulate(Math.min(dt,.05));pack();light()}

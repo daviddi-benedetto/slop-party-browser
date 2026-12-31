@@ -52,11 +52,10 @@ function ribbons(N){const g=new THREE.BufferGeometry(),at=(k,s)=>{const x=new TH
   strip(Q,k,W,Al,c,style){if(k<2||n+k*2>N)return;for(let i=0;i<k;i++){const e=i*3,f=Math.max(0,i-1)*3,h=Math.min(k-1,i+1)*3;
    for(let s=-1;s<2;s+=2){const v=n+i*2+(s>0?1:0);p.array[v*3]=Q[e];p.array[v*3+1]=Q[e+1];p.array[v*3+2]=Q[e+2];const t=v*4;tn.array[t]=Q[h]-Q[f]+1e-6;tn.array[t+1]=Q[h+1]-Q[f+1];tn.array[t+2]=Q[h+2]-Q[f+2];tn.array[t+3]=W[i];cl.array[t]=c.r;cl.array[t+1]=c.g;cl.array[t+2]=c.b;cl.array[t+3]=Al[i];st.array[v*3]=s;st.array[v*3+1]=style;st.array[v*3+2]=this.eye}
    if(i<k-1){const v=n+i*2;ix.array[j++]=v;ix.array[j++]=v+1;ix.array[j++]=v+2;ix.array[j++]=v+2;ix.array[j++]=v+1;ix.array[j++]=v+3}}n+=k*2},
-  end(){g.setDrawRange(0,j);o.visible=j>0;for(const x of all){x.clearUpdateRanges();x.addUpdateRange(0,x===ix?j:n*x.itemSize);x.needsUpdate=true}}}}
+  end(){g.setDrawRange(0,j);o.visible=j>0;if(!OLD_COILS)crowd+=(clamp(n*crowd/5000,1,1.8)-crowd)*.1;for(const x of all){x.clearUpdateRanges();x.addUpdateRange(0,x===ix?j:n*x.itemSize);x.needsUpdate=true}}}}
 /** Lobes: solid rolling blobs. type 0 = clay flame (white-yellow heart, orange, dark red skin, burns away in holes), 1 = lit clay smoke, 2 = shiny goo. */
-function lobes(N){let base=new THREE.IcosahedronGeometry(1,4);if(!OLD('lobes')){base.deleteAttribute('uv');base.deleteAttribute('normal');base=mergeVertices(base,1e-4)}      // every corner is shared by six triangles: 252 instead of 1500 runs of a dear vertex shader for each lobe, same shape
- const g=new THREE.InstancedBufferGeometry();g.index=base.index;g.setAttribute('position',base.attributes.position);
- const A=['iA','iB','iC','iD'].map(k=>{const x=dyn(N,4);g.setAttribute(k,x);return x});
+function lobes(N){const plain=OLD('flames'),set=D=>{let b=new THREE.IcosahedronGeometry(1,D);if(!plain){b.deleteAttribute('uv');b.deleteAttribute('normal');b=mergeVertices(b,1e-4)}      // every corner is shared by six triangles: 252 instead of 1500 runs of a dear vertex shader for each lobe, same shape
+  const g=new THREE.InstancedBufferGeometry();g.index=b.index;g.setAttribute('position',b.attributes.position);return{g,n:0,o:null,A:['iA','iB','iC','iD'].map(k=>{const x=dyn(N,4);g.setAttribute(k,x);return x})}},near=set(4),far=plain?null:set(2),both=far?[near,far]:[near];   // far = the same blob with a third of the triangles, for those under some 20 dots across
  const noise=`float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
  const m=new THREE.ShaderMaterial({uniforms:{sun:{value:sunDir}},vertexShader:`attribute vec4 iA,iB,iC,iD;varying vec3 nrm,vp,lp;varying vec3 cl;varying float age,ty,sd;${noise}
@@ -74,16 +73,16 @@ function lobes(N){let base=new THREE.IcosahedronGeometry(1,4);if(!OLD('lobes')){
    else if(ty<1.5){c=cl*(vec3(.62,.6,.66)*(.7+.3*n.y)+vec3(1.3,1.05,.8)*l);c+=cl*pow(1.-fc,2.5)*.45;c=mix(c,vec3(1.5,.6,.16),smoothstep(.3,0.,age)*.8);}
    else{c=cl*(.45+.9*l+.35*pow(1.-fc,2.));c+=vec3(1.3)*pow(max(dot(reflect(-sun,n),v),0.),38.);}
    gl_FragColor=vec4(c,1.);${OUT}}`});
- const o=new THREE.Mesh(g,m);o.frustumCulled=false;const F=N*20,B=new Float32Array(F);let n=0;   // per lobe: 0-2 pos,3-5 vel,6 age,7 life,8 size0,9 size1,10 type,11 seed,12-14 colour,15 drag,16 lift,17 stretch,18 metres left before a wall
- return{o,
+ for(const k of both){k.o=new THREE.Mesh(k.g,m);k.o.frustumCulled=false}const F=N*20,B=new Float32Array(F);let n=0;   // per lobe: 0-2 pos,3-5 vel,6 age,7 life,8 size0,9 size1,10 type,11 seed,12-14 colour,15 drag,16 lift,17 stretch,18 metres left before a wall
+ return{o:near.o,more:far?.o,
   add(p,v,life,s0,s1,type,c,drag=2,lift=0,stretch=0,stop=1e9){if(n>=N){B.copyWithin(0,20,F);n--}const i=n++*20;B[i]=p.x;B[i+1]=p.y;B[i+2]=p.z;B[i+3]=v.x;B[i+4]=v.y;B[i+5]=v.z;B[i+6]=0;B[i+7]=life;B[i+8]=s0;B[i+9]=s1;B[i+10]=type;B[i+11]=R01()*20;B[i+12]=c.r;B[i+13]=c.g;B[i+14]=c.b;B[i+15]=drag;B[i+16]=lift;B[i+17]=stretch;B[i+18]=stop},
-  update(dt){let w=0;for(let r=0;r<n;r++){const i=r*20;B[i+6]+=dt;if(B[i+6]>=B[i+7])continue;const k=Math.exp(-B[i+15]*dt);let vx=B[i+3]*k,vy=B[i+4]*k+B[i+16]*dt,vz=B[i+5]*k,sp=Math.hypot(vx,vy,vz);
+  update(dt){let w=0;for(const k of both)k.n=0;for(let r=0;r<n;r++){const i=r*20;B[i+6]+=dt;if(B[i+6]>=B[i+7])continue;const k=Math.exp(-B[i+15]*dt);let vx=B[i+3]*k,vy=B[i+4]*k+B[i+16]*dt,vz=B[i+5]*k,sp=Math.hypot(vx,vy,vz);
     if((B[i+18]-=sp*dt)<0){vx=-vx*.12+rn(r*3+(T*60|0))*sp*.3;vy=Math.abs(vy)*.2+R01()*sp*.25;vz=-vz*.12+rn(r*7+(T*60|0))*sp*.3;B[i+18]=1e9;B[i+15]=5;sp*=.3}   // splashes off the wall it meets
     B[i+3]=vx;B[i+4]=vy;B[i+5]=vz;B[i]+=vx*dt;B[i+1]+=vy*dt;B[i+2]+=vz*dt;if(w!==r)B.copyWithin(w*20,i,i+20);
-    const u=B[w*20+6]/B[w*20+7],e=w*20,o4=w*4,s=lerp(B[e+8],B[e+9],1-(1-u)*(1-u))*(u>.75?1-(u-.75)*1.2:1),q=B[e+17];
+    const u=B[w*20+6]/B[w*20+7],e=w*20,s=lerp(B[e+8],B[e+9],1-(1-u)*(1-u))*(u>.75?1-(u-.75)*1.2:1),q=B[e+17],k_=far&&s<.018*eyeDist(a.set(B[e],B[e+1],B[e+2]))?far:near,A=k_.A,o4=k_.n++*4;
     A[0].array[o4]=B[e];A[0].array[o4+1]=B[e+1];A[0].array[o4+2]=B[e+2];A[0].array[o4+3]=s;const z=sp>.01?1/sp:0;A[1].array[o4]=vx*z;A[1].array[o4+1]=z?vy*z:1;A[1].array[o4+2]=vz*z;A[1].array[o4+3]=1+q*Math.min(1,sp*.05);
     A[2].array[o4]=B[e+12];A[2].array[o4+1]=B[e+13];A[2].array[o4+2]=B[e+14];A[2].array[o4+3]=u;A[3].array[o4]=B[e+11];A[3].array[o4+1]=B[e+10];w++}
-   n=w;g.instanceCount=n;o.visible=n>0;for(const x of A){x.clearUpdateRanges();x.addUpdateRange(0,n*4);x.needsUpdate=true}}}}
+   n=w;for(const k of both){k.g.instanceCount=k.n;k.o.visible=k.n>0;if(k.n)for(const x of k.A){x.clearUpdateRanges();x.addUpdateRange(0,k.n*4);x.needsUpdate=true}}}}}
 /** A toy model drawn many times: each material of the model becomes one instanced mesh. */
 class Pool{constructor(g,N=64,shade=true){this.N=N;this.n=0;this.parts=[];this.nose=-new THREE.Box3().setFromObject(g).min.z;const add=o=>{o.updateMatrix();o.children.forEach(add);if(!o.isMesh||o.isInstancedMesh)return;let w=o.matrix.clone();for(let p=o.parent;p&&p!==root;p=p.parent)w.premultiply(p.matrix);const geo=o.geometry.clone().applyMatrix4(w);
    const m=new THREE.InstancedMesh(geo,o.material,N);m.count=0;m.visible=false;m.frustumCulled=false;m.castShadow=shade&&!o.material.transparent&&!(o.material.emissiveIntensity>1&&o.material.emissive?.getHex());m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.parts.push(m);scene.add(m)};
@@ -118,6 +117,12 @@ function makeLens(){
  // The bent picture costs the whole arena a second time: phones get a dark glass ball with the same violet rim
  if(G.phone)lensMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec3 n,v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}',
   fragmentShader:'varying vec3 n,v;void main(){float f=clamp(dot(normalize(n),normalize(v)),0.,1.),r=sqrt(1.-f*f);if(r<.34)discard;float g=exp(-pow((r-.4)*30.,2.));gl_FragColor=vec4(vec3(.05,.015,.11)+vec3(.75,.26,1.7)*g,max(g,.62*(1.-smoothstep(.34,1.,r))));}'});
+ else if(!OLD('lens')){lensMat=new THREE.ShaderMaterial({uniforms:{tC:{value:null}},transparent:true,depthWrite:false,blending:THREE.NoBlending,toneMapped:false,fog:false,   // looks into a half-size copy of the finished picture (engine.js _under), nothing is drawn twice
+  vertexShader:'varying vec3 n,v;varying vec4 h,o;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;h=gl_Position=projectionMatrix*p;o=projectionMatrix*modelViewMatrix*vec4(0.,0.,0.,1.);}',
+  fragmentShader:`uniform sampler2D tC;uniform mat4 projectionMatrix;varying vec3 n,v;varying vec4 h,o;void main(){float f=clamp(dot(normalize(n),normalize(v)),0.,1.),r=sqrt(1.-f*f);if(r<.34)discard;
+   vec2 mid=o.xy/o.w*.5+.5,d=h.xy/h.w*.5+.5-mid;float k=pow(1.-smoothstep(.3,1.,r),1.6),an=k*1.5;vec2 as=vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.);d*=as;d=mat2(cos(an),sin(an),-sin(an),cos(an))*d/as;
+   vec3 c=vec3(texture2D(tC,mid+d*(1.+1.5*k/r)).r,texture2D(tC,mid+d*(1.+1.75*k/r)).g,texture2D(tC,mid+d*(1.+2.*k/r)).b);
+   c*=mix(vec3(.2,.07,.42),vec3(1.),smoothstep(.34,.78,r));c+=vec3(.75,.26,1.7)*exp(-pow((r-.4)*30.,2.));gl_FragColor=vec4(c,1.);}`})}
  else{lensMat=new THREE.MeshPhysicalMaterial({transmission:1,roughness:0,metalness:0,fog:false,depthWrite:false});lensMat.onBeforeCompile=s=>{
   s.vertexShader=s.vertexShader.replace('void main() {','varying vec4 vOrb;\nvoid main() {\nvOrb=projectionMatrix*modelViewMatrix*vec4(0.,0.,0.,1.);');
   s.fragmentShader=s.fragmentShader.replace('void main() {','varying vec4 vOrb;\nvoid main() {').replace('#include <opaque_fragment>',`
@@ -126,7 +131,7 @@ function makeLens(){
    vec2 as=vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.);d*=as;d=mat2(cos(an),sin(an),-sin(an),cos(an))*d/as;
    vec3 o=vec3(texture2D(transmissionSamplerMap,mid+d*(1.+1.5*k/r)).r,texture2D(transmissionSamplerMap,mid+d*(1.+1.75*k/r)).g,texture2D(transmissionSamplerMap,mid+d*(1.+2.*k/r)).b);
    o*=mix(vec3(.2,.07,.42),vec3(1.),smoothstep(.34,.78,r));o+=vec3(.75,.26,1.7)*exp(-pow((r-.4)*30.,2.));gl_FragColor=vec4(o,1.);`)}}
- for(let i=0;i<2;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(1,40,28),lensMat);m.visible=m.frustumCulled=false;scene.add(m);lens.push(m)}}
+ for(let i=0;i<2;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(1,40,28),lensMat);m.visible=m.frustumCulled=false;if(lensMat.uniforms?.tC){m.layers.set(1);m.renderOrder=-5}scene.add(m);lens.push(m)}G.glass=lensMat.uniforms?.tC?lens:null}
 
 // ---------------------------------------------------------------- trails: every shot remembers its last moments of flight
 const TN=26,wakes=[];                                                          // wake = the path a shot flew, fading after it is gone
@@ -136,7 +141,7 @@ function pushPoint(w,p,min){let n=w.n;if(n>1){const i=(n-2)*3,dx=w.P[i]-p.x,dy=w
  if(n>0){const i=(n-1)*3;w.D[n]=w.D[n-1]+Math.hypot(w.P[i]-p.x,w.P[i+1]-p.y,w.P[i+2]-p.z)}else w.D[0]=0;w.P[n*3]=p.x;w.P[n*3+1]=p.y;w.P[n*3+2]=p.z;w.t[n]=T;w.n=n+1}
 const QN=80,Q=new Float32Array(QN*3),W=new Float32Array(QN),Al=new Float32Array(QN);
 /** Resample a wake and wind it into a coil (rad = 0: the plain path). */
-let lod=1;
+let lod=1,crowd=1;const OLD_COILS=OLD('coils');   // crowd: when the coils of all shots together need more than 5,000 corners, each gets by with fewer points (one picture in a wild fight sent 780 KB of them)
 function drawWake(w,life,width,c,style,rad=0,turn=0,ph=0,jag=0,al=1){let i0=0;while(i0<w.n-1&&T-w.t[i0+1]>life)i0++;const n=w.n;if(n-i0<2)return;const len=w.D[n-1]-w.D[i0];if(len<.02)return;
  const k=rad||jag?clamp(Math.ceil(len/((rad?.085:.3)*lod)),6,QN):Math.min(n-i0,QN);let s=i0;turn=Math.sign(turn)*Math.min(Math.abs(turn),k*.6/len);   // a long coil winds slower, so it stays smooth
 
@@ -153,7 +158,7 @@ function lookOf(p,o,d){const C=o?.cards,pr=d.proj||{};let b=(p?.poison>0?1:0)|(p
 const CARDBIT={Firecrackers:32,StickyRounds:64,ToxicRounds:1,FrostRounds:2,NosyBullets:128,ChainLightning:4,Bouncy:256,Pinball:256,PiercingRounds:512,HeavyHitter:1024};
 function makeLook(b){const k={boom:!!(b&32),sticky:!!(b&64),toxic:!!(b&1),frost:!!(b&2),homing:!!(b&128),chain:!!(b&4),bounce:(b&264)===264,pierce:!!(b&512),heavy:!!(b&1024),burn:!!(b&16)};
  k.list=['boom','homing','pierce','bounce','frost','heavy'].filter(x=>k[x]&&(x!=='pierce'||!k.boom));if(k.toxic||k.sticky)k.list.push('goo');return k}
-function wakeLook(w){const k=w.look,r=w.r;if(!k)return;const e=(w.n-1)*3;lod=1+(w.n?eyeDist(a.set(w.P[e],w.P[e+1],w.P[e+2])):0)/12*(level()<1?1.6:1);   // your own trails stay slim: you look straight down them
+function wakeLook(w){const k=w.look,r=w.r;if(!k)return;const e=(w.n-1)*3;lod=1+(w.n?eyeDist(a.set(w.P[e],w.P[e+1],w.P[e+2])):0)/12*(level()<1?1.6:1);lod*=crowd;   // your own trails stay slim: you look straight down them
  if(w.main)drawWake(w,w.main.life||.3,(w.main.width||Math.max(r,.05)*(w.mine?.6:1))*w.k,w.c,w.main.solid?0:1,0,0,0,0,.85);
  if(glows(k)||w.bank)for(const v of w.who||sides(null)){R.eye=v.eye;cardWake(w,k,r,v.me)}R.eye=0}
 const glows=k=>k.toxic||k.frost||k.homing||k.chain||k.boom||k.heavy||k.pierce;
@@ -181,7 +186,7 @@ function exit_(p,d,o){puffs({pos:p,n:o?.isMe?11:7,colors:[0xffffff,0xb4dcff],kin
 const modelOf=(d,kind)=>{const pr=d.proj,key=(d.id||d.name)+(pr.build?'':kind);let m=models.get(key);if(!m){let g=null;try{g=pr.build?.(K)}catch(e){console.error('proj.build '+key,e.message)}models.set(key,m=new Pool(g||(plain[kind]||plain.ball)(pr.radius||.07,pr.color??C.red),kind==='ball'?96:40))}return m};
 /** Build every weapon's shot behind the loading screen and show one speck of each for a frame, so nothing stutters mid-fight. */
 function warm(){for(const d of Object.values(WEAPONS)){const k=d.proj?.kind;if(d.proj?.build||['ball','rocket','disc'].includes(k))modelOf(d,k)}M.makeScale(0,0,0);for(const p of pools){p.put(M);p.end()}
- for(const x of[D,R,L])x.o.visible=true;D.o.geometry.instanceCount=L.o.geometry.instanceCount=1;for(const m of lens){m.visible=true;m.scale.setScalar(1e-4)}}
+ for(const x of[D,R,L])x.o.visible=true;D.o.geometry.instanceCount=L.o.geometry.instanceCount=1;if(L.more){L.more.visible=true;L.more.geometry.instanceCount=1}for(const m of lens){m.visible=true;m.scale.setScalar(1e-4)}}
 /** First sight of a shot: decide its look once. Shot sizes and the muzzle offset (p.off) come from combat.js. */
 function adopt(p){const d=p.def,pr=d.proj||{},o=p.owner,kind=p.kind||pr.kind||'bolt',R0=pr.radius||.07,tint=p.reflected?o?.team:undefined;   // a shot that was sent back wears the colour of whoever sent it
  const v=p._shot||{last:V(),q:new THREE.Quaternion(),fly:V(),in:false};   // projectiles are recycled by combat.js, their notes with them
@@ -269,7 +274,7 @@ function onTracer(e){if(!e.from||!e.to)return;const d=e.def,pr=d?.proj||{};if(e.
  if(pr.kind!=='hitscan'||!e.a)return;const k=lookOf(null,e.a,d);if(!glows(k)){if(d.trick?.fit&&e.a.weapon?.trick)air(e,k);thru.length=0;return}if(k.heavy||k.pierce)air(e,k);const w=freshWake();if(!w)return;w.look=k;w.mine=!!e.a.isMe;w.who=sides(e.a);w.r=.06;w.k=1;w.live=false;w.c=col(pr.color??0xffd890);
  const len=e.from.distanceTo(e.to),n=8;for(let i=0;i<n;i++){a.copy(e.from).lerp(e.to,i/(n-1)*Math.min(1,40/len));if(i===0)a.lerp(e.to,Math.min(.5,1.2/len));pushPoint(w,a,0);w.t[i]=T-.12*(1-i/(n-1))}}
 
-export function init(s){scene=s;D=dashes(512);R=ribbons(12000);L=lobes(360);for(const x of[D,R,L]){x.o.name='shots';x.o.visible=false;scene.add(x.o)}makeLens();for(const n in DECO)deco[n]=new Pool(DECO[n](),72,false);
+export function init(s){scene=s;D=dashes(512);R=ribbons(12000);L=lobes(360);for(const x of[D,R,L]){x.o.name='shots';x.o.visible=false;scene.add(x.o)}if(L.more){L.more.name='shots';L.more.visible=false;scene.add(L.more)}makeLens();for(const n in DECO)deco[n]=new Pool(DECO[n](),72,false);
  import('../game/combat.js').then(m=>combat=m).catch(()=>{});import('../game/viewmodel.js').then(m=>vm=m).catch(()=>{});bus.on('shot',onShot);bus.on('tracer',onTracer);bus.on('hit',onHit);
  bus.on('levelready',e=>{const u=e?.level?.sky?.sun||{},az=(u.az??40)*Math.PI/180,el=(u.el??40)*Math.PI/180;sunDir.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el));jets.clear();for(const e of arcs)e.t=0;for(const h of hoops)h.t=0;for(const w of wakes)w.on=false;if(G.renderer)G.renderer.transmissionResolutionScale=.5;warm()})}
 /** Draw everything for this frame. `list` lets a test page bring its own projectiles. */

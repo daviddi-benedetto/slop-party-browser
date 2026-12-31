@@ -1,6 +1,6 @@
 // Slop Palace: the Zombies map, the building itself. Walls, floors, roofs, balcony, stage, tower and stairs after palace/plan.js. What stands inside comes from palace/rooms.js, the outside from palace/yard.js.
 import {THREE,C,mat,matte,plastic,metal,glow,glass,mesh,group,rbox,cyl,ball,lathe,torus,extrude,tube,canvasTex} from './lean.js';
-import {rng} from '../util.js';import {G} from '../game/state.js';import {PLAN,ROOMS,WALL} from './palace/plan.js';
+import {rng,OLD} from '../util.js';import {G} from '../game/state.js';import {PLAN,ROOMS,WALL} from './palace/plan.js';
 const PI=Math.PI,H=PI/2,T=WALL/2,HOUSE=ROOMS.filter(q=>q.h),R=Object.fromEntries(ROOMS.map(q=>[q.id,q]));
 const SUN={az:210,el:38},AZ=SUN.az*PI/180,EL=SUN.el*PI/180,MOVE=[-Math.sin(AZ)/Math.tan(EL),-Math.cos(AZ)/Math.tan(EL)];      // how far moonlight travels sideways per metre it falls
 // Holes in the roofs: where the moon gets in. [room, x0,x1,z0,z1, panes left, broken]
@@ -84,8 +84,9 @@ const MAP={id:'SlopPalace',name:'Slop Palace',blurb:'The birthday party that nev
    for(let i=0;i<8;i++){const a=i/8*PI*2,p=[];for(let k=0;k<=6;k++){const t=k/6*H;p.push([x+Math.cos(a)*q*Math.cos(t),y+1.4+Math.sin(t)*1.3,z+Math.sin(a)*q*Math.cos(t)])}root.add(mesh(tube(p,.07,10),ivory))}root.add(mesh(torus(q*.62,.05,32).rotateX(H),ivory,x,y+2.4,z));
    for(const i of[0,1,3,6]){const e=mesh(new THREE.SphereGeometry(q-.02,4,4,i/8*PI*2+.05,PI/4-.1,.05,H-.1),pane,x,y+1.4,z,0,0,0,[1,.5,1]);e.castShadow=false;root.add(e)}L.block(x,y+.2,z,6,30,6)}
   // moon shafts: dusty light from every hole to the floor
-  {const p=[],c=[],I=[],D=new THREE.Color(0x9fc0ff);for(const h of[...HOLES,['lobby',-1.9,1.9,18.1,21.9]]){const y=R[h[0]].h,[x0,x1,z0,z1]=h.slice(1,5),sheet=(a,b)=>{const n=p.length/3;for(let i=0;i<=4;i++)for(const t of[0,1]){const u=i/4;p.push(a[0]+(b[0]-a[0])*u+MOVE[0]*y*t,y*(1-t)+.03,a[1]+(b[1]-a[1])*u+MOVE[1]*y*t);const f=Math.sin(u*PI)*(1-t*.85);c.push(D.r*f,D.g*f,D.b*f)}for(let i=0;i<4;i++){const k=n+i*2;I.push(k,k+1,k+3,k,k+3,k+2)}};
-    for(const k of[.15,.38,.62,.85]){sheet([x0+(x1-x0)*k,z0],[x0+(x1-x0)*k,z1]);sheet([x0,z0+(z1-z0)*k],[x1,z0+(z1-z0)*k])}}
+  {const all=OLD('shafts'),p=[],c=[],I=[],D=new THREE.Color(0x9fc0ff).multiplyScalar(all?1:2),fade=all?.85:.94;        // two curtains each way instead of four, twice as bright: the same glow for half the dots. ?old=shafts
+   for(const h of[...HOLES,['lobby',-1.9,1.9,18.1,21.9]]){const y=R[h[0]].h,[x0,x1,z0,z1]=h.slice(1,5),sheet=(a,b)=>{const n=p.length/3;for(let i=0;i<=4;i++)for(const t of[0,1]){const u=i/4;p.push(a[0]+(b[0]-a[0])*u+MOVE[0]*y*t,y*(1-t)+.03,a[1]+(b[1]-a[1])*u+MOVE[1]*y*t);const f=Math.sin(u*PI)*(1-t*fade);c.push(D.r*f,D.g*f,D.b*f)}for(let i=0;i<4;i++){const k=n+i*2;I.push(k,k+1,k+3,k,k+3,k+2)}};
+    for(const k of all?[.15,.38,.62,.85]:[.3,.7]){sheet([x0+(x1-x0)*k,z0],[x0+(x1-x0)*k,z1]);sheet([x0,z0+(z1-z0)*k],[x1,z0+(z1-z0)*k])}}
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setIndex(I);const e=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.11,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));e.renderOrder=5;e.name='moonshafts';L.live(e,()=>{e.material.opacity=.11*(1-.55*(G.Z?.gloom||0))})}
 
   /* ---- lamps: enamel domes on cables; night.js puts the light in, power:true ones wait for the big switch ---- */

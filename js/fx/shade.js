@@ -4,7 +4,7 @@
 //   2. the same at an eighth of the size, for looks that go far across the picture (small enough to stay in the card's quick memory).
 //   3. the sum: 8 of the 16 directions per dot, the neighbour takes the other 8. Nothing for the sky and what lies beyond 100 m.
 //   4. two soft rounds of five looks, near and wide. Red: light left, green: 1/distance.
-// ?old=ao in the address: n8ao as before. Test scene, old above new: .swarm/neo/bram/t.html
+// ?old=ao in the address: n8ao as before.
 import * as THREE from 'three';
 import {Pass} from 'postprocessing';
 
@@ -46,7 +46,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(tW,0)-1;float w=texelFe
   const soft=(from,x,y,sure)=>mat(`uniform highp sampler2D tA;uniform vec4 uV;const vec2 O=vec2(${x},${y});void main(){vec2 n=1./vec2(textureSize(tA,0)),u=gl_FragCoord.xy*n,o=O*n,p=vec2(-O.y,O.x)*n;vec2 c=texelFetch(tA,ivec2(gl_FragCoord.xy),0).rg;float w=c.g;if(w<.01){gl_FragColor=vec4(1.,w,0.,1.);return;}
  vec2 l=texture2D(tA,u-o).rg,r=texture2D(tA,u+o).rg,d=texture2D(tA,u-p).rg,t=texture2D(tA,u+p).rg;vec4 e=vec4(l.g,r.g,d.g,t.g)-w;float x=abs(e.x)<abs(e.y)?-e.x:e.y,y=abs(e.z)<abs(e.w)?-e.z:e.w,k=uV.y*1.5*length(O);if(abs(x)>k)x=0.;if(abs(y)>k)y=0.;
  e=(e-vec4(-x,x,-y,y))/(w*(.03+.3*w));e=max(1.-e*e,0.)*4.;float q=dot(e,vec4(1.));float s=(c.r+dot(e,vec4(l.r,r.r,d.r,t.r)))/(1.+q);gl_FragColor=vec4(${sure?'s':'mix(1.,s,smoothstep(0.,2.,q))'},w,0.,1.);}`,{tA:{value:from.texture},uV:{value:view}});      // a spot that no neighbour confirms (a loose dot on a ragged outline) is noise, not shade
-  this.near=soft(this.c,1.5,.5);this.wide=soft(this.out,1.5,-3.5,true)}
+  this.near=soft(this.c,1.5,1.5);this.wide=soft(this.out,1.5,4.5,true)}      // these two steps leave a third less of the pattern than 1.5,.5 and 1.5,-3.5 did, and no slanting stripes on plain floors
  setDepthTexture(t){this.uD.tD.value=t}
  setSize(w,h){this.size.set(w,h);const x=Math.ceil(w/2),y=Math.ceil(h/2);for(const t of[this.a,this.c,this.out])t.setSize(x,y);this.b.setSize(Math.ceil(x/4),Math.ceil(y/4))}
  /** What HazeEffect lays on. */

@@ -201,7 +201,8 @@ const raced=force=>{const n=G.seats.length,on=isRace(G.mode)&&G.match?.target>0&
 /** A tip of zend.js comes or stands where our words are: ours give way, so both can be read. The stamp and 'got you' go above it, news to the nearer free side of it. */
 const free=b=>{if(b._tip){b.style.top=b.style.bottom='';b._tip=null}};
 function dodge(s,P){let tip=null;for(const t of E.tips)if(!t.classList.contains('bye')&&(t.parentNode===s.el||alone())){tip=t;break}if(!tip)return;
- const L=own(s),t=tip.offsetTop,u=t+tip.offsetHeight,H=P.el.offsetHeight,g=H*.014,way=(b,c,f)=>{if(!c||b._tip===tip)return;const y=b.offsetTop,z=b.offsetHeight;if(y+z+g<=t||y>=u+g)return;f(y,z);b._tip=tip},over=b=>()=>{b.style.bottom=H-t+g+'px'};
+ const L=own(s),k=P.ko.firstChild,w=P.seen||={};if(w.tip===tip&&w.ko===k&&w.got===P.got.hidden&&w.now===L.now&&w.top===E.now&&++w.n<12)return;w.tip=tip;w.ko=k;w.got=P.got.hidden;w.now=L.now;w.top=E.now;w.n=0;      // asking where things stand makes the browser lay out the whole screen at once: only when somebody came or went, and five times a second
+ const t=tip.offsetTop,u=t+tip.offsetHeight,H=P.el.offsetHeight,g=H*.014,way=(b,c,f)=>{if(!c||b._tip===tip)return;const y=b.offsetTop,z=b.offsetHeight;if(y+z+g<=t||y>=u+g)return;f(y,z);b._tip=tip},over=b=>()=>{b.style.bottom=H-t+g+'px'};
  way(P.ko,P.ko.firstChild,over(P.ko));way(P.got,!P.got.hidden,over(P.got));
  way(L.top,L.now,(y,z)=>{const up=t-g-z,min=E.race&&(L===E||P.top1)||s===corner()?y:H*.04;L.top.style.top=(up>=min?up:u+g)+'px'});
  if(P.mid)way(E.top,E.now,()=>{E.top.style.top=u+g+'px'})}

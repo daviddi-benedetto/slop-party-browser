@@ -5148,6 +5148,13 @@ function setValueM4Array( gl, v ) {
 
 	const data = flatten( v, this.size, 16 );
 
+	if ( SEND ) { // Slop Party: not again if nothing changed
+
+		if ( arraysEqual( this.cache, data ) ) return;
+		copyArray( this.cache, data );
+
+	}
+
 	gl.uniformMatrix4fv( this.addr, false, data );
 
 }
@@ -5497,6 +5504,39 @@ function parseUniform( activeInfo, addr, container ) {
 
 // Root Container
 
+// Slop Party (changed 2026-12-31, not part of three.js): fewer calls to the driver. ?old=send
+// 1. Lamps: what depends on the camera was sent to every program lamp by lamp (420 to 600 calls a picture). js/engine.js lets the shaders read it from four rows of numbers instead (slopLampP..), worked out once per view in WebGLLights and sent once per program, only when changed.
+// 2. The shadow maps and the reflections come first, so they keep their places when the program changes and need not be tied on again.
+const SEND = ! /[?&]old=([\w,-]*,)?(send|all)\b/.test( ( typeof location === 'undefined' ? '' : location.search ) || '' ), SHELF = [ 'directionalShadowMap', 'envMap' ];
+const shelf = u => { const i = SHELF.indexOf( u.id ); return i < 0 ? SHELF.length : i; };
+const ROWS = [ [ 'slopLampP', 4 ], [ 'slopLampC', 4 ], [ 'slopDir', 3 ], [ 'slopCol', 3 ] ], fround = Math.fround;
+let rowVersion = 0;
+/** One row of numbers. put() writes the next three or four, done() gives it a new version if any of them changed. */
+class Row {
+
+	constructor( n ) { this.n = n; this.a = new Float32Array( 0 ); this.at = 0; this.v = 0; this.fresh = true; }
+	start( count ) { if ( this.a.length !== count * this.n ) { this.a = new Float32Array( count * this.n ); this.fresh = true; } this.at = 0; }
+	put( x, y, z, w ) { const a = this.a, i = this.at, four = this.n === 4; if ( a[ i ] !== fround( x ) || a[ i + 1 ] !== fround( y ) || a[ i + 2 ] !== fround( z ) || four && a[ i + 3 ] !== fround( w ) ) { this.fresh = true; a[ i ] = x; a[ i + 1 ] = y; a[ i + 2 ] = z; if ( four ) a[ i + 3 ] = w; } this.at = i + this.n; }
+	done() { if ( this.fresh ) { this.fresh = false; this.v = ++ rowVersion; } }
+
+}
+function fillRows( rows, state ) {
+
+	const P = rows[ 0 ], C = rows[ 1 ], D = rows[ 2 ], K = rows[ 3 ], p = state.point, d = state.directional, h = state.hemi;
+	P.start( p.length ); C.start( p.length ); D.start( d.length + h.length ); K.start( d.length + 2 * h.length );
+	for ( let i = 0; i < p.length; i ++ ) { const u = p[ i ], o = u.position, c = u.color; P.put( o.x, o.y, o.z, u.distance ); C.put( c.r, c.g, c.b, u.decay ); }
+	for ( let i = 0; i < d.length; i ++ ) { const o = d[ i ].direction, c = d[ i ].color; D.put( o.x, o.y, o.z, 0 ); K.put( c.r, c.g, c.b, 0 ); }
+	for ( let i = 0; i < h.length; i ++ ) { const u = h[ i ], o = u.direction, a = u.skyColor, b = u.groundColor; D.put( o.x, o.y, o.z, 0 ); K.put( a.r, a.g, a.b, 0 ); K.put( b.r, b.g, b.b, 0 ); }
+	P.done(); C.done(); D.done(); K.done();
+
+}
+function sendRows( gl, uniforms, rows ) {
+
+	const U = uniforms.rows ||= ROWS.map( ( [ name ] ) => uniforms.map[ name ] || null );
+	for ( let i = 0; i < 4; i ++ ) { const u = U[ i ], r = rows[ i ]; if ( u === null || u.sent === r.v || r.a.length === 0 ) continue; u.sent = r.v; if ( r.n === 4 ) gl.uniform4fv( u.addr, r.a ); else gl.uniform3fv( u.addr, r.a ); }
+
+}
+
 class WebGLUniforms {
 
 	constructor( gl, program ) {
@@ -5561,6 +5601,8 @@ class WebGLUniforms {
 			if ( u.id in values ) r.push( u );
 
 		}
+
+		if ( SEND ) r.sort( ( a, b ) => shelf( a ) - shelf( b ) ); // Slop Party: see above
 
 		return r;
 
@@ -7922,6 +7964,7 @@ function WebGLLights( extensions ) {
 		pointShadowMap: [],
 		pointShadowMatrix: [],
 		hemi: [],
+		rows: ROWS.map( ( [ , n ] ) => new Row( n ) ), // Slop Party
 		numSpotLightShadowsWithMaps: 0,
 		numLightProbes: 0
 
@@ -8277,6 +8320,9 @@ function WebGLLights( extensions ) {
 			}
 
 		}
+
+
+		if ( SEND ) fillRows( state.rows, state ); // Slop Party
 
 	}
 
@@ -17387,6 +17433,7 @@ class WebGLRenderer {
 					// the GL state when required
 
 					markUniformsLightsNeedsUpdate( m_uniforms, refreshLights );
+					if ( SEND ) sendRows( _gl, p_uniforms, lights.state.rows ); // Slop Party
 
 				}
 

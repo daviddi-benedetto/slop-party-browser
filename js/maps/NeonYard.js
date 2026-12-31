@@ -5,7 +5,7 @@
 // Old yard, answers(): the container on the crane swings and drops rubber ducks, the neon fish blows a fuse, the ship honks and the tug replies. Sea and puddles splash.
 import {THREE,C,rbox,mesh,mat,matte,plastic,metal,glow,group,cyl,cylZ,ball,torus,tube,cone,lathe,extrude,canvasTex,bake} from './lean.js';
 import {surface,normalFromHeight,lend} from '../surfaces.js';
-import {rng,bus} from '../util.js';import {G as GAME} from '../game/state.js';import {litGlass,puddleGeo} from './extras.js';
+import {rng,bus,OLD,PHONE} from '../util.js';import {G as GAME} from '../game/state.js';import {litGlass,puddleGeo} from './extras.js';
 const PI=Math.PI,H=3.5,W=3.2;                                    // one container: 12 or 6 long, 3.5 high, 3.2 wide
 const P={coral:0xd9553f,teal:0x1f8f8a,navy:0x3a66a8,cream:0xead9b5,amber:0xe8a02e,sage:0x7da06a,rose:0xcf7f86,rust:0xa24a32};
 // the painted letters use the game's own font; pictures are drawn at once and repainted when it arrives
@@ -90,6 +90,13 @@ function drawFloor(g,w,h){g.clearRect(0,0,w,h);const r=rng(3),s=w/50,X=x=>(x+25)
  bay(-15,-16.2,5,4,'07');bay(6.5,-16,5,4,'12');bay(16,15,5,4,'03');bay(-7,14.7,5,3,'B');
  for(const [x,z] of[[-5,-10.5],[5,10.5],[21.6,16],[-21.6,-16]])for(let i=0;i<16;i++){g.fillStyle=i%2?'rgba(46,51,61,.9)':'rgba(255,181,46,.95)';g.beginPath();g.arc(X(x),Y(z),1.75*s,i*PI/8,(i+1)*PI/8);g.arc(X(x),Y(z),1.4*s,(i+1)*PI/8,i*PI/8,true);g.fill()}
  for(let x=-24;x<24;x+=1.2){g.fillStyle='rgba(255,181,46,.9)';g.beginPath();g.moveTo(X(x),Y(-19.9));g.lineTo(X(x+.6),Y(-19.9));g.lineTo(X(x+1),Y(-19.4));g.lineTo(X(x+.4),Y(-19.4));g.fill()}}
+
+/* The yard's concrete with the painted picture already in it, so the ground is lit once. It used to be concrete, and over it the same dots lit a second time for a see-through picture. x,z,w,d: where the picture lies. ?old=ground */
+const TWICE=OLD('ground')||PHONE;
+function painted(conc,tex,x,z,w,d){const m=conc.clone();m.userData={};m.name='surf_concrete';m.inkMap=tex;/* so that main.js finds it when the arena goes */const uPaint={value:tex},uAt={value:new THREE.Vector4(x,z,1/w,1/d)},after=(s,k,t)=>s.replace(`#include <${k}>`,`#include <${k}>\n${t}`);
+ m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uPaint,uAt});s.vertexShader='uniform vec4 uAt;varying vec3 vAt;\n'+after(s.vertexShader,'begin_vertex','{vec3 q=(modelMatrix*vec4(position,1.)).xyz;vAt=vec3((q.x-uAt.x)*uAt.z,1.-(q.z-uAt.y)*uAt.w,step(.5,normal.y));}');
+  s.fragmentShader='uniform sampler2D uPaint;varying vec3 vAt;\n'+after(after(after(s.fragmentShader,'map_fragment','vec4 inkC=texture2D(uPaint,vAt.xy);inkC.a*=vAt.z;diffuseColor.rgb=mix(diffuseColor.rgb,inkC.rgb,inkC.a);'),'roughnessmap_fragment','roughnessFactor=mix(roughnessFactor,.8,inkC.a);'),'normal_fragment_maps','normal=normalize(mix(normal,nonPerturbedNormal,inkC.a));')};
+ m.customProgramCacheKey=()=>'painted ground';return m}
 
 /* ---------- the second quay ---------- */
 const QUAY=[[25,-20.5,28.2,-9],[25,-9,45.6,20.5],[17,-32.4,28.2,-20.5],[40.8,-32.4,45.6,-9]];                       // ground around the dock: x0,z0,x1,z1
@@ -307,7 +314,7 @@ function regulars(L){const v3=(x,y,z)=>new THREE.Vector3(x,y,z),M=new THREE.Matr
  L.add(still);TOYS.push(...BU,...SE,...TU)}
 function quay(L,{put,solid,cr1,conc,dark,yel,steel,tyre,LIT}){const grate=surface('grate',0x7c8793),pan=surface('metalpanel',0xa9b0ae);
  /* painted ground: one picture over five slabs */
- {const P=[],U=[],I=[];for(const[a,b,c,d]of[...QUAY,[23.9,-9.2,25,-9.1]]){const o=P.length/3;for(const[x,z]of[[a,b],[a,d],[c,d],[c,b]]){P.push(x,.014,z);U.push((x-17)/28,1-(z+33)/54)}I.push(o,o+1,o+2,o,o+2,o+3)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();
+ {const P=[],U=[],I=[];for(const[a,b,c,d]of[...TWICE?QUAY:[],[23.9,-9.2,25,-9.1]]){const o=P.length/3;for(const[x,z]of[[a,b],[a,d],[c,d],[c,b]]){P.push(x,.014,z);U.push((x-17)/28,1-(z+33)/54)}I.push(o,o+1,o+2,o,o+2,o+3)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();
   const m=mesh(g,new THREE.MeshStandardMaterial({map:quayTex(),transparent:true,depthWrite:false,roughness:.8,polygonOffset:true,polygonOffsetFactor:-1}));m.castShadow=false;L.group.add(m)}
  /* the dock: 12.6 x 20 m, 2.6 m deep. North side: the gate that keeps the sea out, you can walk on it */
  L.floor(TX,-2.6,-19.1,13,20.6,surface('concrete',0xa79d92),{t:.6});L.box(TX,-3.2,-30.8,12.6,3.2,3.2,paint(P.rust),{r:.08});L.box(TX,-.02,-30.8,12.6,.05,3.2,pan,{collide:false,r:0});
@@ -348,7 +355,8 @@ export default {id:'NeonYard',name:'Neon Yard',blurb:'Stacked containers, a cran
   const put=(x,y,z,len,c,o={})=>{const ry=(o.v?PI/2:0)+(o.flip?PI:0);L.add(container(len,c,o),x,y,z,{ry});L.block(x,y,z,o.v?W:len,H,o.v?len:W)};
   const solid=(obj,x,y,z,ry=0,s=1)=>L.add(obj,x,y,z,{ry,s,collide:'box'});
   /* ground */
-  L.floor(0,0,0,50,41,conc,{t:2.6});for(const [a,b,c,d] of QUAY)L.floor((a+c)/2,0,(b+d)/2,c-a,d-b,conc,{t:3.1});const fl=mesh(plane(50,42),new THREE.MeshStandardMaterial({map:floorTex(),transparent:true,depthWrite:false,roughness:.8,polygonOffset:true,polygonOffsetFactor:-1}),0,.012,0,-PI/2);fl.castShadow=false;L.group.add(fl);
+  const yard=L.floor(0,0,0,50,41,conc,{t:2.6}),quays=QUAY.map(([a,b,c,d])=>L.floor((a+c)/2,0,(b+d)/2,c-a,d-b,conc,{t:3.1}));if(!TWICE){yard.material=painted(conc,floorTex(),-25,-21,50,42);const m=painted(conc,quayTex(),17,-33,28,54);for(const q of quays)q.material=m}
+  const fl=TWICE&&mesh(plane(50,42),new THREE.MeshStandardMaterial({map:floorTex(),transparent:true,depthWrite:false,roughness:.8,polygonOffset:true,polygonOffsetFactor:-1}),0,.012,0,-PI/2);if(fl){fl.castShadow=false;L.group.add(fl)}
   SEA=[[20,-82.2,200,99.6],[9.5,-26.5,15,11.8],[78,-20.7,64.8,23.4]].map(([x,z,w,d])=>({x,z,w,d,y:-2.3,deep:3}));L.waters=SEA.slice();
   // wet patches that hold the sunset
   {const wet=new THREE.MeshStandardMaterial({color:0x6d6f74,roughness:.05,metalness:.9,transparent:true,opacity:.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});[[-6,7.2,2.3,1.1],[5.6,-7,2.6,1],[-14.5,6.6,1.6,.9],[14,-6.4,1.9,1.2],[0,14.6,2.4,1.2],[-17.6,-14.6,1.8,1.5],[2.2,-13.8,2.8,1.1],[-20.6,1.2,1.3,2.2],[21,2,1.2,2],[9.6,6.2,1.3,.8],[18.2,15.2,2,1.2],[-10.2,14.2,1.5,1],[30.3,-22.5,1.1,2.4,-2.6],[38.8,-14.6,1.3,2,-2.6],[30.6,1.8,1.6,2.2],[41.6,9.6,1.3,2],[21.6,-28.8,2.2,1.3]].forEach(([x,z,a,b,y=0],i)=>{const m=mesh(puddleGeo(i*1.7),wet,x,y+.017,z,0,i,0,[a,1,b]);m.castShadow=false;L.group.add(m);const q=(a+b)*.72;L.waters.push({x,z,w:q,d:q,y:y+.06,deep:.06})})}

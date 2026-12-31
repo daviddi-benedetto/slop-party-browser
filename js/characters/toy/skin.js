@@ -181,7 +181,11 @@ FL=`#include <lights_fragment_end>
 {vec3 gn=nonPerturbedNormal;float nv=saturate(dot(gn,geometryViewDir)),e=1.-nv;vec3 k=diffuseColor.rgb;reflectedLight.indirectDiffuse*=mix(.42,1.,tAO);reflectedLight.directDiffuse*=mix(.72,1.,tAO);reflectedLight.indirectSpecular*=tAO*(tEye?.55*sEye:tAO*(.8-.3*tWarm));if(tEye)reflectedLight.directSpecular*=sEye;
  if(tFuzz>0.){float f=e*e*tFuzz;vec3 w=mix(vec3(1.),1./max(k,vec3(.1)),.24);reflectedLight.directDiffuse*=1.+f*1.0*w;reflectedLight.indirectDiffuse*=1.+f*1.6*w;reflectedLight.indirectSpecular*=1.-.65*step(.35,tFuzz);}
 #if NUM_DIR_LIGHTS > 0
- vec3 sl=directionalLights[0].direction,sc=directionalLights[0].color;float air=min(1.,2.*dot(reflectedLight.indirectDiffuse,vec3(.333))/max(.02,dot(k,vec3(.333)))),back=saturate(dot(-geometryViewDir,sl)*.6+.4);
+#ifndef SUN_DIR
+#define SUN_DIR directionalLights[0].direction
+#define SUN_COL directionalLights[0].color
+#endif
+ vec3 sl=SUN_DIR,sc=SUN_COL;float air=min(1.,2.*dot(reflectedLight.indirectDiffuse,vec3(.333))/max(.02,dot(k,vec3(.333)))),back=saturate(dot(-geometryViewDir,sl)*.6+.4);
  // fibres catch the sun from behind; thin parts of the skin glow red
  if(tFuzz>.5)reflectedLight.directDiffuse+=air*sc*k*back*back*e*e*e*.30*tFuzz;
  if(tThin>0.){float th=saturate(.35-dot(gn,sl))*back;reflectedLight.directDiffuse+=air*sc*tThin*th*(k*.35+vec3(.05,.0,.0))*vec3(1.,.27,.16);}
