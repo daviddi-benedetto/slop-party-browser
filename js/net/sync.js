@@ -7,7 +7,7 @@ import * as C from '../game/combat.js';import * as Match from '../game/match.js'
 const now=()=>performance.now(),fin=v=>Number.isFinite(+v)?+v:0,r3=v=>Math.round(v*1000)/1000,V=(x,y,z)=>new Vector3(fin(x),fin(y),fin(z));
 const HZ=30,REC=38;                                                    // snapshots a second, bytes per toy
 /** What happens to a toy and everybody should see or hear. The owner's browser says it, the others say it again to their own ears and eyes. */
-const SEEN=['jump','walljump','dash','slide','wallrun','slamstart','slam','pad','vault','land','splash','wade','swing','shield','reload','reloaded','dry','heal','card','block','ghosted','react','frozen'];
+const SEEN=['jump','walljump','blastjump','dash','slide','wallrun','slamstart','slam','pad','vault','land','splash','wade','swing','shield','reload','reloaded','dry','heal','card','block','ghosted','react','frozen'];
 const WIRED=new Set(['block','ghosted']);                              // these happen in every browser by themselves when a ghost's shot arrives; only what came over the wire has to be told
 const TO=new Set(['d','v','f','i','u']);                               // words for one toy's owner only
 const BIT={ground:1,crouch:2,sprint:4,slide:8,wall:16,side:32,shield:64,guard:128,dash:256,jet:512,slam:1024,safe:2048,burn:4096,poison:8192,bubble:16384,knocked:32768,stagger:65536,fire:131072,frost:262144};
@@ -16,8 +16,8 @@ export class Net{
   for(const n of SEEN)this.off.push(bus.on(n,e=>this.say(n,e)));
   this.off.push(bus.on('spawn',e=>{const a=e.a;if(this.mine(a)&&!e.first&&!e.podium){a.life=(a.life||0)+1&255;this.send(['s',a.nid,a.life,r3(a.pos.x),r3(a.pos.y),r3(a.pos.z),r3(a.yaw),a.gun,a.cards,Math.round(a.hp),r3(a.protect)])}}),
    bus.on('equip',e=>{if(this.mine(e.a)&&e.def?.id)this.send(['e',e.a.nid,e.def.id])}),
-   bus.on('hit',e=>{const v=e.v;if(this.mine(v))this.send(['h',v.nid,e.a?.nid??-1,r3(e.dmg),Math.ceil(v.hp),e.kind,e.def?.id||0,...this.xyz(e.pos),...this.xyz(e.dir),(e.head?1:0)|(e.melee?2:0)|(e.killed?4:0)|(e.back?8:0),e.bank|0])}),
-   bus.on('ko',e=>{const v=e.v;if(this.mine(v))this.send(['k',v.nid,e.a?.nid??-1,e.def?.id||0,...this.xyz(e.pos),...this.xyz(e.dir),(e.head?1:0)|(e.melee?2:0)|(e.fall?4:0),e.kind||'fall',r3(e.force||8),e.bank|0,Math.round(e.dmg||0)])}),
+   bus.on('hit',e=>{const v=e.v;if(this.mine(v))this.send(['h',v.nid,e.a?.nid??-1,r3(e.dmg),Math.ceil(v.hp),e.kind,e.def?.id||0,...this.xyz(e.pos),...this.xyz(e.dir),(e.head?1:0)|(e.melee?2:0)|(e.killed?4:0)|(e.back?8:0)|(e.ret&3)<<4,e.bank|0])}),
+   bus.on('ko',e=>{const v=e.v;if(this.mine(v))this.send(['k',v.nid,e.a?.nid??-1,e.def?.id||0,...this.xyz(e.pos),...this.xyz(e.dir),(e.head?1:0)|(e.melee?2:0)|(e.fall?4:0)|(e.ret&3)<<3,e.kind||'fall',r3(e.force||8),e.bank|0,Math.round(e.dmg||0),e.shot|0])}),
    bus.on('finalko',e=>{if(this.host&&this.running)this.send(['fin',e.a?.nid??-1,e.v?.nid??-1,this.score(),(G.match._aw=Match.awards()).map(w=>[w.id,w.title,w.blurb,w.a.nid])])}),
    bus.on('matchend',()=>this.close(true)))}
  xyz(p){return p?[r3(p.x),r3(p.y),r3(p.z)]:[0,0,0]}
@@ -52,7 +52,7 @@ export class Net{
  /** One pull of a trigger (combat.js). */
  shot(a,def,q){if(this.mine(a))this.send(['b',a.nid,def.id,...this.xyz(q.o),r3(q.aim.x),r3(q.aim.y),r3(q.aim.z),q.line.equals(q.aim)?0:this.xyz(q.line),r3(q.cone),q.seed,r3(q.dmg),(q.last?1:0)|(q.empower?2:0)])}
  /** Harm for somebody else's toy: its owner decides. */
- harm(v,n,o,spell){this.send(['d',v.nid,o.a?.nid??-1,r3(n),o.kind||0,o.def?.id||0,...this.xyz(o.pos),...this.xyz(o.dir),(o.head?1:0)|(o.melee?2:0)|(o.back?4:0),r3(o.knock??1),r3(o.throwBy||0),r3(o.up||0),o.bank|0])}
+ harm(v,n,o,spell){this.send(['d',v.nid,o.a?.nid??-1,r3(n),o.kind||0,o.def?.id||0,...this.xyz(o.pos),...this.xyz(o.dir),(o.head?1:0)|(o.melee?2:0)|(o.back?4:0)|(o.ret&3)<<3,r3(o.knock??1),r3(o.throwBy||0),r3(o.up||0),o.bank|0,o.shot|0])}
  shove(v,d,s,up,quick,by){this.send(['v',v.nid,...this.xyz(d),r3(s),r3(up),quick?1:0,by.nid])}
  freeze(v,slow,t,by){this.send(['f',v.nid,r3(slow),r3(t),by.nid])}
  ignite(v,dps,by,t,def){this.send(['i',v.nid,r3(dps),r3(t),by.nid,def?.id||0])}
@@ -76,16 +76,16 @@ export class Net{
   if(!a)return;
   switch(k){
    case'b':{const def=WEAPONS[m[2]];if(!a.remote||!a.alive||!def)return;const aim=V(m[6],m[7],m[8]).normalize();C.ghostShot(a,def,{o:V(m[3],m[4],m[5]),aim,line:Array.isArray(m[9])?V(...m[9]).normalize():aim.clone(),cone:fin(m[10]),seed:m[11]|0,dmg:fin(m[12]),last:!!(m[13]&1),empower:!!(m[13]&2)});return}
-   case'd':{if(a.remote)return;const by=this.A[m[2]]||null,f=m[12]|0;this.wire=true;try{C.damage(a,fin(m[3]),{a:by,kind:m[4]||undefined,def:WEAPONS[m[5]]||null,pos:V(m[6],m[7],m[8]),dir:V(m[9],m[10],m[11]),head:!!(f&1),melee:!!(f&2),back:!!(f&4),knock:fin(m[13]),throwBy:fin(m[14])||undefined,up:fin(m[15])||undefined,bank:m[16]|0,wire:true})}finally{this.wire=false}return}
+   case'd':{if(a.remote)return;const by=this.A[m[2]]||null,f=m[12]|0;this.wire=true;try{C.damage(a,fin(m[3]),{a:by,kind:m[4]||undefined,def:WEAPONS[m[5]]||null,pos:V(m[6],m[7],m[8]),dir:V(m[9],m[10],m[11]),head:!!(f&1),melee:!!(f&2),back:!!(f&4),knock:fin(m[13]),throwBy:fin(m[14])||undefined,up:fin(m[15])||undefined,bank:m[16]|0,ret:f>>3&3,shot:m[17]|0,wire:true})}finally{this.wire=false}return}
    case'v':if(!a.remote){if(a.melee.lunge>0&&m[5]<13)a.melee.lunge=0;C.shove(a,V(m[2],m[3],m[4]),fin(m[5]),fin(m[6]),!!m[7]);a.lastHitBy=this.A[m[8]]||a.lastHitBy;a.lastHitT=G.time}return;
    case'f':if(!a.remote)C.freeze(a,fin(m[2]),fin(m[3]),this.A[m[4]]||null);return;
    case'i':if(!a.remote)C.ignite(a,fin(m[2]),this.A[m[4]]||null,fin(m[3]),WEAPONS[m[5]]||null);return;
    case'u':if(!a.remote&&a.alive&&!(a.protect>0)){a.vel.x+=fin(m[2]);a.vel.z+=fin(m[3]);if(m[4]){a.vel.y=Math.max(a.vel.y,fin(m[4]));a.onGround=false}a.knocked=Math.max(a.knocked||0,fin(m[5]))}return;
    case'e':if(a.remote&&WEAPONS[m[2]]&&a.weapon.def?.id!==m[2])C.giveWeapon(a,m[2]);return;
-   case'h':{if(!a.remote)return;const by=this.A[m[2]]||null,f=m[13]|0,own=by&&!by.remote,e={a:by,v:a,dmg:fin(m[3]),head:!!(f&1),pos:V(m[7],m[8],m[9]),dir:V(m[10],m[11],m[12]),def:WEAPONS[m[6]]||null,killed:!!(f&4),melee:!!(f&2),kind:m[5],back:!!(f&8),bank:m[14]|0};
+   case'h':{if(!a.remote)return;const by=this.A[m[2]]||null,f=m[13]|0,own=by&&!by.remote,e={a:by,v:a,dmg:fin(m[3]),head:!!(f&1),pos:V(m[7],m[8],m[9]),dir:V(m[10],m[11],m[12]),def:WEAPONS[m[6]]||null,killed:!!(f&4),melee:!!(f&2),kind:m[5],back:!!(f&8),bank:m[14]|0,ret:f>>4&3};
     a.hp=fin(m[4]);a.hurtT=G.time;if(by&&by!==a){a.lastHitBy=by;a.lastHitT=G.time}if(!e.killed)a.flinch=1;if(own){if(by.stats?.lifesteal&&by.alive&&by!==a)C.heal(by,e.dmg*by.stats.lifesteal);if(e.kind!=='burn'&&e.kind!=='poison'){if(!e.killed)return;e.dmg=0}}      // our own hits were shown the moment they happened
     bus.emit('hit',e);return}
-   case'k':{if(!a.remote||!a.alive)return;const f=m[10]|0;C.fell(a,{a:this.A[m[2]]||null,v:a,def:WEAPONS[m[3]]||null,pos:V(m[4],m[5],m[6]),dir:V(m[7],m[8],m[9]),head:!!(f&1),melee:!!(f&2),...(f&4&&{fall:true}),kind:m[11],force:clamp(fin(m[12]),0,30),bank:m[13]|0,dmg:fin(m[14])});return}
+   case'k':{if(!a.remote||!a.alive)return;const f=m[10]|0;C.fell(a,{a:this.A[m[2]]||null,v:a,def:WEAPONS[m[3]]||null,pos:V(m[4],m[5],m[6]),dir:V(m[7],m[8],m[9]),head:!!(f&1),melee:!!(f&2),...(f&4&&{fall:true}),kind:m[11],force:clamp(fin(m[12]),0,30),bank:m[13]|0,dmg:fin(m[14]),ret:f>>3&3,shot:m[15]|0});return}
    case's':{if(!a.remote)return;a.life=m[2]&255;a.gun=WEAPONS[m[7]]?m[7]:a.gun;a.cards=this.cards(m[8]);if(a.alive&&a._m.dead<0)a.alive=false;Match.revive(a,false);a.pos.set(fin(m[3]),fin(m[4]),fin(m[5]));a.yaw=fin(m[6]);a.pitch=0;a.hp=fin(m[9]);a.protect=fin(m[10]);a.snaps&&(a.snaps.length=0);bus.emit('spawn',{a});return}
    case'bot':a.pid=0;a.npc=true;a.snaps&&(a.snaps.length=0);return}}
 

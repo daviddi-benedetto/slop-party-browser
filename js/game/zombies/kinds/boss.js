@@ -1,9 +1,9 @@
 // The Guest of Honour, the boss of every fifth round: 4.2 m of spoiled birthday child with a squashed cake for a hat. Four candles are his health: every quarter you take blows one out.
 // He walks at you, stamps a ring you can jump over, swings his present on its ribbon, throws cake that sticks to the floor and slows you, hops to people on high places, and at half health has a tantrum and then runs.
 // Everything he needs is in this file: numbers, behaviour (think), pose, model, and what he leaves in the world (rings, flying slices, cake on the floor).
-import {Z,G,bus,RULES,team,people,standing,stat} from '../state.js';import {damage,shove} from '../../combat.js';import {refreshStats} from '../../stats.js';import {shake} from '../../camera.js';import {burst} from '../../../fx/particles.js';
+import {Z,G,bus,RULES,team,people,standing,stat,addUse,dropUse,reachable} from '../state.js';import {playFn} from '../../../audio.js';import {damage,shove} from '../../combat.js';import {refreshStats} from '../../stats.js';import {shake} from '../../camera.js';import {burst} from '../../../fx/particles.js';
 import {Vector3,Matrix4,Quaternion,Euler} from 'three';import {clamp,lerp,damp,rand,smooth,wrapPi,easeOutBack} from '../../../util.js';
-/** The numbers (zbalance: tune here). The first one hits softly (.7), every round adds 6%, and one blow never takes more than MAX. */
+/** The numbers (zbalance: tune here). The first one hits softly (.6), every round adds 6%, and one blow never takes more than MAX. */
 export const BOSS={HP:31,PER:.4,PACE:[30,.3,4],         // guests' worth of health for one person, how much more for each further one (people and bots) · every candle is meant to last about this long (s): burns it faster and he takes less of every hit (down to .3), slower and he takes more (up to 4), so the fight has room for all he can do and still ends for people with a pistol
  OPEN:2,RUSH:[11,15],                                  // what he takes while he reels, lies on his back or is out of breath · seconds between two runs once half his candles are out, from the second boss on (round 5 is the first lesson: one tantrum, one run): run, pant, a few blows, run again
  MAX:60,WALK:4,RUN:8.4,TURN:2.6,
@@ -12,7 +12,7 @@ export const BOSS={HP:31,PER:.4,PACE:[30,.3,4],         // guests' worth of heal
  CAKE:{from:5.5,to:26,warn:.62,time:1.25,cd:4.2,dmg:16,puddle:1.5,life:9,slow:.5},
  HOP:{cd:7,warn:.6,air:.85,dmg:30},BUMP:30,TANTRUM:4.3,RUNS:6,TIRED:2.8,STAGGER:1.6,TICKETS:500};
 const NAME='The Guest of Honour',T1=new Vector3(),T2=new Vector3(),T3=new Vector3(),UP=new Vector3(0,1,0);
-const boss=v=>v?.kind==='boss',dmg=n=>Math.min(BOSS.MAX,n*(.7+.06*Math.max(0,Z.round-5))),flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const boss=v=>v?.kind==='boss',dmg=n=>Math.min(BOSS.MAX,n*(.6+.06*Math.max(0,Z.round-5))),flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const say=(v,what)=>bus.emit('z:voice',{v,what});
 const thud=(p,n,R)=>{for(const a of people())if(a){const k=1-a.pos.distanceTo(p)/R;if(k>0)shake(n*k,a)}};
 /** Throw somebody: away from p. */
@@ -115,11 +115,34 @@ function tick(dt){
  for(let i=falls.length-1;i>=0;i--){const f=falls[i];if((f.t+=dt)<FALL)continue;falls.splice(i,1);const z=f.z;T3.set(z.pos.x-Math.sin(z.yaw)*2.6,z.pos.y,z.pos.z-Math.cos(z.yaw)*2.6);thud(z.pos,1,45);bus.emit('slam',{a:z,pos:T3.clone()});confetti(T2.copy(T3).setY(T3.y+.8),60);
   burst({pos:T2,kind:'fluff',n:22,colors:[0xfafafa,0xfff1d6],size:.4,speed:6,life:1.8,gravity:3,drag:2});burst({pos:T2,kind:'drop',n:24,colors:[0xff8fbf,0xfff1d6,0x8fd06a],size:.2,speed:8,dir:UP,spread:1,life:.9,gravity:14});
   for(const q of Z.horde)if(q!==z&&q.alive&&!boss(q)&&flat(q.pos,T3)<5){T1.copy(q.pos).sub(T3).setY(0).normalize();q.stun=Math.max(q.stun||0,1.2);shove(q,T1,9,5)}}
+ if(pack)unpack(dt);
  const L=Z.horde.filter(z=>boss(z)&&z.alive);if(L.length){Z.boss={name:L.length>1?NAME+' x'+L.length:NAME,share:L.reduce((s,z)=>s+z.hp/z.maxHp,0)/L.length};last=1.6}else if(Z.boss){Z.boss.share=0;if((last-=dt)<=0)Z.boss=null}
  draw()}
 let last=0;const FALL=1.35;
-function reset(){for(const L of[rings,slices,puddles])for(const o of L)o.on=false;falls.length=0;slowed.clear();Z.boss=null;draw()}
-bus.on('ko',e=>{const z=e.v;if(!boss(z)||!Z.on)return;z.boss.share=0;z.stats.taken=1;z.yaw=wrapPi(z.yaw);falls.push({z,t:0});say(z,'cry');
+function reset(){for(const L of[rings,slices,puddles])for(const o of L)o.on=false;falls.length=0;slowed.clear();Z.boss=null;putAway();pack=null;gave=false;draw()}
+
+// ---------------------------------------------------------------- his present. The first boss of a night leaves it behind: whoever opens it opens it for everybody, a drink for each. New people met their first drink in round 6 to 10, that is ten minutes without the best toys
+let pack=null,gave=false;const sign={pos:new Vector3(),head:'present'},LID=.55,SERVE=.75,EMPTY=1.9;
+function leave(z){const b=z.bb;if(gave||!b)return;gave=b.gone=true;const p=b.gift.clone(),n=G.nav?.near(reachable(p)?p:z.pos),to=n&&reachable(n)?new Vector3(n.x,n.y,n.z):z.pos.clone();if(flat(to,p)<.9&&Math.abs(to.y-p.y)<.6)to.copy(p);
+ pack={from:p,at:p.clone(),pos:to,yaw:b.giftYaw,t:0,ot:-1,use:null,owed:null,star:0,by:null,done:0}}
+const putAway=()=>{if(pack?.use){dropUse(pack.use);pack.use=null}const i=Z.marks.indexOf(sign);if(i>=0)Z.marks.splice(i,1)};
+const busy=a=>Z.horde.some(q=>q.alive&&flat(q.pos,a.pos)<6);
+function unpack(dt){const q=pack;q.t+=dt;const u=clamp((q.t-.9)/.55,0,1);q.at.lerpVectors(q.from,q.pos,u);q.at.y+=Math.sin(u*Math.PI)*1.1;
+ if(u>=1&&!q.use&&q.ot<0){q.use=addUse({id:'present',kind:'present',pos:q.pos.clone().setY(q.pos.y+1),r:2.7,hold:.35,label:()=>({text:'Open his present',cost:0}),act:a=>{if(q.ot>=0)return false;q.ot=0;q.by=a;q.owed=team().slice();putAway();bus.emit('z:unwrap',{pos:q.pos.clone(),a});rip(q.pos);return true}});
+  sign.pos.copy(q.pos);Z.marks.push(sign);thud(q.pos,.35,16);burst({pos:q.pos,kind:'puff',n:8,colors:[0xd8cfc0,0xb9ad9c],size:.4,size2:1,speed:3,life:.5,jitter:.8});bus.emit('z:present',{pos:q.pos.clone()});for(const a of people())if(a)bus.emit('notice',{a,text:'He dropped his present',sub:'Open it: a drink for everybody',color:'#ffd35a'})}
+ if(q.use&&(q.star-=dt)<=0){q.star=.32;burst({pos:T1.copy(q.pos).setY(q.pos.y+1.5),kind:'star',n:1,colors:[0xffd84a,0xfff1d6],size:.16,speed:1.6,dir:UP,spread:.8,life:1.1,gravity:-.4,jitter:.7})}
+ if(q.ot<0)return;const was=q.ot;q.ot+=dt;const past=x=>was<x&&q.ot>=x,top=T3.copy(q.pos).setY(q.pos.y+1.3);
+ if(q.ot<LID&&(q.star-=dt)<=0){q.star=.09;burst({pos:T1.copy(q.pos).setY(q.pos.y+rand(.4,1.2)),kind:'shard',n:3,colors:[col.red,col.gold,col.cream],size:.14,speed:3.5,spread:1,life:.8,gravity:7,jitter:.7})}        // paper flies
+ if(past(LID)){thud(q.pos,.3,12);confetti(top,46);burst({pos:top,kind:'star',n:14,colors:[0xffd84a,0xfff1d6],size:.2,speed:7,dir:UP,spread:.6,life:1.1,gravity:6});burst({pos:T1.copy(q.pos).setY(q.pos.y+.08),kind:'ring',n:1,colors:[0xffe08a],size:.6,size2:3.4,life:.5,glow:1.6,speed:0,dir:UP})}
+ if(q.ot>=SERVE)for(let i=q.owed.length-1;i>=0;i--){const a=q.owed[i];if(!G.actors.includes(a)){q.owed.splice(i,1);continue}if(!standing(a)||a.out||a!==q.by&&busy(a))continue;q.owed.splice(i,1);               // who lies on the floor or stands in a crowd gets the can a little later
+  const d=Z.parts?.drinks?.present?.(a,top);if(!d){Z.parts?.tickets?.give?.(a,BOSS.TICKETS,'boss',a.pos);continue}if(a.isMe)bus.emit('notice',{a,text:d.name,sub:d.text,color:'#'+d.color.toString(16).padStart(6,'0')})}
+ if(past(EMPTY))burst({pos:T1.copy(q.pos).setY(q.pos.y+.6),kind:'puff',n:9,colors:[0xfff1d6,0xffd9e8],size:.4,size2:1,speed:2,life:.6,jitter:.5});if(q.ot>EMPTY+.4&&!q.owed.length)pack=null}
+/** Paper, then the lid, then four notes that go up. */
+function rip(p){playFn(v=>{for(let i=0;i<5;i++)v.noise({type:'highpass',f:2600+i*500,f2:1500+i*300,t:.07+.02*(i%2),g:.34,delay:i*.095});v.thump(.7,150,.16,{delay:LID}).noise({type:'bandpass',f:500,f2:1800,q:1.5,t:.14,g:.3,delay:LID});[523,659,784,1047].forEach((f,i)=>v.tone({type:'triangle',f,f2:f,t:.22,g:.22,delay:LID+.1+i*.085}))},{pos:p,vol:1.2})}
+function drawPack(){const q=pack,B=art.box,L=art.lid;if(!B)return;B.count=L.count=0;if(!q||q.ot>EMPTY+.35)return;const o=q.ot,shake=o>=0&&o<LID?Math.sin(o*62)*.05*(o/LID):0,sq=o>=0&&o<LID?1-.1*smooth(o/LID)+.05*Math.sin(o*40):o>=LID?1+.16*Math.exp(-(o-LID)*7)*Math.cos((o-LID)*24):1+(q.use?.02*Math.sin(q.t*4):0),s=o>EMPTY?Math.max(.01,1-smooth((o-EMPTY)/.35)):1;
+ put(B,0,q.at,0,q.yaw,shake,s/Math.sqrt(sq),s*sq);B.count=1;B.instanceMatrix.needsUpdate=true;const l=Math.max(0,o-LID);if(l>1.25)return;T1.copy(q.at);T1.y+=l*7.5-l*l*7+(sq-1)*1.2;T1.x+=l*1.5*Math.cos(q.yaw);T1.z-=l*1.5*Math.sin(q.yaw);put(L,0,T1,l*5,q.yaw+l*2,shake-l*4,(l>.9?1-smooth((l-.9)/.35):1)||.01);L.count=1;L.instanceMatrix.needsUpdate=true}
+
+bus.on('ko',e=>{const z=e.v;if(!boss(z)||!Z.on)return;z.boss.share=0;z.stats.taken=1;z.yaw=wrapPi(z.yaw);falls.push({z,t:0});say(z,'cry');leave(z);
  const T=Z.parts?.tickets,D=Z.parts?.drops;for(const a of team())if(T?.give)T.give(a,BOSS.TICKETS,'boss',z.pos);else{a.tickets=(a.tickets||0)+BOSS.TICKETS;stat(a).tickets+=BOSS.TICKETS;bus.emit('z:tickets',{a,n:BOSS.TICKETS,why:'boss',pos:z.pos.clone()})}
  try{D?.drop?.(null,T2.set(z.pos.x+Math.sin(z.yaw)*1.6,z.pos.y,z.pos.z+Math.cos(z.yaw)*1.6).clone())}catch(x){console.error('boss drop',x)}});
 bus.on('z:start',()=>{const was=G.pre;reset();makeArt();G.pre=dt=>{was?.(dt);if(Z.on&&G.phase==='play')tick(dt)}});
@@ -128,12 +151,13 @@ bus.on('menu',()=>reset());
 async function makeArt(){if(!G.scene||art?.scene===G.scene)return;const k=await import('../../../kit.js'),{mergeGeometries}=await import('../../../../vendor/addons/BufferGeometryUtils.js'),T=k.THREE,root=new T.Group();
  const melt=(g,n,o={})=>{g.updateMatrixWorld(true);const L=[];g.traverse(m=>{if(!m.isMesh)return;let q=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();for(const a of Object.keys(q.attributes))if(a!=='position'&&a!=='normal')q.deleteAttribute(a);q.applyMatrix4(m.matrixWorld);const c=m.material.color,N=q.attributes.position.count,A=new Float32Array(N*3);for(let i=0;i<N;i++){A[i*3]=c.r;A[i*3+1]=c.g;A[i*3+2]=c.b}q.setAttribute('color',new T.BufferAttribute(A,3));L.push(q)});
   const I=new T.InstancedMesh(mergeGeometries(L,false),new T.MeshStandardMaterial({vertexColors:true,roughness:.45,...o}),n);I.count=0;I.frustumCulled=false;I.castShadow=false;I.receiveShadow=true;root.add(I);return I};
- art={scene:G.scene,slice:melt(sliceModel(k),8),puddle:melt(puddleModel(k),10),ring:melt(ringModel(k),8,{transparent:true,opacity:.85,emissive:0xffe2b0,emissiveIntensity:.5,depthWrite:false})};art.slice.castShadow=true;G.scene.add(root)}
+ art={scene:G.scene,slice:melt(sliceModel(k),8),puddle:melt(puddleModel(k),10),ring:melt(ringModel(k),8,{transparent:true,opacity:.85,emissive:0xffe2b0,emissiveIntensity:.5,depthWrite:false})};const half=n=>{const g=k.group();wrap(k,(p,...o)=>p===n&&g.add(...o),{red:k.plastic(col.red),gold:k.plastic(col.gold),cream:k.matte(col.cream),white:k.matte(0xfafafa)});if(n==='box')g.add(k.mesh(k.rbox(1.22,.03,1.22,.01,1),k.matte(0x2a1218),0,1.215,0));return melt(g,1)};
+ art.box=half('box');art.lid=half('lid');art.slice.castShadow=art.box.castShadow=art.lid.castShadow=true;G.scene.add(root)}
 const M=new Matrix4(),Q=new Quaternion(),E=new Euler(),SC=new Vector3();
 const put=(I,n,p,x,y,z,s,sy=s)=>{Q.setFromEuler(E.set(x,y,z));M.compose(p,Q,SC.set(s,sy,s));I.setMatrixAt(n,M)};
 function draw(){if(!art)return;let n=0;for(const o of slices)if(o.on)put(art.slice,n++,o.pos,o.age*o.spin,o.age*3,0,1);art.slice.count=n;if(n)art.slice.instanceMatrix.needsUpdate=true;
  n=0;for(const p of puddles)if(p.on){const s=Math.min(1,easeOutBack(Math.min(1,p.age/.25)))*smooth((BOSS.CAKE.life-p.age)/1.2)||.01;put(art.puddle,n++,T1.copy(p.pos).setY(p.pos.y+.01),0,p.turn,0,s*BOSS.CAKE.puddle/1.5)}art.puddle.count=n;if(n)art.puddle.instanceMatrix.needsUpdate=true;
- n=0;for(const o of rings)if(o.on){const u=o.r/o.max;put(art.ring,n++,T1.copy(o.pos).setY(o.pos.y+.05),0,o.age*2,0,o.r,(1.15-u)*1.3)}art.ring.count=n;if(n)art.ring.instanceMatrix.needsUpdate=true}
+ n=0;for(const o of rings)if(o.on){const u=o.r/o.max;put(art.ring,n++,T1.copy(o.pos).setY(o.pos.y+.05),0,o.age*2,0,o.r,(1.15-u)*1.3)}if(pack?.use){const r=1.35+.1*Math.sin(pack.t*3);put(art.ring,n++,T1.copy(pack.pos).setY(pack.pos.y+.03),0,pack.t*.5,0,r,.45)}art.ring.count=n;if(n)art.ring.instanceMatrix.needsUpdate=true;drawPack()}
 export function sliceModel(k){const g=k.group(),w=(y,h,m,r=.42)=>{const s=new k.THREE.Shape();s.moveTo(0,0);s.lineTo(r,-.2);s.quadraticCurveTo(r+.08,0,r,.2);s.closePath();const e=k.mesh(k.extrude(s,h,.02,2),m,-.22,y,0,-Math.PI/2);g.add(e)};w(-.12,.12,k.matte(0xe0a860));w(-.03,.03,k.matte(k.C.cream));w(.07,.12,k.matte(0xe0a860));w(.17,.05,k.plastic(0xff8fbf),.44);g.add(k.mesh(k.ball(.09,14),k.plastic(k.C.red),.06,.27,0),k.mesh(k.ball(.07,12),k.matte(k.C.cream),.16,.2,.1),k.mesh(k.ball(.07,12),k.matte(k.C.cream),.16,.2,-.1));return g}
 export function puddleModel(k){const g=k.group(),pink=k.plastic(0xff8fbf),cream=k.matte(k.C.cream),sp=k.matte(0xd99f58);const s=new k.THREE.Shape();for(let i=0;i<=40;i++){const a=i/40*Math.PI*2,r=1.18+.2*Math.sin(a*5+.6)+.12*Math.sin(a*8+2);s[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}g.add(k.mesh(k.extrude(s,.03,.05,3),pink,0,.01,0,-Math.PI/2));
  for(const[x,z,r,m]of[[.3,.2,.34,cream],[-.45,-.25,.26,cream],[-.1,.55,.2,sp],[.55,-.4,.17,sp],[-.6,.4,.13,sp],[1.45,.5,.13,pink],[-1.4,-.75,.16,pink],[.1,-1.5,.12,pink]])g.add(k.mesh(k.ball(r,14),m,x,.05,z,0,0,0,[1,m===sp?.7:.4,1]));g.add(k.mesh(k.ball(.13,12),k.plastic(k.C.red),.3,.2,.2));return g}
@@ -197,12 +221,15 @@ function build(kit){const k=lite(kit),c=col,m=k.mesh,root=k.group(),P={},skin=k.
  add('legL',m(k.rbox(.24,.075,.03,.012,2),k.matte(0xf0c9a0),0,-.5,-.205,.05,0,.7),m(k.rbox(.24,.075,.035,.012,2),k.matte(0xf0c9a0),0,-.5,-.207,.05,0,-.7),m(k.cyl(.19,.185,.12,18),white,0,-.76,0),m(mould(k.ball(.27,24),v=>{v.z*=1.45;if(v.y<0)v.y*=.55;v.y*=.85;if(v.z<0)v.x*=1.12}),red,0,-.83,-.13),m(k.extrude(oval(k,.29,.42),.07,.025,2),cream,0,-.965,-.13,1.57),m(k.rbox(.5,.09,.12,.03,2),red,0,-.71,-.12,.25),m(k.rbox(.13,.13,.05,.02,2),gold,-.14,-.665,-.2,-.5));
  add('legR',...[0,1,2,3].map(i=>m(k.torus(.185+.012*(i%2),.055,18),i%2?red:cream,0,-.66-i*.065,0,1.57+.06*(i%2?1:-1))),m(mould(k.ball(.235,22),v=>{v.z*=1.4;if(v.y<0)v.y*=.65}),cream,0,-.86,-.12),m(k.ball(.15,14),red,0,-.88,.1,0,0,0,[1.05,.9,.9]));for(const[x,r]of[[-.13,.095],[0,.075],[.1,.07],[.17,.06]])add('legR',m(k.ball(r,12),skin,x,-.9,-.42+Math.abs(x+.05)*.35,0,0,0,[1,1,1.2]));
  // the present: spotted paper, wide ribbon, a huge bow, and something that looks out of the torn side
- add('gift',m(k.rbox(1.34,1.2,1.34,.09,3),red,0,.62,0),m(k.rbox(1.46,.3,1.46,.08,3),red,0,1.24,0),m(k.rbox(1.5,.32,.3,.03,2),gold,0,1.245,0),m(k.rbox(.3,.32,1.5,.03,2),gold,0,1.245,0),m(k.rbox(1.38,1.12,.28,.03,2),gold,0,.6,0),m(k.rbox(.28,1.12,1.38,.03,2),gold,0,.6,0));
- for(const s of[-1,1])for(const[u,y]of[[-.45,.3],[-.4,.85],[.42,.28],[.46,.82],[-.25,.58]]){add('gift',m(k.cyl(.085,.085,.03,14),cream,u,y,s*.675,1.57));if(s<0||u<0)add('gift',m(k.cyl(.085,.085,.03,14),cream,s*.675,y,u,0,0,1.57))}
- for(let i=0;i<2;i++)for(const s of[-1,1]){const a=i*1.57+.5;add('gift',m(k.torus(.23,.085,18),gold,Math.cos(a)*s*.27,1.56,-Math.sin(a)*s*.27,0,a,s*.35,[1.25,.85,1.5]))}add('gift',m(k.ball(.15,14),gold,0,1.56,0));for(const s of[-1,1])add('gift',m(k.rbox(.16,.5,.04,.015,2),gold,s*.3,1.43,-.52,1.2,s*.5,0));
- {const h=k.matte(0x1d1016);add('gift',m(k.ball(.3,14),h,.6,.55,.42,0,0,0,[.35,.9,.75]));for(let i=0;i<9;i++){const a=i/9*Math.PI*2;add('gift',m(k.cone(.075,.2,5),i%3?red:cream,.7,.55+Math.cos(a)*.27,.42+Math.sin(a)*.22,a,0,-.5))}for(const z of[.35,.5])add('gift',m(k.ball(.055,10),k.glow(0xffb31a,2),.71,.6,z,0,0,0,[.5,1.1,1]));add('gift',m(k.ball(.1,10),white,.74,.33,.3),m(k.ball(.08,10),white,.74,.31,.45))}
+ wrap(k,(_,...o)=>add('gift',...o),{red,gold,cream,white});
  for(const n of['rib0','rib1'])add(n,m(k.rbox(.15,HALF+.08,.035,.015,2),gold,0,-HALF/2,0),m(k.rbox(.05,HALF+.08,.045,.015,2),cream,0,-HALF/2,0));
  return{root,parts:P}}
+/** The present in two halves: add('box'|'lid',meshes). He drags both as one thing; when he is gone somebody lifts the lid. */
+function wrap(k,add,{red,gold,cream,white}){const m=k.mesh;
+ add('lid',m(k.rbox(1.46,.3,1.46,.08,3),red,0,1.24,0),m(k.rbox(1.5,.32,.3,.03,2),gold,0,1.245,0),m(k.rbox(.3,.32,1.5,.03,2),gold,0,1.245,0));add('box',m(k.rbox(1.34,1.2,1.34,.09,3),red,0,.62,0),m(k.rbox(1.38,1.12,.28,.03,2),gold,0,.6,0),m(k.rbox(.28,1.12,1.38,.03,2),gold,0,.6,0));
+ for(const s of[-1,1])for(const[u,y]of[[-.45,.3],[-.4,.85],[.42,.28],[.46,.82],[-.25,.58]]){add('box',m(k.cyl(.085,.085,.03,14),cream,u,y,s*.675,1.57));if(s<0||u<0)add('box',m(k.cyl(.085,.085,.03,14),cream,s*.675,y,u,0,0,1.57))}
+ for(let i=0;i<2;i++)for(const s of[-1,1]){const a=i*1.57+.5;add('lid',m(k.torus(.23,.085,18),gold,Math.cos(a)*s*.27,1.56,-Math.sin(a)*s*.27,0,a,s*.35,[1.25,.85,1.5]))}add('lid',m(k.ball(.15,14),gold,0,1.56,0));for(const s of[-1,1])add('lid',m(k.rbox(.16,.5,.04,.015,2),gold,s*.3,1.43,-.52,1.2,s*.5,0));
+ {const h=k.matte(0x1d1016);add('box',m(k.ball(.3,14),h,.6,.55,.42,0,0,0,[.35,.9,.75]));for(let i=0;i<9;i++){const a=i/9*Math.PI*2;add('box',m(k.cone(.075,.2,5),i%3?red:cream,.7,.55+Math.cos(a)*.27,.42+Math.sin(a)*.22,a,0,-.5))}for(const z of[.35,.5])add('box',m(k.ball(.055,10),k.glow(0xffb31a,2),.71,.6,z,0,0,0,[.5,1.1,1]));add('box',m(k.ball(.1,10),white,.74,.33,.3),m(k.ball(.08,10),white,.74,.31,.45))}}
 const oval=(k,a,b)=>{const s=new k.THREE.Shape();s.absellipse(0,0,a,b,0,Math.PI*2);return s};
 
 // ---------------------------------------------------------------- the pose. Everything is set here and nothing kept from the plain walk
@@ -236,7 +263,7 @@ function pose(P,s,z=s.z){const b=z?.bb;if(!b)return;const t=s.t??G.time,sin=Math
  const jb=J.body,ja=J.armR,B=P.body;mB.compose(SH.set(jb[0]+B.p.x,jb[1]+B.p.y,jb[2]+B.p.z),q1.setFromEuler(e1.set(B.r.x,B.r.y,B.r.z)),ONE);SH.set(ja[0],ja[1],ja[2]).applyMatrix4(mB);D1.copy(K).sub(SH);D1.y=Math.min(D1.y,D1.length()*(b.act==='swing'?.1:-.35));D1.applyQuaternion(q1.invert());D1.x=Math.max(D1.x,.1);MID.copy(D1).normalize().lerp(DOWN,1-aim);point(P.armR.r,MID);
  mA.compose(SH.set(ja[0],ja[1],ja[2]),q1.setFromEuler(e1.set(P.armR.r.x,P.armR.r.y,P.armR.r.z)),ONE);H.copy(HAND).applyMatrix4(mA).applyMatrix4(mB);
  const d=Math.min(H.distanceTo(K),HALF*2),sag=Math.sqrt(Math.max(0,HALF*HALF-d*d/4));MID.addVectors(H,K).multiplyScalar(.5);D1.copy(K).sub(H).normalize();SH.set(0,-1,0).addScaledVector(D1,D1.y).normalize();MID.addScaledVector(SH,sag);if(MID.y<.06)MID.y=.06;
- rope(P.rib0,J.rib0,H,MID);rope(P.rib1,J.rib1,K,MID)}
+ rope(P.rib0,J.rib0,H,MID);rope(P.rib1,J.rib1,K,MID);if(b.gone)P.gift.s=P.rib0.s=P.rib1.s=.001}
 function rope(q,j,from,to){set(q.p,from.x-j[0],from.y-j[1],from.z-j[2]);point(q.r,SH.copy(to).sub(from))}
 /** Where candle i burns, in the world (upright pose; good enough for smoke). */
 function candleAt(z,i,out){const j=J['flame'+i],c=Math.cos(z.yaw),s=Math.sin(z.yaw);return out.set(z.pos.x+j[0]*c+j[2]*s,z.pos.y+J.body[1]+J.head[1]+j[1],z.pos.z-j[0]*s+j[2]*c)}

@@ -1,7 +1,7 @@
 // The menu's world: a small stone island floating in a blue sky with soft white clouds. One to six toys stand on it, each on a round pedestal in their colour.
 // Everything is built, compiled and drawn once before the first picture is shown (prepare / ready). Own scene and post pass, drawn through G.renderer.
 import {THREE,C,mesh,rbox,cyl,ball,torus,lathe,extrude,star,bake,canvasTex} from '../kit.js';
-import * as kit from '../kit.js';import {bus,clamp,damp,rand,pick,rng,TAU,Spring,smooth} from '../util.js';import {G} from '../game/state.js';import {playFn} from '../audio.js';import {softToy,knit} from '../game/puppet.js';import {defaultOf} from '../characters/look.js';
+import * as kit from '../kit.js';import {bus,clamp,damp,rand,pick,rng,TAU,Spring,smooth} from '../util.js';import {G} from '../game/state.js';import {playFn} from '../audio.js';import {softToy,knit} from '../game/puppet.js';import {defaultOf,STILLISH} from '../characters/look.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),{sin,cos,PI,abs,max,min,hypot,sqrt,exp}=Math,DECK=-.25,R0=1.4,GRAV=15.7;
 const lin=h=>new THREE.Color(h),M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),P=V(),D=V(),col=new THREE.Color();
 
@@ -168,14 +168,27 @@ export function setToy(char,team,look=null,how='',seat=0){const i=seat?.i??(+sea
 export function focus(p='all',s=0){const f=who(typeof s==='boolean'?0:s);if(p==='all'){if(typeof s==='boolean'||s==null)foc.clear();else foc.delete(f?.i);for(const o of folk)o.stay=false}else if(f){foc.set(f.i,p);f.stay=false}}
 export function rename(){}                                                             // the brass plate is gone; names are on the menu's own tags
 /** How a toy answers a change of clothes: every kind of thing feels different to put on. */
-export function react(k,s=0){const f=s?.want?s:who(s),t=f?.toy;if(!t)return;if(k==='peek'){act(f,'hat',.5);return}shove(f,rand(-1,1),-.4,.8);const Y=t.top,q=f.squash,puffs=(y,n=8)=>puff(1,n,at(f,y),{speed:2.3,up:.6,g:6,size:.045,life:.8,colors:[f.want.team,0xffffff,0xffe08a]}),hop=v=>{f.vy=v;f.y=max(f.y,.001);f.fall=true};f.blink=1.4;
+/** How the quiet characters (look.temper) take new clothes: no hop, no spin. And the cocky one, when it is all about itself. [seconds, (parts, how much, how far 0..1, where the new thing is: 1 = head, -1 = feet, the person), a sound and when]. Heads: + looks up; arms: +x = its right, -z = towards you. */
+const bump=(q,a,b)=>q<=a||q>=b?0:sin((q-a)/(b-a)*PI),AT={hat:1,hair:1,glasses:.6,top:-.8,legs:-1,feet:-1.2,back:-.4,build:-.7,colour:-.8,random:-.8,undo:-.5},TAKES={
+ // looks at it, folds its arms, breathes in, sighs with everything it has, and accepts
+ grumpy:[2.7,(p,e,q,at)=>{const u=bump(q,.3,.6),o=smooth(clamp((q-.52)*6,0,1))*e;p.head.rotation.x+=at*.36*bump(q,0,.42)+.13*u-.3*o+.14*bump(q,.78,1);p.head.rotation.y+=.1*sin(q*TAU*2.5)*o;p.body.rotation.x+=.05*u-.1*o;p.body.scale.y*=1+.045*u-.04*o;aim(p.armR,-.32,-.34,-.84,e);aim(p.armL,.32,-.42,-.84,e)},q=>q.noise?.({type:'lowpass',f:1300,f2:260,t:.62,g:.3,a:.09}).tone({f:205,f2:118,t:.5,g:.13,a:.08}),.5],
+ // turns away with its hands together, then one look up: is it good?
+ shy:[2.4,(p,e,q,at)=>{const k=bump(q,.48,.84);p.head.rotation.x+=at*.2*bump(q,0,.3)-(.34-.44*k)*e;p.body.rotation.y+=.5*e;p.head.rotation.y-=.45*e*k;p.head.rotation.z+=.1*e;p.body.rotation.z+=.03*sin(q*TAU*3)*e;aim(p.armR,-.3,-.62,-.62,e);aim(p.armL,.3,-.62,-.62,e)}],
+ // nods off over it, starts up, and has seen nothing
+ sleepy:[2.9,(p,e,q,at,f)=>{const d=smooth(clamp(q/.56,0,1))*(1-smooth(clamp((q-.64)*22,0,1))),j=bump(q,.64,.84);p.head.rotation.x+=at*.12*bump(q,0,.24)-.55*d+.26*j;p.head.rotation.z+=.17*d;p.body.rotation.x+=.05*j-.13*d;if(d>.35)f.shut=max(f.shut,.06);aim(p.armR,.62,-.6,-.1,j);aim(p.armL,-.62,-.6,-.1,j)},(q,f)=>{f.squash.kick(3.2);q.noise?.({type:'lowpass',f:500,f2:1500,t:.09,g:.2})},.65],
+ // chin up, a hand on the heart, one slow nod: it will do
+ posh:[2.5,(p,e,q,at)=>{p.head.rotation.x+=.2*e+min(0,at)*.3*bump(q,.04,.36)-.36*bump(q,.42,.78);p.body.rotation.x+=.07*e;p.head.rotation.y+=.12*e*sin(q*PI);aim(p.armR,-.46,-.22,-.8,e);aim(p.armL,-.34,-.72,.5,e)}],
+ // hands on its hips, chin up, turns so that everybody can see
+ cocky:[2.2,(p,e,q)=>{p.head.rotation.x+=.16*e;p.head.rotation.z+=.1*e;p.body.rotation.x+=.1*e;p.body.rotation.y+=.42*sin(q*TAU)*e;p.head.rotation.y-=.3*sin(q*TAU)*e;aim(p.armR,.74,-.66,.06,e);aim(p.armL,-.74,-.66,.06,e)}]};
+const takes=(f,k)=>{const id=f.want.look?.temper;if(!(STILLISH.has(id)||id==='cocky'&&(k==='temper'||k==='random'))||!f.toy)return false;act(f,'take',TAKES[id][0]);f.act.at=AT[k]||0;f.act.hit=false;f.blink=1.4;f.squash.kick(k==='build'?-4:-1.7);if(k==='temper')puff(1,5,at(f,f.toy.top-.1),{speed:1.4,up:.4,g:4,size:.04,life:.8,colors:[f.want.team,0xffffff]});if(id==='cocky')f.toy.rig?.mind?.want?.('proud',1,1.6);return true};
+export function react(k,s=0){const f=s?.want?s:who(s),t=f?.toy;if(!t)return;if(k==='peek'){if(!STILLISH.has(f.want.look?.temper))act(f,'hat',.5);return}if(takes(f,k))return;shove(f,rand(-1,1),-.4,.8);const Y=t.top,q=f.squash,puffs=(y,n=8)=>puff(1,n,at(f,y),{speed:2.3,up:.6,g:6,size:.045,life:.8,colors:[f.want.team,0xffffff,0xffe08a]}),hop=v=>{f.vy=v;f.y=max(f.y,.001);f.fall=true};f.blink=1.4;
  if(k==='hat'){act(f,'hat',.7);q.kick(-5.5);puffs(Y-.05)}else if(k==='hair'){act(f,'shake',.75);t.wob?.nudge(1,0,.6);puffs(Y-.1,6)}else if(k==='face'){act(f,'mug',.8);q.kick(-2.5)}else if(k==='glasses'){act(f,'hat',.55);q.kick(-2)}
  else if(k==='top'){act(f,'twist',.8);t.wob?.nudge(-1,0,.7);q.kick(-4);f.spin+=5}else if(k==='legs'){act(f,'wiggle',.85);t.wob?.nudge(1,.3,.5);q.kick(-3)}else if(k==='feet'){act(f,'hop',.6);hop(2)}else if(k==='build'){act(f,'twist',.7);t.wob?.poke(.6,.6,1);q.kick(-8);puffs(Y*.6)}
  else if(k==='back'){act(f,'twist',.8);f.spin-=20;q.kick(-3)}else if(k==='undo'){f.spin-=14;q.kick(-3)}else if(k==='colour'){act(f,'nod',.5);q.kick(-3);f.rise.kick(-1.6);puff(1,8,at(f,.05),{speed:2,up:.8,g:6,size:.045,life:.7,colors:[f.want.team]})}
  else{act(f,'cheer',.8);t.wob?.poke(.9,.4,1.6);f.spin+=24;hop(3.1);q.kick(4);puffs(Y*.7,14)}}
 export function wave(s){const f=s==null?pick(here()):who(s);if(f)act(f,'wave',1.7)}
 /** Leaving for a match: one proud jump, everybody together. */
-export function cheer(){for(const f of here()){act(f,'cheer',.9);f.vy=3.3+rand(.6);f.y=max(f.y,.001);f.fall=true;f.squash.kick(4)}}
+export function cheer(){for(const f of here()){if(takes(f,'random'))continue;act(f,'cheer',.9);f.vy=3.3+rand(.6);f.y=max(f.y,.001);f.fall=true;f.squash.kick(4)}}
 /** Push the soft toy in the direction (wx,wz) of the picture. brush = the pointer only strokes past. */
 function shove(f,wx,wz,k=1,brush=false){const w=f?.toy?.wob;if(!w)return;const a=f.hold.rotation.y,c=cos(a),s=sin(a),x=wx*c-wz*s,z=wx*s+wz*c;brush?w.nudge(x,z,k):w.poke(x,z,k)}
 /** A click: the toy gets booped and answers, the others look. */
@@ -208,6 +221,7 @@ function pose(f,dt){const t=f.toy,p=t.parts,a=f.act,R=t.rest,tt=T+f.seed*3,q=a.n
  const ch=is('cheer'),wv=is('wave'),fly=air*min(1,f.y*2.2);if(fly>.3&&ch<.02){aim(p.armR,.85,.55+.4*sin(T*21),-.1,k);aim(p.armL,-.85,.55+.4*sin(T*21+1.4),-.1,k)}else{
   if(ch>.02){aim(p.armR,.5,.95,-.1,k);aim(p.armL,-.5,.95,-.1,k)}else if(is('spin')||is('hop')){aim(p.armR,.95,.35,-.1,k);aim(p.armL,-.95,.35,-.1,k)}else{
    if(is('giggle')>.02)aim(p.armR,-.35,-.25,-.9,k);else aim(p.armR,.4,-.88,-.12-.05*br,k);if(wv>.02)aim(p.armL,-.8+.34*sin(T*13),.72,-.28,k);else if(is('giggle')>.02)aim(p.armL,.35,-.25,-.9,k);else aim(p.armL,-.4,-.88,-.12+.05*br,k)}}
+ if(a.name==='take'){const K=TAKES[f.want.look?.temper];if(K){K[1](p,env,q,a.at,f);if(K[2]&&q>K[3]&&!a.hit){a.hit=true;playFn(v=>K[2](v,f),{bus:'ui',vol:.8})}}else a.name=''}
  t.wob?.update?.(dt,{spin:drag.who===f?clamp(f.spin*2.2,-14,14):f.spin,vy:f.fall?f.vy:0});
  f.blink-=dt;f.shut-=dt;if(f.blink<0){f.blink=rand(1.6,4.6);f.shut=max(f.shut,.11)}const ey=p.eyes;if(ey?.lids){const c=f.shut>0;ey.lids.visible=c;if(ey.open)ey.open.visible=!(c&&a.name==='giggle')}}
 function stepPerson(f,dt){f.x=damp(f.x,f.tx,5,dt);f.z=damp(f.z,f.tz,5,dt);f.h=damp(f.h,f.th,5,dt);f.rise.update(dt);if(f.wait>0){f.wait-=dt;f.vy=0}

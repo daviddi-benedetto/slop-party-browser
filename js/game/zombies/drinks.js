@@ -200,6 +200,9 @@ const ups=new Map(),alone=()=>team().length<2;
 export const helpSpeed=a=>has(a,'buddy')?2:1;
 /** Down and alone: does Pick-Me-Up lift them? Counts one of three. Works before and after the drink wore off. */
 export function pickup(a){const n=ups.get(a)||0;if(!alone()||n>=ALONE_UPS||!(has(a,'buddy')||a.selfUp))return false;a.selfUp=false;ups.set(a,n+1);return true}
+/** A drink as a present: the can flies out of `from` to somebody, who drinks it at once. They get what helps most and what they do not have yet; null = they have enough. */
+const KIND=['tank','slick','second','zoom','eagle','buddy','splash','pocket'];
+export function present(a,from){const id=KIND.find(k=>!has(a,k)&&!sips.some(s=>s.a===a&&s.id===k&&!s.did));if(!id||(a.drinks?.length||0)>=holds(a))return null;sips.push({a,id,t:0,m:{at:{ry:0}},from:from.clone(),can:null,did:false,paid:0,gulp:0,spin:rand(6),v:V()});return D[id]}
 export const costOf=id=>id==='buddy'&&alone()?ALONE:D[id].cost;
 
 // ---------------------------------------------------------------- the machines in the building

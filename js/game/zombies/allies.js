@@ -22,7 +22,7 @@ export function kindOf(u){if(u.kind)return u.kind;let k=kinds.get(u);if(k)return
 const helpFor=v=>Z.uses.find(u=>u.kind!=='gift'&&(u.who===v||u.a===v||u.v===v||u.pos===v.pos||(kindOf(u)==='help'&&flat(u.pos,v.pos)<1.2)))||null;      // a gift (tickets.js) stands in the same place
 const offer=(u,a)=>{try{return u.label?.(a)||null}catch{return null}};
 /** The first shut door on the cheapest way to a room. */
-function doorTo(room){const c={},from={},Q=[];for(const id of Z.open){c[id]=0;Q.push(id)}while(Q.length){Q.sort((p,q)=>c[p]-c[q]);const r=Q.shift();if(r===room)break;for(const d of doors())if(d.rooms.includes(r)){const o=d.rooms[0]===r?d.rooms[1]:d.rooms[0],n=c[r]+(shutDoor(d)?d.cost:1);if(c[o]===undefined||n<c[o]){c[o]=n;from[o]=[r,d];Q.push(o)}}}
+export function doorTo(room){const c={},from={},Q=[];for(const id of Z.open){c[id]=0;Q.push(id)}while(Q.length){Q.sort((p,q)=>c[p]-c[q]);const r=Q.shift();if(r===room)break;for(const d of doors())if(d.rooms.includes(r)){const o=d.rooms[0]===r?d.rooms[1]:d.rooms[0],n=c[r]+(shutDoor(d)?d.cost:1);if(c[o]===undefined||n<c[o]){c[o]=n;from[o]=[r,d];Q.push(o)}}}
  let r=room,first=null;while(from[r]){if(shutDoor(from[r][1]))first=from[r][1];r=from[r][0]}return first}
 
 export class Ally extends Bot{

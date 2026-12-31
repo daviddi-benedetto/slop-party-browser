@@ -5,7 +5,7 @@ import {surface} from '../surfaces.js';
 import {WEAPONS,TIERS} from '../weapons/index.js';
 import {fuse} from '../level.js';import {rollGun} from './odds.js';
 import {G} from './state.js';import {worldGun} from './viewmodel.js';
-import {bus,clamp,damp,lerp,smooth,easeOutBack,rand,TAU,Spring} from '../util.js';
+import {bus,clamp,damp,lerp,smooth,easeOutBack,rand,TAU,Spring} from '../util.js';import {seatOf} from './seats.js';
 const {THREE,C,mesh,group,rbox,cyl,ball,torus,lathe,extrude,tube,mat,plastic,matte,metal}=K;
 export const REFILL=12,HEAL_TIME=15,HEAL=50;
 const SWAP=1.8,SLOWER=1.3,SLOWEST=5,CALM=3,STAND=1,GRACE=.18,REACH=1.45,GRAB=2.3,HIGH=2,LOW=1,EARLY=.35,LATE=.35,AHEAD=4.2,RUNES=12,PIPS=15,WAKE=9;                 // WAKE: a person this near (m) wakes an empty circle: its clock runs 3 times as fast, 6 times while they stand in it. Not for the one who just emptied it, not while a rival stands in it
@@ -239,7 +239,11 @@ export function tinTaken(i,a){const s=tins[i];if(s&&a)eaten(s)}
 function eaten(s){s.left=HEAL_TIME;s.got=.3;s.shown=-1;P.copy(s.pos).y+=.6;puff({pos:P.clone(),n:14,colors:[0xffffff,0xfff1d6,0x35c874],kind:'puff',size:.16,size2:.03,speed:3.5,dir:UP,spread:.8,life:.55,gravity:4,drag:2})}
 function take(s,a,id=s.id){if(id!==s.id&&!shrines.some(o=>o!==s&&o.id===id))swap(s,id,true);a._got=G.time;
  const def=WEAPONS[id];if(!def)return;if(give)give(a,id);else a.weapon.def=def;tellAll(['t',s.i,a.nid,id]);gone(s,a,def)}
-function gone(s,a,def){s.out=0;s.trod=true;s.left=REFILL;s.by=a;s.fly={a,t:0};s.flash=1;s.hv=2.2;bus.emit('shrine',{pos:s.pos,def,taken:true,a});
+/** Who else was about to take it: a person whose button just showed this gun or who ran straight at it (unless it is weaker than theirs), a rival on their way to it. A person comes first. */
+const runs=(s,o)=>{const x=s.pos.x-o.pos.x,z=s.pos.z-o.pos.z,d=Math.hypot(x,z),v=Math.hypot(o.vel.x,o.vel.z);return d<9&&v>3&&(x*o.vel.x+z*o.vel.z)/Math.max(d*v,.01)>.85&&Math.abs(s.pos.y-o.pos.y)<2};
+function loser(s,a){if(G.phase!=='play'||!a)return null;let got=null;for(const o of G.actors){if(o===a||!o.alive||o.horde)continue;const q=seatOf(o),n=q?.sees;
+  if(q?WEAPONS[s.id]&&s.id!==own(o)&&WEAPONS[s.id].tier>=held(o)&&(n?.at===s&&G.time-n.seenT<.15||runs(s,o)):o.remote?far(o,s)<6.8:o.bot?.goalKind==='shrine'&&o.bot.box===s.d&&far(o,s)<144){if(q)return o;got||=o}}return got}
+function gone(s,a,def){s.out=0;s.trod=true;s.left=REFILL;s.by=a;s.fly={a,t:0};s.flash=1;s.hv=2.2;bus.emit('shrine',{pos:s.pos,def,taken:true,a,from:loser(s,a)});
  const c=TIERC[def.tier].getHex(),q=P.copy(s.pos);q.y+=1.2;puff({pos:q.clone(),n:26,colors:[c,0xffe6b0,0xffffff],kind:'spark',size:.09,size2:.01,speed:6,spread:1,life:.5,gravity:6,drag:2,stretch:.6,glow:2});q.y=s.pos.y+.15;puff({pos:q.clone(),n:14,colors:[0xe8d8bc,0xcdbb9c],kind:'puff',size:.3,size2:.7,speed:3,dir:UP,spread:1,life:.7,gravity:-.3,drag:3,jitter:.7})}
 
 // ---------- every frame ----------

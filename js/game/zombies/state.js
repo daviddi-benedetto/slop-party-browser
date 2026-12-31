@@ -11,6 +11,7 @@ export const Z=G.Z={on:false,ctx:null,plan:null,       // index.js: running?, wh
  twist:null,                                            // rounds.js: what is special about this round: null | 'dark' (lights out, head shots pay double) | 'run' (only fast ones, all at once) | 'gang' (the boss brings friends)
  lives:2,                                               // downs.js: shared second chances
  drops:{},                                              // drops.js: seconds left of what is running: tap, double, dayoff
+ marks:[],                                              // places worth a walk, {pos,head:'slop'|'present'}: whoever has one adds it and takes it away again, the strip along the top shows it (compass.js)
  stats:{},                                              // index.js: actor id -> {kos,heads,downs,revives,tickets (earned),doors,boards}
 };
 export const TEAM='sofa',HORDE='horde';
@@ -32,6 +33,7 @@ export const RULES={START_TICKETS:600,HIT:10,KO:55,get HEAD(){return Z.twist==='
 //  z:door{door,a} · z:board{win,n,a} (n boards now; a = who put one up, null = torn off) · z:power{a} · z:trap{trap,on,a} · z:drink{a,id} · z:lose{a,id} (a drink wears off)
 //  z:slop{a,id,level} (machine took a gun) · z:slopped{a,id,level} (gun is back) · z:box{box,state:'open'|'ready'|'taken'|'shut'|'gone',id,a} · z:drop{id,pos} · z:grab{id,a} · z:dropend{id}
 //  z:down{a,by} · z:up{a,by} · z:out{a} (gone until the round ends) · z:life{left,more}
+//  z:present{pos} (the first boss of the night left his present) · z:unwrap{pos,a} (somebody opened it)
 //  z:swell{v} (gassy) · z:zig{v} (runner) · z:charge{v,state} (bouncer) · z:cake{pos,v} z:candle{v,left,pos} z:stuck{a,on} (boss) · z:ambush{a,n} · z:lever{a} z:lit{room} z:trapready{trap} (power) · z:shout{a,what,to} (friends)
 // ---- a map's plan: L.zom, written by the map (SlopPalace.js) or worked out for any other map by spots.js. Metres; ry = which way the thing faces (0 = toward -Z)
 //  start:[{x,y,z,yaw}] · rooms:[{id,name,x0,z0,x1,z1,y0,y1}] (the first is open at the start)

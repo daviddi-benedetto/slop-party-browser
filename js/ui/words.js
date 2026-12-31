@@ -4,7 +4,7 @@
 const RUDE=new Set,rude=t=>(RUDE.add(t),t);
 /** What did it -> what you did. A key without a list counts as 'any'. */
 export const VERB={
- any:['You flattened','You wrecked','You folded','You binned','You ironed','You evicted','You postponed','You cancelled','You tidied up','You unsubscribed','You put to bed','You switched off','You gave notice to','You returned to sender','You sent home','You clapped',rude('You spanked'),rude('You pantsed'),rude('You kicked the arse of')],
+ any:['You flattened','You wrecked','You folded','You binned','You ironed','You evicted','You postponed','You cancelled','You tidied up','You unsubscribed','You put to bed','You switched off','You gave notice to','You sent home','You clapped',rude('You spanked'),rude('You pantsed'),rude('You kicked the arse of')],
  head:['Right in the face,','Between the ears,','You dented','You unscrewed','You rang the bell of','You changed the mind of','You popped the lid off','You gave a headache to'],
  explode:['You blew up','You redecorated with','You launched','You rearranged','You scattered','You distributed','You sent into orbit','You gave wings to','You aired out',rude('You blew the pants off')],
  melee:['You whacked','You slapped','You buttered','You poked','You swatted','You tickled','You trimmed','You hugged too hard',rude('You shanked')],
@@ -15,12 +15,17 @@ export const VERB={
  poison:['You sickened','You disagreed with','You spoiled'],
  chain:['You fried','You plugged in','You recharged','You shocked'],
  thorns:['You were too spiky for','You stung'],
- drone:['Your drone got','Your drone met','Your drone tidied up']};
+ drone:['Your drone got','Your drone met','Your drone tidied up'],
+ back:['Returned to sender:','You sent it back to','You refunded','No thanks,'],                      // a shot you sent back: into the one who fired it (e.ret 2) ...
+ pass:['You passed it on to','You forwarded it to','Wrong address,']};                              // ... or into somebody else (1)
 /** How you did it. {n} is the number. `rest` = so many other stamps before this kind comes again, or 'without landing' would stand under every third one. First in the list = rarest, it wins. */
 const TRICK={
+ own:{rest:0,say:['with their own shot']},lent:{rest:0,say:['with a borrowed shot']},
+ pair:{rest:0,say:['{n} with one shot','one shot, {n} toys']},
  ghost:{rest:0,say:['from beyond the grave','after closing time','posthumously']},
  banks:{rest:0,say:['off {n} walls']},bank:{rest:0,say:['off the wall','off the wall, as planned','around the corner']},
  hurt:{rest:1,say:['with {n} health left']},
+ pad:{rest:1,say:['straight off a jump pad','fresh from the jump pad','bounced off a jump pad']},
  far:{rest:1,say:['from {n} m away']},
  last:{rest:2,say:['with the last bullet','and now it is empty']},
  wall:{rest:2,say:['off a wall run','sideways','from the wallpaper']},
@@ -31,13 +36,15 @@ const TRICK={
  air:{rest:5,say:['without landing','feet off the floor','mid-hop']}};
 const OWN=new Set(['burn','poison','thorns','stomp','fall','chain','drone']);
 /** Which list of VERB a knockout belongs to. */
-export function deed(e){const k=e.kind;if(e.fall)return'fall';if(OWN.has(k))return k;if(e.melee)return'melee';if(e.head)return'head';return e.v?.status?.frost>.5?'ice':k==='explode'||e.def?.proj?.explode?'explode':'any'}
+export function deed(e){const k=e.kind;if(e.ret)return e.ret>1?'back':'pass';if(e.fall)return'fall';if(OWN.has(k))return k;if(e.melee)return'melee';if(e.head)return'head';return e.v?.status?.frost>.5?'ice':k==='explode'||e.def?.proj?.explode?'explode':'any'}
 const SOFT=new Set(['burn','poison','thorns','drone','fall']);        // these work without your hands: how you moved has nothing to do with it
+const COUNT=[,,'two','three','four','five','six'];
 /** All true things about this knockout, rarest first: [[kind, number]]. Ask while the 'ko' event is young: a moment later both have moved on. */
 export function feats(e){const a=e?.a,v=e?.v,L=[];if(!a||!v||a===v||!a.pos||!v.pos)return L;
- if(!a.alive)return[['ghost']];if(e.bank>1)L.push(['banks',e.bank]);else if(e.bank>0)L.push(['bank']);if(SOFT.has(e.kind))return L;
+ if(e.ret)L.push([e.ret>1?'own':'lent']);if(e.one>1)L.push(['pair',COUNT[e.one]||e.one]);if(!a.alive){L.push(['ghost']);return L}if(e.bank>1)L.push(['banks',e.bank]);else if(e.bank>0)L.push(['bank']);if(SOFT.has(e.kind))return L;
  const d=Math.hypot(a.pos.x-v.pos.x,a.pos.y-v.pos.y,a.pos.z-v.pos.z),cd=a.stats?.dashCd||3,up=a.pos.y-v.pos.y;
  if(a.hp>0&&a.hp<=(a.maxHp||100)*.15)L.push(['hurt',Math.ceil(a.hp)]);
+ if(a.offPad&&!a.onGround&&a.airTime<2)L.push(['pad']);
  if(!e.melee&&d>=22)L.push(['far',Math.round(d)]);
  if(!e.melee&&e.def?.proj?.kind==='hitscan'&&a.weapon?.def===e.def&&a.weapon.ammo===0&&(a.stats?.mag||e.def.mag)>=5)L.push(['last']);
  if(a.wall?.on)L.push(['wall']);if(a.slide?.on)L.push(['slide']);if(a.dash&&(a.dash.t>0||a.dash.cd>cd-.45))L.push(['dash']);

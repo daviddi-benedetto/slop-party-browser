@@ -2,9 +2,9 @@
 // How a gun gets sloppy: its weapon.def is swapped for a copy (sloppyDef) with the same id, a new name, slimy paint, green shots. Everything that reads weapon.def (view model, shots, HUD, sound) follows by itself.
 // State on the toy: a.slop {weaponId: level 1..3}, a.slopFx {weaponId: 'goo'|'zap'|'pop'|'cold'}. Numbers go through a.mods, so only the slopped gun gets them.
 import * as THREE from 'three';import * as kit from '../../kit.js';
-import {Z,G,bus,RULES,addUse,dropUse,team,standing,seatOf} from './state.js';
+import {Z,G,bus,RULES,addUse,dropUse,team,standing,seatOf,roomAt} from './state.js';
 import {WEAPONS} from '../../weapons/index.js';import {refreshStats} from '../stats.js';import {giveWeapon,fillAmmo,damage,explode,freeze} from '../combat.js';
-import {twin} from '../viewmodel.js';import {defSound,hasSound,play} from '../../audio.js';import {clamp,lerp,damp,rand,smooth,TAU} from '../../util.js';
+import {doorTo} from './allies.js';import {twin} from '../viewmodel.js';import {defSound,hasSound,play} from '../../audio.js';import {clamp,lerp,damp,rand,smooth,TAU} from '../../util.js';
 const {C}=kit,PI=Math.PI,H=PI/2,V3=THREE.Vector3;
 /** Damage per level, magazine, seconds in the machine and seconds to come and get it. */
 export const NUM={DMG:[1,2.6,4,5.5],MAG:1.5,COOK:4,TAKE:12,MAX:3};
@@ -184,11 +184,17 @@ function label(a){if(!canUse(a))return null;const d=a.weapon.def,no=(text,why)=>
  if(M.st==='ready'&&M.owner===a){const full=(a.slots||[]).filter(i=>i!==M.loan).length>=(a.carry||2);return{text:'Take the '+sloppyDef(M.id,M.level,M.fx).name+(full?' and leave the '+d.name:''),cost:0,icon:'slop'}}
  if(M.st!=='idle')return no(M.owner===a?'It is chewing on your gun':`It is chewing on the gun of ${M.owner?.name||'a friend'}`,'full');
  const l=a.slop?.[d.id]||0;if(l>=NUM.MAX)return no(`The ${d.name} is as sloppy as it gets`,'have');
- return{text:l?`More slop for the ${d.name}`:`Slop the ${d.name}`,cost:l?RULES.SLOP2:RULES.SLOP,icon:'slop'}}
+ return{text:l?`More slop for the ${d.name}`:`Slop the ${d.name}`+(M.deal?', first one cheap':''),cost:l?RULES.SLOP2:M.deal?DEAL:RULES.SLOP,icon:'slop'}}
+/** Nobody has slopped a gun when the first boss falls: from then on the first one costs half, and the strip along the top leads there: door, big switch, door, machine. A team that found it alone pays the full price. */
+const DEAL=1500;export function ko(e){if(e.v?.boss&&!M.sold&&M.root)M.deal=true}
+export const deal=()=>M.deal?DEAL:0;
+const mark={pos:new V3(),head:'slop'};
+function lead(){const i=Z.marks.indexOf(mark),P=Z.plan;if(!M.deal||!P?.slop){if(i>=0)Z.marks.splice(i,1);return}
+ const at=!Z.power&&P.power||P.slop,room=at.room||roomAt({x:at.x,y:(at.y||0)+.5,z:at.z})?.id,to=room&&!Z.open.has(room)&&doorTo(room)||at;mark.pos.set(to.x,to.y||0,to.z);if(i<0)Z.marks.push(mark)}
 function act(a){if(!canUse(a)||!Z.power)return false;if(M.st==='ready'&&M.owner===a){take(a);return true}if(M.st!=='idle')return false;
  const d=a.weapon.def,id=d.id,l=(a.slop?.[id]||0)+1,was=a.slopFx?.[id];if(l>NUM.MAX||!WEAPONS[id])return false;
  const list=KINDS.filter(f=>f!==was&&f!==M.last);M.fx=M.last=list[Math.random()*list.length|0];M.st='cook';M.t=0;M.owner=a;M.id=id;M.level=l;M.gulp=false;M.snd=.7;M.m.honk=0;
- M.from.set(a.pos.x,a.pos.y+a.eye*.8,a.pos.z);show(body(d));                                                                        // the gun flies in
+ M.sold=true;M.deal=false;M.from.set(a.pos.x,a.pos.y+a.eye*.8,a.pos.z);show(body(d));                                                                        // the gun flies in
  const i=a.slots.indexOf(id);if(i>=0)a.slots.splice(i,1);M.loan=null;if(!a.slots.length)a.slots.push(M.loan=id==='PewPistol'?'ThrowingKnives':'PewPistol');   // never with empty hands: the machine lends you something
  giveWeapon(a,a.slots[Math.min(i<0?0:i,a.slots.length-1)]);sync(a,0);bus.emit('z:slop',{a,id,level:l});play('slop_toss',{pos:M.from});
  const n=sloppyDef(id,l,M.fx),s=seatOf(a);M.warm=()=>{try{const g=s?.vm?.get?.(n)?.g;if(g)G.engine?.prewarm?.([g])}catch(e){console.warn('slop warm',e.message)}};return true}
@@ -204,7 +210,7 @@ function lose(){const {owner:a,id}=M,n=nameOf(a,id);local(M.root.userData.parts.
 
 // ---------------------------------------------------------------- what index.js calls
 export function init(scene){for(const [n,f,o] of SOUNDS)defSound(n,f,o);bus.on('hit',noted);bus.on('equip',e=>{if(Z.on&&e.a?.slop?.[e.def?.id])sync(e.a,0)})}
-export function start(){clear();for(const a of G.actors){a.slop={};a.slopFx={};a.slopT=-9}for(const a of team())sync(a,0);const s=Z.plan?.slop;if(!s)return;
+export function start(){clear();M.sold=M.deal=false;for(const a of G.actors){a.slop={};a.slopFx={};a.slopT=-9}for(const a of team())sync(a,0);const s=Z.plan?.slop;if(!s)return;
  const ry=s.ry||0;M.f.set(-Math.sin(ry),0,-Math.cos(ry));const r=M.root=build(kit);r.position.set(s.x,s.y||0,s.z);r.rotation.y=ry+PI;r.updateMatrixWorld(true);G.scene?.add(r);
  pudMesh=new THREE.InstancedMesh(blob(.4,.022),kit.mat(GOO,{rough:.06,clear:1,glow:.18}),POOL);pudMesh.frustumCulled=false;pudMesh.receiveShadow=true;pudMesh.visible=false;G.scene?.add(pudMesh);
  try{M.gate=G.world?.gate?.(s.x,s.y||0,s.z,3.9,2.7,2.1,ry)||null;G.nav?.shut?.('slop',{x:s.x,y:s.y||0,z:s.z,w:3.9,d:2.1,h:2.7,ry})}catch(e){console.warn('slop gate',e.message)}
@@ -212,7 +218,7 @@ export function start(){clear();for(const a of G.actors){a.slop={};a.slopFx={};a
  try{const g=sloppyDef('PewPistol',1,'goo').build(kit);G.engine?.prewarm?.([g])}catch(e){console.warn('slop prewarm',e.message)}}
 export function clear(){hide();M.root?.removeFromParent();pudMesh?.removeFromParent();pudMesh=null;M.gate?.set?.(false);if(M.gate)try{G.nav?.open?.('slop')}catch{}if(M.use)dropUse(M.use);M.root=M.gate=M.use=M.owner=M.id=M.loan=null;M.st='idle';for(const p of pud)p.t=0;for(const q of todo)q.on=false;
  for(const a of G.actors||[]){if(a.weapon?.def?.sloppy)a.weapon.def=a.weapon.def.sloppy.base;a.slop=a.slopFx=null;for(const r of a.puppet?.rigs||[])for(const m of r.gunM||[])if(m.userData.raw){m.material=m.userData.raw;m.userData.slop=null}}}
-export function step(dt){T.value=G.time%3600;for(const a of G.actors)if(!a.horde&&a.side)sync(a,dt);
+export function step(dt){T.value=G.time%3600;if((M.leadT=(M.leadT||0)-dt)<=0){M.leadT=.4;lead()}for(const a of G.actors)if(!a.horde&&a.side)sync(a,dt);
  mine=true;try{for(const q of todo)if(q.on)answer(q)}finally{mine=false}stepPuddles(dt);if(M.root)work(dt)}
 function work(dt){const m=M.m,p=M.root.userData.parts,on=Z.power?1:0,g=M.gun,a=M.owner,t=G.time;M.t+=dt;if(on&&m.on<.02)play('slop_wake',{pos:M.root.position});
  if(a&&!G.actors.includes(a)){rest();return}

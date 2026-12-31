@@ -59,7 +59,9 @@ export function up(v,by=null,{full=false,protect=T.PROTECT}={}){const d=v.down;i
  burst({pos:A.copy(v.pos).setY(v.pos.y+.7),n:9,colors:GLITTER,kind:'star',size:.1,speed:3.4,spread:1,life:.7,gravity:6,drag:1.5,jitter:.3});
  bus.emit('z:up',{a:v,by});return true}
 /** Knocked out from the floor: it counts. Standing up waits for step(), because the shot that did it is still being worked out. */
-export function ko(e){const a=e.a,d=a?.down;if(!d||!a.isMe||!e.v?.horde||Z.lost)return;d.fight++;d.t=Math.min(RULES.DOWN_TIME,d.t+T.MORE);wipe=Math.max(0,wipe-T.MORE);if(d.need&&d.fight>=d.need)d.won=true;bus.emit('z:fight',{a,n:d.fight,need:d.need})}
+/** A friend at half health or less, a zombie that has just bitten them, and you take it off them: both of them hear about it, once in a while. */
+function savior(a,z){if(!a||a.horde||a.side!==TEAM||!z?.horde||Z.lost)return;each(f=>{if(f===a||!f.alive||f.down||f.out||f.lastHitBy!==z||G.time-(f.lastHitT??-9)>2||f.hp>f.maxHp*.5||G.time-(f.savedT??-99)<30)return;f.savedT=G.time;bus.emit('z:saved',{a,v:f,hp:Math.ceil(f.hp)});return true})}
+export function ko(e){savior(e.a,e.v);const a=e.a,d=a?.down;if(!d||!a.isMe||!e.v?.horde||Z.lost)return;d.fight++;d.t=Math.min(RULES.DOWN_TIME,d.t+T.MORE);wipe=Math.max(0,wipe-T.MORE);if(d.need&&d.fight>=d.need)d.won=true;bus.emit('z:fight',{a,n:d.fight,need:d.need})}
 /** Up by your own hands: whoever stands too close stumbles back, so that you do not fall again at once. */
 function rise(a){a.fought=Z.round;up(a,null);a.hp=Math.max(1,Math.round(a.maxHp*T.TIRED));for(const z of Z.horde){if(!z.alive||z.boss||z.pos.distanceTo(a.pos)>T.ROOM)continue;const dir=z.pos.clone().sub(a.pos).setY(0);if(dir.lengthSq()<.01)dir.set(1,0,0);damage(z,1,{a:null,kind:'explode',knock:0,dir:dir.normalize(),throwBy:5,up:2});if(z.alive){z.stun=Math.max(z.stun||0,.8);z.attack=-1}}}
 /** Time is over: gone until the round ends, in a puff of glitter. The body does not tumble, it was already lying there. */

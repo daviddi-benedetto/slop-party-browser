@@ -119,7 +119,7 @@ function build(seat){
   if(th)put('lane',['--lx','--lw','--lb','--low','--z','--tx','--ty','--ox'].map(k=>hp.getPropertyValue(k)).join('|')+(a.cards?.length>0),x=>{x.split('|').slice(0,8).forEach((q,i)=>root.style.setProperty(['--lx','--lw','--lb','--low','--z','--tx','--ty','--ox'][i],q.replace(/true|false/,'')));root.style.setProperty('--cr',a.cards?.length?'36px':'0px');low=parseFloat(hp.getPropertyValue('--low'))||0;const e=probe();edge=Math.max(e.l,e.r);mem.m.delete('spot')});else edge=0;
   put('size',th+innerWidth+'/'+innerHeight+'/'+seat.view.w+'/'+seat.view.h+'/'+n+'/'+hp1,()=>{P=parseFloat(hp1)||base()*(SHRINK[n]||.72);VW=innerWidth*seat.view.w;VH=innerHeight*seat.view.h;root.style.setProperty('--p',P+'px');root.style.setProperty('--my',hp.getPropertyValue('--my'));small=n>2;high=small||th;root.classList.toggle('small',small);
    high?E.ztr.prepend(L.zt):L.z2.parentNode.prepend(L.zt);(th?h.E.hp.querySelector('.bar'):h.E.hpN.parentNode).append(L.zd)});                                                       // a small view has no room for a third floor in its corner: the tickets move up to the badge
-  corner(a,dt);friends(a);boss();drops();prompt(a);down(a);weak(a,dt);ways(a);left();const see=Z.phase==='fight'||G.actors.some(b=>b!==a&&b.down&&b.side==='sofa');cls(E.cmp,'on',see);if(see)way(a,P)}
+  corner(a,dt);friends(a);boss();drops();prompt(a);down(a);weak(a,dt);ways(a);left();const see=Z.phase==='fight'||G.actors.some(b=>b!==a&&b.down&&b.side==='sofa')||Z.marks.length>0;cls(E.cmp,'on',see);if(see)way(a,P)}
 
  /** The count goes down with every zombie; a new round starts it higher. */
  function left(){const n=Z.phase==='fight'?Z.left:0;cls(E.zl,'on',n>0);cls(E.zl,'last',n<=3);if(n>0)put('zn',n,(x,o)=>{E.zn.textContent=x;const t=performance.now();if(o!==undefined&&!still.matches&&t-(M.zt||0)>110){M.zt=t;pop(E.zl,x>o?1.35:x<=3?1.3:1.13,x>o?360:150)}})}
@@ -190,7 +190,7 @@ const each=f=>{for(const s of G.seats){const h=all.get(s);if(h)f(h.on,s.actor)}}
 export async function init(){WEAPONS=(await import('../weapons/index.js').catch(()=>({}))).WEAPONS||{};
  const to=(n,f)=>bus.on(n,e=>{const s=seatOf(e?.a),h=s&&all.get(s);if(h)f(h.on,e)});
  to('z:tickets',(o,e)=>o.tickets(e));to('z:nope',(o,e)=>o.nope(e));bus.on('z:gift',e=>{const s=seatOf(e?.to),h=s&&all.get(s);h?.on.gift(e)});
- const word=(o,e)=>o.say('Round '+e.n,(twist?.n===e.n&&(twist.text||TWIST[twist.kind]))||SUB[e.kind]||(e.n===1?'Hold out together':''),twist?.n===e.n&&twist.kind!=='gang'?'#c9b8ff':KIND[e.kind]);
+ const word=(o,e)=>o.say('Round '+e.n,(twist?.n===e.n&&(twist.text||TWIST[twist.kind]))||SUB[e.kind]||(e.n===1?'Hold out together':Z.parts?.slopinator?.deal?.()?'Slop your first gun for '+num(Z.parts.slopinator.deal())+': follow the green drop':''),twist?.n===e.n&&twist.kind!=='gang'?'#c9b8ff':KIND[e.kind]);
  bus.on('z:round',e=>{last=e;each(o=>{o.round(e.n,e.kind);word(o,e)})});bus.on('z:twist',e=>{twist=e;if(last?.n===e?.n)each(o=>word(o,last))});           // whichever comes first
  bus.on('z:clear',e=>{clear=e.n;each(o=>o.clear())});bus.on('z:break',e=>{if(clear){each(o=>o.say('Round '+clear+' done',(extra?'Extra life! ':'')+'Next round soon','#bfe8a0'));clear=0;extra=false}});
  bus.on('z:life',e=>{if(e.more){extra=true;return}each(o=>o.say('Everybody up!',e.left>1?e.left+' shared lives left':e.left===1?'One shared life left':'That was the last life','#ffd35a'))});

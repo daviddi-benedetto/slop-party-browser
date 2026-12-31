@@ -24,6 +24,8 @@ const CODES={jump:'Space',reload:'KeyR',dash:'KeyQ',shield:'KeyE',melee:'KeyV',k
 /** Safari. It says yes to the bare mouse, but from a Mac came the report of a view that no longer turns: here the bare mouse has to prove itself while the arena is being built, else the match gets the ordinary one. */
 const SAFARI=/AppleWebKit/.test(navigator.userAgent||'')&&!/Chrom|Edg|OPR|Android/.test(navigator.userAgent||'');
 const FIRSTPERSON=()=>G.phase==='play'||G.phase==='countdown';
+/** This person has no screen of their own open that Escape should close first. Cards do not count: whoever is choosing may pause, too, and finds the same cards again. */
+const mayStop=s=>!s?.busy||!!G.draft||!!s.el?.classList.contains('drafting');
 const typing=t=>t&&(t.isContentEditable||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||(t.tagName==='INPUT'&&!/range|checkbox|radio|button/.test(t.type)));
 /** Circular dead zone: writes the stick into out {x,y,m}; m is 0..1 and starts from 0 at the edge of the dead zone. */
 export function stick(x,y,out,inner=.13,outer=.95){const l=Math.hypot(x,y),m=clamp((l-inner)/(outer-inner),0,1);out.m=m;out.x=l?x/l*m:0;out.y=l?y/l*m:0;return out}
@@ -242,7 +244,7 @@ export class Input{
   const ghost=()=>performance.now()-this.touchAt<900,live=()=>!!this.deskHands?.active;                   // ghost: mouse events a browser makes up after a tap
   on(window,'keydown',e=>{if(!e.pad&&e.isTrusted){this.deskAt=performance.now();if(e.code==='Escape'){this.escAt=this.deskAt;e.preventDefault()}this.setDevice('keyboard')}},true);   // screens swallow keys, so notice the device first. An Escape nobody cancels also ends the full screen in Safari
   on(window,'keydown',e=>{if(e.pad||typing(e.target))return;const a=KEYS[e.code],on=live();
-   const stop=()=>{if(!e.repeat&&!this.menu&&!G.paused&&FIRSTPERSON()&&!(G.draft&&seats.length<2)&&!this.deskHands?.seat.busy)this.press('pause')};
+   const stop=()=>{if(!e.repeat&&!this.menu&&!G.paused&&FIRSTPERSON()&&mayStop(this.deskHands?.seat))this.press('pause')};
    if(e.code==='Escape')return stop();
    if(e.code==='Tab'&&FIRSTPERSON()&&!G.paused&&!this.menu){e.preventDefault();if(!e.repeat)this.press('playground');return}
    if(e.metaKey||e.altKey&&!a)return;
@@ -279,7 +281,7 @@ export class Input{
   on(document,'visibilitychange',()=>{if(!document.hidden)return;this.touch.dropAll();if(this.touch.waits)this.touch.pauseMenu();else if(!this.menu)this.pause()});
   on(window,'beforeunload',e=>{if(FIRSTPERSON()&&this.deskHands?.down.crouch&&this.desk==='keyboard')e.preventDefault()});   // Ctrl (slide) + W would close the tab
   on(document,'fullscreenchange',()=>{const k=navigator.keyboard;if(document.fullscreenElement){this.escOurs=false;k?.lock?.(['Escape','KeyW','KeyA','KeyS','KeyD','KeyR','KeyE','KeyF','KeyQ','KeyC','KeyV','KeyP','Tab']).then(()=>{this.escOurs=!!document.fullscreenElement},()=>{})}else k?.unlock?.()});
-  bus.on('fullout',()=>{const s=this.deskHands?.seat;if(!this.menu&&!G.paused&&!s?.busy&&!(G.draft&&seats.length<2)&&this.device==='keyboard')this.pause(true,s)});   // Escape left the full screen and told nobody else
+  bus.on('fullout',()=>{const s=this.deskHands?.seat;if(!this.menu&&!G.paused&&mayStop(s)&&this.device==='keyboard')this.pause(true,s)});   // Escape left the full screen and told nobody else
   bus.on('pause',e=>{const o=!!e?.on;G.paused=o;if(o)this.unlock();else if(FIRSTPERSON())this.lock()});on(document,'fullscreenchange',()=>{if(this.want)this.grab()});
   bus.on('levelready',()=>{this.menu=false;for(const s of seats)s.busy=false;this.clear()});bus.on('menu',()=>{for(const s of seats){s.busy=false;if(s.standin)this.standIn(s,false)}this.unlock()});bus.on('matchend',()=>this.unlock());
   bus.on('draft',e=>{const s=e?.a?seatOf(e.a):seats[0],h=s&&this.of(s);if(h){h.queue={};h.latch.ads=h.latch.crouch=false;h.down.fire=0;h.hold=0}});

@@ -21,7 +21,7 @@ export function taper(k,pts,R,n=12,r=8){const T=k.THREE,c=new T.CatmullRomCurve3
 /** Joints: J(name,x,y,z,meshes,on) makes a part and hangs it on the root or on another part. */
 export function joints(k){const root=k.group(),parts={};return{root,parts,J(n,x,y,z,kids,on){const p=parts[n]=k.group(kids);p.position.set(x,y,z);if(on){p.userData.on=on;parts[on].add(p)}else root.add(p);return p}}}
 /** Glowing amber eye in a dark socket, looking toward -Z. */
-export const eye=(k,x,y,z,r,ry=0)=>{const g=k.group(k.mesh(k.torus(r*1.12,r*.34,16),k.matte(0x2c2434)),k.mesh(k.ball(r,14),k.glow(0x7fff12,.9),0,0,.2*r,0,0,0,[1,1,.75]),k.mesh(k.ball(r*.34,8),k.matte(0x2a1a10),r*.12,-r*.08,-r*.6));g.position.set(x,y,z);g.rotation.y=ry;return g};
+export const eye=(k,x,y,z,r,ry=0)=>{const g=k.group(k.mesh(k.torus(r*1.12,r*.34,16),k.matte(0x2c2434)),k.mesh(k.ball(r,14),k.glow(0x7fff12,.9),0,0,.2*r,0,0,0,[1,1,.75]),k.mesh(k.ball(r*.34,8),k.matte(0x2a1a10),r*.12,-r*.08,-r*.6),k.mesh(k.ball(r*.15,6),k.glow(0xffffff,.6),r*.3,r*.16,-r*.84));g.position.set(x,y,z);g.rotation.y=ry;return g};
 /** A row of big stitches along +X, n crosses over length w. */
 export const stitches=(k,w,n,s=.03,c=0x2e333d)=>k.group([...Array(n).keys()].map(i=>k.mesh(k.cap(s*.22,s*1.5,6),k.matte(c),(i/(n-1||1)-.5)*w,0,0,0,0,(i%2?.35:-.35))));
 /** Move a group and hand it back. */

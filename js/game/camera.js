@@ -122,6 +122,7 @@ export class CameraRig{
   on('step',e=>{if(me(e.a)){const s=this.me.sprint?1:.55;this.dip.to(-.011*s*this.motion()*(1-this.ads));if(this.me.sprint)this.fr.to((this.foot=-this.foot)*T.stepRoll*this.motion()*(1-this.ads)*DEG)}});   // footsteps you feel more than see
   on('dash',e=>{if(!me(e.a))return;const m=this.motion();this.boost.to(T.dashFov*m);this.kr.to(-this.local(this.me.vel,v2).x/26*2.4*m*DEG)});
   on('pad',e=>{if(me(e.a)){this.boost.to(T.padFov*this.motion());this.dip.to(-.13*this.motion())}});
+  on('blastjump',e=>{if(me(e.a))this.boost.to(T.padFov*this.motion())});      // your own blast threw you: the view opens like on a pad
   on('slam',e=>{if(!e.pos||!this.me)return;const n=clamp(1-e.pos.distanceTo(this.cam.position)/9,0,1);this.shake((me(e.a)?.6:.5)*n);if(me(e.a)){this.dip.to(-.26*this.motion());this.hitstop(.04)}});
   on('slide',e=>{if(!me(e.a)||!e.on)return;const x=this.local(this.me.vel,v2).x;this.slideSide=Math.abs(x)>2?-Math.sign(x):-this.slideSide;this.dip.to(-.05*this.motion())});
   on('swing',e=>{if(me(e.a)){const slam=e.def?.melee?.style==='slam';this.kr.to((slam?-.8:1.5)*this.side*this.motion()*DEG);this.kf.to(-1.2);this.side=-this.side}});

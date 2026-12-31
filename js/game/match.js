@@ -182,7 +182,8 @@ function choosing(mt,c,dt){c.open+=dt;if(c.open<.4)return true;                 
  for(const a of G.actors){const m=a._m;if(!m||m.first)continue;if(a.remote){m.hand||=[];far++;if(!a.npc){who=a;n++}continue}      // an empty hand: somebody else's screen knows the cards
   const s=seatOf(a),man=s&&!s.auto;
   if(!m.hand?.length){let hand=[];try{hand=(M.stats?.drawHand?.(a,3,{guns:false})||[]).map(idOf).filter(Boolean)}catch(e){console.error('drawHand',e)}if(!hand.length){m.first=true;m.hand=null;continue}
-   m.hand=hand;m.pickAt=c.open+rand(.7,2.4);if(man){s.draft={hand,left:T.AUTO,max:T.AUTO};if(s===G.seats[0])mt.draft=s.draft;bus.emit('draft',{a,hand,seat:s,title:'Your first card'})}}
+   m.hand=hand;m.pickAt=c.open+rand(.7,2.4)}
+  if(man&&!s.draft){s.draft={hand:m.hand,left:T.AUTO,max:T.AUTO};if(s===G.seats[0])mt.draft=s.draft;bus.emit('draft',{a,hand:m.hand,seat:s,title:'Your first card'})}      // also for somebody who sat down in a toy that was just choosing
   if(man&&s.draft?(s.draft.left-=dt)<=0:c.open>=m.pickAt)pickCard(a,taste(a,m.hand));else{busy++;if(man){who=a;n++}}}
  if(net?!(net.host?!busy&&!far:c.go)&&!late:busy){                       // whoever is done sees who is not
   if(n&&(c.told=(c.told??1.2)-dt)<=0){c.told=5;for(const s of G.seats)if(!s.draft&&s.actor?._m?.first)bus.emit('notice',{a:s.actor,text:n>1?n+' are still choosing':who.name+' is still choosing',color:who.team})}
@@ -462,6 +463,8 @@ function warm(p){const L=G.match.heat||=[];for(const h of L)if(G.time-h.t<9&&Mat
 const on=(n,f)=>bus.on(n,e=>{if(G.match&&G.phase==='play'&&e)f(e)}),count=(n,k)=>on(n,e=>{if(e.a?.fun)e.a.fun[k]++});
 bus.on('ko',onKo);
 // a gun is yours from the moment you hold it: from a mystery box, a card or the Playground's shelf
+on('pad',e=>{if(e.a)e.a.offPad=true});for(const n of['land','spawn','ko'])on(n,e=>{const a=n==='ko'?e.v:e.a;if(a)a.offPad=false});      // for the stamp (words.js, feats): still in the air from a jump pad
+on('shrine',e=>{const a=e.a,o=e.from;if(!e.taken||!o||!race())return;for(const[x,text,sub,snd]of[[a,'Snatched!',`${o.name} wanted that one`,'snatch'],[o,'Snatched',`${a.name} was faster`,'missed']]){const m=x._m;if(!x.isMe||!seatOf(x)||!m||G.time-(m.snT??-99)<20)continue;m.snT=G.time;say('notice',{a:x,text,sub,color:(x===a?o:a).team,snd})}});      // two hands, one gun: who got it, who did not
 bus.on('equip',e=>{if(G.match&&e?.a?._m&&e.a.alive&&e.def?.id)e.a.gun=e.def.id});
 // somebody gets up in the middle of a match: their toy plays on by itself
 bus.on('leave',()=>{if(!G.match)return;for(const a of G.actors)if(a.isMe&&!seatOf(a)){a.isMe=false;const m=a._m;if(m?.hand)m.pickAt=m.dead+.5;if(G.phase==='countdown'&&m)m.brain=brain(a);else if(G.phase==='play')a.bot=brain(a)}home()});
