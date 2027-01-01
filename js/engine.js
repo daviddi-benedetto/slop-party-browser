@@ -5,7 +5,7 @@ import {Fit} from './fit.js';
 import * as THREE from 'three';
 import {EffectComposer,RenderPass,EffectPass,Effect,EffectAttribute,BlendFunction,BloomEffect,SMAAEffect,SMAAPreset,EdgeDetectionMode,FXAAEffect} from 'postprocessing';
 import {N8AOPostPass} from 'n8ao';import {Shade,LAY} from './fx/shade.js';import {due} from './fx/due.js';
-import './tidy.js';import {light as light_,rowLamps} from './still.js';import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,OLD,now,LIVE as LAB,PHONE as ON_PHONE} from './util.js';import {Blur,COC_FN,PACK,NEW as LENS,JOIN,AROUND} from './fx/blur.js';import {openBook,lay,BOOKS,TOP,BOOK_GLSL} from './fx/book.js';import {Sky,SKY_GLSL,lookOf,dropSkies,GRAIN} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
+import './tidy.js';import {light as light_,rowLamps} from './still.js';import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,OLD,now,LIVE as LAB,PHONE as ON_PHONE} from './util.js';import {gather} from './fx/movers.js';import {Blur,COC_FN,PACK,NEW as LENS,JOIN,AROUND} from './fx/blur.js';import {openBook,lay,BOOKS,TOP,BOOK_GLSL} from './fx/book.js';import {Sky,SKY_GLSL,lookOf,dropSkies,GRAIN} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
 
 /* ---------- 0. Phones and tablets (util.js decides which these are; everybody can ask G.phone) ---------- */
 const PH=G.phone=ON_PHONE;
@@ -438,7 +438,7 @@ export class Engine{
  /** menu = true: a match begins, and every program that no match has made belongs to the menu. Without it: the programs of now that are not the menu's are the match's, and everybody's paint is noted for renew(), because the toys of a match are gone by then. */
  house(menu){const S=this._ours||=new WeakSet();if(!menu){const W=new Set();for(const r of this._worn||[]){const m=r.deref();if(m)W.add(m)}this.scene.traverse(o=>{for(const m of[].concat(o.material||[]))W.add(m)});this._worn=[...W].map(m=>new WeakRef(m))}for(const p of this.renderer.info.programs)if(!p.house&&!S.has(p)){if(menu){p.house=true;p.usedTimes++}else S.add(p)}}
  /** Called once per map, after Level.finish(): takes the map's sky and bakes the shadows of everything that never moves. */
- setLevel(L){if(!L)return;this.pacer.forget();this._dark();const old=this.level;if(old&&old!==L&&old.root?.parent===this.scene)this.scene.remove(old.root);if(old&&old!==L)old.sheet?.drop();L.sheet?.paint(this.renderer,L.root);this.level=L;if(L.root&&!L.root.parent)this.scene.add(L.root);
+ setLevel(L){if(!L)return;this.pacer.forget();this._dark();const old=this.level;if(old&&old!==L&&old.root?.parent===this.scene)this.scene.remove(old.root);if(old&&old!==L){old.sheet?.drop();old.movers?.drop()}L.sheet?.paint(this.renderer,L.root);try{gather(L,this)}catch(e){console.warn('movers',e.message)}this.level=L;if(L.root&&!L.root.parent)this.scene.add(L.root);
   this.setSky(L.sky||{},L.map?.id);
   // the part people play in: spawns and pick-ups plus a margin, not the hills behind it
   const b=this.area=new THREE.Box3();for(const p of[...L.spawns||[],...L.pads||[],...L.shrines||[],...L.healths||[]])b.expandByPoint(X.set(p.x,p.y,p.z));if(b.isEmpty())b.set(X.set(-22,0,-22),Y.set(22,6,22));
@@ -629,7 +629,7 @@ export class Engine{
  /** Glows, smoke, tracers and shields leave no depth, so over a blurred sky they would melt with it: they get their own layer and are drawn after the blur. */
  _sortFx(){const L=this._fx||=[];L.length=0;for(const c of this.scene.children)if(!c.isCamera&&c!==this.sky.group)c.traverse(o=>{if(o.isLight){o.layers.mask|=6;return}const m=o.material;if(o.isMesh&&m&&m.transparent&&!m.depthWrite&&!m.polygonOffset&&(m.isShaderMaterial||m.isMeshBasicMaterial)){o.layers.set(1);L.push(o)}})}
  /** One picture: every person's view, each drawn with this.camera (the lens), which borrows that person's eyes. After the match the winner gets one big picture. */
- render(dt=1/60){if(PH&&this._drawn&&this.level!==this._asked&&G.phase!=='menu'&&++this._drawn>2){this._asked=this.level;try{this._choose(dt)}catch(e){console.warn('choose',e.message)}}const r=this.renderer,S=this.scene,all=G.seats,one=all.length>1&&G.phase==='over',n=one?1:all.length,W=()=>this._W,H=()=>this._H;this._pace();this._n++;this._fit(n,one?FULL:all[0].view);this.gpu.begin(this._n);r.info.autoReset=false;r.info.reset();
+ render(dt=1/60){if(PH&&this._drawn&&this.level!==this._asked&&G.phase!=='menu'&&++this._drawn>2){this._asked=this.level;try{this._choose(dt)}catch(e){console.warn('choose',e.message)}}const r=this.renderer,S=this.scene,all=G.seats,one=all.length>1&&G.phase==='over',n=one?1:all.length,W=()=>this._W,H=()=>this._H;this.level?.sheet?.look();this._pace();this._n++;this._fit(n,one?FULL:all[0].view);this.gpu.begin(this._n);r.info.autoReset=false;r.info.reset();
   const pr=r.getPixelRatio(),cw=this.cell.x,ch=this.cell.y;
   try{if(n>1){for(const t of all){t.camera.visible=true;if(t.actor?.puppet?.root)t.actor.puppet.root.visible=true}S.updateMatrixWorld();this._shareSun();S.matrixWorldAutoUpdate=false;this._gaps(all)}      // places of all things and the moving shadows: once for everybody
    for(let i=0;i<n;i++){const s=all[i],v=s.view;

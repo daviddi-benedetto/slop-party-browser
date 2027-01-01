@@ -8805,7 +8805,7 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 
 		result.alphaMap = material.alphaMap;
 		result.alphaTest = ( material.alphaToCoverage === true ) ? 0.5 : material.alphaTest; // approximate alphaToCoverage by using a fixed alphaTest value
-		result.map = material.map;
+		result.map = ( material.alphaTest > 0 || material.alphaToCoverage === true ) ? material.map : null; // Slop Party: the shadow of a solid thing needs no picture
 
 		result.clipShadows = material.clipShadows;
 		result.clippingPlanes = material.clippingPlanes;
