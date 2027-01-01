@@ -641,7 +641,7 @@ export class Engine{
   time=()=>{this.render(1/60);this.render(1/60);dot();let a=now();this.render(1/60);dot();const one=now()-a;if(one>45)return one;const n=Math.max(2,Math.min(4,Math.floor(45/one)));a=now();for(let i=0;i<n;i++)this.render(1/60);dot();return Math.min(one,(now()-a)/n)},look=()=>{const c=time();L.push([F.card,r1(c)]);return c},to=k=>{F.card=k;F.tell()},left=()=>1500-(now()-t0);
   if(n!==F.people){F.begin(n);this._apply();this.views=0}const from=F.card;try{let c=look();for(let i=0;i<2&&c>T*.85&&left()>500;i++){await rest();c=Math.min(c,look())}
    const hard=F.ladder.findIndex(s=>s.sharp);
-   if(c>T*3&&from<hard){to(F.ladder.length-1);await rest();if(look()>c*.75)to(from);else F.guess=true}
+   if(c>T*3&&from<hard){to(F.ladder.length-(c>T*5?1:2));await rest();if(look()>c*.75)to(from);else F.guess=true}
    else if(c>T*.85&&from<hard-1){let best=c,k=from;for(let i=from+1;i<hard&&left()>300;i++){to(i);await rest();const q=look();if(q<best*.95){best=q;k=i;if(q<T*.8)break}}to(from);if(k>from){await rest();if(Math.min(c,look())*.93>best){to(k);F.guess=true}}}
    else while(F.card&&c<T*.5&&left()>300){to(F.card-1);await rest();c=look();if(c>T*.72){to(F.card+1);break}}}catch(e){console.warn('suit',e.message)}F.fresh();return L}
  _floor(){return clamp(num(this.opt.adaptiveMin,.7),.5,.9)}

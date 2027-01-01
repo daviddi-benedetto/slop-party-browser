@@ -2,9 +2,9 @@
 // Two ladders, because two things can be too slow: the graphics chip (every dot) and the processor (every thing that has to be asked for). A step stays only when it made the game quicker; if it did not, two more are tried together with it, and if that does not help either, all of them are taken back. Less sharpness has to prove itself three times: a quiet corner of the map also makes a game quicker.
 // Behind the loading picture the engine measures the first view and may guess a simpler start (engine.js suit()); in the fight this class watches, and a guess that was too careful is taken back step by step. What it found is kept per number of people for the next start. Whoever picks a quality by hand switches it off (settings: autoQuality). ?old=fit
 import {OLD,load,save} from './util.js';
-/** ao 2 fine, 1 coarse, 0 none · every: pictures one map of moving shadows serves · live: its size · dof · glow: steps less · fx: steps fewer bits · slant: looks at slanted ground · sharp: share of the dots each way · thrift: how soon far and small things get simpler. up: only when a picture takes longer than this (ms). */
-const ONE=[{},{ao:1,every:2,slant:2},{ao:0,every:2,slant:2,glow:1},{ao:0,every:2,slant:2,glow:1,dof:0,live:1024},{ao:0,every:2,slant:2,glow:1,dof:0,live:1024,fx:1,sharp:.85,up:20.5},{ao:0,every:2,slant:2,glow:1,dof:0,live:1024,fx:1,sharp:.72,up:22},{ao:0,every:3,slant:2,glow:2,dof:0,live:1024,fx:2,sharp:.6,up:28}],
- MANY=[{},{every:2,slant:2,glow:1},{every:3,slant:2,glow:1,live:1024,fx:1},{every:3,slant:2,glow:1,live:1024,fx:1,sharp:.85,up:20.5},{every:3,slant:2,glow:2,live:1024,fx:1,sharp:.72,up:22},{every:3,slant:2,glow:2,live:1024,fx:2,sharp:.6,up:28}],
+/** ao 2 fine, 1 coarse, 0 none · every: pictures one map of moving shadows serves · live: its size · dof · glow: steps less · fx: steps fewer bits · slant: looks at slanted ground · sharp: share of the dots each way · thrift: how soon far and small things get simpler. up: only when a picture takes longer than this (ms). The last step is for chips that would otherwise stay below 30 pictures a second: a rough picture, but one you can play. */
+const ONE=[{},{ao:1,every:2,slant:2},{ao:0,every:2,slant:2,glow:1},{ao:0,every:2,slant:2,glow:1,dof:0,live:1024},{ao:0,every:2,slant:2,glow:1,dof:0,live:1024,fx:1,sharp:.85,up:20.5},{ao:0,every:2,slant:2,glow:1,dof:0,live:1024,fx:1,sharp:.72,up:22},{ao:0,every:3,slant:2,glow:2,dof:0,live:1024,fx:2,sharp:.6,up:28},{ao:0,every:3,slant:1,glow:2,dof:0,live:1024,fx:2,sharp:.46,up:33}],
+ MANY=[{},{every:2,slant:2,glow:1},{every:3,slant:2,glow:1,live:1024,fx:1},{every:3,slant:2,glow:1,live:1024,fx:1,sharp:.85,up:20.5},{every:3,slant:2,glow:2,live:1024,fx:1,sharp:.72,up:22},{every:3,slant:2,glow:2,live:1024,fx:2,sharp:.6,up:28},{every:3,slant:1,glow:2,live:1024,fx:2,sharp:.46,up:33}],
  PROC=[{},{thrift:1,every:2},{thrift:2,every:3,fx:1},{thrift:3,every:3,fx:2}],NONE={};
 const CLEAR=.87,clear=(soft,full,want)=>soft<full*CLEAR||soft<want*1.05&&full>want*1.15;      // less sharpness must make a picture at least this much quicker, three times over, or bring the game to full speed. Four seconds of the same fight differ by 5 % by chance alone (MacBook, Safari: 23 dots in 100 given away for nothing)
 export class Fit{
@@ -28,9 +28,12 @@ export class Fit{
  keep(){this.saved[this._key()]=[this.card,this.proc];save('fit.1',this.saved)}
  /** One step on a ladder (1 down, -1 back up); ms = how long a picture takes now. False when there is none left, or the next one is only for slower games. */
  step(k,d,ms=1e3){const L=k==='card'?this.ladder:PROC,i=this[k]+d;if(i<0||i>=L.length||d>0&&L[i].up>ms)return false;this[k]=i;this.tell?.();return true}
+ crawl=0;
  _go(i){this.card=i;this.tell?.()}
  /** After every picture of a fight. ms since the last one, busy = how long the processor worked on it, want = what the screen gives each. Looks at four seconds at a time. */
- see(ms,busy,want){if(!this.on||this.still)return;if(!(ms<400)){this.t=this.n=this.b=0;this.skip=Math.max(this.skip,2);return}
+ see(ms,busy,want){if(!this.on||this.still)return;if(!(ms<400)){this.t=this.n=this.b=0;this.skip=Math.max(this.skip,2);
+   if(ms<4000&&++this.crawl>7&&this.card<this.ladder.length-1){this.crawl=0;this.log.push(['card',this.card,+ms.toFixed(1),0,'crawls']);this._go(this.ladder.length-1);this.keep()}return}      // one such picture is a hiccup, eight in a row are a computer without a graphics card: straight to the last step
+  this.crawl=0;
   if(this.skip>0){this.skip-=ms/1000;return}for(const k in this.no)this.no[k]-=ms/1000;this.t+=ms;this.b+=busy;this.n++;if(this.t<4000)return;const a=this.t/this.n,b=this.b/this.n;this.t=this.n=this.b=0;this.now=[a,b];
   const U=this.up;if(U){this.up=null;const good=a<want*1.05;this.log.push([U,this[U],0,+a.toFixed(1),good?'nicer':'back']);if(good)this.keep();else{this.step(U,1);this.calm=-240*++this.ups;this.skip=2;return}}
   const S=this.sure;if(S){this.sure=null;const good=clear(a,S.m,want);this.log.push(['card',this.card,+S.m.toFixed(1),+a.toFixed(1),good?'sure':'no use']);if(good)this.slow=1;else{this._go(S.from);this.no.card=240;this.skip=1.5}this.keep();return}
