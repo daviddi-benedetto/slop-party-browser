@@ -42,7 +42,7 @@ const shapes=new WeakMap();
 function shape(g){let s=shapes.get(g);if(s)return s;if(!g.attributes.normal)g.computeVertexNormals();let q=g;if(!g.index){q=new THREE.BufferGeometry();for(const k of['position','normal','uv','color'])if(g.attributes[k])q.setAttribute(k,g.attributes[k]);q=weld(q)}
  const A=q.attributes,n=A.position.count;let I=q.index?.array;if(!I){I=new Uint32Array(n);for(let i=0;i<n;i++)I[i]=i}
  const nz=A.normal.itemSize;let N=A.normal.array;if(nz!==3||A.normal.normalized){const f=A.normal;N=new Float32Array(n*3);for(let i=0;i<n;i++){N[i*3]=f.getX(i);N[i*3+1]=f.getY(i);N[i*3+2]=f.getZ(i)}}      // an already baked piece carries packed normals
- s={P:A.position.array,N,U:A.uv?.array,K:A.color?.array,kz:A.color?.itemSize,n,I};shapes.set(g,s);return s}
+ s={P:A.position.array,N,U:A.uv?.array,K:A.color?.array,X:A.aFx?.array,kz:A.color?.itemSize,kq:A.color?.normalized?1/(2**(A.color.array.BYTES_PER_ELEMENT*8)-1):1,n,I};shapes.set(g,s);return s}
 const m3=new THREE.Matrix3(),bx=new THREE.Box3();
 /** All meshes under root as pieces in root's space. Lamps, points and things marked keep are handed back in keep. */
 function pieces(root,out=[],keep=[]){root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert();const walk=o=>{if(o.userData.keep||o.isInstancedMesh||o.isLight||o.isPoints||o.isSprite){keep.push(o);return}if(!o.visible)return;
@@ -59,12 +59,12 @@ function place(p,hide,cell){const s=shape(p.g),{P,N,n}=s,e=p.M.elements,W=new Fl
  if(hide){const J=[];for(let i=0;i<I.length;i+=3){const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3;if(!hide(W[a],W[a+1],W[a+2],W[b],W[b+1],W[b+2],W[c],W[c+1],W[c+2]))J.push(I[i],I[i+1],I[i+2])}I=J}
  return{W,Q,I,s}}
 /** Pieces of one family -> one geometry. userData.src = [[first triangle, material it wore],…] for whoever wants to know what was hit. */
-function weldAll(list,F){let nv=0,ni=0;list.sort((a,b)=>a.m.id-b.m.id);for(const p of list){const r=p.r,map=r.map=new Int32Array(r.s.n).fill(-1);let m=0;for(let i=0;i<r.I.length;i++){const k=r.I[i];if(map[k]<0)map[k]=m++}r.m=m;nv+=m;ni+=r.I.length}
+function weldAll(list,F,fam=family){let nv=0,ni=0;list.sort((a,b)=>a.m.id-b.m.id);for(const p of list){const r=p.r,map=r.map=new Int32Array(r.s.n).fill(-1);let m=0;for(let i=0;i<r.I.length;i++){const k=r.I[i];if(map[k]<0)map[k]=m++}r.m=m;nv+=m;ni+=r.I.length}
  const f0=F.fx,tint=!!F.tint,vc=!tint&&list.some(p=>p.r.s.K),tex=!f0,P=new Float32Array(nv*3),N=new Int16Array(nv*4),U=tex?new Float32Array(nv*2):null,K=tint||vc?new Uint16Array(nv*4):null,X=f0?new Uint8Array(nv*4):null,I=nv<65535?new Uint16Array(ni):new Uint32Array(ni),src=[];let v0=0,i0=0,last=null;
- for(const p of list){const{W,Q,I:J,s,map,m}=p.r,f=family(p.m),c=f.tint;if(p.m!==last)src.push([i0/3,last=p.m]);
+ for(const p of list){const{W,Q,I:J,s,map,m}=p.r,f=fam(p.m),c=f.tint;if(p.m!==last)src.push([i0/3,last=p.m]);
   for(let k=0;k<s.n;k++){const t=map[k];if(t<0)continue;const o=v0+t;P[o*3]=W[k*3];P[o*3+1]=W[k*3+1];P[o*3+2]=W[k*3+2];N[o*4]=Q[k*3]*32767;N[o*4+1]=Q[k*3+1]*32767;N[o*4+2]=Q[k*3+2]*32767;if(U&&s.U){U[o*2]=s.U[k*2];U[o*2+1]=s.U[k*2+1]}
-   if(K){if(c){K[o*4]=c.r*65535;K[o*4+1]=c.g*65535;K[o*4+2]=c.b*65535}else if(s.K){const z=s.kz;K[o*4]=Math.min(1,s.K[k*z])*65535;K[o*4+1]=Math.min(1,s.K[k*z+1])*65535;K[o*4+2]=Math.min(1,s.K[k*z+2])*65535}else K[o*4]=K[o*4+1]=K[o*4+2]=65535;K[o*4+3]=65535}
-   if(X){const x=f.fx;X[o*4]=x[0]*255;X[o*4+1]=x[1]*255;X[o*4+2]=x[2]*255;X[o*4+3]=x[3]*255}}
+   if(K){if(c){K[o*4]=c.r*65535;K[o*4+1]=c.g*65535;K[o*4+2]=c.b*65535}else if(s.K&&fam!==family){const z=s.kz,q=s.kq,a=f.by;K[o*4]=Math.min(1,s.K[k*z]*q*a.r)*65535;K[o*4+1]=Math.min(1,s.K[k*z+1]*q*a.g)*65535;K[o*4+2]=Math.min(1,s.K[k*z+2]*q*a.b)*65535}else if(s.K){const z=s.kz;K[o*4]=Math.min(1,s.K[k*z])*65535;K[o*4+1]=Math.min(1,s.K[k*z+1])*65535;K[o*4+2]=Math.min(1,s.K[k*z+2])*65535}else K[o*4]=K[o*4+1]=K[o*4+2]=65535;K[o*4+3]=65535}
+   if(X&&s.X&&fam!==family){for(let i=0;i<4;i++)X[o*4+i]=s.X[k*4+i]}else if(X){const x=f.fx;X[o*4]=x[0]*255;X[o*4+1]=x[1]*255;X[o*4+2]=x[2]*255;X[o*4+3]=x[3]*255}}
   for(let k=0;k<J.length;k++)I[i0+k]=v0+map[J[k]];v0+=m;i0+=J.length}
  const g=new THREE.BufferGeometry(),A=(n,a,z,q)=>g.setAttribute(n,new THREE.BufferAttribute(a,z,q));A('position',P,3);A('normal',N,4,true);if(U)A('uv',U,2);if(K)A('color',K,4,true);if(X)A('aFx',X,4,true);g.setIndex(new THREE.BufferAttribute(I,1));g.userData.src=src;return g}
 /** The material a triangle of a packed mesh wore before packing. */
@@ -74,6 +74,11 @@ const solidMesh=(r,cast)=>{const m=new THREE.Mesh(weldAll(r.list,r.F),r.F.m);m.c
 /** Small or moving things: like kit's bake, with the shared paint. */
 export function fuse(root,o={}){const keep=[],L=pieces(root,[],keep),out=new THREE.Group(),inv=root.matrixWorld.clone().invert();for(const p of L)p.r=place(p,null,o.cell);
  for(const r of byFamily(L.filter(p=>p.r.I.length)))out.add(solidMesh(r,r.list.some(p=>p.cast)));for(const k of keep){const w=k.matrixWorld.clone();out.add(k);inv.clone().multiply(w).decompose(k.position,k.quaternion,k.scale)}out.userData={...root.userData};out.name=root.name;return out}
+/** For a toy so far away that lacquer and metal look the same: everything that is only coloured becomes one body in one paint. What wears a picture, is clear or glows in its own way stays as it is. */
+export function melt(root){const own=m=>Object.hasOwn(m,'onBeforeCompile')&&!/^paint_/.test(m.name),plain=m=>m.isMeshStandardMaterial&&!m.map&&!m.emissiveMap&&!m.transparent&&!own(m)&&m.side===0,L=pieces(root),A=L.filter(p=>plain(p.m));if(A.length<2)return null;for(const p of A)p.r=place(p);
+ const M=new Map(),fam=m=>{let f=M.get(m);if(!f){const g=m.emissive.getHex()?m.emissiveIntensity:0,glow=g>.3;M.set(m,f={tint:glow?m.emissive:m.vertexColors?null:m.color,by:m.color,fx:[m.roughness,m.metalness,glow?Math.min(1,g/8):0,m.clearcoat||0]})}return f};
+ const o=new THREE.Mesh(weldAll(A.filter(p=>p.r.I.length),{tint:true,fx:true},fam),paint(A.some(p=>p.m.clearcoat>0)));o.receiveShadow=true;const G=new THREE.Group();G.add(o);
+ for(const p of L)if(!plain(p.m)){const n=new THREE.Mesh(p.g,p.m);n.matrixAutoUpdate=false;n.matrix.copy(p.M);n.receiveShadow=true;G.add(n)}return G}
 /** Copies that move on their own know where they are: the ball round all of them is measured again whenever somebody moved them, so they are not drawn while they are behind you. Until now they were drawn always. ?old=cull */
 function follow(I){const g=I.geometry,A=I.instanceMatrix.array;if(!g.boundingSphere)g.computeBoundingSphere();const c=g.boundingSphere.center,r=g.boundingSphere.radius,S=I.boundingSphere||=new THREE.Sphere();let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9,k=0;
  for(let i=0,n=I.count*16;i<n;i+=16){const q=Math.max(A[i]*A[i]+A[i+1]*A[i+1]+A[i+2]*A[i+2],A[i+4]*A[i+4]+A[i+5]*A[i+5]+A[i+6]*A[i+6],A[i+8]*A[i+8]+A[i+9]*A[i+9]+A[i+10]*A[i+10]);if(q<1e-8)continue;if(q>k)k=q;

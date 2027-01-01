@@ -3,7 +3,7 @@
 import * as K from '../kit.js';
 import {surface} from '../surfaces.js';
 import {WEAPONS,TIERS} from '../weapons/index.js';
-import {fuse} from '../level.js';import {rollGun} from './odds.js';
+import {fuse,melt} from '../level.js';import {rollGun} from './odds.js';
 import {G} from './state.js';import {worldGun} from './viewmodel.js';
 import {OLD,bus,clamp,damp,lerp,smooth,easeOutBack,rand,TAU,Spring,sendTop,sendAll} from '../util.js';import {seatOf} from './seats.js';
 const {THREE,C,mesh,group,rbox,cyl,ball,torus,lathe,extrude,tube,mat,plastic,matte,metal}=K;
@@ -49,14 +49,16 @@ const FR=new THREE.Frustum(),VP=new THREE.Matrix4(),BS=new THREE.Sphere();
 class Spots extends THREE.Object3D{constructor(){super();this.isLOD=this.autoUpdate=true;this.kinds=[]}
  kind(list,r,insts){this.kinds.push({list,r,insts,pick:new Int8Array(list.length),near:new Uint8Array(list.length)})}
  update(c){if(!c.isPerspectiveCamera){for(const k of this.kinds){k.pick.fill(-1);for(let i=0;i<k.list.length;i++){const s=k.list[i];let n=OLDST?1:0;for(const q of G.seats){const e=q.camera?.position;if(e&&Math.sqrt((e.x-s.mid.x)**2+(e.y-s.mid.y)**2+(e.z-s.mid.z)**2)<SHADE)n=1}k.near[i]=n;if(s.obj)shade(s,n)}for(const I of k.insts){I.view(k.pick);I.cast(k.near)}}return}                 // a map drawn from above, or only shadows: the shadow bodies are there anyway
-  FR.setFromProjectionMatrix(VP.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse));const e=c.matrixWorld.elements,zoom=Math.min(1,Math.tan(c.fov*Math.PI/360)/.7);
+  FR.setFromProjectionMatrix(VP.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse));const e=c.matrixWorld.elements,zoom=Math.min(1,Math.tan(c.fov*Math.PI/360)/.7)/high(c);
   for(const k of this.kinds){for(let i=0;i<k.list.length;i++){const s=k.list[i];BS.center.copy(s.mid);BS.radius=k.r;const m=Math.sqrt((e[12]-s.mid.x)**2+(e[13]-s.mid.y)**2+(e[14]-s.mid.z)**2);let l=-1;if(FR.intersectsSphere(BS)){const d=(m-1)*zoom;l=0;while(l<LOD.length&&d>=LOD[l])l++;s.seen=ticks.n;s.far=l}k.pick[i]=l;if(s.runes)s.runes.geometry=protos.runes[l<1?0:1];
    if(!OLDST){let n=0;if(m<SHADE){BS.radius=k.r+3;n=l>=0||FR.intersectsSphere(BS)?1:0}k.near[i]=n;if(s.obj)shade(s,n)}}for(const I of k.insts){I.view(k.pick);I.cast(k.near)}}}
  whole(){for(const k of this.kinds)for(const I of k.insts)I.whole()}}
 const shade=(s,n)=>{const h=s.obj.userData.sh;if(h)h.visible=!!n};
 /** A gun on show: every screw near you, a simple cast of it further away, a few hundred triangles across the map. */
 class Pick extends THREE.Object3D{constructor(full,plain,tiny){super();this.isLOD=this.autoUpdate=true;this.full=full;this.plain=plain;this.tiny=tiny;plain.visible=false;this.add(full,plain);if(tiny){tiny.visible=false;this.add(tiny)}}
- update(c){if(!c.isPerspectiveCamera)return;const a=c.matrixWorld.elements,b=this.matrixWorld.elements,d=Math.sqrt((a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2)*Math.min(1,Math.tan(c.fov*Math.PI/360)/.7),far=d>GUNFAR,off=far&&d>GUNOFF&&!!this.tiny;this.full.visible=!far;this.plain.visible=far&&!off;if(this.tiny)this.tiny.visible=off}}
+ update(c){if(!c.isPerspectiveCamera)return;const a=c.matrixWorld.elements,b=this.matrixWorld.elements,d=Math.sqrt((a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2)*Math.min(1,Math.tan(c.fov*Math.PI/360)/.7)/high(c),far=d>GUNFAR,off=far&&d>GUNOFF&&!!this.tiny;this.full.visible=!far;this.plain.visible=far&&!off;if(this.tiny)this.tiny.visible=off}}
+/** In a view of half the height everything is half as large, so the simpler shapes may come twice as near. */
+const high=OLD('tall')?()=>1:c=>c.userData.tall||1;
 const GUNFAR=7,GUNOFF=14,plainOf=(g,cell)=>{const o=new THREE.Group();for(const c of g.children)if(c.material!==ghost){const m=new THREE.Mesh(c.geometry,c.material);m.castShadow=false;o.add(m)}return fuse(o,{cell})},shapesOf=(g,a,b)=>OLDST?[g,plainOf(g,a),plainOf(g,b)]:[g,plainOf(g,a),plainOf(g,a*1.9),plainOf(g,b)];
 /** Lathe for things seen from above: profile runs from the middle outward and down. */
 const top=(p,n)=>lathe(p.reverse(),n);
@@ -183,7 +185,7 @@ const byColour=(g,ma)=>{const C=g.attributes.color;if(!C||!ma.vertexColors||!ma.
  for(let i=0;i+2<N;i+=3){const a=I?I.getX(i):i,k=q(C.getX(a))<<8|q(C.getY(a))<<4|q(C.getZ(a));let r=R.get(k);if(!r)R.set(k,r={c:a,P:[],N:[],J:[],at:new Map()});for(let j=0;j<3;j++){const v=I?I.getX(i+j):i+j;let w=r.at.get(v);if(w===undefined){r.at.set(v,w=r.at.size);r.P.push(p.getX(v),p.getY(v),p.getZ(v));r.N.push(n.getX(v),n.getY(v),n.getZ(v))}r.J.push(w)}}
  return[...R.values()].map(r=>{const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(r.P,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(r.N,3));o.setIndex(r.J);return[o,mat(col.setRGB(C.getX(r.c),C.getY(r.c),C.getZ(r.c)).multiply(ma.color).getHex(),{rough:ma.roughness,metal:ma.metalness,...ma.clearcoat>0?{clear:ma.clearcoat}:{}})]})};
 const meanOf=(g,c)=>{const a=g.attributes.color;if(!a)return c;let x=0,y=0,z=0;for(let i=0;i<a.count;i++){x+=a.getX(i);y+=a.getY(i);z+=a.getZ(i)}c.r*=x/a.count;c.g*=y/a.count;c.b*=z/a.count;return c};
-function castOf(g,k){g.updateMatrixWorld(true);const plain=[],many=[],seen=o=>{for(let p=o;p&&p!==g;p=p.parent)if(!p.visible)return false;return true};
+export function castOf(g,k){g.updateMatrixWorld(true);const plain=[],many=[],seen=o=>{for(let p=o;p&&p!==g;p=p.parent)if(!p.visible)return false;return true};
  g.traverse(m=>{if(m.isMesh&&seen(m))(m.isInstancedMesh?many:plain).push(m)});
  const put=(o,geo,ma,M)=>{const n=new THREE.Mesh(geo,ma);n.matrixAutoUpdate=false;n.matrix.copy(M);o.add(n)},parts=[],own=new Set(plain.map(m=>m.material)),lacquer=plain.some(m=>m.material.userData.kit&&m.material.clearcoat>0),bare=plain.some(m=>m.material.userData.kit&&!m.material.transparent&&!m.material.clearcoat);
  // Copies must not cost a draw call: one whose paint no other part wears is painted in its colour with the paint that is there already.
@@ -193,7 +195,7 @@ function castOf(g,k){g.updateMatrixWorld(true);const plain=[],many=[],seen=o=>{f
    const at=new THREE.Matrix4().multiplyMatrices(m.matrixWorld,M4);for(const x of cut||[[m.geometry,q]])parts.push([...x,at])}}
  let f=null;for(let c=.034/k,i=0;i<3&&(!f||triOf(f)>(parts.length?6400:5600));c*=1.35,i++){const o=new THREE.Group();for(const p of whole)put(o,...p);for(const p of parts)put(o,...p);f=fuse(o,{cell:c})}f.traverse(m=>{m.castShadow=false});return f}
 /** The cast once more for across the map: corners that share a cell of the grid melt into one, everything a corner knows (colour, shine) stays, and so does every paint. So it looks the same and is nothing new for the graphics card: no shader, no kind of corner that the cast does not have already. */
-const thinOf=(far,cell)=>{const out=new THREE.Group();for(const m of far.children){const n=new THREE.Mesh(thin(m.geometry,cell),m.material);n.position.copy(m.position);n.quaternion.copy(m.quaternion);n.scale.copy(m.scale);n.matrixAutoUpdate=m.matrixAutoUpdate;n.matrix.copy(m.matrix);n.receiveShadow=m.receiveShadow;n.renderOrder=m.renderOrder;out.add(n)}return out};
+export const thinOf=(far,cell)=>{const out=new THREE.Group();for(const m of far.children){const n=new THREE.Mesh(thin(m.geometry,cell),m.material);n.position.copy(m.position);n.quaternion.copy(m.quaternion);n.scale.copy(m.scale);n.matrixAutoUpdate=m.matrixAutoUpdate;n.matrix.copy(m.matrix);n.receiveShadow=m.receiveShadow;n.renderOrder=m.renderOrder;out.add(n)}return out};
 function thin(g,cell){const A=g.attributes,P=A.position,N=A.normal,C=A.color,I=g.index,n=P.count,box=new Map(),at=new Map(),own=new Int32Array(n),cel=new Int32Array(n),mid=[],rep=[],nor=[],J=[],had=new Set();if(!I||n<60)return g;
  for(let i=0;i<n;i++){const h=(Math.round(P.getX(i)/cell)+512)*1048576+(Math.round(P.getY(i)/cell)+512)*1024+Math.round(P.getZ(i)/cell)+512;let c=box.get(h);if(c===undefined){box.set(h,c=mid.length/4);mid.push(0,0,0,0)}cel[i]=c;mid[c*4]+=P.getX(i);mid[c*4+1]+=P.getY(i);mid[c*4+2]+=P.getZ(i);mid[c*4+3]++;
   const x=N.getX(i),y=N.getY(i),z=N.getZ(i),a=Math.abs(x),b=Math.abs(y),d=Math.abs(z),side=a>=b&&a>=d?x>0?0:1:b>=d?y>0?2:3:z>0?4:5,k=(c*6+side)*4096+(C?(C.getX(i)*15|0)<<8|(C.getY(i)*15|0)<<4|C.getZ(i)*15|0:0);let v=at.get(k);if(v===undefined){at.set(k,v=rep.length);rep.push(i);nor.push(0,0,0)}own[i]=v;nor[v*3]+=x;nor[v*3+1]+=y;nor[v*3+2]+=z}
@@ -202,7 +204,10 @@ function thin(g,cell){const A=g.attributes,P=A.position,N=A.normal,C=A.color,I=g
  for(let v=0;v<rep.length;v++){const c=cel[rep[v]]*4,m=mid[c+3],l=Math.hypot(nor[v*3],nor[v*3+1],nor[v*3+2])||1;o.attributes.position.setXYZ(v,mid[c]/m,mid[c+1]/m,mid[c+2]/m);o.attributes.normal.setXYZ(v,nor[v*3]/l,nor[v*3+1]/l,nor[v*3+2]/l)}
  o.setIndex(J);return o}
 /** One display copy per weapon (a twin of the one gun viewmodel.js built), centred, about a metre long. Made once, lent to one circle at a time. */
-function show(id){if(id in shows)return shows[id];const d=WEAPONS[id];let o=null;try{const g=worldGun(d),h=new THREE.Group();box.setFromObject(g);const s=box.getSize(new THREE.Vector3()),k=Math.min(1.15/Math.max(s.x,s.y,s.z),3);box.getCenter(g.position).multiplyScalar(-1);const sh=shadowBody(g),far=castOf(worldGun(d),k);const tiny=OLDST?null:thinOf(far,.055/k);h.add(new Pick(g,far,tiny));far.position.copy(g.position);tiny?.position.copy(g.position);if(sh){sh.position.copy(g.position);h.add(sh);if(!OLDST)mute(sh)}h.scale.setScalar(k);const w=new THREE.Group();w.add(h);w.userData={g,d,used:null,sh};w.visible=false;o=w}catch(e){console.warn('shrine show '+id,e.message)}return shows[id]=o}
+/** The gun across the map: few corners, few orders. A spear keeps its stick: whoever loses an end when corners melt together melts less. */
+const skin=o=>{let A=0;for(const m of o.children){const p=m.geometry.attributes.position,I=m.geometry.index;if(!I)continue;m.updateMatrix();for(let i=0;i<I.count;i+=3){P.fromBufferAttribute(p,I.getX(i)).applyMatrix4(m.matrix);S.fromBufferAttribute(p,I.getX(i+1)).applyMatrix4(m.matrix).sub(P);D.fromBufferAttribute(p,I.getX(i+2)).applyMatrix4(m.matrix).sub(P);A+=S.cross(D).length()}}return A};
+export const speck=(far,k)=>{const one=!OLD('melt')&&melt(far)||far,full=skin(one);let t;for(const c of[.055,.03,.015]){t=thinOf(one,c/k);if(OLD('melt')||skin(t)>full*.65)break}return t};
+function show(id){if(id in shows)return shows[id];const d=WEAPONS[id];let o=null;try{const g=worldGun(d),h=new THREE.Group();box.setFromObject(g);const s=box.getSize(new THREE.Vector3()),k=Math.min(1.15/Math.max(s.x,s.y,s.z),3);box.getCenter(g.position).multiplyScalar(-1);const sh=shadowBody(g),far=castOf(worldGun(d),k);const tiny=OLDST?null:speck(far,k);h.add(new Pick(g,far,tiny));far.position.copy(g.position);tiny?.position.copy(g.position);if(sh){sh.position.copy(g.position);h.add(sh);if(!OLDST)mute(sh)}h.scale.setScalar(k);const w=new THREE.Group();w.add(h);w.userData={g,d,used:null,sh};w.visible=false;o=w}catch(e){console.warn('shrine show '+id,e.message)}return shows[id]=o}
 /** For view.html?kind=obj&file=game/shrine.js&fn=onShow&arg=Smoothie: the gun as a circle shows it. */
 export const onShow=id=>{const o=show(id);if(o)o.visible=true;return o};
 const held=a=>a?.weapon?.def?.tier??0,own=a=>a?.weapon?.def?.id;
