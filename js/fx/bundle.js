@@ -5,8 +5,10 @@ import {mergeGeometries} from './../../vendor/addons/BufferGeometryUtils.js';
 import {OLD} from '../util.js';
 /** What one view shows: byte offsets and lengths for multiDrawElements. */
 const list=n=>({s:new Int32Array(n),c:new Int32Array(n),n:0});
+/** What a triangle was before it was packed (level.js wore(): sparks and sounds of a hit ask for it) stays known. */
+const told=parts=>{const U={};for(const k of['src','own'])if(parts.some(p=>p.geometry.userData[k])){const L=U[k]=[];let t=0;for(const p of parts){for(const[i,m]of p.geometry.userData[k]||[[0,p.material]])L.push([t+i,m]);t+=p.geometry.index.count/3}}return U};
 export class Bundle extends THREE.Mesh{
- constructor(parts){const g=mergeGeometries(parts.map(p=>p.geometry),false);super(g,parts[0].material);this.isBundle=true;this.castShadow=parts[0].castShadow;this.receiveShadow=parts[0].receiveShadow;
+ constructor(parts){const g=mergeGeometries(parts.map(p=>p.geometry),false);g.userData=told(parts);super(g,parts[0].material);this.isBundle=true;this.castShadow=parts[0].castShadow;this.receiveShadow=parts[0].receiveShadow;
   const n=parts.length,b=this.boxes=new Float32Array(n*6),a=this.at=new Int32Array(n+1);parts.forEach((p,i)=>{const q=p.geometry;if(!q.boundingBox)q.computeBoundingBox();const {min:l,max:h}=q.boundingBox;b.set([l.x,l.y,l.z,h.x,h.y,h.z],i*6);a[i+1]=a[i]+q.index.count;q.dispose()});
   this.seen=list(n);this.shade=list(n);g.computeBoundingSphere()}                             // the shadow map is drawn between choosing and drawing a view: it has its own list
  /** three.js asks here (projectObject and the shadow map) what of it the frustum holds. Neighbours in the buffer become one piece. */
