@@ -4,7 +4,7 @@ import * as K from '../kit.js';
 import {surface} from '../surfaces.js';
 import {WEAPONS,TIERS} from '../weapons/index.js';
 import {fuse,melt} from '../level.js';import {rollGun} from './odds.js';
-import {G} from './state.js';import {worldGun} from './viewmodel.js';import {onePiece} from './puppet.js';
+import {G} from './state.js';import {worldGun} from './viewmodel.js';import {onePiece} from './puppet.js';import {Flock} from '../fx/flock.js';
 import {OLD,now,bus,clamp,damp,lerp,smooth,easeOutBack,rand,TAU,Spring,sendTop,sendAll} from '../util.js';import {seatOf} from './seats.js';
 const {THREE,C,mesh,group,rbox,cyl,ball,torus,lathe,extrude,tube,mat,plastic,matte,metal}=K;
 export const REFILL=12,HEAL_TIME=15,HEAL=50;
@@ -46,17 +46,19 @@ class Copies{constructor(shapes,n,parent,{per=1,tint=false,still=false,floor=nul
 const BALL=new THREE.Sphere(new THREE.Vector3(),1e3);
 /** All spots of a map. three.js asks before every view it draws (isLOD), so six people each get their own choice. */
 const FR=new THREE.Frustum(),VP=new THREE.Matrix4(),BS=new THREE.Sphere();
-class Spots extends THREE.Object3D{constructor(){super();this.isLOD=this.autoUpdate=true;this.kinds=[]}
+class Spots extends THREE.Object3D{constructor(){super();this.isLOD=this.autoUpdate=true;this.kinds=[];this.flock=null;this.sent=-1}
+ /** All that is far away in one body, see fx/flock.js. Last of the children: by then every gun knows how far away it is. */
+ gather(){const guns=[];for(const id in shows){const t=shows[id]?.userData.tiny;if(t?.main)guns.push([id,t.main.geometry])}this.flock=new Flock(this.kinds,guns);this.add(this.flock)}
  kind(list,r,insts){this.kinds.push({list,r,insts,pick:new Int8Array(list.length),near:new Uint8Array(list.length)})}
- update(c){if(!c.isPerspectiveCamera){for(const k of this.kinds){k.pick.fill(-1);for(let i=0;i<k.list.length;i++){const s=k.list[i];let n=OLDST?1:0;for(const q of G.seats){const e=q.camera?.position;if(e&&Math.sqrt((e.x-s.mid.x)**2+(e.y-s.mid.y)**2+(e.z-s.mid.z)**2)<SHADE)n=1}k.near[i]=n;if(s.obj)shade(s,n)}for(const I of k.insts){I.view(k.pick);I.cast(k.near)}}return}                 // a map drawn from above, or only shadows: the shadow bodies are there anyway
+ update(c){const F=this.flock;if(F){F.clear();if(this.sent!==ticks.n){this.sent=ticks.n;F.sync(G.renderer,put=>{for(const s of shrines)if(s.obj)put(s.id,s.obj.userData.tiny?.main?.matrixWorld||s.obj.matrixWorld)})}}if(!c.isPerspectiveCamera){for(const k of this.kinds){k.pick.fill(-1);for(let i=0;i<k.list.length;i++){const s=k.list[i];let n=OLDST?1:0;for(const q of G.seats){const e=q.camera?.position;if(e&&Math.sqrt((e.x-s.mid.x)**2+(e.y-s.mid.y)**2+(e.z-s.mid.z)**2)<SHADE)n=1}k.near[i]=n;if(s.obj)shade(s,n)}for(const I of k.insts){I.view(k.pick);I.cast(k.near)}}return}                 // a map drawn from above, or only shadows: the shadow bodies are there anyway
   FR.setFromProjectionMatrix(VP.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse));const e=c.matrixWorld.elements,zoom=Math.min(1,Math.tan(c.fov*Math.PI/360)/.7)/high(c);
-  const Q=I.runes;let far=0,lit=0;for(const k of this.kinds){for(let i=0;i<k.list.length;i++){const s=k.list[i];BS.center.copy(s.mid);BS.radius=k.r;const m=Math.sqrt((e[12]-s.mid.x)**2+(e[13]-s.mid.y)**2+(e[14]-s.mid.z)**2);let l=-1;if(FR.intersectsSphere(BS)){const d=(m-1)*zoom;l=0;while(l<LOD.length&&d>=LOD[l])l++;if(l&&G.engine?.thrift&&!now('thrift'))l=LOD.length;s.seen=ticks.n;s.far=l}k.pick[i]=l;if(s.runes){if(Q){s.runes.visible=l===0;if(l>0)far|=1<<i;if(l>=0)lit|=1<<i}else s.runes.geometry=protos.runes[l<1?0:1]}
+  const Q=I.runes;let far=0,lit=0;for(const k of this.kinds){for(let i=0;i<k.list.length;i++){const s=k.list[i];BS.center.copy(s.mid);BS.radius=k.r;const m=Math.sqrt((e[12]-s.mid.x)**2+(e[13]-s.mid.y)**2+(e[14]-s.mid.z)**2);let l=-1;if(FR.intersectsSphere(BS)){const d=(m-1)*zoom;l=0;while(l<LOD.length&&d>=LOD[l])l++;if(l&&G.engine?.thrift&&!now('thrift'))l=LOD.length;s.seen=ticks.n;s.far=l}if(F&&l===LOD.length){if(k.list!==shrines||ring.visible)F.show(k,i);k.pick[i]=-1}else k.pick[i]=l;if(s.runes){if(Q){s.runes.visible=l===0;if(l>0)far|=1<<i;if(l>=0)lit|=1<<i}else s.runes.geometry=protos.runes[l<1?0:1]}
    if(!OLDST){let n=0;if(m<SHADE){BS.radius=k.r+3;n=l>=0||FR.intersectsSphere(BS)?1:0}k.near[i]=n;if(s.obj)shade(s,n)}}for(const I of k.insts){I.view(k.pick);I.cast(k.near)}}if(Q){Q.show(far);I.light.show(lit)}}
- whole(){for(const k of this.kinds)for(const I of k.insts)I.whole();if(I.runes){I.runes.show(-1);I.light.show(-1)}}}
+ whole(){for(const k of this.kinds)for(const I of k.insts)I.whole();this.flock?.whole();if(I.runes){I.runes.show(-1);I.light.show(-1)}}}
 const shade=(s,n)=>{const h=s.obj.userData.sh;if(h)h.visible=!!n};
 /** A gun on show: every screw near you, a simple cast of it further away, a few hundred triangles across the map. */
 class Pick extends THREE.Object3D{constructor(full,plain,tiny){super();this.isLOD=this.autoUpdate=true;this.full=full;this.plain=plain;this.tiny=tiny;plain.visible=false;this.add(full,plain);if(tiny){tiny.visible=false;this.add(tiny)}}
- update(c){if(!c.isPerspectiveCamera)return;const a=c.matrixWorld.elements,b=this.matrixWorld.elements,d=Math.sqrt((a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2)*Math.min(1,Math.tan(c.fov*Math.PI/360)/.7)/high(c),far=d>GUNFAR,off=far&&!!this.tiny&&(d>GUNOFF||!!this.tiny.one&&!!G.engine?.thrift&&!now('thrift'));this.full.visible=!far;this.plain.visible=far&&!off;if(this.tiny)this.tiny.visible=off}}
+ update(c){if(!c.isPerspectiveCamera)return;const a=c.matrixWorld.elements,b=this.matrixWorld.elements,d=Math.sqrt((a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2)*Math.min(1,Math.tan(c.fov*Math.PI/360)/.7)/high(c),far=d>GUNFAR,off=far&&!!this.tiny&&(d>GUNOFF||!!this.tiny.one&&!!G.engine?.thrift&&!now('thrift'));this.full.visible=!far;this.plain.visible=far&&!off;if(this.tiny){this.tiny.visible=off;const F=root?.flock,m=this.tiny.main;if(m){m.visible=!F;if(off&&F)F.showGun(this.id_)}}}}
 /** In a view of half the height everything is half as large, so the simpler shapes may come twice as near. */
 const high=OLD('tall')?()=>1:c=>c.userData.tall||1;
 const GUNFAR=7,GUNOFF=14,plainOf=(g,cell)=>{const o=new THREE.Group();for(const c of g.children)if(c.material!==ghost){const m=new THREE.Mesh(c.geometry,c.material);m.castShadow=false;o.add(m)}return fuse(o,{cell})},shapesOf=(g,a,b)=>OLDST?[g,plainOf(g,a),plainOf(g,b)]:[g,plainOf(g,a),plainOf(g,a*1.9),plainOf(g,b)];
@@ -242,7 +244,7 @@ function thin(g,cell){const A=g.attributes,P=A.position,N=A.normal,C=A.color,I=g
 /** The gun across the map: few corners, few orders. A spear keeps its stick: whoever loses an end when corners melt together melts less. */
 const skin=o=>{let A=0;for(const m of o.children){const p=m.geometry.attributes.position,I=m.geometry.index;if(!I)continue;m.updateMatrix();for(let i=0;i<I.count;i+=3){P.fromBufferAttribute(p,I.getX(i)).applyMatrix4(m.matrix);S.fromBufferAttribute(p,I.getX(i+1)).applyMatrix4(m.matrix).sub(P);D.fromBufferAttribute(p,I.getX(i+2)).applyMatrix4(m.matrix).sub(P);A+=S.cross(D).length()}}return A};
 export const speck=(far,k)=>{const one=!OLD('melt')&&melt(far)||far,full=skin(one);let t;for(const c of[.055,.03,.015]){t=thinOf(one,c/k);if(OLD('melt')||skin(t)>full*.65)break}return t};
-function show(id){if(id in shows)return shows[id];const d=WEAPONS[id];let o=null;try{const g=worldGun(d),h=new THREE.Group();box.setFromObject(g);const s=box.getSize(new THREE.Vector3()),k=Math.min(1.15/Math.max(s.x,s.y,s.z),3);box.getCenter(g.position).multiplyScalar(-1);const sh=shadowBody(g),far=castOf(worldGun(d,true),k);const tiny=OLDST?null:!OLD('onegun')&&onePiece(d)||speck(far,k);h.add(new Pick(g,far,tiny));far.position.copy(g.position);tiny?.position.copy(g.position);if(sh){sh.position.copy(g.position);h.add(sh);if(!OLDST)mute(sh)}h.scale.setScalar(k);const w=new THREE.Group();w.add(h);w.userData={g,d,used:null,sh};w.visible=false;o=w}catch(e){console.warn('shrine show '+id,e.message)}return shows[id]=o}
+function show(id){if(id in shows)return shows[id];const d=WEAPONS[id];let o=null;try{const g=worldGun(d),h=new THREE.Group();box.setFromObject(g);const s=box.getSize(new THREE.Vector3()),k=Math.min(1.15/Math.max(s.x,s.y,s.z),3);box.getCenter(g.position).multiplyScalar(-1);const sh=shadowBody(g),far=castOf(worldGun(d,true),k);const tiny=OLDST?null:!OLD('onegun')&&onePiece(d)||speck(far,k);const P=new Pick(g,far,tiny);P.id_=id;h.add(P);far.position.copy(g.position);tiny?.position.copy(g.position);if(sh){sh.position.copy(g.position);h.add(sh);if(!OLDST)mute(sh)}h.scale.setScalar(k);const w=new THREE.Group();w.add(h);w.userData={g,d,used:null,sh,tiny};w.visible=false;o=w}catch(e){console.warn('shrine show '+id,e.message)}return shows[id]=o}
 /** For view.html?kind=obj&file=game/shrine.js&fn=onShow&arg=Smoothie: the gun as a circle shows it. */
 export const onShow=id=>{const o=show(id);if(o)o.visible=true;return o};
 const held=a=>a?.weapon?.def?.tier??0,own=a=>a?.weapon?.def?.id;
@@ -257,7 +259,7 @@ const tempts=(b,d)=>{if(!b||!d||d.id===own(b))return false;const up=d.tier-held(
 const NONE=new THREE.BufferGeometry(),BARE={runes:[NONE,NONE],beam:NONE,orbs:[45,135,225,315].map(a=>[Math.sin(a*TAU/360)*1.78,.935,Math.cos(a*TAU/360)*1.78])};class NoInst{set(){}color(){}view(){}whole(){}dispose(){}}
 let naked=false,level=null,root=null,ring=null,shrines=[],pads=[],tins=[],I={},lastMatch=null,time=0;
 /** bare: only the rules, no models (tests in Node). */
-export function buildSpots(L,bare,mode=G.mode){nail.all.length=0;nail.on=mode==='rounds';for(const k in I)I[k]?.dispose();for(const s of shrines){s.rm.dispose();s.bm.dispose();if(s.obj){s.obj.removeFromParent();s.obj.visible=false}}root?.removeFromParent();
+export function buildSpots(L,bare,mode=G.mode){nail.all.length=0;nail.on=mode==='rounds';for(const k in I)I[k]?.dispose();for(const s of shrines){s.rm.dispose();s.bm.dispose();if(s.obj){s.obj.removeFromParent();s.obj.visible=false}}root?.removeFromParent();root?.flock?.dispose();
  level=L;root=new Spots();root.name='spots';ring=new THREE.Group();root.add(ring);I={};shrines=[];pads=[];tins=[];lastMatch=null;G.near=null;const p=bare?BARE:buildProtos(),Inst=bare?NoInst:Copies;naked=!!bare;
  const nS=L.shrines.length,nP=L.pads.length,nH=L.healths.length;
  if(nS){if(!bare)for(const id of Object.keys(WEAPONS))show(id);
@@ -274,7 +276,7 @@ export function buildSpots(L,bare,mode=G.mode){nail.all.length=0;nail.on=mode===
  if(nH){I.hb=new Inst(p.HB,nH,root,{still:true});I.pip=new Inst(p.pip,nH*PIPS,root,{per:PIPS,tint:true});I.tn=new Inst(p.TN,nH,root);I.ld=new Inst(p.LD,nH,root);
   L.healths.forEach((d,i)=>{const s={i,d,pos:new THREE.Vector3(d.x,d.y,d.z),mid:new THREE.Vector3(d.x,d.y+.55,d.z),left:0,t:i*2.3,show:1,open:0,no:0,noCd:0,shown:-1,got:0};I.hb.set(i,M4.makeTranslation(d.x,d.y,d.z));
    for(let j=0;j<PIPS;j++){const a=-(j+.5)/PIPS*TAU;I.pip.set(i*PIPS+j,M4.makeRotationY(a).setPosition(d.x-Math.sin(a)*.4,d.y+.075,d.z-Math.cos(a)*.4))}tins.push(s)});root.kind(tins,1.2,[I.hb,I.pip,I.tn,I.ld])}
- L.dynamic.add(root);reset();stepSpots(0)}
+ if(!bare&&!OLDST&&!OLD('flock'))root.gather();L.dynamic.add(root);reset();stepSpots(0)}
 /** Behind the boot picture: cast the models and wrap every gun that a circle can offer, so the first arena opens sooner and no circle ever builds one during a fight. */
 export function prepare(){buildProtos();for(const id of Object.keys(WEAPONS))show(id)}
 /** Every gun that can appear in a circle, for the warm-up behind the loading picture. */

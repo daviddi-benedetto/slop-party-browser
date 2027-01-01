@@ -570,7 +570,7 @@ export const tidy=()=>TOY?.tidy?.();
 export function dismiss(a){const l=NEW&&TOY&&dressed(a.char,a.look);if(l)TOY.drop(l,a.team)}
 /** Load-time warm-up: melt the guns before the fight so nobody hitches when a new one appears. */
 /** The one-piece gun that far rivals carry, in the gun's own size, for the circles to hang up too (shrine.js). Null when it has none. */
-export function onePiece(def){const T=gunOf(def),O=T.one;if(!O)return null;const g=new THREE.Group(),put=(geo,m)=>{const x=new THREE.Mesh(geo,m);x.scale.setScalar(1/GUN);x.castShadow=false;g.add(x)};put(O.geo,gunMat);T.parts.forEach((p,i)=>{if(O.keep[i])put(p.far,p.mat)});g.one=true;return g}
+export function onePiece(def){const T=gunOf(def),O=T.one;if(!O)return null;const g=new THREE.Group(),put=(geo,m)=>{const x=new THREE.Mesh(geo,m);x.scale.setScalar(1/GUN);x.castShadow=false;g.add(x);return x};g.main=put(O.geo,gunMat);T.parts.forEach((p,i)=>{if(O.keep[i])put(p.far,p.mat)});g.one=true;return g}
 export function warm(ids=Object.keys(WEAPONS)){for(const id of ids)if(WEAPONS[id])gunOf(WEAPONS[id])}
 /** A soft toy for menus: like a character's build(), but one melted, springy body. {root, parts (also chest, eyes, jiggle), wob}. Set the rotation of body and head every frame, then call wob.update(dt,{spin,vy}):
  it adds the bending on top. wob.poke(x,z,power) for a click, wob.nudge(x) when the pointer brushes past. Hang the gun on parts.chest. */
