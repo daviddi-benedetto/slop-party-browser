@@ -33,7 +33,7 @@ const LOOK=PH?4:6,SOFT=PH?6:12;                       // looks into the shadow m
 const FEW=!OLD('sunlook'),TURN=!OLD('turn'),DARK=!OLD('dark'),disk=(name,n,o)=>`const vec2 ${name}[${n}]=vec2[${n}](${Array.from({length:n},(_,j)=>{const i=o?o[j]:j,q=Math.sqrt((i+.5)/n),t=i*2.3999632;return`vec2(${(q*Math.cos(t)).toFixed(7)},${(q*Math.sin(t)).toFixed(7)})`}).join()});`;      // the places of the looks: worked out once here, and only turned in the shader
 const SUN_GLSL=`
 #if ${RIG}
- #define BOOK_LOW .5\n #define BOOK_GAIN 1.5
+ #define BOOK_LOW .58\n #define BOOK_GAIN 2.
 ${BOOK_GLSL} float slopFar=0.,slopFlat=0.;      // 0 near, 1 far: see farDiet
  float sunNoise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
  ${disk('SUN4',4)}
