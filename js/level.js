@@ -2,7 +2,7 @@
 // finish() turns the thousands of parts into few, small draw calls: see "The packer" below.
 import {THREE,rbox,mesh,bake,weld,C} from './kit.js';
 import {surface,plainSurface} from './surfaces.js';import {own,freeze} from './still.js';import {PHONE,OLD} from './util.js';
-import {mergeGeometries} from './../vendor/addons/BufferGeometryUtils.js';import {bundle} from './fx/bundle.js';
+import {mergeGeometries} from './../vendor/addons/BufferGeometryUtils.js';import {bundle} from './fx/bundle.js';import {sheet} from './fx/sheet.js';
 const v=new THREE.Vector3();
 /* ---------- boxes: one soft bevel, 44 triangles instead of 300. The light runs round the edge just the same ---------- */
 const CH=(()=>{const V=[],I=[],e=(a,s)=>{const n=[0,0,0];n[a]=s;return n},put=(s,n,m)=>V.push({s,n,m})-1,at={};
@@ -149,6 +149,6 @@ export class Level{
    const away=d>14||(big&&!p.cast);p.r=place(p,away?null:hide,d>14&&!p.m.map?Math.min(.5,.0055*d):0);if(p.r.I.length)(away?far:near).push(p)}
   for(const[set,cast,room]of[[near,true,13],[far,false,60]])for(const r of byFamily(set,p=>family(p.m).tint||!cast?'':p.cast))for(const l of regions(r.list,p=>[p.x,p.z],p=>p.r.I.length/3,cast?4500:3500,room,cast?WIDE:1e9))stat.add(solidMesh({F:r.F,list:l},cast&&l.some(p=>p.cast)));
   if(!OLD('cull')){const run=[];this.dynamic.traverse(o=>{if(o.isInstancedMesh&&!o.frustumCulled&&!o.boundingSphere&&!o.userData.keep&&(!Object.hasOwn(o.material,'onBeforeCompile')||/^paint_/.test(o.material.name))){o.frustumCulled=true;follow(o);run.push(o,o.instanceMatrix.version)}});if(run.length)this.tick.push(()=>{for(let i=0;i<run.length;i+=2){const v=run[i].instanceMatrix.version;if(v!==run[i+1]){run[i+1]=v;follow(run[i])}}})}
-  this.many.length=0;for(const o of this.group.children)o.parent=null;this.group.children.length=0;this.group=new THREE.Group();const out=new THREE.Group();bundle(stat);out.add(stat,this.dynamic);freeze(stat);this.root=out;this.collision=mergeGeometries(this.solid,false);const S=this.collision.userData.ghost=new Uint8Array(this.tris);for(const [a,n] of this.ghosts)S.fill(1,a,a+n);this.solid.length=0;this.packMs=performance.now()-t0;return this}}      // the thousands of loose parts (group) are let go, also by each other: one that a map file kept held all the rest through its parent, 12 to 25 MB
+  this.many.length=0;for(const o of this.group.children)o.parent=null;this.group.children.length=0;this.group=new THREE.Group();const out=new THREE.Group();this.sheet=sheet(stat);bundle(stat);out.add(stat,this.dynamic);freeze(stat);this.root=out;this.collision=mergeGeometries(this.solid,false);const S=this.collision.userData.ghost=new Uint8Array(this.tris);for(const [a,n] of this.ghosts)S.fill(1,a,a+n);this.solid.length=0;this.packMs=performance.now()-t0;return this}}      // the thousands of loose parts (group) are let go, also by each other: one that a map file kept held all the rest through its parent, 12 to 25 MB
 const _q=new THREE.Quaternion(),_s=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
 function spot(p,M){_q.setFromAxisAngle(UP,p[3]||0);const s=p[4]??1;return M.compose(v.set(p[0],p[1],p[2]),_q,_s.set(s,s,s))}

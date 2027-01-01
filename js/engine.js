@@ -438,7 +438,7 @@ export class Engine{
  /** menu = true: a match begins, and every program that no match has made belongs to the menu. Without it: the programs of now that are not the menu's are the match's, and everybody's paint is noted for renew(), because the toys of a match are gone by then. */
  house(menu){const S=this._ours||=new WeakSet();if(!menu){const W=new Set();for(const r of this._worn||[]){const m=r.deref();if(m)W.add(m)}this.scene.traverse(o=>{for(const m of[].concat(o.material||[]))W.add(m)});this._worn=[...W].map(m=>new WeakRef(m))}for(const p of this.renderer.info.programs)if(!p.house&&!S.has(p)){if(menu){p.house=true;p.usedTimes++}else S.add(p)}}
  /** Called once per map, after Level.finish(): takes the map's sky and bakes the shadows of everything that never moves. */
- setLevel(L){if(!L)return;this.pacer.forget();this._dark();const old=this.level;if(old&&old!==L&&old.root?.parent===this.scene)this.scene.remove(old.root);this.level=L;if(L.root&&!L.root.parent)this.scene.add(L.root);
+ setLevel(L){if(!L)return;this.pacer.forget();this._dark();const old=this.level;if(old&&old!==L&&old.root?.parent===this.scene)this.scene.remove(old.root);if(old&&old!==L)old.sheet?.drop();L.sheet?.paint(this.renderer,L.root);this.level=L;if(L.root&&!L.root.parent)this.scene.add(L.root);
   this.setSky(L.sky||{},L.map?.id);
   // the part people play in: spawns and pick-ups plus a margin, not the hills behind it
   const b=this.area=new THREE.Box3();for(const p of[...L.spawns||[],...L.pads||[],...L.shrines||[],...L.healths||[]])b.expandByPoint(X.set(p.x,p.y,p.z));if(b.isEmpty())b.set(X.set(-22,0,-22),Y.set(22,6,22));
