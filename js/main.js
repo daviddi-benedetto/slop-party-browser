@@ -177,7 +177,7 @@ let pulse=null;function heart(){const need=!!G.net&&document.hidden;if(!need){pu
 document.addEventListener('visibilitychange',heart);
 let _t=0;const mark=k=>{const n=performance.now();probe[k]=n-_t;_t=n};
 /** The clock leaves out screen refreshes that would break the beat and hands over an even step, so motion does not shiver. The newest mouse movement is read at the start of every picture. */
-function frame(t){requestAnimationFrame(frame);if(self.__hold)return;const dt=G.clock.next(t,G.settings?.frameRate);if(!dt)return;const a=performance.now();tickFrame(dt);const ms=performance.now()-a;G.clock.worked(ms);probe.on?.(t,ms)}
+function frame(t){requestAnimationFrame(frame);if(self.__hold)return;const dt=G.clock.next(t,G.settings?.frameRate);if(!dt)return;const a=performance.now();tickFrame(dt);const ms=performance.now()-a;G.clock.worked(ms);G.engine?.calm();probe.on?.(t,ms)}
 /** One rendered frame of dt seconds (tests call it directly: self.__frame(1/60)). */
 function tickFrame(real){_t=performance.now();safe('input',J.input,real);safe('cursor',J.cursor,real);mark('input');
  if(busy){safe('banners',J.update,M.ui.banners,real);return}
