@@ -5602,6 +5602,7 @@ function sendRows( gl, uniforms, rows ) {
 	const U = uniforms.rows ||= ROWS.map( ( [ name ] ) => uniforms.map[ name ] || null );
 	for ( let i = 0; i < 5; i ++ ) { const u = U[ i ], r = rows[ i ]; if ( u === null || u.sent === r.v || r.a.length === 0 ) continue; u.sent = r.v; if ( r.n === 4 ) gl.uniform4fv( u.addr, r.a ); else gl.uniform3fv( u.addr, r.a ); }
 	const l = uniforms.lit === undefined ? uniforms.lit = uniforms.map.slopLit || null : uniforms.lit; if ( l !== null && l.sent !== rows.lit ) { l.sent = rows.lit; gl.uniform1f( l.addr, rows.lit ); }
+	const c = uniforms.crisp === undefined ? uniforms.crisp = uniforms.map.slopCrisp || null : uniforms.crisp, near = globalThis.slopCrisp || 0; if ( c !== null && c.sent !== near ) { c.sent = near; gl.uniform1f( c.addr, near ); }		// how much finer the map's paint is read when the picture is enlarged afterwards
 
 }
 

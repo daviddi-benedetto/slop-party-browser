@@ -1,7 +1,9 @@
 // ONE PAINT SHEET PER ARENA. Walls, ground, roofs and planks each wear a printed surface of their own, and every surface used to cost one order per view. Here the surfaces of an arena lie on top of each other in one stack of pictures, every corner knows which sheet of the stack it wears, and all of it goes out with one order. Nothing looks different. ?old=sheet
 import * as THREE from 'three';
 import {OLD} from '../util.js';
-/* bumps and evenness lie in one picture: looked at once (?old=bump: twice) */const ONE=!OLD('bump');
+/* bumps and evenness lie in one picture: looked at once (?old=bump: twice) *//* A picture with fewer dots than the screen (js/fit.js, split screens) reads the painted stones and planks as finely as a full one would; or they blur twice, once here and once when the picture is enlarged. */
+const CRISP=!OLD('crisp');
+const ONE=!OLD('bump');
 const SC=THREE.ShaderChunk,near=(a,b)=>Math.abs(a-b)<1e-6;
 /** May this paint go into the stack? Only plain printed surfaces that repeat. */
 const solid=m=>m.isMeshStandardMaterial&&!m.isMeshPhysicalMaterial&&m.map?.image&&!m.map.rotation&&!m.transparent&&!m.alphaTest&&m.side===THREE.FrontSide&&!m.emissive.getHex()&&!m.emissiveMap&&!m.lightMap&&!m.aoMap&&!m.metalnessMap&&!m.bumpMap&&!m.displacementMap&&!m.flatShading&&!m.polygonOffset&&m.depthWrite&&m.envMapIntensity===1&&!Object.hasOwn(m,'onBeforeCompile');
@@ -15,9 +17,10 @@ function material(){const m=new THREE.MeshStandardMaterial({vertexColors:true});
  m.onBeforeCompile=s=>{const on=(k,t)=>{s.fragmentShader=s.fragmentShader.replace('#include <'+k+'>',t)},pick=k=>SC[k].replace(/texture2D\(\s*(map|normalMap|roughnessMap)\s*,/g,'texture($1,').replace(/(texture(?:Lod)?\()(map|normalMap|roughnessMap),\s*(v\w+Uv)/g,'$1$2,vec3($3,vLay)');
   s.vertexShader='attribute vec4 aSf;flat varying float vLay;flat varying vec3 vSf;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLay=floor(aSf.w*255.+.5);vSf=aSf.xyz;');
   s.fragmentShader='flat varying float vLay;flat varying vec3 vSf;\n'+s.fragmentShader;
-  on('map_pars_fragment','uniform mediump sampler2DArray map;');on('roughnessmap_pars_fragment','uniform mediump sampler2DArray roughnessMap;');on('normalmap_pars_fragment',SC.normalmap_pars_fragment.replace('uniform sampler2D normalMap;','uniform mediump sampler2DArray normalMap;'));
+  on('map_pars_fragment',(CRISP?'uniform float slopCrisp;\n':'')+'uniform mediump sampler2DArray map;');on('roughnessmap_pars_fragment','uniform mediump sampler2DArray roughnessMap;');on('normalmap_pars_fragment',SC.normalmap_pars_fragment.replace('uniform sampler2D normalMap;','uniform mediump sampler2DArray normalMap;'));
   on('map_fragment',pick('map_fragment'));on('roughnessmap_fragment',pick('roughnessmap_fragment').replace('float roughnessFactor = roughness;','float roughnessFactor = vSf.x;').replace('texelRoughness.g','texelRoughness.a').replace('vec4 texelRoughness;if(slopFar<1.)texelRoughness=texture(roughnessMap,vec3(vRoughnessMapUv,vLay));',ONE?'vec4 bump=vec4(.5,.5,1.,1.);if(slopFlat<1.)bump=texture(normalMap,vec3(vNormalMapUv,vLay));vec4 texelRoughness=bump;':'$&'));on('metalnessmap_fragment','float metalnessFactor=vSf.y;');
-  on('normal_fragment_maps',pick('normal_fragment_maps').replace('mapN.xy *= normalScale;','mapN.xy *= vSf.z;').replace(/vec3 mapN = texture\([^;]*;/,ONE?'vec3 mapN=bump.xyz*2.-1.;':'$&'))};return m}
+  on('normal_fragment_maps',pick('normal_fragment_maps').replace('mapN.xy *= normalScale;','mapN.xy *= vSf.z;').replace(/vec3 mapN = texture\([^;]*;/,ONE?'vec3 mapN=bump.xyz*2.-1.;':'$&'));
+  if(CRISP)s.fragmentShader=s.fragmentShader.replace(/\btexture\((map|normalMap|roughnessMap),\s*(vec3\(\w+,vLay\))\s*\)/g,'texture($1,$2,slopCrisp)')};return m}
 /** Takes the printed parts of group g and puts them into one paint. Returns what paints the stack onto the graphics card (engine.js setLevel, again after the card was away), or null. */
 export function sheet(g){if(OLD('sheet'))return null;const L=[],list=[],pins=new Map();let S=0;for(const o of g.children){const A=o.geometry?.attributes,m=o.material;if(!o.isMesh||o.isInstancedMesh||o.isBundle||Array.isArray(m)||!o.geometry.index||!A.uv)continue;if(fits(m)){const w=sizeOf(m);if(w){S=Math.max(S,w);list.push(o)}}else if(!OLD('pins')&&sign(m,A))pins.set(o,null)}
  if(list.length<2)return null;const mat=material(),of=new Map(),P=new Map();for(const o of pins.keys()){const t=o.material.map,w=t.image.width,h=t.image.height;if(w>S||h>S)continue;let p=P.get(t.source);if(!p)P.set(t.source,p={t,w,h,at:null,v:-1});pins.set(o,p);list.push(o)}
