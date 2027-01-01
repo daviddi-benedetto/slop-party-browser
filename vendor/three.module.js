@@ -5573,12 +5573,14 @@ function fillRows( rows, state ) {
 	for ( let i = 0; i < d.length; i ++ ) { const o = d[ i ].direction, c = d[ i ].color; D.put( o.x, o.y, o.z, 0 ); K.put( c.r, c.g, c.b, 0 ); }
 	for ( let i = 0; i < h.length; i ++ ) { const u = h[ i ], o = u.direction, a = u.skyColor, b = u.groundColor; D.put( o.x, o.y, o.z, 0 ); K.put( a.r, a.g, a.b, 0 ); K.put( b.r, b.g, b.b, 0 ); }
 	P.done(); C.done(); D.done(); K.done();
+	let lit = 0; for ( let i = 0; i < p.length; i ++ ) if ( p[ i ].color.g > 0 ) lit = 1; rows.lit = lit;		// 0: no lamp burns anywhere, the shader leaves that whole part out
 
 }
 function sendRows( gl, uniforms, rows ) {
 
 	const U = uniforms.rows ||= ROWS.map( ( [ name ] ) => uniforms.map[ name ] || null );
 	for ( let i = 0; i < 4; i ++ ) { const u = U[ i ], r = rows[ i ]; if ( u === null || u.sent === r.v || r.a.length === 0 ) continue; u.sent = r.v; if ( r.n === 4 ) gl.uniform4fv( u.addr, r.a ); else gl.uniform3fv( u.addr, r.a ); }
+	const l = uniforms.lit === undefined ? uniforms.lit = uniforms.map.slopLit || null : uniforms.lit; if ( l !== null && l.sent !== rows.lit ) { l.sent = rows.lit; gl.uniform1f( l.addr, rows.lit ); }
 
 }
 
@@ -17060,6 +17062,7 @@ class WebGLRenderer {
 				uniforms.hemisphereLights.value = lights.state.hemi;
 
 				uniforms.directionalShadowMap.value = lights.state.directionalShadowMap;
+				if ( globalThis.slopBook ) { uniforms.slopBook = globalThis.slopBook; uniforms.slopSide = globalThis.slopSide; }		// Slop Party: baked light, one pair of pictures for all materials (js/fx/book.js)
 				uniforms.directionalShadowMatrix.value = lights.state.directionalShadowMatrix;
 				uniforms.spotShadowMap.value = lights.state.spotShadowMap;
 				uniforms.spotLightMatrix.value = lights.state.spotLightMatrix;

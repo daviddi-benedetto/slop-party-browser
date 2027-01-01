@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {EffectComposer,RenderPass,EffectPass,Effect,EffectAttribute,BlendFunction,BloomEffect,SMAAEffect,SMAAPreset,EdgeDetectionMode,FXAAEffect} from 'postprocessing';
 import {N8AOPostPass} from 'n8ao';import {Shade,LAY} from './fx/shade.js';import {due} from './fx/due.js';
-import './tidy.js';import {light as light_,rowLamps} from './still.js';import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,OLD,now,LIVE as LAB,PHONE as ON_PHONE} from './util.js';import {Blur,COC_FN,PACK,NEW as LENS,JOIN,AROUND} from './fx/blur.js';import {Sky,SKY_GLSL,lookOf,dropSkies,GRAIN} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
+import './tidy.js';import {light as light_,rowLamps} from './still.js';import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,OLD,now,LIVE as LAB,PHONE as ON_PHONE} from './util.js';import {Blur,COC_FN,PACK,NEW as LENS,JOIN,AROUND} from './fx/blur.js';import {openBook,lay,BOOKS,TOP,BOOK_GLSL} from './fx/book.js';import {Sky,SKY_GLSL,lookOf,dropSkies,GRAIN} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
 
 /* ---------- 0. Phones and tablets (util.js decides which these are; everybody can ask G.phone) ---------- */
 const PH=G.phone=ON_PHONE;
@@ -33,7 +33,8 @@ const LOOK=PH?4:6,SOFT=PH?6:12;                       // looks into the shadow m
 const FEW=!OLD('sunlook'),TURN=!OLD('turn'),DARK=!OLD('dark'),disk=(name,n,o)=>`const vec2 ${name}[${n}]=vec2[${n}](${Array.from({length:n},(_,j)=>{const i=o?o[j]:j,q=Math.sqrt((i+.5)/n),t=i*2.3999632;return`vec2(${(q*Math.cos(t)).toFixed(7)},${(q*Math.sin(t)).toFixed(7)})`}).join()});`;      // the places of the looks: worked out once here, and only turned in the shader
 const SUN_GLSL=`
 #if ${RIG}
- float slopFar=0.,slopFlat=0.;      // 0 near, 1 far: see farDiet
+ #define BOOK_LOW .5\n #define BOOK_GAIN 1.5
+${BOOK_GLSL} float slopFar=0.,slopFlat=0.;      // 0 near, 1 far: see farDiet
  float sunNoise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
  ${disk('SUN4',4)}
  ${disk('SUNL',LOOK,FEW&&LOOK===6?[0,5,4,3,1,2]:0)}
@@ -83,7 +84,10 @@ ${stock}
   surfaceDiet();farDiet();SC.lights_fragment_begin=SC.lights_fragment_begin.replace('#if defined( USE_LIGHT_PROBES )',`#if defined( USE_LIGHT_PROBES ) && !( ${RIG} )`);rowLamps(SC);
   SC.lights_fragment_maps+=`
 #if ${RIG} && defined( RE_IndirectDiffuse )
- float openSky=skyOpen(),roof=mix(.62,1.,openSky);irradiance*=roof;iblIrradiance*=roof;
+ float openSky;
+ if(directionalLightShadows[2].shadowBias>.5){vec4 A=texture(slopBook,vDirectionalShadowCoord[2].xyz);vec3 D=texture(slopSide,vDirectionalShadowCoord[2].xyz).xyz*2.-1.;openSky=A.a;      // the book (fx/book.js)
+  float roof=mix(BOOK_LOW,1.,openSky);irradiance*=roof;iblIrradiance=iblIrradiance*roof+A.rgb*A.rgb*(${TOP.toFixed(1)}*BOOK_GAIN*max(1.+2.*dot(D,(vec4(geometryNormal,0.)*viewMatrix).xyz),0.));
+ }else{openSky=skyOpen();float roof=mix(.62,1.,openSky);irradiance*=roof;iblIrradiance*=roof;}
  #if defined( RE_IndirectSpecular )
   radiance*=mix(.42,1.,openSky);clearcoatRadiance*=mix(.42,1.,openSky);
  #endif
@@ -113,7 +117,7 @@ void RE_Direct_Physical(const in IncidentLight directLight,const in vec3 geometr
 `);
  // lamps: three sums and one question each, all else only within reach and on the side that faces it. What does not depend on the lamp is worked out once. Every lamp needs a reach (distance)
  if(!OLD('lamps'))swap('lights_fragment_begin','#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )','#if ( NUM_SPOT_LIGHTS > 0 )',stock=>`#if ${RIG} && NUM_POINT_LIGHTS > 0 && NUM_POINT_LIGHT_SHADOWS == 0 && defined( STANDARD ) && defined( RE_Direct ) && !defined( USE_SHEEN ) && !( ${ODD} )
- {vec3 lit=vec3(0.),shine=vec3(0.);float nr=dot(geometryNormal,geometryViewDir),nv=saturate(nr),a=material.roughness*material.roughness,q=a*a,gv=sqrt(q+(1.-q)*nv*nv);
+ if(slopLit>0.){vec3 lit=vec3(0.),shine=vec3(0.);float nr=dot(geometryNormal,geometryViewDir),nv=saturate(nr),a=material.roughness*material.roughness,q=a*a,gv=sqrt(q+(1.-q)*nv*nv);
  #ifdef USE_CLEARCOAT
   vec3 coat=vec3(0.);float cr=dot(geometryClearcoatNormal,geometryViewDir),cv=saturate(cr),ca=material.clearcoatRoughness*material.clearcoatRoughness,cq=ca*ca,cg=sqrt(cq+(1.-cq)*cv*cv);
  #endif
@@ -430,7 +434,7 @@ export class Engine{
   const far=clamp(Math.hypot(b.max.x-b.min.x,b.max.z-b.min.z)-78,0,40);if(far&&!this.night){const f=this.haze.uniforms.get('uFogR').value;f.x+=far*.7;f.y+=far*.7}      // maps grew: the far wall keeps the clear air it had when it stood nearer
   const base=old===L&&this._statics.length?null:(this._statics.length=0,L.root?.children[0]);   // the same arena again (the graphics card was away): its walls no longer say that they throw shadows, so keep the list
   base?.traverse(m=>{if(m.isMesh&&m.castShadow)this._statics.push(m)});for(const m of L.dynamic?.children||[])if(m.isInstancedMesh&&m.castShadow)this._statics.push(m);
-  this._bakeSun();this._bakeHeight();this.blur.setLevel(L,G.nav,this.area);
+  this.opened=this._open(L);this._bakeSun();this._bakeHeight();this.blur.setLevel(L,G.nav,this.area);
   this._fx=null;L.root.traverse(o=>{if(o.isLight)o.layers.mask|=6})}                                    // the map's own lamps in both passes from the first picture on, or every effect would need a second set of shaders
  /** The menu's scenes throw shadows too (32 MB on the card). A match needs none of that: the maps go, and three.js makes new ones when the menu draws again. */
  _dark(){for(const s of this._sets||[])s.traverse(o=>{const h=o.isLight&&o.shadow;if(h?.map){h.map.dispose();h.map=null}})}
@@ -474,7 +478,11 @@ export class Engine{
   r.setRenderTarget(this._hA);r.setClearColor(new THREE.Color(0,0,0),1);r.clear();r.render(T,k);r.shadowMap.enabled=se;for(const o of hid)o.visible=true;
   const step=.28/(h*2);for(let i=0;i<2;i++){this._bMat.uniforms.t.value=(i?this._hC||=this._hB.clone():this._hA).texture;this._bMat.uniforms.d.value.set(i?0:step,i?step:0);r.setRenderTarget(i?this._hB:(this._hC||=this._hB.clone()));r.render(this._quadScene,k)}
   r.setRenderTarget(null);r.setClearColor(cc,ca);T.children=[];
-  const w=1/(h*2);this.haze.uniforms.get('uRoof').value=this._hB.texture;this.haze.uniforms.get('uRoofR').value.set(w,.5-c.x*w,.5+c.z*w);this.skyLight.shadow.matrix.set(w,0,0,.5-c.x*w, 0,0,-w,.5+c.z*w, 0,1,0,0, 0,0,0,1)}
+  const w=1/(h*2);this.haze.uniforms.get('uRoof').value=this._hB.texture;this.haze.uniforms.get('uRoofR').value.set(w,.5-c.x*w,.5+c.z*w);(this._hM||=new THREE.Matrix4()).set(w,0,0,.5-c.x*w, 0,0,-w,.5+c.z*w, 0,1,0,0, 0,0,0,1);this._page(true)}
+ /** Baked light on or off (fx/book.js). The third sun's unused numbers carry it: bias = on, normalBias = how far in front of a surface it is read, matrix = place in the box. With it on, the map's own lamps are out: their light is in the book. */
+ _page(force){const on=!!this.book&&!now('book');if(!force&&on===this._on)return;this._on=on;const s=this.skyLight.shadow;s.bias=on?1:0;s.normalBias=on?.3:0;s.matrix.copy(on?this.book.m:this._hM);for(const l of this._lamps||[]){if(l.userData.burn===undefined)l.userData.burn=l.intensity;l.intensity=on?0:l.userData.burn}}
+ /** The arena's book, as soon as it is here. */
+ async _open(L){this.book=null;this._lamps=[];if(this.night||L.night||!BOOKS.has(L.map?.id)||OLD('book'))return;L.root.traverse(o=>{if(o.isPointLight)this._lamps.push(o)});const b=await openBook(L.map.id);if(!b||this.level!==L)return;lay(b);this.book=b;this._page(true)}
  /** Options changed: read them all from G.settings. q: 'low' | 'medium' | 'high' | 'ultra' = that step's values, 'custom' = every option as it is set. Live, only what changed is built again. */
  setQuality(q){const S=G.settings||{},P=PH?PHONE:{...STEPS,...self.M?.settings?.PRESETS};if(this._byItself(q))q=this.phoneTier||=load('phoneTier','medium');if(q!=='custom'&&!STEPS[q])q='high';if(q!=='custom')this.base=q;if(q!==this.wanted){this.wanted=q;this.pacer.relief=0;this.pacer.scale=1;this.pacer.forget();this.pacer.clear()}
   const o=this.opt={...STEPS[this.base],...S,...(q==='custom'?null:P[q])};if(S.dof===false)o.dof=false;if(!PH&&q!=='custom'&&q===S.quality&&S.resScale)o.resScale=S.resScale;
@@ -652,7 +660,8 @@ export class Engine{
   if(!cam.parent)S.add(cam);cam.updateMatrixWorld();this.sky.update(cam,seat===G.seats[0]?k:0);if(n>1)this.sky.group.updateMatrixWorld();this.haze.aim(cam);
   const gun=G.vm?.gun;if(gun!==seat._gun||this._n%90===0){seat._gun=gun;for(const c of seat.camera.children)c.traverse(o=>{if(o.castShadow&&o.isMesh)o.castShadow=false});       // your own gun is too close to the eye for the shadow map
    if(G.vm?.guns)for(const e of G.vm.guns.values())if(e.g&&!e.g._lazy){e.g._lazy=true;e.g.updateMatrixWorld=lazyMatrix}}                                              // the 27 guns you are not holding need no sums either
-  {const s=this.skyLight.shadow,o=now('far');s.radius=o?1e6:FAR;s.intensity=o?1e6:LAB.carved||CARVED}
+  {const s=this.skyLight.shadow,o=now('far'),own=n>1&&!now('perview'),h=own?seat.view.h:1;s.radius=o?1e6:FAR*h;s.intensity=o?1e6:(LAB.carved||CARVED)*h;cam.userData.tall=h;      // in a view of half the height everything is half as big: its details end at half the way
+   if(n>1)for(const a of G.actors)for(const r of a.puppet?.rigs||[])if(own)r.view(seat,seat.i);else r.lod(r.near||0)}this._page();
   if(!this.q.live){if(n<2)this._noSun()}else if(n<2&&this._n%this.q.every===0&&due(cam,dt)){       // moving-things shadow (fx/due.js: only when its lateness would show): a box ahead of the camera, snapped to whole texels so edges never crawl
    const e=cam.matrixWorld.elements;c0.set(-e[8],0,-e[10]).normalize().multiplyScalar(LIVE*.58);c0.x+=e[12];c0.y=e[13]-1;c0.z+=e[14];X.set(0,1,0).cross(this.sunDir).normalize();Y.copy(this.sunDir).cross(X);const tx=LIVE*2/this.q.live;
    const a=Math.round(c0.dot(X)/tx)*tx,b=Math.round(c0.dot(Y)/tx)*tx,d=c0.dot(this.sunDir);c0.copy(X).multiplyScalar(a).addScaledVector(Y,b).addScaledVector(this.sunDir,d);this._aim(this.sunLive,c0,LIVE,110);this.sunLive.shadow.needsUpdate=true;this.casters.look(cam,this.sunDir,this.area?this.area.min.y:-3)}

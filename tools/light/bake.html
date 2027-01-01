@@ -1,0 +1,21 @@
+<!doctype html><!-- one arena, built as in the game, for tools/light/bake.mjs --><meta charset=utf8><style>body{margin:0;background:#000}canvas{display:block;width:100vw;height:100vh}</style><canvas id=game></canvas>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/examples/jsm/postprocessing/Pass.js":"/vendor/addons/Pass.js","postprocessing":"/vendor/postprocessing.js","n8ao":"/vendor/n8ao.js","three-mesh-bvh":"/vendor/three-mesh-bvh.js"}}</script>
+<script type=module>
+let s=1;Math.random=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const T=await import('three');const {G}=await import('/js/game/state.js');await import('/js/game/seats.js');const {Engine}=await import('/js/engine.js');const {Level}=await import('/js/level.js');const {loadSurfaces}=await import('/js/surfaces.js');const nav=await import('/js/game/nav.js'),phys=await import('/js/game/physics.js').catch(()=>null);
+const Q=new URLSearchParams(location.search);G.settings={quality:Q.get('q')||'high',adaptive:false,resolution:'native',resScale:1,dof:true,speedBlur:0};G.phase='loading';G.maps||={};
+await loadSurfaces?.();const E=new Engine(document.getElementById('game'));E.autoScale=false;self.G=G;self.T=T;
+const md=(await import('/js/maps/'+Q.get('map')+'.js')).default,L=new Level();L.night=Q.has('night');L.sky=md.sky||{};if(L.night){const n=await import('/js/game/zombies/night.js');L.sky=n.sky?.(md)||L.sky}L.map=md;s=5;md.build(L);L.finish();G.level=L;G.map=md;
+if(phys)G.world=new phys.World(L.collision);G.nav=await nav.buildNavGently(L,()=>new Promise(r=>setTimeout(r)));G.scene.add(L.root);E.setLevel(L);G.phase='play';
+const b64=a=>{let s='';const u=new Uint8Array(a.buffer);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
+const mean=new Map(),cv=new OffscreenCanvas(8,8).getContext('2d',{willReadFrequently:true}),lin=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4};
+function tint(t){if(!t)return[1,1,1];if(mean.has(t))return mean.get(t);let o=[0,0,0];try{const im=t.image;if(im.data){const n=im.data.length/4,k=Math.max(1,n/4096|0);let c=0;for(let i=0;i<n;i+=k,c++)for(let q=0;q<3;q++)o[q]+=lin(im.data[i*4+q]);o=o.map(v=>v/c)}else{cv.clearRect(0,0,8,8);cv.drawImage(im,0,0,8,8);const d=cv.getImageData(0,0,8,8).data;for(let i=0;i<64;i++)for(let q=0;q<3;q++)o[q]+=lin(d[i*4+q])/64}}catch(e){o=[.5,.5,.5];console.log('no mean',e.message)}mean.set(t,o);return o}
+/** All solid things that stand still, as loose triangles with one colour each; sun, sky and the map's own lamps. */
+self.scene=()=>{const P=[],A=[],two=[],v=new T.Vector3(),M=new T.Matrix4(),I=new T.Matrix4(),lamps=[];L.root.updateMatrixWorld(true);
+ const stay=new Set();L.root.children[0].traverse(o=>stay.add(o));for(const o of L.dynamic.children)if(o.isInstancedMesh)stay.add(o);
+ for(const o of stay){if(!o.isMesh||!o.visible&&!o.parent?.isLOD)continue;const m=[].concat(o.material)[0];if(m.transparent||m.visible===false)continue;const g=o.geometry,p=g.attributes.position,c=g.attributes.color,x=g.index,n=(x?x.count:p.count)/3,t=tint(m.map),k=m.color||{r:1,g:1,b:1},s=m.side===2;
+  for(let q=0;q<(o.isInstancedMesh?o.count:1);q++){M.copy(o.matrixWorld);if(o.isInstancedMesh){o.getMatrixAt(q,I);M.multiply(I)}for(let i=0;i<n;i++){let r=0,e=0,b=0;for(let j=0;j<3;j++){const a=x?x.getX(i*3+j):i*3+j;v.fromBufferAttribute(p,a).applyMatrix4(M);P.push(v.x,v.y,v.z);if(c){r+=c.getX(a)/3;e+=c.getY(a)/3;b+=c.getZ(a)/3}}if(!c)r=e=b=1;A.push(r*t[0]*k.r,e*t[1]*k.g,b*t[2]*k.b);two.push(s?1:0)}}}
+ L.root.traverse(o=>{if(o.isPointLight){v.setFromMatrixPosition(o.matrixWorld);lamps.push([v.x,v.y,v.z,o.color.r*o.intensity,o.color.g*o.intensity,o.color.b*o.intensity,o.distance,o.decay])}});
+ const b=E.area,s=E.sun,k=E.envK;return{P:b64(new Float32Array(P)),A:b64(new Float32Array(A)),two:b64(new Uint8Array(two)),lamps,min:[b.min.x,b.min.y-1,b.min.z],max:[b.max.x,b.max.y,b.max.z],sun:E.sunDir.toArray(),sunE:[s.color.r*s.intensity,s.color.g*s.intensity,s.color.b*s.intensity],air:E.air.sh.coefficients.map(v=>[v.x*k,v.y*k,v.z*k])}};
+self.E=E;for(let i=0;i<400&&E.skyBusy;i++)await new Promise(r=>setTimeout(r,50));E.render(0);self.__ready=1;
+</script>

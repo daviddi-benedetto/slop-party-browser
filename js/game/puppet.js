@@ -118,6 +118,8 @@ function silhouette(A,cell=.058){const root=A.root.clone(true),bones=[],p={},at=
  for(let i=0;i<n.length;i++)for(let j=0;j<3;j++)P[i*3+j]/=n[i];const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();return g}
 /** How far away a toy looks to whoever at this screen sees it best: metres on a full screen at 75 degrees. In a view of half the height everything is half as big, so the simple version can come sooner. */
 function seenFrom(a){let d=1e9;for(const s of G.seats||[]){const c=s===G.seat?G.camera:s.camera;if(!c||s.actor===a&&!s.rig?.third&&G.seats.length>1)continue;d=min(d,v.copy(c.position).sub(a.pos).length()*min(c.fov||75,75)/75/(s.view?.h||1))}return d/(a.scale||1)}
+/** Which shape a toy wears at this distance: 0 full, 1 light, 2 light in one piece. was: the one it has, so that it does not flicker at the border. */
+function level(R,far,was){const N=R.A.toy,U=N&&(OLDLOD||/ultra/.test(G.settings?.quality||'ultra')),s=N?20:SOFT,f=N?G.phone?0:U?8:5.5:FAR;return far>(was>1?s-2:s)?2:far>(was>0?f-1.5:f)?1:0}
 /** One tiny stand-in per kind of surface on every gun. main.js lets the graphics card prepare these while loading, so a gun that first appears in the middle of a fight costs nothing. */
 export const samples=new THREE.Group();const sampled=new Set();
 function sample(g){g.traverse(o=>{const m=o.material;if(!o.isMesh||Array.isArray(m))return;const A=o.geometry.attributes,k=m.uuid+Object.keys(A).sort().join()+(A.color?.itemSize||'')+!!o.isInstancedMesh+!!o.instanceColor;if(sampled.has(k))return;sampled.add(k);
@@ -164,6 +166,8 @@ class Rig{
  /** near = it may have to be drawn see-through: then after everything else. */
  last(on){if(this.close===on)return;this.close=on;const k=on?61:0;for(const m of this.skins)m.renderOrder=k;if(this.pile)this.pile.renderOrder=k-1;if(this.line)this.line.renderOrder=k;for(const m of this.gunM)m.renderOrder=k}
  /** 0 = near, 1 = the light version, 2 = the light version in one piece (one draw call). */
+ /** Several people, one screen: everybody's picture gets the shape that fits how big the toy is there, not the one the nearest of them needs. The shadow is drawn before all views and keeps the nearest one's. ?old=perview, live */
+ view(s,i){const L=this.seen||=[],c=s.camera.position,p=this.root.position;L[i]=level(this,sqrt((c.x-p.x)**2+(c.y-p.y-.9)**2+(c.z-p.z)**2)*min(s.camera.fov||75,75)/75/(s.view.h||1)/(this.root.scale.x||1),L[i]||0);this.lod(L[i])}
  lod(l){l=+l;if(l===this.lv)return;this.lv=l;this.far=l>0;this.wear(l);if(this.A.toy&&this.line)this.line.geometry=this.A.toy.geo[min(l,2)].body}
  wear(l){const A=this.A,k=l?'far':'near';if(A.toy){this.skins[0].geometry=A.toy.geo[min(l,2)].body;if(this.gunT)for(let i=0;i<this.gunM.length;i++)this.gunM[i].geometry=this.gunT.parts[i][k];return}this.skins.forEach((m,i)=>{const on=l<2||i===A.si;m.visible=on;if(on)m.geometry=l>1?A.whole:A.parts[i][k]});this.gunM.forEach((m,i)=>m.geometry=this.gunT.parts[i][k])}
  /** Swing a limb from its joint so its end reaches (x,y,z) in body space. Plush arms may slide out of the shoulder a little and stretch. */
@@ -411,7 +415,7 @@ export class Puppet{
   if(!a.alive){if(this.was)this.knock(null);standOut(this.rig,false);if(!D.on)this.rig.root.visible=false;this.center.copy(D.mid);return}
   if(!this.was)this.spawn();const R=this.rig,r=R.root;this.center.set(a.pos.x,a.pos.y+.62*a.height,a.pos.z);
   if(a===G.me&&!this.force&&G.seats.length<2&&(G.phase!=='over'||!G.rig?.third)){r.visible=false;a.headAt?.set(0,0,0);return}r.visible=true;if(!(dt>0))return;      // alone: no body in your own eyes, not even for the one picture between the death camera and your new life
-  standOut(R,G.phase!=='over');const far=this.seen=seenFrom(a);{const N=R.A.toy,U=N&&(OLDLOD||/ultra/.test(G.settings?.quality||'ultra')),s=N?20:SOFT,f=N?G.phone?0:U?8:5.5:FAR;R.lod(far>(R.lv>1?s-2:s)?2:far>(R.far?f-1.5:f)?1:0)}      // the new cast is lighter from the start (18,000, 9,000, 2,400 triangles), and changes sooner; below ultra the full shape ends at 5.5 m: from there on its triangles are hardly bigger than a dot. The last step stays at 20 m: striped shirts turn into zigzag there (looked at)
+  standOut(R,G.phase!=='over');const far=this.seen=seenFrom(a);R.near=level(R,far,R.near||0);R.lod(R.near);      // the new cast is lighter from the start (18,000, 9,000, 2,400 triangles), and changes sooner; below ultra the full shape ends at 5.5 m: from there on its triangles are hardly bigger than a dot. The last step stays at 20 m: striped shirts turn into zigzag there (looked at)
   if(R.U)R.fluff(far,a);R.last(!!a.side&&far<3.2);if((dt=this.coast(dt,R,far))>0)this.pose(dt,R,far)}
  /** Far away a body is worked out anew every second picture, outside of the picture every third; in between it glides on with its place and its turn. Returns the seconds to work out now, 0 = it only glides. */
  coast(dt,R,far){const a=this.a,r=R.root,A=a.pos,t=this.owe=(this.owe||0)+dt,n=this.spawnT<1||G.phase!=='play'?1:rate(a,far);if(n>1&&(this.wait=(this.wait??a.id|0)+1)%n&&this.gx!==undefined&&t<.06){r.position.x+=A.x-this.gx;r.position.y+=A.y-this.gy;r.position.z+=A.z-this.gz;r.rotation.y+=wrapPi(a.yaw-this.gw);dt=0}else{dt=min(t,.1);this.owe=0}this.gx=A.x;this.gy=A.y;this.gz=A.z;this.gw=a.yaw;return dt}

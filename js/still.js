@@ -21,7 +21,7 @@ export function own(g){if(shared)return g;const c=new THREE.BufferGeometry();for
  *  Call it last, when all other changes to the light code are in. A shader of our own that wants the sun writes SUN_DIR and SUN_COL. */
 export function rowLamps(SC){if(OLD('send'))return;const P='lights_pars_begin',F='lights_fragment_begin',swap=(k,a,b)=>{const s=SC[k],t=s.replace(a,b);if(s===t)console.error('still: three.js light code changed: '+a);SC[k]=t};
  swap(P,'uniform DirectionalLight directionalLights[ NUM_DIR_LIGHTS ];','');swap(P,'uniform HemisphereLight hemisphereLights[ NUM_HEMI_LIGHTS ];','');
- swap(P,'uniform PointLight pointLights[ NUM_POINT_LIGHTS ];','uniform vec4 slopLampP[ NUM_POINT_LIGHTS ];\nuniform vec4 slopLampC[ NUM_POINT_LIGHTS ];');
+ swap(P,'uniform PointLight pointLights[ NUM_POINT_LIGHTS ];','uniform vec4 slopLampP[ NUM_POINT_LIGHTS ];\nuniform vec4 slopLampC[ NUM_POINT_LIGHTS ];\nuniform float slopLit;');
  SC[P]='#if ( NUM_DIR_LIGHTS + NUM_HEMI_LIGHTS ) > 0\nuniform vec3 slopDir[ NUM_DIR_LIGHTS + NUM_HEMI_LIGHTS ];\nuniform vec3 slopCol[ NUM_DIR_LIGHTS + NUM_HEMI_LIGHTS * 2 ];\n#endif\n#define SUN_DIR slopDir[ 0 ]\n#define SUN_COL slopCol[ 0 ]\n'+SC[P];
  swap(F,/directionalLights\[( ?\w+ ?)\]/g,'DirectionalLight(slopDir[$1],slopCol[$1])');const U='UNROLLED_LOOP_INDEX';
  swap(F,/hemisphereLights\[ i \]/g,`HemisphereLight(slopDir[ NUM_DIR_LIGHTS + ${U} ],slopCol[ NUM_DIR_LIGHTS + ${U} * 2 ],slopCol[ NUM_DIR_LIGHTS + ${U} * 2 + 1 ])`);

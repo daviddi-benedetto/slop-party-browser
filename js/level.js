@@ -85,7 +85,7 @@ function regions(list,at,cost,max=5000,room=13,wide=1e9){const out=[],cut=l=>{le
 const THIN=.5,WIDE=24,PLAIN=PHONE?11:25;                                // see regions(); metres from which copies wear their simple shape
 /** Two shapes of the same thing: full near you, plain further away. three.js asks before every view it draws (isLOD), so six people each get their own answer; maps drawn from above (shadow, height) always get the full one. */
 class Fade extends THREE.Object3D{constructor(full,plain,ball){super();this.isLOD=this.autoUpdate=true;this.full=full;this.plain=plain;this.ball=ball;plain.visible=false;this.add(full,plain)}
- update(c){const e=c.matrixWorld.elements,b=this.ball,o=b.center,far=c.isPerspectiveCamera===true&&Math.hypot(e[12]-o.x,e[13]-o.y,e[14]-o.z)-b.radius>PLAIN;this.full.visible=!far;this.plain.visible=far}}
+ update(c){const e=c.matrixWorld.elements,b=this.ball,o=b.center,far=c.isPerspectiveCamera===true&&Math.hypot(e[12]-o.x,e[13]-o.y,e[14]-o.z)-b.radius>PLAIN*(c.userData.tall||1);this.full.visible=!far;this.plain.visible=far}}
 export class Level{
  constructor(){this.group=new THREE.Group();this.solid=[];this.ghosts=[];this.tris=0;this.spawns=[];this.pads=[];this.shrines=[];this.healths=[];this.killY=-12;this.sky={};this.tick=[];this.dynamic=new THREE.Group();this.surface=surface;this.many=[]}
  _col(g,m,ghost){g=g.index?g.toNonIndexed():g.clone();if(ghost)this.ghosts.push([this.tris,g.attributes.position.count/3]);this.tris+=g.attributes.position.count/3;for(const k of Object.keys(g.attributes))if(k!=='position')g.deleteAttribute(k);g.applyMatrix4(m);this.solid.push(g)}
