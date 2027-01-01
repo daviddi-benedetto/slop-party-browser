@@ -4324,6 +4324,7 @@ function WebGLMorphtargets( gl, capabilities, textures ) {
 }
 
 // Slop Party (changed 2026-12-31, not part of three.js): whatever goes to the graphics chip goes there before a pass begins. In the middle of one the chip would have to put the half finished picture away and fetch it back. ?old=midpass
+const SMALL = ! /[?&]old=([\w,-]*,)?(small|all)\b/.test( ( typeof location === 'undefined' ? '' : location.search ) || '' );
 const EARLY = ! /[?&]old=([\w,-]*,)?(midpass|all)\b/.test( ( typeof location === 'undefined' ? '' : location.search ) || '' );
 
 function WebGLObjects( gl, geometries, attributes, info, textures ) {
@@ -16666,6 +16667,17 @@ class WebGLRenderer {
 
 		}
 
+		// Slop Party: smaller than two dots across, far away: nobody can see it, but it costs as much as a house. ?old=small
+		function tiny( object, camera ) {
+
+			if ( SMALL === false || camera.isPerspectiveCamera !== true || object.frustumCulled === false || object.isSkinnedMesh === true || object.isInstancedMesh === true || object.isMesh !== true ) return false;
+			const sphere = object.geometry.boundingSphere; if ( sphere === null ) return false;
+			const m = object.matrixWorld.elements, c = camera.matrixWorld.elements, x = m[ 12 ] - c[ 12 ], y = m[ 13 ] - c[ 13 ], z = m[ 14 ] - c[ 14 ];
+			const reach = ( sphere.radius + sphere.center.length() ) * camera.projectionMatrix.elements[ 5 ] * _currentViewport.w / 2;
+			return Math.max( m[ 0 ] * m[ 0 ] + m[ 1 ] * m[ 1 ] + m[ 2 ] * m[ 2 ], m[ 4 ] * m[ 4 ] + m[ 5 ] * m[ 5 ] + m[ 6 ] * m[ 6 ], m[ 8 ] * m[ 8 ] + m[ 9 ] * m[ 9 ] + m[ 10 ] * m[ 10 ] ) * reach * reach < x * x + y * y + z * z;
+
+		}
+
 		function projectObject( object, camera, groupOrder, sortObjects ) {
 
 			if ( object.visible === false ) return;
@@ -16718,7 +16730,7 @@ class WebGLRenderer {
 
 					if ( EARLY && object.castShadow && ( object.isSkinnedMesh || object.isInstancedMesh ) ) objects.casters.push( object ); // Slop Party: only its shadow may be in the picture
 
-					if ( camera.blind !== true && ( object.isBundle === true ? object.sift( _frustum, false ) : ( ! object.frustumCulled || _frustum.intersectsObject( object ) ) && ! nothing( object ) ) ) { // Slop Party: js/fx/bundle.js
+					if ( camera.blind !== true && ( object.isBundle === true ? object.sift( _frustum, false ) : ( ! object.frustumCulled || _frustum.intersectsObject( object ) ) && ! nothing( object ) && ! tiny( object, camera ) ) ) { // Slop Party: js/fx/bundle.js
 
 						const geometry = objects.update( object );
 						const material = object.material;
