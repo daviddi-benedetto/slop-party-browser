@@ -29,7 +29,7 @@ export function face(char,team,look,bare){if(look||char==='Person')return badge(
 const FACECSS=`.face{display:block;width:100%;height:100%}.face .eh,.face .ey{display:none}.mood-hurt .eo,.mood-happy .eo,.mood-blink .eo{display:none}.mood-hurt .eh,.mood-happy .ey,.mood-blink .ey{display:inline}.pn .eh,.pn .ey{stroke:#fff}`,BALL='<radialGradient id="hudBall" cx=".36" cy=".24" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient>',
  DEFS=`<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${BALL}</defs></svg>`;
 export const p=n=>`calc(var(--p)*${n})`;
-const oldLayers=OLD('layers'),oldCards=oldLayers||OLD('cards');      // ?old=layers: one layer as large as the screen, as it was
+const oldUi=OLD('ui'),oldLayers=OLD('layers'),oldCards=oldLayers||OLD('cards');      // ?old=layers: one layer as large as the screen, as it was
 const CSS=`
 ${FACECSS}
 /* --s1 keys and counts, --s2 names, --s3 prompts: the only three sizes of words (2.4, 2.9 and 3.3% of a full picture; never under 14 px). --nk: the big numbers give way a little in half-height views */
@@ -110,7 +110,9 @@ ${FACECSS}
 /* the graphics card gets a few small pictures instead of one as large as the screen, and nothing for what is not on */
 .bl,.br,.race,.tally,.pr,.rl,.edge{will-change:opacity}.edge{visibility:hidden;width:100%;height:100%;background:none!important}
 .pr:not(.on){visibility:hidden;transition:opacity .12s,transform .2s cubic-bezier(.3,1.7,.5,1),visibility .12s}.rl:not(.on){visibility:hidden;transition:opacity .1s,visibility .1s}`)+(oldCards?'':`
-.live{transition:opacity .15s,transform .25s cubic-bezier(.2,1.3,.4,1),visibility .15s}.dead .live,.dead .mid{visibility:hidden}`);
+.live{transition:opacity .15s,transform .25s cubic-bezier(.2,1.3,.4,1),visibility .15s}.dead .live,.dead .mid{visibility:hidden}`)+(oldUi?'':`
+/* what cannot be seen has no layer, and the head has its own */
+.edge{will-change:auto}.tag{visibility:hidden;transition:opacity .15s,visibility .15s}.tag.on{visibility:visible}[data-e=bface]{position:relative}.nod{position:absolute;left:0;top:0;will-change:transform;transform-origin:50% 62.5%}`);
 /** The red edge when you are hit: the gradient of .edge as a small picture. */
 let edgePic;const redEdge=()=>{const g=stops([[.62,'d92a1c00'],[.88,'d92a1c80'],[1.08,'b81c12d0']]);return(edgePic||=soft('edge',160,96,(x,y)=>g(Math.hypot((x-.5)/.76,(y-.5)/.78))))()};
 
@@ -219,18 +221,18 @@ function makeHud(seat){
  function noTaps(){if(!seat._glass)return;for(const k in seat._glass)if(k!=='use'||G.mode!=='zombies')glass(seat,k,null)}
 
  /** The face lives: it blinks, winces, grins, leans into turns and nods along while you run. */
- function portrait(a,dt){put('face',a.char+a.team+(a.look?JSON.stringify(a.look):''),()=>{E.bface.innerHTML=face(a.char,a.team,a.look);head=E.bface.querySelector('svg>g');headAt=head?.getAttribute('transform')||'';cache.delete('lean')});
+ function portrait(a,dt){put('face',a.char+a.team+(a.look?JSON.stringify(a.look):''),()=>{E.bface.innerHTML=face(a.char,a.team,a.look);head=E.bface.querySelector('svg>g');headAt=head?.getAttribute('transform')||'';cache.delete('lean');if(head&&!oldUi){/* the head leans on a layer of its own: moving it costs nothing, where a picture drawn again did, up to 30 times a second for everybody */const e=head.ownerSVGElement.cloneNode(false);e.append(head);e.classList.add('nod');E.bface.append(e);head=e}});
   M.mood=Math.max(0,M.mood-dt);M.happy=Math.max(0,M.happy-dt);if((M.blink-=dt)<-.12)M.blink=1.6+Math.random()*3.4;const hurt=M.mood>0||!a.alive,glad=!hurt&&M.happy>0;
   cls(E.badge,'mood-hurt',hurt);cls(E.badge,'mood-happy',glad);cls(E.badge,'mood-blink',!hurt&&!glad&&M.blink<0);
   const dy=dt>0?wrapPi(a.yaw-M.faceYaw)/dt:0;M.faceYaw=a.yaw;M.turn=damp(M.turn,clamp(dy*-.9,-4,4),9,dt);const run=a.onGround?Math.min(1,Math.hypot(a.vel.x,a.vel.z)/10):0,x=Math.round(M.turn*2)/2,y=Math.round((Math.abs(Math.sin(G.time*8.5))*-2.4*run+(a.onGround?0:-2))*2)/2;
-  if(head)put('lean',x+' '+y,v=>head.setAttribute('transform',`translate(${v}) rotate(${x*1.6} 32 40) ${headAt}`))}
+  if(head)put('lean',x+' '+y,v=>{if(oldUi)head.setAttribute('transform',`translate(${v}) rotate(${x*1.6} 32 40) ${headAt}`);else head.style.transform=`translate(${x/.64}%,${y/.64}%) rotate(${x*1.6}deg)`})}
 
  function health(a,dt){const max=a.maxHp||100,f=clamp(a.hp/max,0,1),low=clamp((.36-f)/.3,0,1)*(a.alive&&!a.down?1:0);text(E.hpN,Math.max(0,Math.ceil(a.hp)));
   put('hp',Math.round(f*400),v=>{const t=`translateX(${(v/4-100).toFixed(2)}%)`;E.fill.style.transform=t;E.ghost.style.transform=t});put('hc',f>.6?'#5cc95a':f>.33?AMBER:RED,c=>E.fill.style.setProperty('--hc',c));
   const cans=a.drinks?.length||0;if(!a.down)put('hpw',Math.round(Math.min(Math.max(clamp(230*Math.sqrt(max/100),190,320),cans&&130+45*cans),room)),w=>E.hp.style.width=root.classList.contains('touch')?'':p(w));
   cls(E.bl,'safe',a.protect>0);const s=a.status||{};cls(E.cBurn,'on',s.burn>0);cls(E.cFrost,'on',s.frostT>0);cls(E.cPoison,'on',s.poisonT>0||s.poison>0&&s.poisonT===undefined);cls(E.hp,'crit',f<=.33);
   const jet=a.stats?.jetpack||0;cls(E.jet,'on',jet>0);if(jet>0)put('jetb',Math.round(clamp(a.fuel/jet,0,1)*50),x=>E.jet.style.transform=`scaleX(${x/50})`);
-  M.flash=Math.max(0,M.flash-dt*2.6);put('edge',Math.round(50*clamp(M.flash*.42+low*(.62+.16*Math.sin(G.time*(5+low*3))),0,.85)),v=>{E.edge.style.opacity=v/50;if(!oldLayers)E.edge.style.visibility=v?'inherit':''})}
+  M.flash=Math.max(0,M.flash-dt*2.6);put('edge',Math.round(50*clamp(M.flash*.42+low*(.62+.16*Math.sin(G.time*(5+low*3))),0,.85)),v=>{E.edge.style.opacity=v/50;if(!oldLayers)E.edge.style.visibility=v?'inherit':'';if(!oldUi)E.edge.style.willChange=v?'opacity':''})}
 
  function ammo(a,dt){const w=a.weapon||{},d=w.def;if(!d)return;const tier=TIERS[d.tier]||TIERS[0],melee=d.cls==='melee'||!(d.mag>0),max=Math.max(1,Math.round(a.stats?.mag||d.mag||1)),inf=w.ammo===Infinity||(G.mode==='practice'&&a.isMe),re=w.reload>=0,n=inf?max:clamp(Math.ceil(w.ammo||0),0,999),show=re?Math.max(n,Math.floor(max*clamp(w.reload,0,1))):n;
   const lv=a.slop?.[d.id]|0;put('wn',d.id+lv,()=>{E.wn.textContent=gunName(d,lv,a);E.wn.style.color=lv?SLOP:'';E.br.style.setProperty('--tc',tier.c);E.wnb.style.setProperty('--wf',Math.min(1,9.6/Math.max(...E.wn.textContent.split(' ').map(x=>x.length))).toFixed(2))});M.sw=Math.max(0,M.sw-dt);cls(E.sw,'on',M.sw>0);cls(E.br,'nomag',melee);if(melee)return;
@@ -281,9 +283,9 @@ function makeHud(seat){
    text(t.e.firstChild,s.name||b.name||'');put('tw'+s.i,(s.name||b.name||'')+(VW|0)+'x'+(VH|0),()=>{t.w=t.e.firstChild.offsetWidth;t.h=t.e.firstChild.offsetHeight*.8});put('tc'+s.i,b.team,c=>t.e.style.setProperty('--t',hex(c)));
    if((t.wait-=dt)<=0){t.wait=t.see?.03:.1;const d=cam.position.distanceTo(b.pos);t.eye.copy(b.pos);t.eye.y+=b.height*.85;t.see=b.alive&&!b.down&&d<60&&(!G.world?.los||G.world.los(cam.position,t.eye))}
    if(b.puppet?.tagAt)b.puppet.tagAt(t.v);else{t.v.copy(b.pos);t.v.y+=b.height+.28*(b.scale||1)}t.v.project(cam);const P=cam.projectionMatrix.elements;t.mid.copy(b.pos);t.mid.y+=b.height*.55;const far=cam.position.distanceTo(t.mid);t.mid.project(cam);
-   const aim=G.mode==='zombies'||Math.abs(G.time-(fight.get(b.id)??-9))<2||t.mid.z<1&&Math.hypot(t.mid.x/P[0],t.mid.y/P[5])<.105+.4/Math.max(1,far),vis=a.alive&&t.see&&aim&&t.v.z<1&&Math.abs(t.v.x)<.97&&t.v.y<.95&&t.v.y>-1;cls(t.e,'on',vis);if(vis||t.see&&t.v.z<1){t.far=far;t.x=(t.v.x+1)/2*VW;t.y=(1-t.v.y)/2*VH;row.push(t)}else t.up=0}
+   const aim=G.mode==='zombies'||Math.abs(G.time-(fight.get(b.id)??-9))<2||t.mid.z<1&&Math.hypot(t.mid.x/P[0],t.mid.y/P[5])<.105+.4/Math.max(1,far),vis=a.alive&&t.see&&aim&&t.v.z<1&&Math.abs(t.v.x)<.97&&t.v.y<.95&&t.v.y>-1;cls(t.e,'on',vis);t.on=vis?.2:Math.max(0,(t.on||0)-dt);if(vis||t.see&&t.v.z<1){t.far=far;t.x=(t.v.x+1)/2*VW;t.y=(1-t.v.y)/2*VH;row.push(t)}else t.up=0}
   // friends in a huddle: the nearer name keeps its place, the one behind it steps up
-  row.sort((p,q)=>p.far-q.far).forEach((t,i)=>{let y=t.y;for(let j=0;j<i;j++){const o=row[j];if(Math.abs(o.x-t.x)<(o.w+t.w)/2+4&&Math.abs(o.to-y)<t.h){y=o.to-t.h-.5;j=-1}}t.to=y;t.up=(t.up||0)+(t.y-y-(t.up||0))*Math.min(1,dt*12);t.e.style.transform=`translate(${t.x.toFixed(1)}px,${(t.y-t.up).toFixed(1)}px)`})
+  row.sort((p,q)=>p.far-q.far).forEach((t,i)=>{let y=t.y;for(let j=0;j<i;j++){const o=row[j];if(Math.abs(o.x-t.x)<(o.w+t.w)/2+4&&Math.abs(o.to-y)<t.h){y=o.to-t.h-.5;j=-1}}t.to=y;t.up=(t.up||0)+(t.y-y-(t.up||0))*Math.min(1,dt*12);if(oldUi||t.on)t.e.style.transform=`translate(${t.x.toFixed(1)}px,${(t.y-t.up).toFixed(1)}px)`})
   if(tags.size>G.seats.length-1)for(const[i,t]of tags)if(!G.seats.some(s=>s.i===i)){t.e.remove();tags.delete(i);cache.delete('tag'+i+'on');cache.delete('tc'+i);cache.delete('tw'+i)}}
 
  function cross(a,dt,alive){const w=a.weapon||{},d=w.def,ads=a.ads||0,k=M.kick;k.update(dt);
