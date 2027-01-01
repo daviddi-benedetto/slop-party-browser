@@ -393,15 +393,12 @@ const KEPT=1;
 /** Which way of handing a picture over is the quick one on this computer: wait for the card at the end ('end') or not ('off')? Safari on a Mac begins with waiting, everybody else without. Only when a match stays clearly below what the screen could show for ten seconds, the other way is tried: four seconds to settle (an Apple chip needs them to wake up), six to measure. The better one stays and is remembered; the next question comes two minutes later, then ever more rarely. */
 const LEAN=[1,.85,.7,.55],DOTSMALL=[1,2.5,4,6];
 class Hand{
- constructor(){this.off=!!navigator.webdriver;this.rest=120;this._for(1)}
- /** One person and several have their own answer: what helps one view can hurt six. */
- _for(n){this.many=n>1;this.key=n>1?'wait.n':'wait.1';this.ways=n>1?['off','half']:[CALM?'end':'off',CALM?'off':'end'];this.way=load(this.key,this.ways[0]);if(!this.ways.includes(this.way))this.way=this.ways[0];this.t=this.n=0;this.skip=3;this.was=null;this.next=0}
+ constructor(){this.first=CALM?'end':'off';this.way=load('wait.1',this.first);if(this.way!=='end')this.way='off';this.t=this.n=0;this.skip=3;this.was=null;this.rest=120;this.off=!!navigator.webdriver}
  /** ms = time since the last picture, want = time the screen gives each of them. */
- see(ms,want){if(this.off||LAB.wait)return;const n=G.seats.length;if(G.phase!=='play'||G.paused||!n||document.hidden||ms>400){this.t=this.n=0;if(this.was)this._end(null);this.skip=Math.max(this.skip,2);return}
-  if(n>1!==this.many){this._for(n);return}if(this.many&&!CALM)return;
+ see(ms,want){if(this.off||LAB.wait)return;if(G.phase!=='play'||G.paused||G.seats.length!==1||document.hidden||ms>400){this.t=this.n=0;if(this.was)this._end(null);this.skip=Math.max(this.skip,2);return}
   if(this.skip>0){this.skip-=ms/1000;return}this.t+=ms;this.n++;if(this.t<(this.was?6000:10000))return;const a=this.t/this.n;this.t=this.n=0;
-  if(this.was){this._end(a);return}if(a<want*1.08)return;const other=this.ways.filter(w=>w!==this.way);this.was={way:this.way,a};this.way=other[this.next++%other.length];this.skip=4}
- _end(a){const w=this.was;this.was=null;if(a!==null&&a<w.a*.94){save(this.key,this.way);this.log=[w.way,w.a,this.way,a]}else this.way=w.way;this.skip=a===null?20:this.next%Math.max(1,this.ways.length-1)?12:this.rest;if(a!==null&&this.skip===this.rest)this.rest=Math.min(this.rest*3,3600)}
+  if(this.was){this._end(a);return}if(a<want*1.08)return;this.was={way:this.way,a};this.way=this.way==='end'?'off':'end';this.skip=4}
+ _end(a){const w=this.was;this.was=null;if(a!==null&&a<w.a*.94){save('wait.1',this.way);this.log=[w.way,w.a,this.way,a]}else this.way=w.way;this.skip=a===null?20:this.rest;if(a!==null)this.rest=Math.min(this.rest*3,3600)}
 }
 export class Engine{
  constructor(canvas){
@@ -560,7 +557,7 @@ export class Engine{
  /** Size of one view and of all pictures behind it. Cheap when nothing changed. */
  _fit(n,v){const r=this.renderer;if(n!==this.fit.people&&G.phase!=='over'&&G.phase!=='menu'&&this.fit.begin(n))this._nv=0;const s=this.pacer.scale*this.fit.sharp;r.getDrawingBufferSize(_v2);const W=_v2.x,H=_v2.y;if(n===this.views&&s===this._s&&W===this._W&&H===this._H)return;if(n!==this._nv){this._nv=n;this._apply(n)}
   this.views=n;this._s=s;this._W=W;this._H=H;const cols=Math.round(1/v.w),rows=Math.round(1/v.h),gap=n>1?Math.max(2,Math.round(H/540)):0,cw=Math.floor((W-gap*(cols-1))/cols),ch=Math.floor((H-gap*(rows-1))/rows);this.cell.set(cw,ch);
-  const k=s*(n>1?SPLIT(n).sharp:1),x=Math.max(2,Math.round(cw*k)),y=Math.max(2,Math.round(ch*k)),C=this.composer;this._one=!!this.aa&&this.aa===this.aaPasses.edge&&x===cw&&y===ch;self.slopCrisp=Math.max(-1,Math.min(0,Math.log2(x/cw)));for(const t of[C.inputBuffer,this.mid,this.fin[0]])t.setSize(x,y);this.aa&&!this._one?this.fin[1].setSize(x,y):this.fin[1].setSize(4,4);C.outputBuffer.setSize(1,1);if(this.small){const on=n<2&&!!this.dof,sx=on?Math.max(2,Math.round(cw*.5)):4,sy=on?Math.max(2,Math.round(ch*.5)):4;if(this.small[0].width!==sx||this.small[0].height!==sy)for(const t of this.small){t.setSize(sx,sy);r.setRenderTarget(t);r.clear();r.setRenderTarget(null)}}/* wiped once: they exist before the first card */const idle=Object.values(this.aaPasses).filter(p=>p!==this.aa);for(const q of C.passes)idle.includes(q)?q.setSize(4,4):q.setSize(x,y);      // the ways of smoothing nobody uses now stay ready, but small (28 MB at 1440 lines)
+  const k=s*(n>1?SPLIT(n).sharp:1),x=Math.max(2,Math.round(cw*k)),y=Math.max(2,Math.round(ch*k)),C=this.composer;this._one=!!this.aa&&this.aa===this.aaPasses.edge&&(x===cw&&y===ch||n>2&&k>.84&&!now('twogo'));/* a little softer with many people: edges and sharpening still in one go, a quarter cheaper than two and not to be told apart */self.slopCrisp=Math.max(-1,Math.min(0,Math.log2(x/cw)));for(const t of[C.inputBuffer,this.mid,this.fin[0]])t.setSize(x,y);this.aa&&!this._one?this.fin[1].setSize(x,y):this.fin[1].setSize(4,4);C.outputBuffer.setSize(1,1);if(this.small){const on=n<2&&!!this.dof,sx=on?Math.max(2,Math.round(cw*.5)):4,sy=on?Math.max(2,Math.round(ch*.5)):4;if(this.small[0].width!==sx||this.small[0].height!==sy)for(const t of this.small){t.setSize(sx,sy);r.setRenderTarget(t);r.clear();r.setRenderTarget(null)}}/* wiped once: they exist before the first card */const idle=Object.values(this.aaPasses).filter(p=>p!==this.aa);for(const q of C.passes)idle.includes(q)?q.setSize(4,4):q.setSize(x,y);      // the ways of smoothing nobody uses now stay ready, but small (28 MB at 1440 lines)
 
   this.camera.aspect=cw/ch;this.camera.updateProjectionMatrix()}
  /** Compile the materials of things that are hidden or not in the scene yet (weapons, effects), so their first appearance does not stutter.
@@ -657,11 +654,11 @@ export class Engine{
    for(let i=0;i<n;i++){const s=all[i],v=s.view;
     if(all.length>1)for(const t of all){t.camera.visible=t===s;const p=t.actor?.puppet;if(p?.root)p.root.visible=one||t!==s||!!t.rig?.third}     // nobody sees their own body, everybody sees the others'
     if(n>1){const x=Math.round(v.x*(W()-cw)/(1-v.w)||0),y=Math.round(v.y*(H()-ch)/(1-v.h)||0),b=H()-y-ch;r.setViewport(x/pr,b/pr,cw/pr,ch/pr);r.setScissor(x/pr,b/pr,cw/pr,ch/pr);r.setScissorTest(true)}
-    this._lens(s);withSeat(s,this._draw||=(d,q,m)=>this._view(d,q,m),dt,s,n);if(n>1&&i===(n>>1)-1&&this.waits==='half')this._mark()}}
-  finally{S.matrixWorldAutoUpdate=true;r.setScissorTest(false);r.setViewport(0,0,this._w,this._h);for(const t of all)t.camera.visible=true;r.info.autoReset=true;const w=this.waits;if(w==='end'||w==='half'&&n<2||w!=='off'&&!this._dot)this._mark();this.gpu.end()}}
+    this._lens(s);withSeat(s,this._draw||=(d,q,m)=>this._view(d,q,m),dt,s,n);}}
+  finally{S.matrixWorldAutoUpdate=true;r.setScissorTest(false);r.setViewport(0,0,this._w,this._h);for(const t of all)t.camera.visible=true;r.info.autoReset=true;const w=this.waits;if(w==='end'||w!=='off'&&!this._dot)this._mark();this.gpu.end()}}
  /** WAITING FOR THE CARD. Safari on a small Apple chip falls into a slow state of 2 to 4 times the work per picture as soon as script and card take turns resting; while somebody waits for the card it stays fast (measured on a MacBook Neo, full screen: 22 to 35 pictures a second without, 47 with). So at the very end of a picture one dot is asked back, which the card can only answer when it is done.
-  *  'end': after everything. 'half': the dot is made after the first half of the views, so the card draws the second half while the script already works on the next picture, and still somebody waits every time. 'mid': the dot is made right after the solid pass, so the last passes run while the browser already puts the page together. flush: what is there so far goes to the card at once. One view only: with several it made things worse. Live: self.__old.wait='off' | 'end' | 'mid', self.__old.flush=true | false; ?old=wait: off. */
- get waits(){return LAB.wait||(OLD('wait')?'off':G.phase==='menu'?this.hand.many?CALM?'end':'off':this.hand.way:G.seats.length>1===this.hand.many?this.hand.way:'off')}
+  *  'end': after everything. 'mid': the dot is made right after the solid pass, so the last passes run while the browser already puts the page together. flush: what is there so far goes to the card at once. One view only: with several it made things worse. Live: self.__old.wait='off' | 'end' | 'mid', self.__old.flush=true | false; ?old=wait: off. */
+ get waits(){return LAB.wait||(OLD('wait')||G.seats.length>1&&G.phase!=='menu'?'off':this.hand.way)}
  /** The menu draws itself (ui/stage.js) and tells us when it is done. */
  stageDone(){if(this.waits!=='off'){this._mark();this.renderer.setRenderTarget(null)}}
  _mark(){const r=this.renderer;r.setRenderTarget(this._dot||=new THREE.WebGLRenderTarget(1,1,{depthBuffer:false}));r.clear(true,false,false)}

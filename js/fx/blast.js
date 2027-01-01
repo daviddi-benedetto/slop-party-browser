@@ -135,11 +135,11 @@ class Pool{constructor(geo,vs,fs,n,o={}){this.n=n;this.h=0;this.top=0;this.end=-
   this.a=['iA','iB','iC','iD','iE'].map((k,i)=>{const b=new THREE.InstancedBufferAttribute(new Float32Array(n*(i<4?4:3)),i<4?4:3);b.setUsage(THREE.DynamicDrawUsage);g.setAttribute(k,b);return b});this.lo=1e9;this.hi=-1;
   const m=new THREE.ShaderMaterial({vertexShader:vs,fragmentShader:fs,uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),...U},fog:!o.noFog,side:o.side??THREE.FrontSide,transparent:!!o.transparent,depthWrite:!o.transparent,blending:o.blending??THREE.NormalBlending});
   if(o.offset){m.polygonOffset=true;m.polygonOffsetFactor=-4;m.polygonOffsetUnits=-8}
-  const x=this.mesh=new THREE.Mesh(g,m);x.frustumCulled=false;x.renderOrder=o.order||0;x.name='blast';x.visible=false;pools.push(this)}
- put(px,py,pz,delay,vx,vy,vz,life,c0,c1,c2,c3,d0,d1,d2,d3,col){if(clock>this.end){this.h=this.top=0}const i=this.h;this.h=(i+1)%this.n;this.top=Math.max(this.top,i+1);const b=clock+delay,[A,B,C,D,E]=this.a,q=i*4;
+  g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),0);this.box=[1e9,1e9,1e9,-1e9,-1e9,-1e9];const x=this.mesh=new THREE.Mesh(g,m);x.frustumCulled=!OLD('behind');x.renderOrder=o.order||0;x.name='blast';x.visible=false;pools.push(this)}
+ put(px,py,pz,delay,vx,vy,vz,life,c0,c1,c2,c3,d0,d1,d2,d3,col){const Z=this.box;if(clock>this.end){this.h=this.top=0;Z[0]=Z[1]=Z[2]=1e9;Z[3]=Z[4]=Z[5]=-1e9}{const v=Math.sqrt(vx*vx+vy*vy+vz*vz),w=this.puff?.5+1.6*c0+v*(d2>.5&&d2<1.5?1:Math.min(life,1/c3))+Math.abs(d0)*life*life:3+2*Math.abs(c0)+v*life+2*life*life;Z[0]=Math.min(Z[0],px-w);Z[1]=Math.min(Z[1],py-w);Z[2]=Math.min(Z[2],pz-w);Z[3]=Math.max(Z[3],px+w);Z[4]=Math.max(Z[4],py+w);Z[5]=Math.max(Z[5],pz+w)}const i=this.h;this.h=(i+1)%this.n;this.top=Math.max(this.top,i+1);const b=clock+delay,[A,B,C,D,E]=this.a,q=i*4;
   let r=A.array;r[q]=px;r[q+1]=py;r[q+2]=pz;r[q+3]=b;r=B.array;r[q]=vx;r[q+1]=vy;r[q+2]=vz;r[q+3]=life;r=C.array;r[q]=c0;r[q+1]=c1;r[q+2]=c2;r[q+3]=c3;r=D.array;r[q]=d0;r[q+1]=d1;r[q+2]=d2;r[q+3]=d3;
   if(col){E.array[i*3]=col.r;E.array[i*3+1]=col.g;E.array[i*3+2]=col.b}this.end=Math.max(this.end,b+life);if(i<this.lo)this.lo=i;if(i>this.hi)this.hi=i}
- flush(){const on=clock<=this.end;this.mesh.visible=on||warm>0;this.g.instanceCount=Math.max(1,this.top);if(this.hi<0)return;
+ flush(){const on=clock<=this.end;this.mesh.visible=on||warm>0;this.g.instanceCount=Math.max(1,this.top);if(this.hi<0)return;{const Z=this.box,s=this.g.boundingSphere;if(warm>0||Z[0]>Z[3]){s.center.set(0,0,0);s.radius=1e6}else{s.center.set((Z[0]+Z[3])/2,(Z[1]+Z[4])/2,(Z[2]+Z[5])/2);s.radius=Math.hypot(Z[3]-Z[0],Z[4]-Z[1],Z[5]-Z[2])/2}}      // which views have it in front of them? As wide as everything that still flies could get
   for(const a of this.a){a.clearUpdateRanges();a.addUpdateRange(this.lo*a.itemSize,(this.hi-this.lo+1)*a.itemSize);a.needsUpdate=true}this.lo=1e9;this.hi=-1}
  clear(){this.a[2].array.fill(0);this.end=-1;this.h=this.top=0;this.lo=0;this.hi=this.n-1}}
 const o2=new THREE.Vector3();let LOBE,ROCK,CRYS,CARD,RING,MARK,FLASH,scene0=null;const lights=[];
@@ -147,8 +147,9 @@ const lumpy=()=>{let g=new THREE.IcosahedronGeometry(.5,2);g.deleteAttribute('uv
 export function init(scene){scene=scene||G.scene;if(!scene||LOBE)return;scene0=scene;
  let s=new THREE.IcosahedronGeometry(1,3);s.deleteAttribute('uv');s.deleteAttribute('normal');s=mergeVertices(s,1e-4);
  LOBE=new Pool(s,lobeV,lobeF,420,{side:THREE.DoubleSide});
- if(!OLD('lobelod')){let f=new THREE.IcosahedronGeometry(1,1);f.deleteAttribute('uv');f.deleteAttribute('normal');f=mergeVertices(f,1e-4);const small=new Pool(f,lobeV,lobeF,420,{side:THREE.DoubleSide}),near=LOBE,put=near.put;        // lobes under some 40 dots across: a quarter of the triangles (one blast has up to 420). Decided when they are born, so none changes shape. ?old=lobelod
-  near.put=function(x,y,z,...a){put.call(eyeDist(o2.set(x,y,z))>a[5]*50?small:near,x,y,z,...a)}}
+ if(!OLD('lobelod')){let f=new THREE.IcosahedronGeometry(1,1);f.deleteAttribute('uv');f.deleteAttribute('normal');f=mergeVertices(f,1e-4);const small=new Pool(f,lobeV,lobeF,420,{side:THREE.DoubleSide}),near=LOBE,put=near.put;small.puff=true;        // lobes under some 40 dots across (in a view of half the height that is half as far away): a quarter of the triangles (one blast has up to 420). Decided when they are born, so none changes shape. ?old=lobelod
+  near.put=function(x,y,z,...a){put.call(eyeDist(o2.set(x,y,z))>a[5]*(OLD('behind')?50:50*(G.seats[0]?.view?.h||1))?small:near,x,y,z,...a)}}
+LOBE.puff=true;
 ROCK=new Pool(lumpy(),bitV,bitF,160);
  const cr=new THREE.LatheGeometry([[0,0],[.2,0],[.27,.55],[.2,.8],[0,1]].map(a=>new THREE.Vector2(...a)),6).toNonIndexed();cr.computeVertexNormals();CRYS=new Pool(cr,bitV,bitF,120);
  CARD=new Pool(new RoundedBoxGeometry(1,.6,.14,1,.06),bitV,bitF,260);
