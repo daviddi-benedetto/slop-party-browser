@@ -29,7 +29,7 @@ export function face(char,team,look,bare){if(look||char==='Person')return badge(
 const FACECSS=`.face{display:block;width:100%;height:100%}.face .eh,.face .ey{display:none}.mood-hurt .eo,.mood-happy .eo,.mood-blink .eo{display:none}.mood-hurt .eh,.mood-happy .ey,.mood-blink .ey{display:inline}.pn .eh,.pn .ey{stroke:#fff}`,BALL='<radialGradient id="hudBall" cx=".36" cy=".24" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient>',
  DEFS=`<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${BALL}</defs></svg>`;
 export const p=n=>`calc(var(--p)*${n})`;
-const oldLayers=OLD('layers');      // ?old=layers: one layer as large as the screen, as it was
+const oldLayers=OLD('layers'),oldCards=oldLayers||OLD('cards');      // ?old=layers: one layer as large as the screen, as it was
 const CSS=`
 ${FACECSS}
 /* --s1 keys and counts, --s2 names, --s3 prompts: the only three sizes of words (2.4, 2.9 and 3.3% of a full picture; never under 14 px). --nk: the big numbers give way a little in half-height views */
@@ -109,7 +109,8 @@ ${FACECSS}
 @media (prefers-reduced-motion:reduce){.tok{transition-duration:.01s}}`+(oldLayers?'':`
 /* the graphics card gets a few small pictures instead of one as large as the screen, and nothing for what is not on */
 .bl,.br,.race,.tally,.pr,.rl,.edge{will-change:opacity}.edge{visibility:hidden;width:100%;height:100%;background:none!important}
-.pr:not(.on){visibility:hidden;transition:opacity .12s,transform .2s cubic-bezier(.3,1.7,.5,1),visibility .12s}.rl:not(.on){visibility:hidden;transition:opacity .1s,visibility .1s}`);
+.pr:not(.on){visibility:hidden;transition:opacity .12s,transform .2s cubic-bezier(.3,1.7,.5,1),visibility .12s}.rl:not(.on){visibility:hidden;transition:opacity .1s,visibility .1s}`)+(oldCards?'':`
+.live{transition:opacity .15s,transform .25s cubic-bezier(.2,1.3,.4,1),visibility .15s}.dead .live,.dead .mid{visibility:hidden}`);
 /** The red edge when you are hit: the gradient of .edge as a small picture. */
 let edgePic;const redEdge=()=>{const g=stops([[.62,'d92a1c00'],[.88,'d92a1c80'],[1.08,'b81c12d0']]);return(edgePic||=soft('edge',160,96,(x,y)=>g(Math.hypot((x-.5)/.76,(y-.5)/.78))))()};
 
@@ -341,7 +342,8 @@ function scopeSvg(){let t='';for(let i=1;i<=5;i++){const w=i%5?1:1.8;t+=`<path d
 
 /* ---------- the shared strip at the top: a race to the goal, or just the counts when there is no goal ---------- */
 let top=null;const tokens=new Map(),LEN=500,X0=38;                                       // track: from X0 to X0+LEN; whoever has no point yet queues up behind the start
-function strip(show){if(!top){if(!home0)return;top={...shell(`<div class="race" data-e="race"><div class="tk"></div><div data-e="notch"></div><div class="goal big" data-e="goal"></div><div data-e="toks"></div></div><div class="tally" data-e="tally"></div>`),...memory()};top.host.id='hud';home0.append(top.host)}
+function strip(show){if(!top){if(!home0)return;top={...shell(`<div class="race" data-e="race"><div class="tk"></div><div data-e="notch"></div><div class="goal big" data-e="goal"></div><div data-e="toks"></div></div><div class="tally" data-e="tally"></div>`),...memory()};top.host.id='hud';home0.append(top.host)}if(!oldCards&&home0.classList.contains('drafting'))show=false;      // behind the cards: gone, not just see-through
+
  const{root,E,put,cls}=top,n=G.seats.length,mt=G.match,goal=mt?.target||0,zom=G.mode==='zombies';show=show&&!zom&&n!==3&&n!==5&&!(n<2&&root0scoped());cls(root,'six',n>4);cls(root,'on',show);if(!show)return;   // Zombies bring their own strip; with three or five people the free cell shows the whole table (results.js)
  put('size',innerWidth+'/'+innerHeight+'/'+n+'/'+own1,()=>{root.style.setProperty('--p',base()*(n>4?.62:n>2?.88:1)*Math.min(own1,1.15)+'px');root.style.setProperty('--rx',n>1?290:312)/* alone: the golden goal hangs 44 past the track and counts too, so the whole strip stands in the middle */});put('kind',goal>0,v=>{E.race.style.display=v?'':'none';E.tally.style.display=v?'none':''});goal>0?race(goal):tally()}
 const root0scoped=()=>{const a=G.seats[0].actor;return a?.alive&&a.weapon?.def?.aim==='scope'&&a.ads>.7};

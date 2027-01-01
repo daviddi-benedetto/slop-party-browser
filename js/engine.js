@@ -230,7 +230,7 @@ class EdgeEffect extends Effect{constructor(){super('Edge',EDGE+`
   void mainImage(const in vec4 i,const in vec2 uv,out vec4 o){vec3 c=i.rgb,a=texture2D(inputBuffer,uv+vec2(texelSize.x,0.)).rgb,b=texture2D(inputBuffer,uv-vec2(texelSize.x,0.)).rgb,d=texture2D(inputBuffer,uv+vec2(0.,texelSize.y)).rgb,f=texture2D(inputBuffer,uv-vec2(0.,texelSize.y)).rgb;
    o=vec4(even(uv,c,a,b,d,f,min(c,min(min(a,b),min(d,f))),max(c,max(max(a,b),max(d,f)))),i.a);}`,{blendFunction:BlendFunction.SRC,attributes:EffectAttribute.CONVOLUTION})}}
 /** Last pass: dash blur, sharpening, vignette, hurt edge, dither. twin: another one whose dials this one shares; it smooths the edges in the same go. */
-class LensEffect extends Effect{constructor(twin){super('Lens',(twin?EDGE:'')+`uniform float uBlur,uSharp,uHurt,uLow,uVig;
+class LensEffect extends Effect{constructor(twin){super('Lens',(twin?EDGE:'')+`uniform float uBlur,uSharp,uHurt,uLow,uVig,uDusk;
   float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
   void mainImage(const in vec4 i,const in vec2 uv,out vec4 o){vec3 c=i.rgb;vec2 q=uv-.5;float n=ign(gl_FragCoord.xy),e=dot(q,q);
    ${twin?'':'if(uSharp>0.)'}{vec3 a=texture2D(inputBuffer,uv+vec2(texelSize.x,0.)).rgb,b=texture2D(inputBuffer,uv-vec2(texelSize.x,0.)).rgb,d=texture2D(inputBuffer,uv+vec2(0.,texelSize.y)).rgb,f=texture2D(inputBuffer,uv-vec2(0.,texelSize.y)).rgb;
@@ -239,8 +239,10 @@ class LensEffect extends Effect{constructor(twin){super('Lens',(twin?EDGE:'')+`u
     if(k>.004){vec3 s=c;float w=1.;for(int j=1;j<16;j++){float t=(float(j)-n)/15.,a=1.-t*.85;s+=texture2D(inputBuffer,uv-q*k*.055*t).rgb*a;w+=a;}c=s/w;}}                          // 15 looks along at most 3 percent of the picture, fading out: a pull, never a second copy
    c*=c;vec2 v=q*vec2(1.,.92);float g=smoothstep(.16,.62,dot(v,v)*1.15);c*=1.-uVig*g;
    float h=max(uHurt,uLow)*smoothstep(.1,.5,e);c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.25,.22,.16)+vec3(.09,.004,.0),clamp(h,0.,.85));
+   if(uDusk>0.){float t=min(1.,length((uv-vec2(.5,.48))/vec2(.5,.52))*.70710678);c=max(c,0.);                 // the dark behind the cards: the gradient of .dr-dusk (ui/draft.js, 1c4a7c59 to 0f2c508f), laid over the picture the way the page does it, in the screen's own numbers
+    vec3 s=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));s=s*(1.-uDusk*mix(.349020,.560784,t))+uDusk*mix(vec3(.038324,.101284,.169720),vec3(.032987,.096763,.175932),t);c=mix(s/12.92,pow((s+.055)/1.055,vec3(2.4)),step(.04045,s));}
    c+=(n-.5)/255.*(2.*sqrt(c)+.03);o=vec4(max(c,0.),1.);}`,{blendFunction:BlendFunction.SRC,attributes:EffectAttribute.CONVOLUTION,
-  uniforms:twin?new Map(twin.uniforms):new Map([['uBlur',new THREE.Uniform(0)],['uSharp',new THREE.Uniform(.35)],['uHurt',new THREE.Uniform(0)],['uLow',new THREE.Uniform(0)],['uVig',new THREE.Uniform(.3)]])})}}
+  uniforms:twin?new Map(twin.uniforms):new Map([['uBlur',new THREE.Uniform(0)],['uSharp',new THREE.Uniform(.35)],['uHurt',new THREE.Uniform(0)],['uLow',new THREE.Uniform(0)],['uVig',new THREE.Uniform(.3)],['uDusk',new THREE.Uniform(0)]])})}}
 
 /* ---------- 4. Graphics options ---------- */
 /** The four quality steps, as single options. The settings menu (ui/settings.js, PRESETS) has the last word; these stand in when it is not there. */
@@ -261,7 +263,7 @@ const r1=v=>Math.round(v*10)/10,num=(v,d)=>Number.isFinite(+v)&&v!==null&&v!==''
 
 /** Adaptive sharpness: decides from many pictures, never from one, jumps straight to the size that fits, then waits. It only acts when pictures really come late AND the graphics card is the reason.
  *  A bored card lowers its own clock and then looks busy, and a slow screen makes every picture look late: neither is a reason to blur the game. */
-const KEEP=OLD('keepdepth');
+const KEEP=OLD('keepdepth'),OLDCARDS=OLD('cards');
 export class Pacer{
  constructor(quick=false,old=false){this.quick=quick;this.old=old||quick;this.few=quick?18:45;this.F=.24;this.B=.76;/* what a picture costs, split: the share that stays whatever the sharpness, and the share that goes with the dots (measured on an M4; tune() in class Engine puts in this machine's own) */this.iv=new Float32Array(60);this.g=new Float32Array(31);this.sort=new Float32Array(60);this.scale=1;this.relief=0;this.changes=0;this.rest=quick?12:20;this.forget();this.clear();this.hold=2}
  clear(){this.n=this.gn=0;this.calm=this.slow=0;this.test=null;this.up=null}
@@ -363,6 +365,7 @@ export class Engine{
   this.fin=[0,1].map(()=>{const t=new THREE.WebGLRenderTarget(4,4,{depthBuffer:false});t.texture.internalFormat='RGB10_A2';t.texture.type='UNSIGNED_INT_2_10_10_10_REV';return t});   // after the film curve everything lies between 0 and 1: ten bits per colour are four times finer than the screen and half the data to move
   this.aaPasses={};if(!WAS.edge)C.addPass(this.edgeLens=new EffectPass(this.camera,new LensEffect(this.lens)));this.lensPass=new EffectPass(this.camera,this.lens);C.addPass(this.lensPass);slimLight(C.inputBuffer);      // last: addPass hands the format of this buffer on to every pass
   r.autoClear=true;                    // the composer turns this off; the menu stage needs it
+  this.dusk=0;this.small=OLDCARDS||!LENS||PH?null:[C.inputBuffer,this.mid,this.fin[0]].map(t=>t.clone());       // dusk: 0 to 1, how dark it is behind the cards (ui/draft.js sets it). small: while the cards lie over a wide blur, the arena is drawn into these, half of the canvas each way
   G.renderer=r;G.scene=S;G.engine=this;
   this.pacer=new Pacer(PH,OLD('pacer'));this.autoScale=!navigator.webdriver;this.fps=60;this._n=0;this._t=performance.now();this.base='high';this.views=0;this.cell=new THREE.Vector2(4,4);this._cc=new THREE.Color();
   bus.on('seats',()=>this._place());this.gpu=new GpuClock(r.getContext());this._statics=[];
@@ -486,7 +489,7 @@ export class Engine{
  /** Size of one view and of all pictures behind it. Cheap when nothing changed. */
  _fit(n,v){const r=this.renderer,s=this.pacer.scale;r.getDrawingBufferSize(_v2);const W=_v2.x,H=_v2.y;if(n===this.views&&s===this._s&&W===this._W&&H===this._H)return;if(n!==this._nv){this._nv=n;this._apply(n)}
   this.views=n;this._s=s;this._W=W;this._H=H;const cols=Math.round(1/v.w),rows=Math.round(1/v.h),gap=n>1?Math.max(2,Math.round(H/540)):0,cw=Math.floor((W-gap*(cols-1))/cols),ch=Math.floor((H-gap*(rows-1))/rows);this.cell.set(cw,ch);
-  const k=s*(n>1?SPLIT(n).sharp:1),x=Math.max(2,Math.round(cw*k)),y=Math.max(2,Math.round(ch*k)),C=this.composer;this._one=!!this.aa&&this.aa===this.aaPasses.edge&&x===cw&&y===ch;for(const t of[C.inputBuffer,this.mid,this.fin[0]])t.setSize(x,y);this.aa&&!this._one?this.fin[1].setSize(x,y):this.fin[1].setSize(4,4);C.outputBuffer.setSize(1,1);const idle=Object.values(this.aaPasses).filter(p=>p!==this.aa);for(const q of C.passes)idle.includes(q)?q.setSize(4,4):q.setSize(x,y);      // the ways of smoothing nobody uses now stay ready, but small (28 MB at 1440 lines)
+  const k=s*(n>1?SPLIT(n).sharp:1),x=Math.max(2,Math.round(cw*k)),y=Math.max(2,Math.round(ch*k)),C=this.composer;this._one=!!this.aa&&this.aa===this.aaPasses.edge&&x===cw&&y===ch;for(const t of[C.inputBuffer,this.mid,this.fin[0]])t.setSize(x,y);this.aa&&!this._one?this.fin[1].setSize(x,y):this.fin[1].setSize(4,4);C.outputBuffer.setSize(1,1);if(this.small){const on=n<2&&!!this.dof,sx=on?Math.max(2,Math.round(cw*.5)):4,sy=on?Math.max(2,Math.round(ch*.5)):4;if(this.small[0].width!==sx||this.small[0].height!==sy)for(const t of this.small){t.setSize(sx,sy);r.setRenderTarget(t);r.clear();r.setRenderTarget(null)}}/* wiped once: they exist before the first card */const idle=Object.values(this.aaPasses).filter(p=>p!==this.aa);for(const q of C.passes)idle.includes(q)?q.setSize(4,4):q.setSize(x,y);      // the ways of smoothing nobody uses now stay ready, but small (28 MB at 1440 lines)
 
   this.camera.aspect=cw/ch;this.camera.updateProjectionMatrix()}
  /** Compile the materials of things that are hidden or not in the scene yet (weapons, effects), so their first appearance does not stutter.
@@ -539,7 +542,7 @@ export class Engine{
  _shadowKinds(){if(!this.q.live)return;const K=this._casters(),S=this.scene;S.add(K);K.position.copy(this.sunLive.target.position);K.updateMatrixWorld(true);try{this._shadowOnly()}catch(e){console.warn('casters',e.message)}finally{S.remove(K)}}
  /** Keeps the frame rate by changing the sharpness, seldom and only when that helps (class Pacer). G.clock.budget is the time the screen really gives a picture. */
  _pace(){const t=performance.now(),ms=t-this._t,got=this.gpu.poll(probe.gpu);this._t=t;this.gpu.idle=(!this.autoScale||this.opt.adaptive===false)&&!probe.gpu;if(document.hidden){this.pacer.clear();return}if(ms>0&&ms<1500)this.fps=damp(this.fps,1000/ms,1.5,ms/1000);
-  if(!this.autoScale||this.opt.adaptive===false||G.phase!=='play'||G.paused){this.pacer.n=this.pacer.gn=0;return}
+  if(!this.autoScale||this.opt.adaptive===false||G.phase!=='play'||G.paused||this._low/* cards: a small picture says nothing about the fight */){this.pacer.n=this.pacer.gn=0;return}
   const P=this.pacer,R=P.relief;if(P.step(ms,got?this.gpu.ms:0,G.clock?.budget||1000/60,this._floor(),this.wanted!=='custom',this.gpu.rare)&&P.relief!==R)this._apply()}
  /** Phones only: may the game choose the quality itself? Yes until somebody picks one by hand (settings: autoQuality; without that switch: as long as it stands on the default). */
  _byItself(q){const S=G.settings||{};return PH&&q!=='custom'&&(typeof S.autoQuality==='boolean'?S.autoQuality:q==='medium')}
@@ -617,7 +620,7 @@ export class Engine{
   const k=Math.min(dt,.05);b.hurt=Math.max(0,b.hurt-k*2.2);b.dash=Math.max(0,b.dash-k*4);b.pop=Math.max(0,b.pop-k*3.5);
   const hp=me&&me.alive&&G.phase==='play'?me.hp/(me.maxHp||100):1,low=G.mode==='practice'?0:clamp((.35-hp)/.35,0,1);b.low=damp(b.low||0,low,5,k);b.grey=damp(b.grey,me&&!me.alive&&G.phase==='play'?.45:low*.22,4,k);
   const l=this.lens.uniforms,f=this.film.uniforms;b.pull=damp(b.pull||0,b.dash*b.dash,34,k);l.get('uBlur').value=b.pull*this.rush;l.get('uHurt').value=b.hurt*.55;const lift=me?.alive?1-b.pop:1;l.get('uLow').value=b.low*lift*(.32+.1*Math.sin(performance.now()*.006));f.get('uGrey').value=b.grey*lift;b.cool=damp(b.cool||0,this.night?.3+.7*clamp((.9-hp)/.6,0,1):0,3,k);f.get('uCool').value=b.cool;this.haze.uniforms.get('uMist').value.z=G.time;   /* your own knockout never darkens: it lifts the red edge and the grey of low health for a moment */
-  f.get('uPop').value=b.pop*b.pop*.5;
+  f.get('uPop').value=b.pop*b.pop*.5;l.get('uDusk').value=n<2&&!OLDCARDS?clamp(+this.dusk||0,0,1):0;
   if(PH&&this._n%60===0)this._still();
   if(!cam.parent)S.add(cam);cam.updateMatrixWorld();this.sky.update(cam,seat===G.seats[0]?k:0);if(n>1)this.sky.group.updateMatrixWorld();this.haze.aim(cam);
   const gun=G.vm?.gun;if(gun!==seat._gun||this._n%90===0){seat._gun=gun;for(const c of seat.camera.children)c.traverse(o=>{if(o.castShadow&&o.isMesh)o.castShadow=false});       // your own gun is too close to the eye for the shadow map
@@ -626,11 +629,12 @@ export class Engine{
    const e=cam.matrixWorld.elements;c0.set(-e[8],0,-e[10]).normalize().multiplyScalar(LIVE*.58);c0.x+=e[12];c0.y=e[13]-1;c0.z+=e[14];X.set(0,1,0).cross(this.sunDir).normalize();Y.copy(this.sunDir).cross(X);const tx=LIVE*2/this.q.live;
    const a=Math.round(c0.dot(X)/tx)*tx,b=Math.round(c0.dot(Y)/tx)*tx,d=c0.dot(this.sunDir);c0.copy(X).multiplyScalar(a).addScaledVector(Y,b).addScaledVector(this.sunDir,d);this._aim(this.sunLive,c0,LIVE,110);this.sunLive.shadow.needsUpdate=true;this.casters.look(cam,this.sunDir,this.area?this.area.min.y:-3)}
   const tm=r.toneMapping,ac=r.autoClear;r.toneMapping=THREE.NoToneMapping;
-  try{const A=this.composer.inputBuffer,M=this.mid,[P,Q]=this.fin;const dof=this.blur.aim(cam,k,this.dof,A.height,A.width,seat),late=dof&&!this.blur.w.all;if(late&&this._n%40===1&&seat===G.seats[0]||!this._fx)this._sortFx();const orb=!!G.glass?.some(shown),lens=orb||this._glass?.some(shown);cam.layers.mask=late||lens?1:3;
-   this.renderPass.render(r,A,M,k);this.casters.on=false;for(const e of r.renderLists.get(S,0).transmissive)this._toGlass(e.object);if(lens){if(!orb)this._drawGlass(A);if(!late){if(orb)this._under(A);this._more(A,2)}}{const h=this.haze.uniforms,w=h.get('uShade').value,o=this.ao;if(o.enabled&&o.draw){const t=Math.tan(cam.fov*DEG/2)/cam.zoom,c=this._cc.set(0x1d1626).convertSRGBToLinear();o.draw(r,cam,t*cam.aspect,t);h.get('tShade').value=o.map;h.get('uHalf').value.set(t*cam.aspect,t,2);w.set(c.r,c.g,c.b,3.2)}else if(o.enabled){o.render(r,A,M,k);h.get('tShade').value=o.writeTargetInternal.texture;const t=Math.tan(cam.fov*DEG/2)/cam.zoom,f=o.configuration.halfRes;h.get('uHalf').value.set(t*cam.aspect,t,f?1:0);h.get('tDeep').value=f?o.depthDownsampleTarget.textures[0]:null;const c=this._cc.copy(o.configuration.color).convertSRGBToLinear();w.set(c.r,c.g,c.b,o.configuration.intensity)}else w.w=0}
-   this.haze.uniforms.get('uReady').value=dof?1:0;if(dof&&LENS){this.blur.far3(r,A,this.composer.depthTexture,this.dof);this.hazePass.render(r,A,M,k);if(late&&(orb||this._fx.some(o=>shown(o)&&o.count!==0))){if(orb)this._under(M);const D=this._deep(M,A);D.dstencil=A.depthTexture.format===THREE.DepthStencilFormat;this._more(D,2);this._forgetDepth(D)}this.gradePass.render(r,M,P,k)}
+  try{let A=this.composer.inputBuffer,M=this.mid,[P,Q]=this.fin,low=false;const F=A,dof=this.blur.aim(cam,k,this.dof,A.height,A.width,seat),late=dof&&!this.blur.w.all,ao=this.small&&dof&&n<2?1-Math.min(1,this.blur.w.all/.7):1;/* the contact shadows leave while the blur comes and are gone before the small picture takes over */
+   if(this.small&&dof&&n<2&&G.draft&&this.blur.w.all>=.7&&this.small[0].width>4&&this.small[0].width<A.width&&!G.glass?.some(shown)&&!this._glass?.some(shown)){low=true;[A,M,P]=this.small}this._low=low;if(late&&this._n%40===1&&seat===G.seats[0]||!this._fx)this._sortFx();const orb=!!G.glass?.some(shown),lens=orb||this._glass?.some(shown);cam.layers.mask=late||lens?1:3;
+   this.renderPass.render(r,A,M,k);this.casters.on=false;for(const e of r.renderLists.get(S,0).transmissive)this._toGlass(e.object);if(lens){if(!orb)this._drawGlass(A);if(!late){if(orb)this._under(A);this._more(A,2)}}{const h=this.haze.uniforms,w=h.get('uShade').value,o=this.ao;if(ao<=0)w.w=0;else if(o.enabled&&o.draw){const t=Math.tan(cam.fov*DEG/2)/cam.zoom,c=this._cc.set(0x1d1626).convertSRGBToLinear();o.draw(r,cam,t*cam.aspect,t);h.get('tShade').value=o.map;h.get('uHalf').value.set(t*cam.aspect,t,2);w.set(c.r,c.g,c.b,3.2*ao)}else if(o.enabled){o.render(r,A,M,k);h.get('tShade').value=o.writeTargetInternal.texture;const t=Math.tan(cam.fov*DEG/2)/cam.zoom,f=o.configuration.halfRes;h.get('uHalf').value.set(t*cam.aspect,t,f?1:0);h.get('tDeep').value=f?o.depthDownsampleTarget.textures[0]:null;const c=this._cc.copy(o.configuration.color).convertSRGBToLinear();w.set(c.r,c.g,c.b,o.configuration.intensity)}else w.w=0}
+   this.haze.uniforms.get('uReady').value=dof?1:0;if(dof&&LENS){const D=low?A.depthTexture:this.composer.depthTexture,H=this.hazePass.fullscreenMaterial;this.blur.far3(r,A,D,this.dof,undefined,F);H.depthBuffer=D;this.hazePass.render(r,A,M,k);if(low)H.depthBuffer=this.composer.depthTexture;if(late&&(orb||this._fx.some(o=>shown(o)&&o.count!==0))){if(orb)this._under(M);const D=this._deep(M,A);D.dstencil=A.depthTexture.format===THREE.DepthStencilFormat;this._more(D,2);this._forgetDepth(D)}this.gradePass.render(r,M,P,k)}
    else if(dof){this.hazePass.render(r,A,M,k);const more=late&&this._fx.some(o=>o.visible);this.blur.render(r,M,this.composer.depthTexture,more?A:this._bare(A),this.dof,undefined,true,more);
     if(more){if(orb)this._under(A);this._more(A,2)}
     this.gradePass.render(r,A,P,k)}
-   else this.mainPass.render(r,A,P,k);const aa=this._one?null:this.aa;if(aa)aa.render(r,P,Q,k);(this._one?this.edgeLens:this.lensPass).render(r,aa?Q:P,null,k)}finally{S.matrixWorldAutoUpdate=n<2;cam.layers.mask=7;r.toneMapping=tm;r.autoClear=ac;r.setRenderTarget(null)}}
+   else this.mainPass.render(r,A,P,k);const aa=this._one||low?null:this.aa;if(aa)aa.render(r,P,Q,k);(this._one&&!low?this.edgeLens:this.lensPass).render(r,aa?Q:P,null,k)}finally{S.matrixWorldAutoUpdate=n<2;cam.layers.mask=7;r.toneMapping=tm;r.autoClear=ac;r.setRenderTarget(null)}}
 }
