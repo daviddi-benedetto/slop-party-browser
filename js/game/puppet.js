@@ -119,7 +119,7 @@ function silhouette(A,cell=.058){const root=A.root.clone(true),bones=[],p={},at=
 /** How far away a toy looks to whoever at this screen sees it best: metres on a full screen at 75 degrees. In a view of half the height everything is half as big, so the simple version can come sooner. */
 function seenFrom(a){let d=1e9;for(const s of G.seats||[]){const c=s===G.seat?G.camera:s.camera;if(!c||s.actor===a&&!s.rig?.third&&G.seats.length>1)continue;d=min(d,v.copy(c.position).sub(a.pos).length()*min(c.fov||75,75)/75/(s.view?.h||1))}return d/(a.scale||1)}
 /** Which shape a toy wears at this distance: 0 full, 1 light, 2 light in one piece. was: the one it has, so that it does not flicker at the border. */
-function level(R,far,was){const N=R.A.toy,U=N&&(OLDLOD||/ultra/.test(G.settings?.quality||'ultra')),s=N?20:SOFT,f=N?G.phone?0:U?8:5.5:FAR;return far>(was>1?s-2:s)?2:far>(was>0?f-1.5:f)?1:0}
+function level(R,far,was){const N=R.A.toy,U=N&&(OLDLOD||/ultra/.test(G.settings?.quality||'ultra')),s=N?20:SOFT,f=N?G.phone?0:U?8:5.5:FAR;far/=G.lean||1;return far>(was>1?s-2:s)?2:far>(was>0?f-1.5:f)?1:0}
 /** One tiny stand-in per kind of surface on every gun. main.js lets the graphics card prepare these while loading, so a gun that first appears in the middle of a fight costs nothing. */
 export const samples=new THREE.Group();const sampled=new Set();
 function sample(g){g.traverse(o=>{const m=o.material;if(!o.isMesh||Array.isArray(m))return;const A=o.geometry.attributes,k=m.uuid+Object.keys(A).sort().join()+(A.color?.itemSize||'')+!!o.isInstancedMesh+!!o.instanceColor;if(sampled.has(k))return;sampled.add(k);

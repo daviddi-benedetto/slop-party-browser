@@ -5,7 +5,7 @@ import {surface} from '../surfaces.js';
 import {WEAPONS,TIERS} from '../weapons/index.js';
 import {fuse,melt} from '../level.js';import {rollGun} from './odds.js';
 import {G} from './state.js';import {worldGun} from './viewmodel.js';
-import {OLD,bus,clamp,damp,lerp,smooth,easeOutBack,rand,TAU,Spring,sendTop,sendAll} from '../util.js';import {seatOf} from './seats.js';
+import {OLD,now,bus,clamp,damp,lerp,smooth,easeOutBack,rand,TAU,Spring,sendTop,sendAll} from '../util.js';import {seatOf} from './seats.js';
 const {THREE,C,mesh,group,rbox,cyl,ball,torus,lathe,extrude,tube,mat,plastic,matte,metal}=K;
 export const REFILL=12,HEAL_TIME=15,HEAL=50;
 const SWAP=1.8,SLOWER=1.3,SLOWEST=5,CALM=3,STAND=1,GRACE=.18,REACH=1.45,GRAB=2.3,HIGH=2,LOW=1,EARLY=.35,LATE=.35,AHEAD=4.2,RUNES=12,PIPS=15,WAKE=9;                 // WAKE: a person this near (m) wakes an empty circle: its clock runs 3 times as fast, 6 times while they stand in it. Not for the one who just emptied it, not while a rival stands in it
@@ -50,9 +50,9 @@ class Spots extends THREE.Object3D{constructor(){super();this.isLOD=this.autoUpd
  kind(list,r,insts){this.kinds.push({list,r,insts,pick:new Int8Array(list.length),near:new Uint8Array(list.length)})}
  update(c){if(!c.isPerspectiveCamera){for(const k of this.kinds){k.pick.fill(-1);for(let i=0;i<k.list.length;i++){const s=k.list[i];let n=OLDST?1:0;for(const q of G.seats){const e=q.camera?.position;if(e&&Math.sqrt((e.x-s.mid.x)**2+(e.y-s.mid.y)**2+(e.z-s.mid.z)**2)<SHADE)n=1}k.near[i]=n;if(s.obj)shade(s,n)}for(const I of k.insts){I.view(k.pick);I.cast(k.near)}}return}                 // a map drawn from above, or only shadows: the shadow bodies are there anyway
   FR.setFromProjectionMatrix(VP.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse));const e=c.matrixWorld.elements,zoom=Math.min(1,Math.tan(c.fov*Math.PI/360)/.7)/high(c);
-  for(const k of this.kinds){for(let i=0;i<k.list.length;i++){const s=k.list[i];BS.center.copy(s.mid);BS.radius=k.r;const m=Math.sqrt((e[12]-s.mid.x)**2+(e[13]-s.mid.y)**2+(e[14]-s.mid.z)**2);let l=-1;if(FR.intersectsSphere(BS)){const d=(m-1)*zoom;l=0;while(l<LOD.length&&d>=LOD[l])l++;s.seen=ticks.n;s.far=l}k.pick[i]=l;if(s.runes)s.runes.geometry=protos.runes[l<1?0:1];
-   if(!OLDST){let n=0;if(m<SHADE){BS.radius=k.r+3;n=l>=0||FR.intersectsSphere(BS)?1:0}k.near[i]=n;if(s.obj)shade(s,n)}}for(const I of k.insts){I.view(k.pick);I.cast(k.near)}}}
- whole(){for(const k of this.kinds)for(const I of k.insts)I.whole()}}
+  const Q=I.runes;let far=0,lit=0;for(const k of this.kinds){for(let i=0;i<k.list.length;i++){const s=k.list[i];BS.center.copy(s.mid);BS.radius=k.r;const m=Math.sqrt((e[12]-s.mid.x)**2+(e[13]-s.mid.y)**2+(e[14]-s.mid.z)**2);let l=-1;if(FR.intersectsSphere(BS)){const d=(m-1)*zoom;l=0;while(l<LOD.length&&d>=LOD[l])l++;if(l&&G.engine?.thrift&&!now('thrift'))l=LOD.length;s.seen=ticks.n;s.far=l}k.pick[i]=l;if(s.runes){if(Q){s.runes.visible=l===0;if(l>0)far|=1<<i;if(l>=0)lit|=1<<i}else s.runes.geometry=protos.runes[l<1?0:1]}
+   if(!OLDST){let n=0;if(m<SHADE){BS.radius=k.r+3;n=l>=0||FR.intersectsSphere(BS)?1:0}k.near[i]=n;if(s.obj)shade(s,n)}}for(const I of k.insts){I.view(k.pick);I.cast(k.near)}}if(Q){Q.show(far);I.light.show(lit)}}
+ whole(){for(const k of this.kinds)for(const I of k.insts)I.whole();if(I.runes){I.runes.show(-1);I.light.show(-1)}}}
 const shade=(s,n)=>{const h=s.obj.userData.sh;if(h)h.visible=!!n};
 /** A gun on show: every screw near you, a simple cast of it further away, a few hundred triangles across the map. */
 class Pick extends THREE.Object3D{constructor(full,plain,tiny){super();this.isLOD=this.autoUpdate=true;this.full=full;this.plain=plain;this.tiny=tiny;plain.visible=false;this.add(full,plain);if(tiny){tiny.visible=false;this.add(tiny)}}
@@ -66,19 +66,48 @@ const top=(p,n)=>lathe(p.reverse(),n);
 const lamp=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.35});lamp.name='lamp';
 lamp.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#ifdef USE_COLOR\nfloat L=max(vColor.r,max(vColor.g,vColor.b));diffuseColor.rgb*=.75;totalEmissiveRadiance+=vColor.rgb*smoothstep(.1,.9,L)*.85;\n#endif\n')};
 /** Rune light: vertices carry aIdx (which rune); uFill runes are lit, a slow wave runs round the ring. */
-function runeMat(){const u={uFill:{value:RUNES},uTime:{value:0},uCol:{value:new THREE.Color()},uFlash:{value:0}},m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.4});m.userData.u=u;m.customProgramCacheKey=()=>'shrineRune';
- m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float aIdx;varying float vI;').replace('#include <begin_vertex>','#include <begin_vertex>\nvI=aIdx;');
-  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uFill,uTime,uFlash;uniform vec3 uCol;varying float vI;')
+function runeMat(){const u={uFill:{value:RUNES},uTime:{value:0},uCol:{value:new THREE.Color()},uFlash:{value:0},uShow:{value:0}},m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.4});m.userData.u=u;m.customProgramCacheKey=()=>'shrineRune';
+ m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float aIdx;varying float vI;\n#ifdef LIT\nattribute vec4 aA,aC;flat varying vec4 vA,vC;uniform int uShow;\n#endif').replace('#include <begin_vertex>','#include <begin_vertex>\nvI=aIdx;').replace('#include <project_vertex>','#include <project_vertex>\n#ifdef LIT\nvA=aA;vC=aC;if((uShow>>gl_InstanceID&1)==0)gl_Position=vec4(2.,2.,2.,1.);\n#endif');
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vI;\n#ifdef LIT\nflat varying vec4 vA,vC;\n#define uFill vA.x\n#define uTime vC.w\n#define uFlash vA.y\n#define uCol vC.xyz\n#else\nuniform float uFill,uTime,uFlash;uniform vec3 uCol;\n#endif')
    .replace('#include <color_fragment>','float lit=smoothstep(0.,.35,uFill-vI);float fresh=lit*exp(-3.*max(0.,uFill-vI-.35))*step(uFill,11.99);diffuseColor.rgb=mix(vec3(.07,.065,.06),uCol*.55,lit);')
    .replace('#include <emissivemap_fragment>','float wave=.72+.5*pow(.5+.5*sin(uTime*1.9-vI*.5236),3.);totalEmissiveRadiance+=mix(uCol,vec3(1.,.95,.85),clamp(fresh+uFlash,0.,1.)*.6)*lit*(1.05*wave+fresh*2.5+uFlash*3.);')};return m}
 /** All the light of a circle in one mesh and one draw: the soft column (aK 0), rings that run over the stones (aK 1, uv.y = metres from the middle) and the glow behind the gun (aK 2, always turned to whoever looks).
  *  What it says, without a word: a ring that closes in = come and touch me · a glow on the gun when it arrives · a ring that bursts outward = taken, or a new gun is here · a dull ember rim = not now.
  *  uR where the ring is (m), uP how strong it is, uIn somebody stands in reach, uGun glow of the gun, uOut the burst 0..1, uNo the ember. Rings darken the stone under them a little, so they read in bright sun too. */
 function lightMat(){return new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
- uniforms:{uCol:{value:new THREE.Color()},uTime:{value:0},uA:{value:1},uFl:{value:0},uR:{value:9},uP:{value:0},uIn:{value:0},uGun:{value:0},uOut:{value:1},uNo:{value:0}},
- vertexShader:`attribute float aK;uniform float uFl,uGun,uIn;varying vec2 vU;varying float vF,vK;void main(){vU=uv;vK=aK;vF=1.;vec4 p;if(aK>1.5){p=modelViewMatrix*vec4(0.,.05,0.,1.);float k=.8+.25*uGun+uIn*.6,b=.3+.25*uIn;p.xy+=position.xy*k;p.z-=b;vF=smoothstep(-1.02,-.3,.05+position.y*k*viewMatrix[1][1]-b*viewMatrix[1][2]);}
-  else{vec3 q=position;if(aK<.5)q.xz*=1.+uFl*.5;p=modelViewMatrix*vec4(q,1.);vF=abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));}gl_Position=projectionMatrix*p;}`,
- fragmentShader:`uniform vec3 uCol;uniform float uTime,uA,uR,uP,uIn,uGun,uOut,uNo;varying vec2 vU;varying float vF,vK;
+ uniforms:{uCol:{value:new THREE.Color()},uTime:{value:0},uA:{value:1},uFl:{value:0},uR:{value:9},uP:{value:0},uIn:{value:0},uGun:{value:0},uOut:{value:1},uNo:{value:0},uShow:{value:0}},
+ vertexShader:`attribute float aK;varying vec2 vU;varying float vF,vK;
+#ifdef LIT
+attribute vec4 aA,aB,aC;flat varying vec4 vA,vB,vC;uniform int uShow;
+#define uFl aA.y
+#define uGun aB.y
+#define uIn aB.x
+#define MV modelViewMatrix*instanceMatrix
+#else
+uniform float uFl,uGun,uIn;
+#define MV modelViewMatrix
+#endif
+void main(){vU=uv;vK=aK;vF=1.;vec4 p;if(aK>1.5){p=MV*vec4(0.,.05,0.,1.);float k=.8+.25*uGun+uIn*.6,b=.3+.25*uIn;p.xy+=position.xy*k;p.z-=b;vF=smoothstep(-1.02,-.3,.05+position.y*k*viewMatrix[1][1]-b*viewMatrix[1][2]);}
+  else{vec3 q=position;if(aK<.5)q.xz*=1.+uFl*.5;p=MV*vec4(q,1.);vF=abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));}gl_Position=projectionMatrix*p;
+#ifdef LIT
+vA=aA;vB=aB;vC=aC;if((uShow>>gl_InstanceID&1)==0)gl_Position=vec4(2.,2.,2.,1.);
+#endif
+}`,
+ fragmentShader:`varying vec2 vU;varying float vF,vK;
+#ifdef LIT
+flat varying vec4 vA,vB,vC;
+#define uCol vC.xyz
+#define uTime vC.w
+#define uA vA.x
+#define uR vA.z
+#define uP vA.w
+#define uIn vB.x
+#define uGun vB.y
+#define uOut vB.z
+#define uNo vB.w
+#else
+uniform vec3 uCol;uniform float uTime,uA,uR,uP,uIn,uGun,uOut,uNo;
+#endif
   float line(float r,float at,float w){r=(r-at)/w;return exp(-r*r);}
   void main(){vec3 c;float over=0.;const vec3 STAR=vec3(1.,.9,.7),GOLD=vec3(1.,.62,.24);
   if(vK<.5){float s=.75+.25*sin(vU.x*25.13+uTime*1.3)*sin(vU.x*43.98-uTime*.9),a=pow(1.-vU.y,1.8)*smoothstep(0.,.06,vU.y)*pow(vF,1.6)*s*uA;c=mix(uCol,STAR,.35*uGun)*a*a*(.55+.5*uGun);}
@@ -92,6 +121,12 @@ function lightMat(){return new THREE.ShaderMaterial({transparent:true,depthWrite
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`})}
+/** The same light (or the runes) of all circles with one order to the chip: what is special about each travels with its copy. A view says by bits which ones it sees. ?old=rings */
+class Lit extends THREE.InstancedMesh{constructor(geo,mat,list,y,parts){const g=new THREE.BufferGeometry();g.index=geo.index;for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);mat.defines={...mat.defines,LIT:''};super(g,mat,list.length);this.b=parts.map(k=>{const a=new THREE.InstancedBufferAttribute(new Float32Array(list.length*4),4);a.setUsage(THREE.DynamicDrawUsage);g.setAttribute(k,a);return a});
+  list.forEach((s,i)=>this.setMatrixAt(i,M4.makeRotationY(s.d.yaw||0).setPosition(s.pos.x,s.pos.y+y,s.pos.z)));this.computeBoundingSphere();this.frustumCulled=false;this.seen=mat.userData.u?.uShow||mat.uniforms.uShow}
+ put(k,i,a,b,c,d){const A=this.b[k].array;i*=4;A[i]=a;A[i+1]=b;A[i+2]=c;A[i+3]=d;this.b[k].needsUpdate=true}
+ show(bits){this.seen.value=bits;this.visible=bits!==0}
+ dispose(){super.dispose();this.geometry.dispose();this.material.dispose()}}
 /** The three shapes of the light. The rings follow the stones: over the carved blocks, down the apron, out to the grass. Origin = 1.2 m above the floor. */
 function lightGeo(){const P=[],N=[],U=[],K=[],I=[],n=56,H=[[.05,.16],[.3,.155],[.4,.125],[.97,.12],[1.02,.128],[1.56,.128],[1.7,.1],[1.95,.082],[2.5,.075]],c=new THREE.CylinderGeometry(.62,.24,2.3,40,1,true),q=c.attributes;
  for(let i=0;i<q.position.count;i++){P.push(q.position.getX(i),q.position.getY(i),q.position.getZ(i));N.push(q.normal.getX(i),q.normal.getY(i),q.normal.getZ(i));U.push(q.uv.getX(i),q.uv.getY(i));K.push(0)}I.push(...c.index.array);
@@ -231,7 +266,8 @@ export function buildSpots(L,bare,mode=G.mode){nail.all.length=0;nail.on=mode===
    I.st.set(i,M4.makeRotationY(d.yaw||0).setPosition(pos));
    const cy=Math.cos(d.yaw||0),sy=Math.sin(d.yaw||0);
    const s={i,d,pos,mid:pos.clone().setY(d.y+1.1),runes:r,rm,bm,hold,beam:b,by:null,rate:1,posts:p.orbs.map(o=>[d.x+o[0]*cy+o[2]*sy,d.y+o[1],d.z-o[0]*sy+o[2]*cy]),id:null,prev:null,obj:null,last:[],left:0,t:i*.37,wait:SWAP,idle:9,no:0,inv:0,inn:0,ph:i*.31%1,out:1,trod:false,lean:0,pop:1,yaw:i,fly:null,hy:1.25,hv:0,tilt:0,spin:0,spinV:1,flash:0,fill:RUNES,col:new THREE.Color(1,.8,.5),lit:-1};
-   s.posts.forEach((q,j)=>I.orb.set(i*4+j,M4.makeTranslation(q[0],q[1],q[2])));shrines.push(s)});root.kind(shrines,2.5,[I.st,I.hoop,I.beads,I.orb])}
+   s.posts.forEach((q,j)=>I.orb.set(i*4+j,M4.makeTranslation(q[0],q[1],q[2])));shrines.push(s)});root.kind(shrines,2.5,[I.st,I.hoop,I.beads,I.orb]);
+  if(!bare&&!OLD('rings')&&nS<31){I.runes=new Lit(p.runes[1],runeMat(),shrines,0,['aA','aC']);I.runes.receiveShadow=true;I.light=new Lit(p.beam,lightMat(),shrines,1.2,['aA','aB','aC']);I.light.renderOrder=3;ring.add(I.runes,I.light);for(const s of shrines)s.beam.removeFromParent()}}
  if(nP){I.pb=new Inst(p.PB,nP,root,{still:true});I.sp=new Inst(p.SP,nP,root);I.pt=new Inst(p.PT,nP,root);I.ch=new Inst(p.chev,nP*6,root,{per:6,tint:true});
   L.pads.forEach((d,i)=>{const [dx,dz]=d.push||[0,0],h=Math.hypot(dx,dz),aim=new THREE.Vector3(dx,Math.sqrt(2*15.7*(d.h||6)),dz).normalize(),s={i,d,pos:new THREE.Vector3(d.x,d.y,d.z),dir:h>.5,yaw:h>.5?Math.atan2(-dx,-dz):Math.PI/8,aim,sp:new Spring(330,8),t:i*1.7,near:0};s.mid=s.pos.clone().addScaledVector(aim,.9);
    I.pb.set(i,M4.makeRotationY(s.yaw).setPosition(s.pos));pads.push(s)});root.kind(pads,2.3,[I.pb,I.sp,I.pt,I.ch])}
@@ -324,6 +360,7 @@ function stepShrine(s,dt,t){if(s.off)return;let who=null,best=1e9,meIn=false,gue
  s.fill=ready?RUNES+1:k*RUNES;
  const u=s.rm.userData.u;u.uFill.value=s.fill;u.uTime.value=t;u.uCol.value.copy(s.col);u.uFlash.value=s.flash*s.flash+(ready&&s.t<.2?(.2-s.t)*1.6:0)+by(1.27)*.34;
  const bu=s.bm.uniforms;bu.uTime.value=t+s.i*3;bu.uCol.value.copy(s.col);bu.uA.value=damp(bu.uA.value,ready?1:.12+k*.2+(s.rate>1?.15:0),8,dt);bu.uFl.value=s.flash;bu.uR.value=R;bu.uP.value=soft*on;bu.uIn.value=s.inn;bu.uGun.value=Math.max(gun,s.inn*(.35+.65*gun),s.flash*(ready?.8:0));bu.uOut.value=s.out;bu.uNo.value=ember;
+ if(I.runes){const c=s.col,i=s.i,b=bu;I.runes.put(0,i,s.fill,u.uFlash.value,0,0);I.runes.put(1,i,c.r,c.g,c.b,t);I.light.put(0,i,b.uA.value,b.uFl.value,b.uR.value,b.uP.value);I.light.put(1,i,b.uIn.value,b.uGun.value,b.uOut.value,ember);I.light.put(2,i,c.r,c.g,c.b,b.uTime.value)}
  for(let j=0;j<4;j++){const l=clamp((k*4-j)*4,0,1)*(ready?.86+.14*Math.sin(t*2.4+j*1.57):.85);I.orb.color(s.i*4+j,s.no>0?col.lerpColors(DARK,EMBER,ember):col.lerpColors(DARK,s.col,l).multiplyScalar(1+by(1.78)*1.5))}
  // hoop: hovers round the gun, falls when it is taken, climbs back with the runes
  const goal=ready?1.25+Math.sin(t*1.3+s.i)*.05:.13+k*k*.75;if(!ready&&s.fly){s.hv-=22*dt;s.hy+=s.hv*dt;if(s.hy<.13){s.hy=.13;if(s.hv<-1.5){s.hv*=-.38;P.copy(s.pos).y+=.12;if(s.hv>1)puff({pos:P.clone(),n:8,colors:[0xe8d8bc],kind:'puff',size:.2,size2:.5,speed:2.5,spread:1,life:.5,drag:3,jitter:.75})}else{s.hv=0;s.landed=1}}if(s.landed&&s.left<REFILL-1.6){s.fly=null;s.landed=0}}

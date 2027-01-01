@@ -114,7 +114,9 @@ export class Level{
   const M=new THREE.Matrix4().makeRotationY(ry);M.setPosition(x,y+h/2,z);this._col(new THREE.BoxGeometry(w,h,d),M,ghost)}
  /** Many copies of one prop. list: [[x,y,z,ry,scale],…]. Not solid: add L.block or L.cyl for trunks. o.move: the copies are animated later, so they are made now and stay one piece. */
  scatter(proto,list,o={}){if(!list.length)return;const b=proto.isGroup?proto:new THREE.Group().add(proto);if(o.move){const f=fuse(b),t=f.children.reduce((s,m)=>s+m.geometry.index.count/3,0);for(const r of regions([...list],p=>[p[0],p[2]],()=>t,2500,30))this._copies(f,r,true)}else this.many.push([b,list])}
- _copies(b,list,cast,to=this.dynamic){const M=new THREE.Matrix4();for(const m of b.children){const I=new THREE.InstancedMesh(own(m.geometry),m.material,list.length);list.forEach((p,i)=>I.setMatrixAt(i,spot(p,M)));I.castShadow=cast&&m.castShadow;I.receiveShadow=true;I.computeBoundingSphere();to.add(I)}}
+ /** still: they never move, so small ones become part of the still arena and ride along in its bundle (fx/bundle.js): no order of their own. ?old=ride */
+ _copies(b,list,cast,to=this.dynamic,still=null){const M=new THREE.Matrix4();for(const m of b.children){if(still&&!OLD('ride')&&!m.material.transparent&&/^paint_/.test(m.material.name)&&m.geometry.attributes.position.count*list.length<16e3){const g=mergeGeometries(list.map(p=>{const c=m.geometry.clone();c.applyMatrix4(spot(p,M));return c}),false);if(g){const o=new THREE.Mesh(g,m.material);o.castShadow=cast&&m.castShadow;o.receiveShadow=true;still.add(o);continue}}
+  const I=new THREE.InstancedMesh(own(m.geometry),m.material,list.length);list.forEach((p,i)=>I.setMatrixAt(i,spot(p,M)));I.castShadow=cast&&m.castShadow;I.receiveShadow=true;I.computeBoundingSphere();to.add(I)}}
  /** Moving or animated object: not baked. fn(t,dt) runs every frame. */
  live(obj,fn){this.dynamic.add(obj);if(fn)this.tick.push(fn);return obj}
  spawn(x,y,z,yaw=0){this.spawns.push({x,y,z,yaw})}
@@ -135,9 +137,9 @@ export class Level{
   // copies: near and far apart; few small ones simply join the big lumps
   for(const[b,list]of this.many){const P=pieces(b),n=P.reduce((t,p)=>t+shape(p.g).I.length/3,0),near=[],mid=[],far=[];for(const p of list){const d=off(p[0],p[0],p[2],p[2]);(d<14?near:d<40?mid:far).push(p)}
    if(n*list.length<LUMP){const M=new THREE.Matrix4();for(const q of list){spot(q,M);for(const p of P)L.push({...p,M:M.clone().multiply(p.M),box:null})}continue}
-   [near,mid,far].forEach((l,i)=>{if(!l.length)return;const f=fuse(b,{cell:[0,.1,.26][i]}),t=f.children.reduce((s,m)=>s+m.geometry.index.count/3,0);if(i){for(const r of regions(l,p=>[p[0],p[2]],()=>t,3200,40))this._copies(f,r,false);return}
+   [near,mid,far].forEach((l,i)=>{if(!l.length)return;const f=fuse(b,{cell:[0,.1,.26][i]}),t=f.children.reduce((s,m)=>s+m.geometry.index.count/3,0);if(i){for(const r of regions(l,p=>[p[0],p[2]],()=>t,3200,40))this._copies(f,r,false,this.dynamic,stat);return}
     const g=t>60?fuse(b,{cell:.1}):null,t2=g?g.children.reduce((s,m)=>s+m.geometry.index.count/3,0):t;
-    for(const r of regions(l,p=>[p[0],p[2]],()=>t,7000,14,WIDE)){if(t2>t*.7||(t-t2)*r.length<700){this._copies(f,r,true);continue}
+    for(const r of regions(l,p=>[p[0],p[2]],()=>t,7000,14,WIDE)){if(t2>t*.7||(t-t2)*r.length<700){this._copies(f,r,true,this.dynamic,stat);continue}
      const a=new THREE.Group(),c=new THREE.Group();this._copies(f,r,true,a);this._copies(g,r,false,c);const S=new THREE.Sphere();for(const m of a.children)S.radius<0?S.copy(m.boundingSphere):S.union(m.boundingSphere);stat.add(new Fade(a,c,S))}})}
   const near=[],far=[];for(const p of L){const g=p.g;if(!g.boundingBox)g.computeBoundingBox();bx.copy(g.boundingBox).applyMatrix4(p.M);const d=off(bx.min.x,bx.max.x,bx.min.z,bx.max.z),big=Math.max(bx.max.x-bx.min.x,bx.max.z-bx.min.z)>70;p.x=(bx.min.x+bx.max.x)/2;p.z=(bx.min.z+bx.max.z)/2;
    const away=d>14||(big&&!p.cast);p.r=place(p,away?null:hide,d>14&&!p.m.map?Math.min(.5,.0055*d):0);if(p.r.I.length)(away?far:near).push(p)}

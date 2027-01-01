@@ -374,6 +374,7 @@ const shown=o=>{for(;o;o=o.parent){if(!o.visible)return false;if(o.isScene)retur
 /** How many arenas besides the one we play in keep their shader programs (about 140 each, roughly 10 MB). 1: going back and forth between two arenas makes none again; an arena from longer ago makes its own again, as at the first visit. 0 saves those 10 MB, 5 keeps them all. */
 const KEPT=1;
 /** Which way of handing a picture over is the quick one on this computer: wait for the card at the end ('end') or not ('off')? Safari on a Mac begins with waiting, everybody else without. Only when a match stays clearly below what the screen could show for ten seconds, the other way is tried: four seconds to settle (an Apple chip needs them to wake up), six to measure. The better one stays and is remembered; the next question comes two minutes later, then ever more rarely. */
+const LEAN=[1,.85,.7,.55],DOTSMALL=[1,2.5,4,6];
 class Hand{
  constructor(){this.first=CALM?'end':'off';this.way=load('wait.1',this.first);if(this.way!=='end')this.way='off';this.t=this.n=0;this.skip=3;this.was=null;this.rest=120;this.off=!!navigator.webdriver}
  /** ms = time since the last picture, want = time the screen gives each of them. */
@@ -503,6 +504,8 @@ export class Engine{
  /** Megabytes on the graphics card, for tests and the benchmark (null where nobody counts). */
  memory(){return this.ledger?this.ledger.sum():null}
  set scale(v){this.pacer.scale=v}
+ /** How sparing the picture is with what is small or far away: 0 = everything, 3 = only what one would miss. Many views begin at 1: each of them is small, and the processor has to ask for every thing once per view. */
+ get thrift(){return Math.min(3,Math.max(this.views>2?1:0,this.fit?.thrift||0))}
  get tier(){return this.wanted==='custom'?'custom':this.wanted}
  /** What is really on the screen, for the settings page and the benchmark: dots of the window, of the picture, of one person's view. */
  get picture(){const r=this.renderer,d=devicePixelRatio||1;r.getDrawingBufferSize(_v2);return{window:[Math.round(this.canvas.clientWidth*d),Math.round(this.canvas.clientHeight*d)],size:[_v2.x,_v2.y],view:[this.composer.inputBuffer.width,this.composer.inputBuffer.height],views:this.views||1,scale:this.pacer.scale,relief:this.pacer.relief,changes:this.pacer.changes,load:this.pacer.load||0,gpuMs:this.gpu.ms}}
@@ -677,7 +680,7 @@ export class Engine{
   if(!cam.parent)S.add(cam);cam.updateMatrixWorld();this.sky.update(cam,seat===G.seats[0]?k:0);if(n>1)this.sky.group.updateMatrixWorld();this.haze.aim(cam);
   const gun=G.vm?.gun;if(gun!==seat._gun||this._n%90===0){seat._gun=gun;for(const c of seat.camera.children)c.traverse(o=>{if(o.castShadow&&o.isMesh)o.castShadow=false});       // your own gun is too close to the eye for the shadow map
    if(G.vm?.guns)for(const e of G.vm.guns.values())if(e.g&&!e.g._lazy){e.g._lazy=true;e.g.updateMatrixWorld=lazyMatrix}}                                              // the 27 guns you are not holding need no sums either
-  {const s=this.skyLight.shadow,o=now('far'),own=n>1&&!now('perview'),h=own?seat.view.h:1;s.radius=o?1e6:FAR*h;s.intensity=o?1e6:(LAB.carved||CARVED)*h;cam.userData.tall=h;      // in a view of half the height everything is half as big: its details end at half the way
+  {const s=this.skyLight.shadow,o=now('far'),own=n>1&&!now('perview'),lean=now('thrift')?0:this.thrift,h=(own?seat.view.h:1)*LEAN[lean];THREE.THRIFT.dots=DOTSMALL[lean];G.lean=LEAN[lean];s.radius=o?1e6:FAR*h;s.intensity=o?1e6:(LAB.carved||CARVED)*h;cam.userData.tall=h;      // in a view of half the height everything is half as big: its details end at half the way
    if(n>1)for(const a of G.actors)for(const r of a.puppet?.rigs||[])if(own)r.view(seat,seat.i);else r.lod(r.near||0)}this._page();
   if(!this.q.live){if(n<2)this._noSun()}else if(n<2&&this._n%this.q.every===0&&due(cam,dt)){       // moving-things shadow (fx/due.js: only when its lateness would show): a box ahead of the camera, snapped to whole texels so edges never crawl
    const e=cam.matrixWorld.elements;c0.set(-e[8],0,-e[10]).normalize().multiplyScalar(LIVE*.58);c0.x+=e[12];c0.y=e[13]-1;c0.z+=e[14];X.set(0,1,0).cross(this.sunDir).normalize();Y.copy(this.sunDir).cross(X);const tx=LIVE*2/this.q.live;
