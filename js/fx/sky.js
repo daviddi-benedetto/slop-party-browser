@@ -171,7 +171,7 @@ const UNPACK=`uniform sampler2D uMap;varying vec2 vUv;void main(){float y=clamp(
 function unpack(im,rt){const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2)),t=new THREE.Texture(im),m=new THREE.ShaderMaterial({vertexShader:FULL,fragmentShader:UNPACK,uniforms:{uMap:{value:t}},depthTest:false,depthWrite:false,blending:THREE.NoBlending,toneMapped:false});Object.assign(t,{flipY:false,generateMipmaps:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.RepeatWrapping,needsUpdate:true});q.frustumCulled=false;
  const old=kit;kit={q,scene:new THREE.Scene().add(q),cam:new THREE.Camera(),px:new Uint8Array(4)};try{return paint(m,rt)}finally{kit=old;t.dispose();im.close?.();m.dispose();q.geometry.dispose()}}
 function*bake(j){const o=j.o,t0=performance.now(),r=G.renderer;let used=0,worst=0,slow=false;const note=ms=>{used+=ms;worst=Math.max(worst,ms)};
- const made=ready(o);if(made){let im,there=false;made.then(x=>{im=x;there=true});while(!there&&performance.now()-t0<8000)yield 1;
+ const made=ready(o);if(made){let im,there=false;made.then(x=>{im=x;there=true});let turns=0;while(!there&&(performance.now()-t0<8000||++turns<400))yield 1;      // seconds alone say little on a weak computer that is busy loading: baking now would only make it slower
   if(im){const w=G.settings?.quality==='low'?2048:4096,rt=new THREE.WebGLRenderTarget(w,w/4,{depthBuffer:false,wrapS:THREE.RepeatWrapping,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});note(unpack(im,rt));keep(j,rt,w);return}}
  const K=tools();
  function keep(j,rt,w){cache.set(j.key,{rt});while(cache.size>KEEP){const k=[...cache.keys()].find(k=>k!=='menu'&&k!==j.key);if(!k)break;cache.get(k).rt.dispose();cache.delete(k)}
