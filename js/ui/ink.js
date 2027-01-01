@@ -71,11 +71,11 @@ export function drawing(key,w,h,svg){const s=book.get(key);if(s)return s;let D=d
 /* ---------- to the card ---------- */
 function load(r){if(!sheet){sheet=new THREE.DataTexture(new Uint8Array(AW*AH*4),AW,AH);sheet.minFilter=sheet.magFilter=THREE.LinearFilter;sheet.generateMipmaps=false;sheet.needsUpdate=true;r.initTexture(sheet);mat.uniforms.uA.value=sheet;r.domElement.addEventListener('webglcontextrestored',()=>{sheet=null;wipe()},{once:true})}
  const g=r.getContext();r.state.activeTexture(g.TEXTURE0);r.state.bindTexture(g.TEXTURE_2D,r.properties.get(sheet).__webglTexture);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);g.pixelStorei(g.UNPACK_ALIGNMENT,4);for(const[s,d]of todo)g.texSubImage2D(g.TEXTURE_2D,0,s.x,s.y,s.w,s.h,g.RGBA,g.UNSIGNED_BYTE,d);todo.length=0}
-/** The engine calls this when the picture is done. */
-export function draw(r){if(n){if(!mesh)make();if(todo.length||!sheet)load(r);const ac=r.autoClear,t=r.getRenderTarget();mesh.geometry.instanceCount=n;buf.clearUpdateRanges();buf.addUpdateRange(0,n*N);buf.needsUpdate=true;r.getDrawingBufferSize(mat.uniforms.uS.value);r.autoClear=false;if(t)r.setRenderTarget(null);try{r.render(mesh,cam)}finally{r.autoClear=ac;if(t)r.setRenderTarget(t);n=0}}
+/** The engine calls this when the picture is done. The list stays until hud.js begins a new one: a picture drawn twice has its HUD twice. */
+export function draw(r){if(n){if(!mesh)make();if(todo.length||!sheet)load(r);const ac=r.autoClear,t=r.getRenderTarget();mesh.geometry.instanceCount=n;buf.clearUpdateRanges();buf.addUpdateRange(0,n*N);buf.needsUpdate=true;r.getDrawingBufferSize(mat.uniforms.uS.value);r.autoClear=false;if(t)r.setRenderTarget(null);try{r.render(mesh,cam)}catch(e){console.warn('ink',e.message);(self.__old??={}).ink=true}finally{r.autoClear=ac;if(t)r.setRenderTarget(t)}}
  if(full){wipe()}}
 /** Once behind the loading picture, so that the first shot builds nothing. */
-export const warm=r=>{round(-9,-9,2,1,'#fff',0);draw(r)};
+export const warm=r=>{n=0;round(-9,-9,2,1,'#fff',0);draw(r);n=0};
 export const empty=()=>{n=0};export const count=()=>n;
 document.fonts?.addEventListener?.('loadingdone',()=>{for(const k in size)delete size[k];wipe()});
 
