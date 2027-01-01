@@ -38,21 +38,21 @@ const PLAY={paused:false,full:true,mouse:true,menu:false,click:false,say:'',stay
 
 // ---------------------------------------------------------------- 1. the new defaults, and who gets them
 if(!only||only==='defaults'){console.log('defaults and saved settings');
- const NEW={fov:90,adaptive:true,frameRate:'display',speedBlur:0,sharpen:1},OLD={fov:85,adaptive:true,frameRate:'60',speedBlur:1,sharpen:.4},pick=s=>Object.fromEntries(Object.keys(NEW).map(k=>[k,s[k]]));
+ const NEW={fov:90,adaptive:false,frameRate:'display',speedBlur:0,sharpen:1},OLD={fov:85,adaptive:true,frameRate:'60',speedBlur:1,sharpen:.4},pick=s=>Object.fromEntries(Object.keys(NEW).map(k=>[k,s[k]]));
  const a=await open(),r=(o,q=a)=>q.p.evaluate(o=>set.restore(o),o);
- ok('a new player',pick(await r({})),NEW);ok('version is written',(await r({})).v,7);
+ ok('a new player',pick(await r({})),NEW);ok('version is written',(await r({})).v,8);
  ok('version 5, never touched',pick(await r({...OLD,v:5})),NEW);
- const mine={fov:104,adaptive:true,frameRate:'120',speedBlur:.5,sharpen:0};ok('version 5, everything chosen: only the row that stood on its default moves',pick(await r({...mine,v:5})),mine);
+ const mine={fov:104,adaptive:true,frameRate:'120',speedBlur:.5,sharpen:0};ok('version 5, everything chosen: only the row that stood on its default moves',pick(await r({...mine,v:5})),{...mine,adaptive:false});
  ok('version 5, two rows chosen',pick(await r({...OLD,fov:110,sharpen:.75,v:5})),{...NEW,fov:110,sharpen:.75});
- ok('version 6: whoever goes back to the old values keeps them',pick(await r({...OLD,v:6})),OLD);
- ok('version 6, default quality: gets softer only when it must',await a.p.evaluate(()=>['high','ultra','custom'].map(q=>{const s=set.restore({v:6,quality:q,adaptive:false,adaptiveMin:.6});return[s.adaptive,s.adaptiveMin]})),[[true,.75],[false,.75],[false,.75]]);ok('one way of smoothing',await a.p.evaluate(()=>{const s=set.restore({v:6,quality:'low',aa:'fxaa'});return[s.quality,s.aa]}),['low','smaa']);
+ ok('version 6: whoever goes back to the old values keeps them',pick(await r({...OLD,v:6})),{...OLD,adaptive:false});
+ ok('version 6, default quality: full sharpness, never softer by itself',await a.p.evaluate(()=>['high','ultra','custom'].map(q=>{const s=set.restore({v:6,quality:q,adaptive:false,adaptiveMin:.6});return[s.adaptive,s.adaptiveMin]})),[[false,.75],[false,.75],[false,.75]]);ok('version 7: full sharpness is the default again, a choice stays',await a.p.evaluate(()=>['high','ultra','custom','low'].map(q=>{const s=set.restore({...set.DEFAULTS,...set.PRESETS[q],...(q==='custom'?{shadows:'low'}:{}),v:7,quality:q,adaptive:true});return[s.quality,s.adaptive,s.resScale]})),[['high',false,1],['ultra',true,1],['custom',true,1],['low',true,.8]]);ok('one way of smoothing',await a.p.evaluate(()=>{const s=set.restore({v:6,quality:'low',aa:'fxaa'});return[s.quality,s.aa]}),['low','smaa']);
  ok('twice changes nothing',await a.p.evaluate(o=>JSON.stringify(set.restore(set.restore(o)))===JSON.stringify(set.restore(o)),{...OLD,fov:97,v:5}));
  ok('version 1 with the 100 degrees of old',pick(await r({fov:100,v:1})),NEW);
  const keep={v:5,quality:'ultra',sens:.8,resolution:'720',shake:.3,rawMouse:false,vignette:0,toggleAim:true};const k=await r(keep);for(const n in keep)if(n!=='v')ok('kept: '+n,k[n],keep[n]);
  ok('nonsense is ignored',pick(await r({v:5,fov:'x',sharpen:null,pauseKey:'KeyW'})),NEW);ok('rude jokes: on for everybody, off stays off, nonsense is on',await a.p.evaluate(()=>[{},{v:6,rude:false},{v:6,rude:'no'}].map(o=>set.restore(o).rude)),[true,false,true]);ok('a pause key that the game needs is refused',(await r({v:6,pauseKey:'KeyW'})).pauseKey,'KeyP');
  await a.c.close();
- const s=await open({saved:{settings:{...OLD,fov:85,outline:'strong',v:5}}});ok('from the browser\'s own memory, as at a real start',await s.p.evaluate(()=>[G.settings.fov,G.settings.adaptive,G.settings.frameRate,G.settings.outline]),[90,true,'display','strong']);
- ok('and written back once',await s.p.evaluate(()=>{const o=JSON.parse(localStorage.getItem('slop.settings'));return[o.v,o.fov,o.sharpen]}),[7,90,1]);await s.c.close();
+ const s=await open({saved:{settings:{...OLD,fov:85,outline:'strong',v:5}}});ok('from the browser\'s own memory, as at a real start',await s.p.evaluate(()=>[G.settings.fov,G.settings.adaptive,G.settings.frameRate,G.settings.outline]),[90,false,'display','strong']);
+ ok('and written back once',await s.p.evaluate(()=>{const o=JSON.parse(localStorage.getItem('slop.settings'));return[o.v,o.fov,o.sharpen]}),[8,90,1]);await s.c.close();
  const t=await open({query:'?phone=1',w:844,h:390,touch:true}),TEL={fov:90,adaptive:true,frameRate:'60',speedBlur:0,sharpen:.4};ok('phone, new',pick(await r({},t)),TEL);ok('phone, version 5',pick(await r({...OLD,v:5},t)),TEL);ok('phone, 30 pictures chosen',(await r({...OLD,frameRate:'30',v:5},t)).frameRate,'30');await t.c.close()}
 
 // ---------------------------------------------------------------- 2. every refresh of every screen
