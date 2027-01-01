@@ -5558,7 +5558,7 @@ const SEND = ! /[?&]old=([\w,-]*,)?(send|all)\b/.test( ( typeof location === 'un
 const shelf = u => { const i = SHELF.indexOf( u.id ); return i < 0 ? SHELF.length : i; };
 // 3. The light of the sky (nine numbers times three, the same for everybody) travels in such a row too, and the pictures nearly every material shares have a fixed place at the end of the shelf: a change of program no longer moves them about.
 const ROWS = [ [ 'slopLampP', 4 ], [ 'slopLampC', 4 ], [ 'slopDir', 3 ], [ 'slopCol', 3 ], [ 'lightProbe', 3 ] ], fround = Math.fround;
-const PLACE = { envMap: 15, slopBook: 14, slopSide: 13, directionalShadowMap: 11 }; // two shadow maps: 11 and 12
+const PLACE = { envMap: 15, slopBook: 14, slopSide: 13, directionalShadowMap: 11, slopChart: 10 }; // two shadow maps: 11 and 12
 const fixOf = u => { if ( u.fix === undefined ) { const p = PLACE[ u.id ]; u.fix = SEND && p !== undefined && ( u.size === undefined || u.size < 3 ) ? p : - 1; } return u.fix; };
 const place = ( u, textures ) => fixOf( u ) < 0 ? textures.allocateTextureUnit() : u.fix;
 const placed = new Int32Array( 2 ), places = ( u, textures, n ) => { if ( fixOf( u ) < 0 ) return allocTexUnits( textures, n ); const r = n === 1 ? placed.subarray( 0, 1 ) : placed; for ( let i = 0; i < n; i ++ ) r[ i ] = u.fix + i; return r; };
@@ -5572,6 +5572,9 @@ class Row {
 	done() { if ( this.fresh ) { this.fresh = false; this.v = ++ rowVersion; } }
 
 }
+// 4. The board of the moving things' shadows (js/fx/chart.js): 32 x 32 fields, 16 to a number, for everybody the same.
+const live = globalThis.slopLive = new Row( 4 ); live.a = new Float32Array( 64 ).fill( 65535 ); live.v = ++ rowVersion; live.touch = () => { live.v = ++ rowVersion; };
+function sendLive( gl, uniforms ) { const u = uniforms.bits === undefined ? uniforms.bits = uniforms.map.slopBits || null : uniforms.bits; if ( u !== null && u.sent !== live.v ) { u.sent = live.v; gl.uniform4fv( u.addr, live.a ); } }
 function fillRows( rows, state ) {
 
 	const P = rows[ 0 ], C = rows[ 1 ], D = rows[ 2 ], K = rows[ 3 ], p = state.point, d = state.directional, h = state.hemi;
@@ -8837,7 +8840,7 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 
 		if ( visible && ( object.isMesh || object.isLine || object.isPoints ) ) {
 
-			if ( ( object.castShadow || ( object.receiveShadow && type === VSMShadowMap ) ) && ( object.isBundle === true ? object.sift( _frustum, true ) : ( ! object.frustumCulled || _frustum.intersectsObject( object ) ) && ! ( object.isInstancedMesh === true && object.count === 0 && object.metShade === true ) ) ) { // Slop Party: js/fx/bundle.js
+			if ( ( object.castShadow || ( object.receiveShadow && type === VSMShadowMap ) ) && ( object.isBundle === true ? object.sift( _frustum, true ) : ( object.frustumCulled ? _frustum.intersectsObject( object ) : _frustum.free === undefined || _frustum.free( object ) ) && ! ( object.isInstancedMesh === true && object.count === 0 && object.metShade === true ) ) ) { // Slop Party: js/fx/bundle.js
 
 				if ( object.isInstancedMesh === true ) object.metShade = true; // Slop Party
 				object.modelViewMatrix.multiplyMatrices( shadowCamera.matrixWorldInverse, object.matrixWorld );
@@ -17098,7 +17101,7 @@ class WebGLRenderer {
 				uniforms.hemisphereLights.value = lights.state.hemi;
 
 				uniforms.directionalShadowMap.value = lights.state.directionalShadowMap;
-				if ( globalThis.slopBook ) { uniforms.slopBook = globalThis.slopBook; uniforms.slopSide = globalThis.slopSide; }		// Slop Party: baked light, one pair of pictures for all materials (js/fx/book.js)
+				if ( globalThis.slopBook ) { uniforms.slopBook = globalThis.slopBook; uniforms.slopSide = globalThis.slopSide; } if ( globalThis.slopChart ) uniforms.slopChart = globalThis.slopChart;		// Slop Party: baked light, one pair of pictures for all materials (js/fx/book.js)
 				uniforms.directionalShadowMatrix.value = lights.state.directionalShadowMatrix;
 				uniforms.spotShadowMap.value = lights.state.spotShadowMap;
 				uniforms.spotLightMatrix.value = lights.state.spotLightMatrix;
@@ -17524,6 +17527,7 @@ class WebGLRenderer {
 
 					markUniformsLightsNeedsUpdate( m_uniforms, refreshLights );
 					if ( SEND ) sendRows( _gl, p_uniforms, lights.state.rows ); // Slop Party
+					sendLive( _gl, p_uniforms ); // Slop Party
 
 				}
 

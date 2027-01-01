@@ -20,7 +20,7 @@ class Body extends THREE.Mesh{
   super(g,paint(tex,clear));this.name='movers';this.isBundle=true;this.receiveShadow=true;this.castShadow=parts.some(p=>p.o.castShadow);if(this.castShadow)this.customDepthMaterial=dark(tex);this.parts=parts;this.at=at;this.ball=ball;this.matrixAutoUpdate=false;const l=()=>({s:new Int32Array(parts.length),c:new Int32Array(parts.length),n:0});this.seen=l();this.shade=l()}
  /** three.js asks here what of it a view, or the shadow map, holds (see bundle.js). */
  sift(f,shadow){const o=shadow?this.shade:this.seen,a=this.at,b=this.ball,L=this.parts,Q=(f.planes?f:f.box).planes,w=this.geometry.index.array.BYTES_PER_ELEMENT;let k=0,open=false;for(let i=0;i<L.length;i++){const p=L[i],j=p.at*4,r=b[j+3];let on=r>0&&(!shadow||p.o.castShadow);if(on)for(let q=0;q<6;q++){const e=Q[q],n=e.normal;if(n.x*b[j]+n.y*b[j+1]+n.z*b[j+2]+e.constant<-r){on=false;break}}
-   if(!on){open=false;continue}if(open)o.c[k-1]+=a[i+1]-a[i];else{o.s[k]=a[i]*w;o.c[k++]=a[i+1]-a[i];open=true}}o.n=k;return k>0}
+   if(!on){open=false;continue}if(open)o.c[k-1]+=a[i+1]-a[i];else{o.s[k]=a[i]*w;o.c[k++]=a[i+1]-a[i];open=true}if(shadow&&f.mark)f.mark(b[j],b[j+1],b[j+2],r)}o.n=k;return k>0}
 }
 class Movers extends THREE.Object3D{
  constructor(list,root,engine){super();this.name='movers';this.isLOD=this.autoUpdate=true;this.root=root;this.n=-1;const P=[],C=[];let q=0;this.things=list.map(o=>{const m=o.material,N=o.isInstancedMesh?o.instanceMatrix.count:1,t={o,m,g:o.geometry,hex:m.color.getHex(),mask:o.layers.mask,at:q,N,v:-1,parts:[]};for(let i=0;i<N;i++){const p={o,at:q++};t.parts.push(p);(m.clearcoat>0?C:P).push(p)}o.geometry.computeBoundingSphere();t.ball=o.geometry.boundingSphere.clone();o.layers.mask=0;return t});
