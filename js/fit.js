@@ -1,6 +1,6 @@
 // The game fits itself to the computer it runs on. Everybody begins with the full picture at full sharpness; only a machine that really can't keep up gives something up, in the order in which one misses it least.
 // Two ladders, because two things can be too slow: the graphics chip (every dot) and the processor (every thing that has to be asked for). A step stays only when it made the game quicker; if it did not, two more are tried together with it, and if that does not help either, all of them are taken back. Less sharpness has to prove itself twice: a quiet corner of the map also makes a game quicker.
-// Behind the loading picture the engine measures the first view (engine.js suit()); in the fight this class watches. What it found is kept per number of people for the next start. Whoever picks a quality by hand switches it off (settings: autoQuality). ?old=fit
+// Behind the loading picture the engine measures the first view and may guess a simpler start (engine.js suit()); in the fight this class watches, and a guess that was too careful is taken back step by step. What it found is kept per number of people for the next start. Whoever picks a quality by hand switches it off (settings: autoQuality). ?old=fit
 import {OLD,load,save} from './util.js';
 /** ao 2 fine, 1 coarse, 0 none · every: pictures one map of moving shadows serves · live: its size · dof · glow: steps less · fx: steps fewer bits · sharp: share of the dots each way · thrift: how soon far and small things get simpler. up: only when a picture takes longer than this (ms). */
 const ONE=[{},{ao:1,every:2},{ao:0,every:2,glow:1},{ao:0,every:2,glow:1,dof:0,live:1024},{ao:0,every:2,glow:1,dof:0,live:1024,fx:1,sharp:.85,up:20.5},{ao:0,every:2,glow:1,dof:0,live:1024,fx:1,sharp:.72,up:22},{ao:0,every:3,glow:2,dof:0,live:1024,fx:2,sharp:.6,up:28}],
@@ -18,7 +18,9 @@ export class Fit{
  get fx(){return Math.max(this.caps.fx||0,this.work.fx||0)}
  cap(k,v){for(const c of[this.caps,this.work])if(c[k]!==undefined)v=Math.min(v,c[k]);return v}
  least(k,v){for(const c of[this.caps,this.work])if(c[k]!==undefined)v=Math.max(v,c[k]);return v}
- reset(){this.t=this.n=this.b=0;this.slow=0;this.test=null;this.no={card:0,proc:0};this.bad={card:0,proc:0};this.up=this.proof=null;this.calm=this.ups=0;this.skip=3}
+ reset(){this.t=this.n=this.b=0;this.slow=0;this.test=null;this.no={card:0,proc:0};this.bad={card:0,proc:0};this.up=this.proof=null;this.guess=false;this.calm=this.ups=0;this.skip=3}
+ /** The loading is over: count from here, and remember whether the step we are on is only a guess. */
+ fresh(){const g=this.guess;this.reset();this.guess=g}
  _key(){return this.people<2?'1':this.people<3?'2':this.people<5?'4':'6'}
  /** A match with this many people begins: go back to what fitted last time. True when something changes. */
  begin(people){const a=this.ladder,c=this.card,p=this.proc;this.people=people;this.reset();const s=this.saved[this._key()]||[0,0];this.card=Math.min(s[0]|0,this.ladder.length-1);this.proc=Math.min(s[1]|0,PROC.length-1);return a!==this.ladder||c!==this.card||p!==this.proc}
@@ -34,5 +36,5 @@ export class Fit{
   if(a<want*1.07){this.slow=0;this._better(a,b,want);return}this.calm=Math.min(this.calm,0);if(++this.slow<2&&a<want*1.8)return;
   const first=b>want*.72&&b>a*.7?'proc':'card',may={proc:b>want*.5,card:b<a*.93},from={card:this.card,proc:this.proc},k=[first,first==='card'?'proc':'card'].find(k=>may[k]&&!(this.no[k]>0)&&this.step(k,1,a));if(!k)return;this.test={k,a,from:from[k],more:2};this.slow=0;this.skip=1.5}
  /** A minute of smooth pictures: try the nicer step once, four seconds long. Too much? Back, and the next try comes minutes later, then ever more rarely. */
- _better(a,b,want){const k=this.card?'card':this.proc&&b<want*.5?'proc':'';if(!k||a>want*1.04)return;if((this.calm+=4)<60)return;this.calm=0;this.up=k;this.step(k,-1);this.skip=1.5}
+ _better(a,b,want){const k=this.card?'card':this.proc&&b<want*.5?'proc':'';if(!k||a>want*1.04)return;if((this.calm+=4)<(this.guess?16:60))return;this.calm=0;this.up=k;this.step(k,-1);this.skip=1.5}
 }
