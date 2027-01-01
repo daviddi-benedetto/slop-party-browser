@@ -11,6 +11,8 @@ export async function openBook(id){try{const r=await fetch(new URL(`../light/${i
   for(let k=0;k<7;k++){const o=k<4?A:B,s=k&3;let v=0,p=36+k*M;for(let i=s;i<M*4;i+=4)o[i]=v=v+b[p++]&255}
   return{A,B,n,m:new THREE.Matrix4().set(1/(n[0]*c),0,0,-x/(n[0]*c), 0,1/(n[1]*c),0,-y/(n[1]*c), 0,0,1/(n[2]*c),-z/(n[2]*c), 0,0,0,1)}}catch(e){console.warn('book: no baked light for '+id+', '+e.message);return null}}
 export function lay(book){for(const[u,d]of[[globalThis.slopBook,book?.A],[globalThis.slopSide,book?.B]]){if(!d)continue;u.value.dispose();u.value=tex(d,book.n)}if(book)book.A=book.B=null}
+/** After the card dropped out: the pages on it are gone and the copies were thrown away to save room. Blank until the engine has fetched the book again. */
+export function shut(){globalThis.slopBook.value=none();globalThis.slopSide.value=none()}
 export const BOOK_GLSL=`
  uniform sampler3D slopBook,slopSide;
 `;

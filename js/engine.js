@@ -5,7 +5,7 @@ import {Fit} from './fit.js';
 import * as THREE from 'three';
 import {EffectComposer,RenderPass,EffectPass,Effect,EffectAttribute,BlendFunction,BloomEffect,SMAAEffect,SMAAPreset,EdgeDetectionMode,FXAAEffect} from 'postprocessing';
 import {N8AOPostPass} from 'n8ao';import {Shade,LAY} from './fx/shade.js';import {due} from './fx/due.js';
-import './tidy.js';import {simpler} from './fx/simpler.js';import {Walls} from './fx/walls.js';import {SEAM,SHADE_GLSL,ASK,CHART,BOARD,Board,chart,blank} from './fx/chart.js';import {light as light_,rowLamps} from './still.js';import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,OLD,now,LIVE as LAB,PHONE as ON_PHONE} from './util.js';import {gather} from './fx/movers.js';import {Blur,COC_FN,PACK,NEW as LENS,JOIN,AROUND} from './fx/blur.js';import {openBook,lay,BOOKS,TOP,BOOK_GLSL} from './fx/book.js';import {Sky,SKY_GLSL,lookOf,dropSkies,GRAIN} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
+import './tidy.js';import {simpler} from './fx/simpler.js';import {Walls} from './fx/walls.js';import {SEAM,SHADE_GLSL,ASK,CHART,BOARD,Board,chart,blank} from './fx/chart.js';import {light as light_,rowLamps} from './still.js';import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,OLD,now,LIVE as LAB,PHONE as ON_PHONE} from './util.js';import {gather} from './fx/movers.js';import {Blur,COC_FN,PACK,NEW as LENS,JOIN,AROUND} from './fx/blur.js';import {shut,openBook,lay,BOOKS,TOP,BOOK_GLSL} from './fx/book.js';import {Sky,SKY_GLSL,lookOf,dropSkies,GRAIN} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
 
 /* ---------- 0. Phones and tablets (util.js decides which these are; everybody can ask G.phone) ---------- */
 const PH=G.phone=ON_PHONE;
@@ -433,7 +433,7 @@ export class Engine{
   of('hit',(b,e)=>{b.hurt=Math.min(1,b.hurt+.25+(e.dmg||0)/70)});
   of('dash',b=>{b.dash=1});of('pad',b=>{b.dash=Math.max(b.dash,.6)});of('slam',b=>{b.dash=Math.max(b.dash,.7)});
   of('ko',(b,e)=>{if(e.v!==e.a)b.pop=1});of('spawn',b=>{b.hurt=0});
-  canvas.addEventListener('webglcontextlost',e=>e.preventDefault());canvas.addEventListener('webglcontextrestored',()=>{dropSkies();this.gpu=new GpuClock(r.getContext());this._size='';this.views=0;if(this.level)this.setLevel(this.level);else this.setSky({})});
+  canvas.addEventListener('webglcontextlost',e=>e.preventDefault());canvas.addEventListener('webglcontextrestored',()=>{dropSkies();shut();this.gpu=new GpuClock(r.getContext());this._size='';this.views=0;if(this.level)this.setLevel(this.level);else this.setSky({})});
  }
  /** Sky, sun, haze and reflections from a map's sky block. */
  setSky(s={},id){s=lookOf(id,s);this.skyDef=s;const az=(s.sun?.az??40)*DEG,el=Math.max(4,s.sun?.el??40)*DEG;this.sunDir.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).normalize();
