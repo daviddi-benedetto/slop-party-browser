@@ -82,6 +82,8 @@ function pump(){if(!queue.length){running=false;return}requestAnimationFrame(pum
  if(calm?!urgent&&++skip%3:!urgent||G.phase!=='loading'&&++skip%(gun?10:2))return;const key=queue.shift();if(!pics.has(key))develop(key)}
 function want(key,now){const i=queue.indexOf(key);if(now){if(i>=0){if(wait.get(key)?.length>1)return;queue.splice(i,1)}let n=0;while(n<queue.length&&wait.has(queue[n])&&(key[0]==='w'||queue[n][0]==='c'))n++;queue.splice(n,0,key)}else if(i<0)queue.push(key);if(!running){running=true;requestAnimationFrame(pump)}}
 function image(key,px){const el=document.createElement('canvas');el.width=el.height=Math.min(px||OUT,SMALL?512:768);el.className='toypic';el._key=key;el._px=el.width;fitter?.observe(el);const c=pics.get(key);if(c)paint(el,c);else{(wait.get(key)||wait.set(key,[]).get(key)).push(el);find(key)}if(px>LARGE)enlarge(key,el);return el}
+/** The picture itself, if it is there: {im,x,y,s} = where it lies on its sheet. */
+export const pictureOf=key=>pics.get(key)||null;
 export const cardImage=(id,px)=>image('c:'+id,px),weaponImage=(id,px)=>image('w:'+id,px);
 /** Open all sheets ahead of time, one after another. Only what is missing there is photographed, a little at a time while the player is in the menu. */
 export async function warmPictures(ids=[]){const j=await list();for(let n=0;n<(j?.sheets.length||0);n++)await open(n);if(!j&&!ids.length){await loadArt();ids=Object.keys(ART)}
