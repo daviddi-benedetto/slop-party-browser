@@ -2,7 +2,7 @@
 // finish() turns the thousands of parts into few, small draw calls: see "The packer" below.
 import {THREE,rbox,mesh,bake,weld,C} from './kit.js';
 import {surface,plainSurface} from './surfaces.js';import {own,freeze} from './still.js';import {PHONE,OLD} from './util.js';
-import {mergeGeometries} from './../vendor/addons/BufferGeometryUtils.js';
+import {mergeGeometries} from './../vendor/addons/BufferGeometryUtils.js';import {bundle} from './fx/bundle.js';
 const v=new THREE.Vector3();
 /* ---------- boxes: one soft bevel, 44 triangles instead of 300. The light runs round the edge just the same ---------- */
 const CH=(()=>{const V=[],I=[],e=(a,s)=>{const n=[0,0,0];n[a]=s;return n},put=(s,n,m)=>V.push({s,n,m})-1,at={};
@@ -82,7 +82,7 @@ function follow(I){const g=I.geometry,A=I.instanceMatrix.array;if(!g.boundingSph
 /** Halve a list along its longer side until each part is small or lies within one neighbourhood; a part that reaches over half the map must be smaller still, or you would draw what is behind you. at(p)->[x,z], cost(p)->triangles */
 function regions(list,at,cost,max=5000,room=13,wide=1e9){const out=[],cut=l=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,t=0;for(const p of l){const[x,z]=at(p);x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);t+=cost(p)}
   const w=Math.max(x1-x0,z1-z0);if(l.length<2||w<room||t<(w>wide?max*THIN:max)){out.push(l);return}const k=x1-x0>=z1-z0?0:1;l.sort((a,b)=>at(a)[k]-at(b)[k]);let h=0,i=0;while(i<l.length-1&&h<t/2)h+=cost(l[i++]);cut(l.slice(0,Math.max(1,i)));cut(l.slice(Math.max(1,i)))};cut(list);return out}
-const THIN=.5,WIDE=24,PLAIN=PHONE?11:25;                                // see regions(); metres from which copies wear their simple shape
+const LUMP=PHONE||OLD('bundle')?6500:24500,THIN=.5,WIDE=24,PLAIN=PHONE?11:25;                                // see regions(); metres from which copies wear their simple shape
 /** Two shapes of the same thing: full near you, plain further away. three.js asks before every view it draws (isLOD), so six people each get their own answer; maps drawn from above (shadow, height) always get the full one. */
 class Fade extends THREE.Object3D{constructor(full,plain,ball){super();this.isLOD=this.autoUpdate=true;this.full=full;this.plain=plain;this.ball=ball;plain.visible=false;this.add(full,plain)}
  update(c){const e=c.matrixWorld.elements,b=this.ball,o=b.center,far=c.isPerspectiveCamera===true&&Math.hypot(e[12]-o.x,e[13]-o.y,e[14]-o.z)-b.radius>PLAIN*(c.userData.tall||1);this.full.visible=!far;this.plain.visible=far}}
@@ -129,7 +129,7 @@ export class Level{
    const x0=Math.min(ax,bx,cx)+nx,x1=Math.max(ax,bx,cx)+nx,y0=Math.min(ay,by,cy)+ny,y1=Math.max(ay,by,cy)+ny,z0=Math.min(az,bz,cz)+nz,z1=Math.max(az,bz,cz)+nz;for(const o of g)if(x0>=o[0]&&x1<=o[1]&&y0>=o[2]&&y1<=o[3]&&z0>=o[4]&&z1<=o[5])return true;return false};
   // copies: near and far apart; few small ones simply join the big lumps
   for(const[b,list]of this.many){const P=pieces(b),n=P.reduce((t,p)=>t+shape(p.g).I.length/3,0),near=[],mid=[],far=[];for(const p of list){const d=off(p[0],p[0],p[2],p[2]);(d<14?near:d<40?mid:far).push(p)}
-   if(n*list.length<6500){const M=new THREE.Matrix4();for(const q of list){spot(q,M);for(const p of P)L.push({...p,M:M.clone().multiply(p.M),box:null})}continue}
+   if(n*list.length<LUMP){const M=new THREE.Matrix4();for(const q of list){spot(q,M);for(const p of P)L.push({...p,M:M.clone().multiply(p.M),box:null})}continue}
    [near,mid,far].forEach((l,i)=>{if(!l.length)return;const f=fuse(b,{cell:[0,.1,.26][i]}),t=f.children.reduce((s,m)=>s+m.geometry.index.count/3,0);if(i){for(const r of regions(l,p=>[p[0],p[2]],()=>t,3200,40))this._copies(f,r,false);return}
     const g=t>60?fuse(b,{cell:.1}):null,t2=g?g.children.reduce((s,m)=>s+m.geometry.index.count/3,0):t;
     for(const r of regions(l,p=>[p[0],p[2]],()=>t,7000,14,WIDE)){if(t2>t*.7||(t-t2)*r.length<700){this._copies(f,r,true);continue}
@@ -138,6 +138,6 @@ export class Level{
    const away=d>14||(big&&!p.cast);p.r=place(p,away?null:hide,d>14&&!p.m.map?Math.min(.5,.0055*d):0);if(p.r.I.length)(away?far:near).push(p)}
   for(const[set,cast,room]of[[near,true,13],[far,false,60]])for(const r of byFamily(set,p=>family(p.m).tint||!cast?'':p.cast))for(const l of regions(r.list,p=>[p.x,p.z],p=>p.r.I.length/3,cast?4500:3500,room,cast?WIDE:1e9))stat.add(solidMesh({F:r.F,list:l},cast&&l.some(p=>p.cast)));
   if(!OLD('cull')){const run=[];this.dynamic.traverse(o=>{if(o.isInstancedMesh&&!o.frustumCulled&&!o.boundingSphere&&!o.userData.keep&&(!Object.hasOwn(o.material,'onBeforeCompile')||/^paint_/.test(o.material.name))){o.frustumCulled=true;follow(o);run.push(o,o.instanceMatrix.version)}});if(run.length)this.tick.push(()=>{for(let i=0;i<run.length;i+=2){const v=run[i].instanceMatrix.version;if(v!==run[i+1]){run[i+1]=v;follow(run[i])}}})}
-  this.many.length=0;for(const o of this.group.children)o.parent=null;this.group.children.length=0;this.group=new THREE.Group();const out=new THREE.Group();out.add(stat,this.dynamic);freeze(stat);this.root=out;this.collision=mergeGeometries(this.solid,false);const S=this.collision.userData.ghost=new Uint8Array(this.tris);for(const [a,n] of this.ghosts)S.fill(1,a,a+n);this.solid.length=0;this.packMs=performance.now()-t0;return this}}      // the thousands of loose parts (group) are let go, also by each other: one that a map file kept held all the rest through its parent, 12 to 25 MB
+  this.many.length=0;for(const o of this.group.children)o.parent=null;this.group.children.length=0;this.group=new THREE.Group();const out=new THREE.Group();bundle(stat);out.add(stat,this.dynamic);freeze(stat);this.root=out;this.collision=mergeGeometries(this.solid,false);const S=this.collision.userData.ghost=new Uint8Array(this.tris);for(const [a,n] of this.ghosts)S.fill(1,a,a+n);this.solid.length=0;this.packMs=performance.now()-t0;return this}}      // the thousands of loose parts (group) are let go, also by each other: one that a map file kept held all the rest through its parent, 12 to 25 MB
 const _q=new THREE.Quaternion(),_s=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
 function spot(p,M){_q.setFromAxisAngle(UP,p[3]||0);const s=p[4]??1;return M.compose(v.set(p[0],p[1],p[2]),_q,_s.set(s,s,s))}

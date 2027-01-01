@@ -2,7 +2,7 @@
 // The panorama holds light, not colour: r = sunlight straight through the cloud, g = sunlight bounced about inside, b = skylight, a = how solid. Colours and the glow round the
 // sun are added when it is drawn, so the clouds can drift while the sun stays put, and reflections, haze and dome always agree.
 import * as THREE from 'three';
-import {G} from '../game/state.js';import {clamp,DEG,OLD} from '../util.js';
+import {G} from '../game/state.js';import {clamp,DEG,OLD} from '../util.js';import {SKIES} from '../light/skies.js';
 /** The first picture holds only 5 or 6 bits of fineness per colour (engine.js, slimLight): half a step of still noise before writing, and wide soft gradients (sky, walls, blurred hills) show no bands. */
 export const GRAIN=c=>OLD('buf')?'':`${c}*=1.+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*vec3(.011,.011,.022);`;
 
@@ -95,12 +95,6 @@ export class Sky{
  /** Clouds drift slowly out and back (about 3 degrees a minute): far enough to be alive, never so far that their sunny side is on the wrong side. */
  update(cam,dt){this.group.position.setFromMatrixPosition(cam.matrixWorld);this.t+=dt;this.u.uNight.value.z=this.t;const d=this.u.uDrift.value;d.x=.055*Math.sin(this.t*.0026);if(this.in<1){this.in=Math.min(1,this.in+dt/1.5);d.y=this.in}}
 }
-/** The menu's toy theatre gets the same clouds: a dome for its own small stage. The narrow lens there sees only the lowest strip of sky, so it shows a little more of it and turns blue sooner. */
-export function menuSky(radius=60){const U=skyUniforms(),L=LOOKS.menu,sun=new THREE.Vector3(.55,.62,.35).normalize();U.uPano.value=blank();U.uTop.value.copy(col(L.top));U.uHor.value.copy(col(L.hor));U.uGround.value.set(0xc7dd8c);U.uSunCol.value.set(0xffe2b0);U.uSunDir.value.copy(sun);U.uLit.value.copy(col(L.lit));U.uShade.value.copy(col(L.shade));
- const m=new THREE.Mesh(new THREE.SphereGeometry(radius,32,24),domeMat(U,0,'{float a=atan(d.x,-d.z)*1.25,e=clamp(asin(d.y)*1.3,-1.5,1.5);q=normalize(vec3(d.x,d.y*3.4,d.z));d=vec3(sin(a)*cos(e),sin(e),-cos(a)*cos(e));}'));m.renderOrder=-100;m.frustumCulled=false;
- const ask=()=>bakeClouds('menu',{amount:L.amount,high:L.high,seed:L.seed,sun},t=>{U.uPano.value=t;U.uDrift.value.y=1});ask();let t=0;m.onBeforeRender=()=>{t+=1/60;if(!cache.has('menu')&&!jobs.some(j=>j.key==='menu'))ask();U.uDrift.value.x=.03*Math.sin(t*.006)};return m}
-
-/* ---------- baking it ---------- */
 const FULL='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const HASH=`uvec3 pcg(uvec3 v){v=v*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return v;}
  vec3 hash(ivec3 p,int n){p=((p%n)+n)%n;return vec3(pcg(uvec3(p)+uvec3(n*17+uSeed*131)))/4294967295.;}
@@ -159,7 +153,10 @@ function paint(m,rt,layer=0,x=0,y=0,w=rt.width,h=rt.height){const r=G.renderer,K
  rt.scissorTest=true;rt.scissor.set(x,y,w,h);K.q.material=m;r.setRenderTarget(rt,layer);const t=performance.now();r.render(K.scene,K.cam);const gl=r.getContext(),pb=gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING);if(pb)gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,K.px);if(pb)gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pb);const ms=performance.now()-t;
  rt.scissorTest=false;r.setRenderTarget(was,face);r.autoClear=ac;r.toneMapping=tm;r.shadowMap.autoUpdate=sh;return ms}
 /** Ask for a map's clouds. done(texture) comes at once when they are ready, else a moment later: the work is cut into slices of a few milliseconds. */
-export function bakeClouds(key,o,done){const c=cache.get(key);if(c){cache.delete(key);cache.set(key,c);done(c.rt.texture);return}
+export const asked=new Map();
+/** A short name for what makes a sky: the same numbers always give the same clouds. */
+export const skyHash=o=>{let h=2166136261;for(const c of [o.amount,o.high,o.seed,o.sun.x,o.sun.y,o.sun.z].map(x=>(+x).toFixed(3)).join())h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(36)};
+export function bakeClouds(key,o,done){asked.set(key,o);const c=cache.get(key);if(c){cache.delete(key);cache.set(key,c);done(c.rt.texture);return}
  const j=jobs.find(j=>j.key===key);if(j){j.done.push(done);return}jobs.push({key,o,done:[done]});if(!busy){busy=true;setTimeout(work,0)}}
 let gen=null,left=0;
 /** One helping of baking between two pictures: 12 ms while loading or in the menu, 3 ms during play. A machine that needs a second per picture gets a bigger helping, or it would never finish. */
@@ -168,16 +165,25 @@ function work(){if(!G.renderer||document.hidden&&!navigator.webdriver){setTimeou
   do{if(!gen){if(!jobs.length){busy=false;left=0;return}gen=bake(jobs[0])}const g=gen.next(clamp(room*.7,3,60));if(g.done){gen=null;jobs.shift()}else if(g.value===1)break}while(performance.now()-t<room);left=performance.now();setTimeout(work,play?14:G.phase==='menu'?8:1)}
  catch(e){console.error('sky bake',e);gen=null;jobs.shift();busy=false;if(jobs.length){busy=true;setTimeout(work,50)}}}
 export const stats={};
-function*bake(j){const K=tools(),o=j.o,t0=performance.now(),r=G.renderer;let used=0,worst=0,slow=false;const note=ms=>{used+=ms;worst=Math.max(worst,ms)};
+/** A sky that lies ready made in js/light (tools/light/sky.mjs): fetched and unpacked beside the game, then one draw puts it on the card. Seconds of work for the graphics chip less at the start and in the first fight. Resolves to null when there is none. ?old=sky: always bake. Not on phones: unpacking takes 32 MB for a moment. */
+const ready=o=>{const f=!G.phone&&!OLD('sky')&&!o.live&&SKIES[skyHash(o)];return f?fetch(new URL('../light/'+f,import.meta.url)).then(r=>r.ok?r.blob():Promise.reject(Error(r.status))).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).catch(e=>{console.warn('sky',e.message);return null}):null};
+const UNPACK=`uniform sampler2D uMap;varying vec2 vUv;void main(){float y=clamp(vUv.y*.5,.00025,.49975),g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(textureLod(uMap,vec2(vUv.x,y),0.).rgb,textureLod(uMap,vec2(vUv.x,y+.5),0.).g)+(g-.5)/300.;}`;
+function unpack(im,rt){const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2)),t=new THREE.Texture(im),m=new THREE.ShaderMaterial({vertexShader:FULL,fragmentShader:UNPACK,uniforms:{uMap:{value:t}},depthTest:false,depthWrite:false,blending:THREE.NoBlending,toneMapped:false});Object.assign(t,{flipY:false,generateMipmaps:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.RepeatWrapping,needsUpdate:true});q.frustumCulled=false;
+ const old=kit;kit={q,scene:new THREE.Scene().add(q),cam:new THREE.Camera(),px:new Uint8Array(4)};try{return paint(m,rt)}finally{kit=old;t.dispose();im.close?.();m.dispose();q.geometry.dispose()}}
+function*bake(j){const o=j.o,t0=performance.now(),r=G.renderer;let used=0,worst=0,slow=false;const note=ms=>{used+=ms;worst=Math.max(worst,ms)};
+ const made=ready(o);if(made){let im,there=false;made.then(x=>{im=x;there=true});while(!there&&performance.now()-t0<8000)yield 1;
+  if(im){const w=G.settings?.quality==='low'?2048:4096,rt=new THREE.WebGLRenderTarget(w,w/4,{depthBuffer:false,wrapS:THREE.RepeatWrapping,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});note(unpack(im,rt));keep(j,rt,w);return}}
+ const K=tools();
+ function keep(j,rt,w){cache.set(j.key,{rt});while(cache.size>KEEP){const k=[...cache.keys()].find(k=>k!=='menu'&&k!==j.key);if(!k)break;cache.get(k).rt.dispose();cache.delete(k)}
+ stats[j.key]={size:w,gpu:Math.round(used),wall:Math.round(performance.now()-t0),worst:Math.round(worst)};for(const f of j.done)f(rt.texture)}
  if(!K.ready){const was=r.getRenderTarget(),tm=r.toneMapping,L=[K.noise,K.weather,K.march];r.setRenderTarget(K.map);r.toneMapping=THREE.NoToneMapping;for(const m of L){K.q.material=m;r.compile(K.scene,K.cam)}r.setRenderTarget(was);r.toneMapping=tm;      // the driver compiles on its own thread: come back when it is done
   while(performance.now()-t0<15000&&L.some(m=>{const p=r.properties.get(m).currentProgram;return p?.isReady&&!p.isReady()}))yield 1;K.ready=true}
  if(!K.vol){const mk=n=>{const v=new THREE.WebGL3DRenderTarget(n,n,n,{depthBuffer:false});Object.assign(v.texture,{wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping,wrapR:THREE.RepeatWrapping,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});return v};
-  let n=128,v=mk(64);paint(K.noise,v,0);const p=paint(K.noise,v,0);if(p>4){n=64;slow=true}else{v.dispose();v=mk(n)}yield;                                          // a machine without a real graphics card gets a coarser block
+  let n=128,v=mk(64);paint(K.noise,v,0);const p=paint(K.noise,v,0);if(p>4&&!o.fine){n=64;slow=true}else{v.dispose();v=mk(n)}yield;                                          // a machine without a real graphics card gets a coarser block
   for(let z=0;z<n;z++){K.noise.uniforms.uZ.value=(z+.5)/n;note(paint(K.noise,v,z));if((z&3)===3||slow)yield}K.vol=v;K.slow=slow}
  const W=K.weather.uniforms,M=K.march.uniforms;W.uVol.value=M.uVol.value=K.vol.texture;M.uMap.value=K.map.texture;
  const setup=()=>{W.uSeed.value=o.seed;W.uAmount.value=o.amount;W.uSun.value.copy(o.sun);M.uSun.value.copy(o.sun);M.uHigh.value=o.high};setup();note(paint(K.weather,K.map));yield;
  let w=o.width||(G.phone?(G.engine?.base==='low'?2048:3072):G.settings?.quality==='low'?2048:4096);const mk=()=>new THREE.WebGLRenderTarget(w,w/4,{depthBuffer:false,wrapS:THREE.RepeatWrapping,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});let rt=mk();
  if(!o.width){paint(K.march,rt,0,0,rt.height*.3|0,8,8);const ms=paint(K.march,rt,0,w*.3|0,rt.height*.3|0,64,32),all=ms/2048*w*w/4;let k=w;while(k>1024&&all*(k/w)**2>(navigator.webdriver?600:2600))k/=2;if(k!==w){rt.dispose();w=k;rt=mk()}yield}
  let sz=K.slow?48:160;const H=rt.height,band=K.slow?32:64;for(let y=0;y<H;y+=band)for(let x=0;x<w;){const n=Math.min(sz,w-x),goal=(yield)||9,ms=paint(K.march,rt,0,x,y,n,Math.min(band,H-y));note(ms);x+=n;sz=clamp(Math.round(n*clamp(goal/Math.max(ms,.3),.4,2.2)/16)*16,K.slow?64:16,w)}
- cache.set(j.key,{rt});while(cache.size>KEEP){const k=[...cache.keys()].find(k=>k!=='menu'&&k!==j.key);if(!k)break;cache.get(k).rt.dispose();cache.delete(k)}
- stats[j.key]={size:w,gpu:Math.round(used),wall:Math.round(performance.now()-t0),worst:Math.round(worst)};for(const f of j.done)f(rt.texture)}
+ keep(j,rt,w)}

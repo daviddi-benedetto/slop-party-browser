@@ -5009,7 +5009,7 @@ function setValueV4ui( gl, v ) {
 function setValueT1( gl, v, textures ) {
 
 	const cache = this.cache;
-	const unit = textures.allocateTextureUnit();
+	const unit = place( this, textures );
 
 	if ( cache[ 0 ] !== unit ) {
 
@@ -5038,7 +5038,7 @@ function setValueT1( gl, v, textures ) {
 function setValueT3D1( gl, v, textures ) {
 
 	const cache = this.cache;
-	const unit = textures.allocateTextureUnit();
+	const unit = place( this, textures );
 
 	if ( cache[ 0 ] !== unit ) {
 
@@ -5269,7 +5269,7 @@ function setValueT1Array( gl, v, textures ) {
 
 	const n = v.length;
 
-	const units = allocTexUnits( textures, n );
+	const units = places( this, textures, n );
 
 	if ( ! arraysEqual( cache, units ) ) {
 
@@ -5554,7 +5554,12 @@ function parseUniform( activeInfo, addr, container ) {
 // 2. The shadow maps and the reflections come first, so they keep their places when the program changes and need not be tied on again.
 const SEND = ! /[?&]old=([\w,-]*,)?(send|all)\b/.test( ( typeof location === 'undefined' ? '' : location.search ) || '' ), SHELF = [ 'directionalShadowMap', 'envMap' ];
 const shelf = u => { const i = SHELF.indexOf( u.id ); return i < 0 ? SHELF.length : i; };
-const ROWS = [ [ 'slopLampP', 4 ], [ 'slopLampC', 4 ], [ 'slopDir', 3 ], [ 'slopCol', 3 ] ], fround = Math.fround;
+// 3. The light of the sky (nine numbers times three, the same for everybody) travels in such a row too, and the pictures nearly every material shares have a fixed place at the end of the shelf: a change of program no longer moves them about.
+const ROWS = [ [ 'slopLampP', 4 ], [ 'slopLampC', 4 ], [ 'slopDir', 3 ], [ 'slopCol', 3 ], [ 'lightProbe', 3 ] ], fround = Math.fround;
+const PLACE = { envMap: 15, slopBook: 14, slopSide: 13, directionalShadowMap: 11 }; // two shadow maps: 11 and 12
+const fixOf = u => { if ( u.fix === undefined ) { const p = PLACE[ u.id ]; u.fix = SEND && p !== undefined && ( u.size === undefined || u.size < 3 ) ? p : - 1; } return u.fix; };
+const place = ( u, textures ) => fixOf( u ) < 0 ? textures.allocateTextureUnit() : u.fix;
+const placed = new Int32Array( 2 ), places = ( u, textures, n ) => { if ( fixOf( u ) < 0 ) return allocTexUnits( textures, n ); const r = n === 1 ? placed.subarray( 0, 1 ) : placed; for ( let i = 0; i < n; i ++ ) r[ i ] = u.fix + i; return r; };
 let rowVersion = 0;
 /** One row of numbers. put() writes the next three or four, done() gives it a new version if any of them changed. */
 class Row {
@@ -5572,14 +5577,15 @@ function fillRows( rows, state ) {
 	for ( let i = 0; i < p.length; i ++ ) { const u = p[ i ], o = u.position, c = u.color; P.put( o.x, o.y, o.z, u.distance ); C.put( c.r, c.g, c.b, u.decay ); }
 	for ( let i = 0; i < d.length; i ++ ) { const o = d[ i ].direction, c = d[ i ].color; D.put( o.x, o.y, o.z, 0 ); K.put( c.r, c.g, c.b, 0 ); }
 	for ( let i = 0; i < h.length; i ++ ) { const u = h[ i ], o = u.direction, a = u.skyColor, b = u.groundColor; D.put( o.x, o.y, o.z, 0 ); K.put( a.r, a.g, a.b, 0 ); K.put( b.r, b.g, b.b, 0 ); }
-	P.done(); C.done(); D.done(); K.done();
+	const B = rows[ 4 ], b = state.probe; B.start( b.length ); for ( let i = 0; i < b.length; i ++ ) B.put( b[ i ].x, b[ i ].y, b[ i ].z, 0 );
+	P.done(); C.done(); D.done(); K.done(); B.done();
 	let lit = 0; for ( let i = 0; i < p.length; i ++ ) if ( p[ i ].color.g > 0 ) lit = 1; rows.lit = lit;		// 0: no lamp burns anywhere, the shader leaves that whole part out
 
 }
 function sendRows( gl, uniforms, rows ) {
 
 	const U = uniforms.rows ||= ROWS.map( ( [ name ] ) => uniforms.map[ name ] || null );
-	for ( let i = 0; i < 4; i ++ ) { const u = U[ i ], r = rows[ i ]; if ( u === null || u.sent === r.v || r.a.length === 0 ) continue; u.sent = r.v; if ( r.n === 4 ) gl.uniform4fv( u.addr, r.a ); else gl.uniform3fv( u.addr, r.a ); }
+	for ( let i = 0; i < 5; i ++ ) { const u = U[ i ], r = rows[ i ]; if ( u === null || u.sent === r.v || r.a.length === 0 ) continue; u.sent = r.v; if ( r.n === 4 ) gl.uniform4fv( u.addr, r.a ); else gl.uniform3fv( u.addr, r.a ); }
 	const l = uniforms.lit === undefined ? uniforms.lit = uniforms.map.slopLit || null : uniforms.lit; if ( l !== null && l.sent !== rows.lit ) { l.sent = rows.lit; gl.uniform1f( l.addr, rows.lit ); }
 
 }
@@ -5645,7 +5651,7 @@ class WebGLUniforms {
 		for ( let i = 0, n = seq.length; i !== n; ++ i ) {
 
 			const u = seq[ i ];
-			if ( u.id in values ) r.push( u );
+			if ( u.id in values && ! ( SEND && u.id === 'lightProbe' ) ) r.push( u );
 
 		}
 
@@ -8829,8 +8835,9 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 
 		if ( visible && ( object.isMesh || object.isLine || object.isPoints ) ) {
 
-			if ( ( object.castShadow || ( object.receiveShadow && type === VSMShadowMap ) ) && ( ! object.frustumCulled || _frustum.intersectsObject( object ) ) ) {
+			if ( ( object.castShadow || ( object.receiveShadow && type === VSMShadowMap ) ) && ( object.isBundle === true ? object.sift( _frustum, true ) : ( ! object.frustumCulled || _frustum.intersectsObject( object ) ) && ! ( object.isInstancedMesh === true && object.count === 0 && object.metShade === true ) ) ) { // Slop Party: js/fx/bundle.js
 
+				if ( object.isInstancedMesh === true ) object.metShade = true; // Slop Party
 				object.modelViewMatrix.multiplyMatrices( shadowCamera.matrixWorldInverse, object.matrixWorld );
 
 				const geometry = objects.update( object );
@@ -16027,6 +16034,7 @@ class WebGLRenderer {
 
 		this.renderBufferDirect = function ( camera, scene, geometry, material, object, group ) {
 
+			const shade = scene === null; // Slop Party
 			if ( scene === null ) scene = _emptyScene; // renderBufferDirect second parameter used to be fog (could be null)
 
 			const frontFaceCW = ( object.isMesh && object.matrixWorld.determinant() < 0 );
@@ -16144,7 +16152,14 @@ class WebGLRenderer {
 
 			}
 
-			if ( object.isBatchedMesh ) {
+			if ( object.isBundle === true ) { // Slop Party: js/fx/bundle.js
+
+				const l = shade ? object.shade : object.seen;
+
+				if ( l.n > 1 && extensions.has( 'WEBGL_multi_draw' ) ) renderer.renderMultiDraw( l.s, l.c, l.n );
+				else for ( let i = 0, w = attributes.get( index ).bytesPerElement; i < l.n; i ++ ) renderer.render( l.s[ i ] / w, l.c[ i ] );
+
+			} else if ( object.isBatchedMesh ) {
 
 				if ( object._multiDrawInstances !== null ) {
 
@@ -16643,6 +16658,14 @@ class WebGLRenderer {
 
 		};
 
+		// Slop Party: no copies, or only there for its shadow: no orders to the chip for it
+		function nothing( object ) {
+
+			if ( ! ( object.isInstancedMesh === true && object.count === 0 || object.material.colorWrite === false && object.material.depthWrite === false && object.material.stencilWrite === false ) ) return false;
+			if ( object.met === true ) return true; object.met = true; return false; // the first time it goes through, so that its program is ready when it is needed
+
+		}
+
 		function projectObject( object, camera, groupOrder, sortObjects ) {
 
 			if ( object.visible === false ) return;
@@ -16695,7 +16718,7 @@ class WebGLRenderer {
 
 					if ( EARLY && object.castShadow && ( object.isSkinnedMesh || object.isInstancedMesh ) ) objects.casters.push( object ); // Slop Party: only its shadow may be in the picture
 
-					if ( ! object.frustumCulled || _frustum.intersectsObject( object ) ) {
+					if ( camera.blind !== true && ( object.isBundle === true ? object.sift( _frustum, false ) : ( ! object.frustumCulled || _frustum.intersectsObject( object ) ) && ! nothing( object ) ) ) { // Slop Party: js/fx/bundle.js
 
 						const geometry = objects.update( object );
 						const material = object.material;

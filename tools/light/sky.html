@@ -1,0 +1,6 @@
+<!doctype html><script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script><script type="module">
+// Bakes one sky as the game would, at full size, and hands the bytes to sky.mjs
+import * as THREE from 'three';const{G}=await import('/js/game/state.js'),S=await import('/js/fx/sky.js');const r=G.renderer=new THREE.WebGLRenderer({antialias:false,depth:false});G.phase='menu';G.booting=true;G.settings={quality:'high'};
+self.bake=(key,o)=>new Promise(ok=>S.bakeClouds(key,{...o,sun:new THREE.Vector3(o.sun.x,o.sun.y,o.sun.z),width:4096,fine:true,live:true},t=>{const b=new Uint8Array(4096*1024*4);r.readRenderTargetPixels(t.renderTarget,0,0,4096,1024,b);let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));ok(btoa(s))}));
+const sun=new THREE.Vector3(.55,.62,.35).normalize(),L=S.LOOKS.menu;self.menu={amount:L.amount,high:L.high,seed:L.seed,sun};self.__ready=1;
+</script>

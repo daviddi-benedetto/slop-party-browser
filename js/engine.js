@@ -373,9 +373,18 @@ const shown=o=>{for(;o;o=o.parent){if(!o.visible)return false;if(o.isScene)retur
 
 /** How many arenas besides the one we play in keep their shader programs (about 140 each, roughly 10 MB). 1: going back and forth between two arenas makes none again; an arena from longer ago makes its own again, as at the first visit. 0 saves those 10 MB, 5 keeps them all. */
 const KEPT=1;
+/** Which way of handing a picture over is the quick one on this computer: wait for the card at the end ('end') or not ('off')? Safari on a Mac begins with waiting, everybody else without. Only when a match stays clearly below what the screen could show for ten seconds, the other way is tried: four seconds to settle (an Apple chip needs them to wake up), six to measure. The better one stays and is remembered; the next question comes two minutes later, then ever more rarely. */
+class Hand{
+ constructor(){this.first=CALM?'end':'off';this.way=load('wait.1',this.first);if(this.way!=='end')this.way='off';this.t=this.n=0;this.skip=3;this.was=null;this.rest=120;this.off=!!navigator.webdriver}
+ /** ms = time since the last picture, want = time the screen gives each of them. */
+ see(ms,want){if(this.off||LAB.wait)return;if(G.phase!=='play'||G.paused||G.seats.length!==1||document.hidden||ms>400){this.t=this.n=0;if(this.was)this._end(null);this.skip=Math.max(this.skip,2);return}
+  if(this.skip>0){this.skip-=ms/1000;return}this.t+=ms;this.n++;if(this.t<(this.was?6000:10000))return;const a=this.t/this.n;this.t=this.n=0;
+  if(this.was){this._end(a);return}if(a<want*1.08)return;this.was={way:this.way,a};this.way=this.way==='end'?'off':'end';this.skip=4}
+ _end(a){const w=this.was;this.was=null;if(a!==null&&a<w.a*.94){save('wait.1',this.way);this.log=[w.way,w.a,this.way,a]}else this.way=w.way;this.skip=a===null?20:this.rest;if(a!==null)this.rest=Math.min(this.rest*3,3600)}
+}
 export class Engine{
  constructor(canvas){
-  const r=this.renderer=new THREE.WebGLRenderer({canvas,antialias:false,depth:false,powerPreference:'high-performance',stencil:false,alpha:false});this.canvas=canvas;if(navigator.webdriver||/[?&](phone|memory|bench)=/.test(location.search)){this.ledger=new Ledger(r.getContext());r.resetState()}
+  this.hand=new Hand();const r=this.renderer=new THREE.WebGLRenderer({canvas,antialias:false,depth:false,powerPreference:'high-performance',stencil:false,alpha:false});this.canvas=canvas;if(navigator.webdriver||/[?&](phone|memory|bench)=/.test(location.search)){this.ledger=new Ledger(r.getContext());r.resetState()}
   r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;      // only for scenes others draw straight to the screen (menu stage, card pictures)
   r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.setOpaqueSort(nearFirst);
   const S=this.scene=new THREE.Scene();light_(S);this.camera=new THREE.PerspectiveCamera(75,1,.03,900);this.camera.rotation.order='YXZ';S.add(this.camera);
@@ -618,7 +627,9 @@ export class Engine{
   finally{S.matrixWorldAutoUpdate=true;r.setScissorTest(false);r.setViewport(0,0,this._w,this._h);for(const t of all)t.camera.visible=true;r.info.autoReset=true;if(this.waits==='end'||this.waits!=='off'&&!this._dot)this._mark();this.gpu.end()}}
  /** WAITING FOR THE CARD. Safari on a small Apple chip falls into a slow state of 2 to 4 times the work per picture as soon as script and card take turns resting; while somebody waits for the card it stays fast (measured on a MacBook Neo, full screen: 22 to 35 pictures a second without, 47 with). So at the very end of a picture one dot is asked back, which the card can only answer when it is done.
   *  'end': after everything. 'mid': the dot is made right after the solid pass, so the last passes run while the browser already puts the page together. flush: what is there so far goes to the card at once. One view only: with several it made things worse. Live: self.__old.wait='off' | 'end' | 'mid', self.__old.flush=true | false; ?old=wait: off. */
- get waits(){return LAB.wait||(CALM&&!OLD('wait')&&G.seats.length<2&&G.phase!=='menu'?'end':'off')}
+ get waits(){return LAB.wait||(OLD('wait')||G.seats.length>1&&G.phase!=='menu'?'off':this.hand.way)}
+ /** The menu draws itself (ui/stage.js) and tells us when it is done. */
+ stageDone(){if(this.waits!=='off'){this._mark();this.renderer.setRenderTarget(null)}}
  _mark(){const r=this.renderer;r.setRenderTarget(this._dot||=new THREE.WebGLRenderTarget(1,1,{depthBuffer:false}));r.clear(true,false,false)}
  calm(){if(this.waits==='off'||document.hidden)return 0;const r=this.renderer,g=r.getContext();if(!this._dot)return 0;const t=performance.now(),pb=g.getParameter(g.PIXEL_PACK_BUFFER_BINDING);r.setRenderTarget(this._dot);if(pb)g.bindBuffer(g.PIXEL_PACK_BUFFER,null);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,PX1);if(pb)g.bindBuffer(g.PIXEL_PACK_BUFFER,pb);r.setRenderTarget(null);return this.waited=performance.now()-t}
  /** Dark lines between the views and a quiet blue where nobody sits (the standings lie on top of it: ui/results.js). */
@@ -627,7 +638,7 @@ export class Engine{
  /** Several people: one map of all moving things over the whole arena, drawn once with every body in it. A camera that looks at nothing makes three.js do just the shadow part. */
  _shareSun(){if(!this.q.live){this._noSun();return}if(!this._sunC||this._n%this.q.every)return;this._aim(this.sunLive,this._sunC,this._sunH,220,this._sunUp);this._shadowOnly()}
  /** Draws the moving things' shadow map and no picture. */
- _shadowOnly(){const r=this.renderer,c=this._void||=(()=>{const k=new THREE.OrthographicCamera(-.01,.01,.01,-.01,.1,.2);k.position.set(0,-4000,0);k.updateMatrixWorld();return k})(),tm=r.toneMapping,S=this.scene,au=S.matrixWorldAutoUpdate;
+ _shadowOnly(){const r=this.renderer,c=this._void||=(()=>{const k=new THREE.OrthographicCamera(-.01,.01,.01,-.01,.1,.2);k.position.set(0,-4000,0);k.updateMatrixWorld();k.blind=!OLD('bundle');return k})(),tm=r.toneMapping,S=this.scene,au=S.matrixWorldAutoUpdate;
   this.sunLive.shadow.needsUpdate=true;S.matrixWorldAutoUpdate=false;r.toneMapping=THREE.NoToneMapping;r.setRenderTarget(this._thumb||=slimLight(new THREE.WebGLRenderTarget(64,64,{type:THREE.HalfFloatType})));try{r.render(S,c)}finally{r.toneMapping=tm;S.matrixWorldAutoUpdate=au;r.setRenderTarget(null)}}
  /** Draw one more layer of the scene onto what is already there. 1 = solid things, 2 = glows and smoke, 4 = glass. */
  _more(A,mask){const r=this.renderer,S=this.scene,c=this.camera,au=S.matrixWorldAutoUpdate,ac=r.autoClear;c.layers.mask=mask;S.matrixWorldAutoUpdate=false;r.autoClear=false;r.setRenderTarget(A);try{r.render(S,c)}finally{S.matrixWorldAutoUpdate=au;r.autoClear=ac}}
