@@ -5,7 +5,7 @@ import {Fit} from './fit.js';
 import * as THREE from 'three';
 import {EffectComposer,RenderPass,EffectPass,Effect,EffectAttribute,BlendFunction,BloomEffect,SMAAEffect,SMAAPreset,EdgeDetectionMode,FXAAEffect} from 'postprocessing';
 import {N8AOPostPass} from 'n8ao';import {Shade,LAY} from './fx/shade.js';import {due} from './fx/due.js';
-import './tidy.js';import {simpler} from './fx/simpler.js';import {Walls} from './fx/walls.js';import {SHADE_GLSL,ASK,CHART,BOARD,Board,chart,blank} from './fx/chart.js';import {light as light_,rowLamps} from './still.js';import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,OLD,now,LIVE as LAB,PHONE as ON_PHONE} from './util.js';import {gather} from './fx/movers.js';import {Blur,COC_FN,PACK,NEW as LENS,JOIN,AROUND} from './fx/blur.js';import {openBook,lay,BOOKS,TOP,BOOK_GLSL} from './fx/book.js';import {Sky,SKY_GLSL,lookOf,dropSkies,GRAIN} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
+import './tidy.js';import {simpler} from './fx/simpler.js';import {Walls} from './fx/walls.js';import {SEAM,SHADE_GLSL,ASK,CHART,BOARD,Board,chart,blank} from './fx/chart.js';import {light as light_,rowLamps} from './still.js';import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,OLD,now,LIVE as LAB,PHONE as ON_PHONE} from './util.js';import {gather} from './fx/movers.js';import {Blur,COC_FN,PACK,NEW as LENS,JOIN,AROUND} from './fx/blur.js';import {openBook,lay,BOOKS,TOP,BOOK_GLSL} from './fx/book.js';import {Sky,SKY_GLSL,lookOf,dropSkies,GRAIN} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
 
 /* ---------- 0. Phones and tablets (util.js decides which these are; everybody can ask G.phone) ---------- */
 const PH=G.phone=ON_PHONE;
@@ -123,8 +123,7 @@ void RE_Direct_Physical(const in IncidentLight directLight,const in vec3 geometr
  #ifdef USE_CLEARCOAT
   vec3 coat=vec3(0.);float cr=dot(geometryClearcoatNormal,geometryViewDir),cv=saturate(cr),ca=material.clearcoatRoughness*material.clearcoatRoughness,cq=ca*ca,cg=sqrt(cq+(1.-cq)*cv*cv);
  #endif
- #pragma unroll_loop_start
- for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+${OLD('burn')?'\n #pragma unroll_loop_start\n for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {':' for(int i=0;i<NUM_POINT_LIGHTS;i++){if(float(i)>=slopLit)break;'}
   ${DARK?'if(pointLights[ i ].color.g>0.)':''}{vec3 l=pointLights[ i ].position-geometryPosition;float e=dot(l,l),w=pointLights[ i ].distance;w*=w;
   if(e<w){float nl=dot(geometryNormal,l);vec3 C=pointLights[ i ].color;if(nl>0.&&C.g>0.){
    float k=inversesqrt(e),t=e/w;nl*=k;t=1.-t*t;C*=t*t/max(pow(e,.5*pointLights[ i ].decay),.01);vec3 I=C*nl;lit+=I;
@@ -135,7 +134,7 @@ void RE_Direct_Physical(const in IncidentLight directLight,const in vec3 geometr
    #endif
   }}}
  }
- #pragma unroll_loop_end
+${OLD('burn')?'\n #pragma unroll_loop_end':''}
  reflectedLight.directDiffuse+=lit*BRDF_Lambert(material.diffuseColor);reflectedLight.directSpecular+=shine*(.5*RECIPROCAL_PI);
  #ifdef USE_CLEARCOAT
   clearcoatSpecularDirect+=coat*(.5*RECIPROCAL_PI);
@@ -339,20 +338,32 @@ export class Pacer{
   this.up={t:0,from:this.scale};return this._to(Math.floor((O?to:Math.min(to,this.scale+.06))*50+.01)/50,this.quick?.5:2)/* down at once, up in small steps: in a quiet moment a jump would be seen */}}
 /** Who may stand in the moving things' shadow map? three.js asks this instead of its own frustum: whoever is in the box of the map AND can throw a shadow into the picture. A shadow runs from the thing along the sun's rays down to the lowest floor; if all of that way lies outside of one side of the picture, nobody can see it.
  *  The picture is taken 6 degrees wider on every side and .6 m further back, because one map may serve up to three pictures (fx/due.js), and never narrower than without a sight. ?old=casters = everything in the box. */
+/** How far the flesh of each bone reaches from its joint, in the bone's own measure; worked out once per shape. */
+function reach(o){const g=o.geometry,I=g.attributes.skinIndex,W=g.attributes.skinWeight,P=g.attributes.position,V=o.skeleton.boneInverses;if(g.userData.reach)return g.userData.reach;if(!I||!W)return null;const R=new Float32Array(V.length),v=new THREE.Vector3(),step=Math.max(1,P.count/4000|0);
+ for(let i=0;i<P.count;i+=step)for(let k=0;k<4;k++)if(W.getComponent(i,k)>.2){const b=I.getComponent(i,k);if(V[b])R[b]=Math.max(R[b],v.fromBufferAttribute(P,i).applyMatrix4(o.bindMatrix).applyMatrix4(V[b]).length())}return g.userData.reach=R}
+/** Points all over a shape, no more than 60 cm from any spot of it. */
+function spots(g){if(g.userData.spots!==undefined)return g.userData.spots;const P=g.attributes.position,I=g.index,n=(I||P).count,S=new Map(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),v=new THREE.Vector3();
+ for(let i=0;i<n&&S.size<1500;i+=3){const at=j=>I?I.getX(i+j):i+j;a.fromBufferAttribute(P,at(0));b.fromBufferAttribute(P,at(1)).sub(a);c.fromBufferAttribute(P,at(2)).sub(a);const k=Math.ceil(Math.max(b.length(),c.length())/.5)||1;
+  for(let u=0;u<=k;u++)for(let w=0;w<=k-u;w++){v.copy(a).addScaledVector(b,u/k).addScaledVector(c,w/k);S.set(Math.round(v.x/.5)+','+Math.round(v.y/.5)+','+Math.round(v.z/.5),[Math.round(v.x/.5)*.5,Math.round(v.y/.5)*.5,Math.round(v.z/.5)*.5])}}
+ return g.userData.spots=S.size<1500?new Float32Array([...S.values()].flat()):null}
 class Casters{
  constructor(l){const h=l.shadow;this.box=h.getFrustum();this.on=false;this.all=OLD('casters');this.p=new Float64Array(16);this.d=new THREE.Vector3();this.low=0;this.s=new THREE.Sphere();this.left=this.kept=0;this.board=BOARD?new Board():null;this.M=h.matrix;h.getFrustum=()=>{this.board?.clear();return this}}
  /** Tick the fields of the board this ball can darken: its own shadow falls straight away from the sun, so on the map it lies under itself. A bit wider for the soft edge and for arms that reach out. */
- mark(x,y,z,r){const b=this.board;if(!b)return;const e=this.M.elements;b.tick(e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],(r*1.15+.35)*this.k)}
+ mark(x,y,z,r,s=r*1.15+.35){const b=this.board;if(!b)return;const e=this.M.elements;b.tick(e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],s*this.k)}
+ /** A body is not a ball of 1.6 metres: every bone ticks for the flesh it carries, and no field further out than the ball. */
+ bones(o,c,r){const S=o.skeleton,B=S?.bones,R=B&&reach(o);if(!R||OLD('bones'))return this.mark(c.x,c.y,c.z,r);for(let i=0;i<B.length;i++){const q=R[i];if(!q)continue;const e=B[i].matrixWorld.elements,s=Math.sqrt(Math.max(e[0]*e[0]+e[1]*e[1]+e[2]*e[2],e[4]*e[4]+e[5]*e[5]+e[6]*e[6],e[8]*e[8]+e[9]*e[9]+e[10]*e[10]));this.mark(e[12],e[13],e[14],r,Math.min(r,q*s)*1.05+.27)}}
  /** Things nobody may leave out (many small ones in one body): each ticks for itself. */
- free(o){if(!this.board)return true;const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const q=g.boundingSphere,s=this.s;if(!o.isInstancedMesh){s.copy(q).applyMatrix4(o.matrixWorld);if(o.isSkinnedMesh||!(s.radius<30))this.board.all();else this.mark(s.center.x,s.center.y,s.center.z,s.radius);return true}
+ free(o){if(!this.board)return true;const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const q=g.boundingSphere,s=this.s;if(!o.isInstancedMesh){s.copy(q).applyMatrix4(o.matrixWorld);if(o.isSkinnedMesh||!(s.radius<30))this.board.all();else this.mark3(o,s.center,s.radius);return true}
   if(o.count>400){this.board.all();return true}const m=this.m||=new THREE.Matrix4();for(let i=0;i<o.count;i++){o.getMatrixAt(i,m);s.copy(q).applyMatrix4(m.premultiply(o.matrixWorld));if(s.radius>0)this.mark(s.center.x,s.center.y,s.center.z,s.radius)}return true}
  /** cam = the eye, sun = the way to the sun, low = height of the lowest floor. */
  look(cam,sun,low){if(this.all)return;const e=cam.matrixWorld.elements,P=cam.projectionMatrix.elements,p=this.p,v=Math.max(1/P[5],.6),w=v*P[5]/P[0],a=Math.atan(w)+.11,b=Math.atan(v)+.11;
   for(let i=0;i<4;i++){const c=i>>1?Math.cos(b):Math.cos(a),s=i>>1?Math.sin(b):Math.sin(a),k=i>>1?4:0,q=i&1?-c:c,x=e[k]*q-e[8]*s,y=e[k+1]*q-e[9]*s,z=e[k+2]*q-e[10]*s;p[i*4]=x;p[i*4+1]=y;p[i*4+2]=z;p[i*4+3]=.6-(x*e[12]+y*e[13]+z*e[14])}
   this.d.copy(sun).multiplyScalar(-1/Math.max(.05,sun.y));this.low=low;this.on=true;this.left=this.kept=0}
  intersectsObject(o){const s=this.s;if(o.boundingSphere!==undefined){if(o.boundingSphere===null)o.computeBoundingSphere();s.copy(o.boundingSphere)}else{const g=o.geometry;if(g.boundingSphere===null)g.computeBoundingSphere();s.copy(g.boundingSphere)}s.applyMatrix4(o.matrixWorld);
-  if(!this.box.intersectsSphere(s))return false;if(!this.on){this.mark(s.center.x,s.center.y,s.center.z,s.radius);return true}const c=s.center,r=s.radius,p=this.p,d=this.d,h=Math.max(0,c.y+r-this.low);
-  for(let i=0;i<16;i+=4){const a=p[i]*c.x+p[i+1]*c.y+p[i+2]*c.z+p[i+3]+r;if(a<0&&a+(p[i]*d.x+p[i+1]*d.y+p[i+2]*d.z)*h<0){this.left++;return false}}this.kept++;this.mark(c.x,c.y,c.z,r);return true}
+  if(!this.box.intersectsSphere(s))return false;const own=o.isSkinnedMesh?this.bones:this.mark3;if(!this.on){own.call(this,o,s.center,s.radius);return true}const c=s.center,r=s.radius,p=this.p,d=this.d,h=Math.max(0,c.y+r-this.low);
+  for(let i=0;i<16;i+=4){const a=p[i]*c.x+p[i+1]*c.y+p[i+2]*c.z+p[i+3]+r;if(a<0&&a+(p[i]*d.x+p[i+1]*d.y+p[i+2]*d.z)*h<0){this.left++;return false}}this.kept++;own.call(this,o,c,r);return true}
+ /** Something long or hollow (a ring of boards, a drawbridge): metre by metre along its surface, not the whole ball around it. */
+ mark3(o,c,r){const L=r>2.5&&this.board&&spots(o.geometry);if(!L)return this.mark(c.x,c.y,c.z,r);const m=o.matrixWorld,k=.6*m.getMaxScaleOnAxis()+.35,v=this.v||=new THREE.Vector3();for(let i=0;i<L.length;i+=3){v.set(L[i],L[i+1],L[i+2]).applyMatrix4(m);this.mark(v.x,v.y,v.z,0,k)}}
  intersectsSphere(s){return this.box.intersectsSphere(s)}}
 /** What the graphics card has to remember: adds up every picture, drawing surface and shape the moment it is made and takes it off when it is thrown away. Megabytes in E.memory(). Only in tests (?phone=1, ?memory=1, ?bench=30). */
 const BYTES={0x8058:4,0x8C43:4,0x881A:8,0x8814:16,0x8229:1,0x822B:2,0x822D:2,0x822F:4,0x8C3A:4,0x81A5:2,0x81A6:4,0x8CAC:4,0x88F0:4,0x8D48:1,0x1908:4,0x1907:4,0x1903:1,0x8051:3,0x8C41:3,0x8230:8,0x822E:4,0x8815:12};
@@ -471,9 +482,12 @@ export class Engine{
   this._sunC=c;this._sunH=half+.5;this._aim(sun,c,this._sunH,220,up);
   const hid=[],hide=o=>{if(o.visible){o.visible=false;hid.push(o)}};for(const o of this.scene.children)if(o!==L.root&&!o.isLight)hide(o);for(const o of L.dynamic?.children||[])if(!this._statics.includes(o)&&!o.isLight)hide(o);
   for(const m of this._statics)m.castShadow=true;sun.shadow.needsUpdate=true;
-  const r=this.renderer,rt=this._tiny||=new THREE.WebGLRenderTarget(4,4),ac=r.autoClear;this._topCam.updateMatrixWorld();r.setRenderTarget(rt);this.scene.overrideMaterial=this._flat||=new THREE.MeshBasicMaterial({fog:false,toneMapped:false});r.render(this.scene,this._topCam);this.scene.overrideMaterial=null;this._depthless(sun.shadow.map);r.setRenderTarget(null);r.autoClear=ac;   // only the shadow map matters: one plain material instead of a set of throwaway shaders
+  const r=this.renderer,rt=this._tiny||=new THREE.WebGLRenderTarget(4,4),ac=r.autoClear;this._topCam.updateMatrixWorld();r.setRenderTarget(rt);this.scene.overrideMaterial=this._flat||=new THREE.MeshBasicMaterial({fog:false,toneMapped:false});r.render(this.scene,this._topCam);this._depthless(sun.shadow.map);let front=null;const far=sun.shadow.map;if(SEAM)try{front=this._fronts(L,sun,rt)}catch(e){console.warn('fronts',e.message)}finally{sun.shadow.map=far}this.scene.overrideMaterial=null;r.setRenderTarget(null);r.autoClear=ac;   // only the shadow map matters: one plain material instead of a set of throwaway shaders
  
-  for(const o of hid)o.visible=true;for(const m of this._statics)m.castShadow=false;try{chart(r,sun.shadow.map,sun.shadow.camera.far-sun.shadow.camera.near,sun.shadow.radius*px,sun.shadow.intensity)}catch(e){blank();console.warn('chart',e.message)}}
+  for(const o of hid)o.visible=true;for(const m of this._statics)m.castShadow=false;try{chart(r,sun.shadow.map,sun.shadow.camera.far-sun.shadow.camera.near,sun.shadow.radius*px,sun.shadow.intensity,front)}catch(e){blank();console.warn('chart',e.message)}front?.dispose()}
+ /** The arena once more from the sun, this time the sides that face it: where the light really lands (fx/chart.js, seams). */
+ _fronts(L,sun,rt){const r=this.renderer,S=new Map();L.root.traverse(o=>{const m=o.material;if(!o.isMesh||Array.isArray(m)||!o.castShadow)return;if(!S.has(m))S.set(m,m.shadowSide);m.shadowSide=m.side});
+  sun.shadow.map=null;this._slim(sun);sun.shadow.needsUpdate=true;try{r.setRenderTarget(rt);r.render(this.scene,this._topCam);return sun.shadow.map}finally{for(const[m,s]of S)m.shadowSide=s}}
  /** The arena's shadow map in two bytes a dot instead of four: three.js writes how far away a thing is as four bytes, the coarsest first, and two of them are steps of 3.4 mm; the shader allows for 20. It reads them with the same line as before. Saves 72 MB on ultra. Phones keep theirs until somebody has looked at one. */
  _slim(l,live){const h=l.shadow,w=h.mapSize.x;if(PH||h.map||!live&&this.fatShadows)return;const t=h.map=new THREE.WebGLRenderTarget(w,w,{format:live&&OLD('toymap')?THREE.RGBAFormat:THREE.RGFormat,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});if(live)t.depthTexture=new THREE.DepthTexture(w,w,THREE.UnsignedShortType);t.texture.name=l.name+'.shadowMap';h.camera.updateProjectionMatrix()}
  /** This map is drawn once and then only read: its depth buffer (144 MB on ultra) can go. Every byte counts: at about 1.9 GB for the whole page Safari was seen compiling the game's code anew every 30 seconds, with a late picture each time (its memory guard looks every 30 s, from about 1.55 GB on). A new bake starts with a new map. */

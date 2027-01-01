@@ -5558,7 +5558,7 @@ const SEND = ! /[?&]old=([\w,-]*,)?(send|all)\b/.test( ( typeof location === 'un
 const shelf = u => { const i = SHELF.indexOf( u.id ); return i < 0 ? SHELF.length : i; };
 // 3. The light of the sky (nine numbers times three, the same for everybody) travels in such a row too, and the pictures nearly every material shares have a fixed place at the end of the shelf: a change of program no longer moves them about.
 const ROWS = [ [ 'slopLampP', 4 ], [ 'slopLampC', 4 ], [ 'slopDir', 3 ], [ 'slopCol', 3 ], [ 'lightProbe', 3 ] ], fround = Math.fround;
-const PLACE = { envMap: 15, slopBook: 14, slopSide: 13, directionalShadowMap: 11, slopChart: 10 }; // two shadow maps: 11 and 12
+const PLACE = { envMap: 15, slopBook: 14, slopSide: 13, directionalShadowMap: 11, slopChart: 10, slopSeam: 9 }; // two shadow maps: 11 and 12
 const fixOf = u => { if ( u.fix === undefined ) { const p = PLACE[ u.id ]; u.fix = SEND && p !== undefined && ( u.size === undefined || u.size < 3 ) ? p : - 1; } return u.fix; };
 const place = ( u, textures ) => fixOf( u ) < 0 ? textures.allocateTextureUnit() : u.fix;
 const placed = new Int32Array( 2 ), places = ( u, textures, n ) => { if ( fixOf( u ) < 0 ) return allocTexUnits( textures, n ); const r = n === 1 ? placed.subarray( 0, 1 ) : placed; for ( let i = 0; i < n; i ++ ) r[ i ] = u.fix + i; return r; };
@@ -5572,19 +5572,29 @@ class Row {
 	done() { if ( this.fresh ) { this.fresh = false; this.v = ++ rowVersion; } }
 
 }
-// 4. The board of the moving things' shadows (js/fx/chart.js): 32 x 32 fields, 16 to a number, for everybody the same.
-const live = globalThis.slopLive = new Row( 4 ); live.a = new Float32Array( 64 ).fill( 65535 ); live.v = ++ rowVersion; live.touch = () => { live.v = ++ rowVersion; };
-function sendLive( gl, uniforms ) { const u = uniforms.bits === undefined ? uniforms.bits = uniforms.map.slopBits || null : uniforms.bits; if ( u !== null && u.sent !== live.v ) { u.sent = live.v; gl.uniform4fv( u.addr, live.a ); } }
-function fillRows( rows, state ) {
+// 4. The board of the moving things' shadows (js/fx/chart.js): 64 x 64 fields, 32 to a number, for everybody the same.
+const live = globalThis.slopLive = new Row( 4 ); live.a = new Uint32Array( 128 ).fill( 0xffffffff ); live.v = ++ rowVersion; live.touch = () => { live.v = ++ rowVersion; };
+function sendLive( gl, uniforms ) { const u = uniforms.bits === undefined ? uniforms.bits = uniforms.map.slopBits || null : uniforms.bits; if ( u !== null && u.sent !== live.v ) { u.sent = live.v; gl.uniform4uiv( u.addr, live.a ); } }
+const _burns = [];
+/** Lamps that burn and reach into this view come first, and the shader stops after them (slopLit = how many). The flashes of guns and blasts wait at zero, and another player's flash behind your back lights nothing you see. */
+function burning( lamps, P ) {
+
+	const a = P[ 0 ], b = P[ 5 ], wide = P[ 11 ] === - 1 && P[ 8 ] === 0 && P[ 9 ] === 0, ka = Math.sqrt( a * a + 1 ), kb = Math.sqrt( b * b + 1 ); let n = 0; _burns.length = 0;
+	for ( let i = 0; i < lamps.length; i ++ ) { const u = lamps[ i ], c = u.color, o = u.position, r = u.distance; if ( ! ( c.r > 0 || c.g > 0 || c.b > 0 ) ) continue; if ( wide && r > 0 && ( o.z > r || Math.abs( o.x ) * a + o.z > r * ka || Math.abs( o.y ) * b + o.z > r * kb ) ) continue; _burns[ n ++ ] = u; }
+	return n;
+
+}
+function fillRows( rows, state, camera ) {
 
 	const P = rows[ 0 ], C = rows[ 1 ], D = rows[ 2 ], K = rows[ 3 ], p = state.point, d = state.directional, h = state.hemi;
 	P.start( p.length ); C.start( p.length ); D.start( d.length + h.length ); K.start( d.length + 2 * h.length );
-	for ( let i = 0; i < p.length; i ++ ) { const u = p[ i ], o = u.position, c = u.color; P.put( o.x, o.y, o.z, u.distance ); C.put( c.r, c.g, c.b, u.decay ); }
+	const lit = burning( p, camera.projectionMatrix.elements );
+	for ( let i = 0; i < p.length; i ++ ) { if ( i >= lit ) { P.put( 0, 0, 0, 1 ); C.put( 0, 0, 0, 1 ); continue; } const u = _burns[ i ], o = u.position, c = u.color; P.put( o.x, o.y, o.z, u.distance ); C.put( c.r, c.g, c.b, u.decay ); }
 	for ( let i = 0; i < d.length; i ++ ) { const o = d[ i ].direction, c = d[ i ].color; D.put( o.x, o.y, o.z, 0 ); K.put( c.r, c.g, c.b, 0 ); }
 	for ( let i = 0; i < h.length; i ++ ) { const u = h[ i ], o = u.direction, a = u.skyColor, b = u.groundColor; D.put( o.x, o.y, o.z, 0 ); K.put( a.r, a.g, a.b, 0 ); K.put( b.r, b.g, b.b, 0 ); }
 	const B = rows[ 4 ], b = state.probe; B.start( b.length ); for ( let i = 0; i < b.length; i ++ ) B.put( b[ i ].x, b[ i ].y, b[ i ].z, 0 );
 	P.done(); C.done(); D.done(); K.done(); B.done();
-	let lit = 0; for ( let i = 0; i < p.length; i ++ ) if ( p[ i ].color.g > 0 ) lit = 1; rows.lit = lit;		// 0: no lamp burns anywhere, the shader leaves that whole part out
+	rows.lit = lit;		// 0: no lamp burns anywhere, the shader leaves that whole part out
 
 }
 function sendRows( gl, uniforms, rows ) {
@@ -8380,7 +8390,7 @@ function WebGLLights( extensions ) {
 		}
 
 
-		if ( SEND ) fillRows( state.rows, state ); // Slop Party
+		if ( SEND ) fillRows( state.rows, state, camera ); // Slop Party
 
 	}
 
@@ -17113,7 +17123,7 @@ class WebGLRenderer {
 				uniforms.hemisphereLights.value = lights.state.hemi;
 
 				uniforms.directionalShadowMap.value = lights.state.directionalShadowMap;
-				if ( globalThis.slopBook ) { uniforms.slopBook = globalThis.slopBook; uniforms.slopSide = globalThis.slopSide; } if ( globalThis.slopChart ) uniforms.slopChart = globalThis.slopChart;		// Slop Party: baked light, one pair of pictures for all materials (js/fx/book.js)
+				if ( globalThis.slopBook ) { uniforms.slopBook = globalThis.slopBook; uniforms.slopSide = globalThis.slopSide; } if ( globalThis.slopChart ) uniforms.slopChart = globalThis.slopChart; if ( globalThis.slopSeam ) uniforms.slopSeam = globalThis.slopSeam;		// Slop Party: baked light, one pair of pictures for all materials (js/fx/book.js)
 				uniforms.directionalShadowMatrix.value = lights.state.directionalShadowMatrix;
 				uniforms.spotShadowMap.value = lights.state.spotShadowMap;
 				uniforms.spotLightMatrix.value = lights.state.spotLightMatrix;
