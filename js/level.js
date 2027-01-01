@@ -37,6 +37,8 @@ function family(m){let f=fams.get(m);if(f)return f;f={m,tint:null,fx:null};const
   if(!g||(m.emissive.equals(m.color)&&g<8))f={m:paint(m.clearcoat>0),tint:m.color,fx:[m.roughness,m.metalness,g/8,m.clearcoat||0]}}
  if(m.same)f={m:m.same,tint:m.color,fx:null};
  fams.set(m,f);return f}
+/** Is this part only coloured, so that it can share one paint and one order with its neighbours (tools/mkpacks.mjs)? */
+export const packs=o=>o.isMesh&&!o.isInstancedMesh&&!Array.isArray(o.material)&&o.visible&&!o.userData.keep&&!o.renderOrder&&!!family(o.material).fx&&!(o.material.vertexColors&&o.material.emissive.getHex());
 const shapes=new WeakMap();
 /** Any geometry as plain indexed arrays, worked out once. */
 function shape(g){let s=shapes.get(g);if(s)return s;if(!g.attributes.normal)g.computeVertexNormals();let q=g;if(!g.index){q=new THREE.BufferGeometry();for(const k of['position','normal','uv','color'])if(g.attributes[k])q.setAttribute(k,g.attributes[k]);q=weld(q)}
@@ -79,6 +81,8 @@ export function melt(root){const own=m=>Object.hasOwn(m,'onBeforeCompile')&&!/^p
  const M=new Map(),fam=m=>{let f=M.get(m);if(!f){const g=m.emissive.getHex()?m.emissiveIntensity:0,glow=g>.3;M.set(m,f={tint:glow?m.emissive:m.vertexColors?null:m.color,by:m.color,fx:[m.roughness,m.metalness,glow?Math.min(1,g/8):0,m.clearcoat||0]})}return f};
  const o=new THREE.Mesh(weldAll(A.filter(p=>p.r.I.length),{tint:true,fx:true},fam),paint(A.some(p=>p.m.clearcoat>0)));o.receiveShadow=true;const G=new THREE.Group();G.add(o);
  for(const p of L)if(!plain(p.m)){const n=new THREE.Mesh(p.g,p.m);n.matrixAutoUpdate=false;n.matrix.copy(p.M);n.receiveShadow=true;G.add(n)}return G}
+/** Parts that packs() says yes to, in one body and one paint, looking exactly as before: lacquer, metal and glow are written into the corners. */
+export function lump(root){const L=pieces(root),M=new Map(),fam=m=>{let f=M.get(m);if(!f)M.set(m,f={tint:m.vertexColors?null:m.color,by:m.color,fx:[m.roughness,m.metalness,m.emissive.getHex()?m.emissiveIntensity/8:0,m.clearcoat||0]});return f};for(const p of L)p.r=place(p);const o=new THREE.Mesh(weldAll(L.filter(p=>p.r.I.length),{tint:true,fx:true},fam),paint(L.some(p=>p.m.clearcoat>0)));o.receiveShadow=true;o.castShadow=L.some(p=>p.cast);return o}
 /** Copies that move on their own know where they are: the ball round all of them is measured again whenever somebody moved them, so they are not drawn while they are behind you. Until now they were drawn always. ?old=cull */
 function follow(I){const g=I.geometry,A=I.instanceMatrix.array;if(!g.boundingSphere)g.computeBoundingSphere();const c=g.boundingSphere.center,r=g.boundingSphere.radius,S=I.boundingSphere||=new THREE.Sphere();let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9,k=0;
  for(let i=0,n=I.count*16;i<n;i+=16){const q=Math.max(A[i]*A[i]+A[i+1]*A[i+1]+A[i+2]*A[i+2],A[i+4]*A[i+4]+A[i+5]*A[i+5]+A[i+6]*A[i+6],A[i+8]*A[i+8]+A[i+9]*A[i+9]+A[i+10]*A[i+10]);if(q<1e-8)continue;if(q>k)k=q;

@@ -1,8 +1,9 @@
 // Your own weapon on screen: a floating toy that kicks, sways, bobs, acts out its reload (reload.js) and swings. No hands.
 // Everything is posed in camera space (metres, -Z forward) as if through a fixed gun lens, then the whole rig is shrunk toward the
 // eye (which looks identical) so it stays inside the player's own body and never pokes through walls.
+import {PACKS} from '../weapons/packs.js';import {lump} from '../level.js';
 import * as THREE from 'three';import * as kit from '../kit.js';
-import {bus,clamp,lerp,damp,rand,smooth,easeOut,easeOutBack,wrapPi,Spring,TAU,DEG} from '../util.js';
+import {OLD,bus,clamp,lerp,damp,rand,smooth,easeOut,easeOutBack,wrapPi,Spring,TAU,DEG} from '../util.js';
 import {G,eyePos} from './state.js';import {WEAPONS} from '../weapons/index.js';import {FRAME,holdOf,outline,fence,rest,narrow,THUMB} from './hold.js';import {beatsOf,clickAt,KICK,track,hump,rattle,seg as part01} from './reload.js';import {Puffs} from './puffs.js';
 const {C}=kit,V=THREE.Vector3,Q=THREE.Quaternion;
 const LENS_HIP=60,LENS_ADS=48,REACH=.38;                       // gun lens (vertical degrees) and how far from the eye anything is really drawn
@@ -91,12 +92,18 @@ export function twin(src){const M=new Map(),A=[],kept=[],own=m=>{if(M.has(m))ret
 /** Every gun is built from its file exactly once and then lent out: to the first hand that wants it (used) and as twins to everybody else and to the circles on the floor (shrine.js). Building one takes 20 to 200 ms, a twin under 2, and the graphics card keeps one set of shapes.
  *  cast = which parts throw a shadow by nature; on screen none may. */
 const CAST=new Map();
+/** Screws, rims and grips that always sit still beside each other and are only coloured share one paint and one order to the graphics chip: same look, half the orders for a gun (js/weapons/packs.js, made by tools/mkpacks.mjs). ?old=packs */
+function pack(g,id,loose){const P=PACKS[id];if(!P||OLD('packs'))return;const M=[];g.traverse(o=>{if(o.isMesh)M.push(o)});if(M.length!==P[0])return console.warn('packs: node tools/mkpacks.mjs, '+id);
+ for(const l of P.slice(1)){const t=new THREE.Group(),L=l.map(i=>M[i]),up=L[0].parent,was=[...up.children];for(const m of L){const c=new THREE.Mesh(m.geometry,m.material);m.matrixAutoUpdate&&m.updateMatrix();m.matrix.decompose(c.position,c.quaternion,c.scale);c.castShadow=m.castShadow;t.add(c)}const o=lump(t);o.receiveShadow=L[0].receiveShadow;up.add(o);for(const m of L)m.removeFromParent();const q=loose.find(q=>q.up===up);if(q)q.now=[...up.children];else loose.push({up,was,now:[...up.children]})}}
+const swap=(L,k)=>{for(const q of L){for(const m of q.up.children)m.parent=null;q.up.children=q[k];for(const m of q[k])m.parent=q.up}};
 export function castGun(def){let r=CAST.get(def);if(r)return r;let g;try{g=def.build(kit)}catch(err){console.error('gun '+def.id,err);g=new THREE.Group()}try{def.anim?.(g,{t:0,fire:0,spin:0,reload:-1,ammo:1,charge:0,shots:0},.016)}catch{}   // in its resting shape before it is measured
- const cast=[];g.traverse(o=>{if(o.isMesh)cast.push(o.castShadow)});CAST.set(def,r={g,cast,used:false});return r}
+ const raw=[],loose=[];g.traverse(o=>{if(o.isMesh)raw.push(o.castShadow)});try{pack(g,def.id,loose)}catch(err){console.warn('pack '+def.id,err)}
+ const cast=[];g.traverse(o=>{if(o.isMesh)cast.push(o.castShadow)});CAST.set(def,r={g,cast,raw,loose,used:false});return r}
 /** Before a gun is copied: no part may be in the middle of its act. */
 const atRest=def=>{for(const v of all){const e=v.guns.get(def);if(e?.on)put(e.nodes,e.base)}};
 /** A copy for somewhere in the world, with its shadows. */
-export function worldGun(def){const r=castGun(def);atRest(def);const g=twin(r.g);let i=0;g.traverse(o=>{if(o.isMesh){o.castShadow=r.cast[i++];o.frustumCulled=true}});g.visible=true;return g}
+/** raw: every part by itself, for whoever makes a simpler shape of it. */
+export function worldGun(def,raw){const r=castGun(def),L=raw&&r.loose.length?r.loose:null,C=L?r.raw:r.cast;atRest(def);if(L)swap(L,'was');let g;try{g=twin(r.g)}finally{if(L)swap(L,'now')}let i=0;g.traverse(o=>{if(o.isMesh){o.castShadow=C[i++];o.frustumCulled=true}});g.visible=true;return g}
 /** The knife and the shields: carved once, then copied. */
 const CARVED=new Map(),shared=(id,make)=>{const f=CARVED.get(id);if(f)return twin(f);const o=make();CARVED.set(id,o);return o};
 
