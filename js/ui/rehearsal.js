@@ -4,7 +4,7 @@
 //   They built 40 programs and saved not one of those a fight needs, because the browser mixes its programs by what lies next to each other. Only the real thing helps, so the plates are gone: 6 s less loading where a program takes 0.16 s.
 import {G} from '../game/state.js';
 /** One picture really shown. If the driver is stuck this takes long, and then it has to: that is the wait we want to have here and not in the fight. A hidden window shows none. */
-const picture=()=>new Promise(r=>{let t=setTimeout(r,document.hidden?30:2500);requestAnimationFrame(()=>{clearTimeout(t);r()})});
+let dull=0;const picture=()=>new Promise(r=>{let t=setTimeout(()=>{dull++;r()},document.hidden||dull>1?30:2500);requestAnimationFrame(()=>{dull=0;clearTimeout(t);r()})});      // a window the browser gives no pictures (covered, or just being opened) although it does not say hidden: after two long waits nobody waits for it any more, or the loading took minutes
 export const log=self.__rehearsal={shown:0,air:[]};
 /** Run f while the cover lets the painter look underneath. */
 async function under(cover,f){const s=cover?.style,was=s?.opacity;if(s)s.opacity='.99';try{await picture();return await f()}finally{if(s)s.opacity=was}}
