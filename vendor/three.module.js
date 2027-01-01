@@ -16731,7 +16731,7 @@ class WebGLRenderer {
 
 					if ( EARLY && object.castShadow && ( object.isSkinnedMesh || object.isInstancedMesh ) ) objects.casters.push( object ); // Slop Party: only its shadow may be in the picture
 
-					if ( camera.blind !== true && ( object.isBundle === true ? object.sift( _frustum, false ) : ( ! object.frustumCulled || _frustum.intersectsObject( object ) ) && ! nothing( object ) && ! tiny( object, camera ) ) ) { // Slop Party: js/fx/bundle.js
+					if ( camera.blind !== true && ( object.isBundle === true ? object.sift( _frustum, false, camera ) : ( ! object.frustumCulled || _frustum.intersectsObject( object ) ) && ! nothing( object ) && ! tiny( object, camera ) ) ) { // Slop Party: js/fx/bundle.js
 
 						const geometry = objects.update( object );
 						const material = object.material;

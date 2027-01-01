@@ -11,4 +11,7 @@ play('a strong computer keeps everything',5,4,1,{},none);play('a slow screen (30
 play('small laptop, 21 ms',21,7,1,{},(f,v)=>v>56&&f.sharp>.8&&!f.proc||v>56&&f.sharp>.8);play('weak chip, 30 ms',30,8,1,{},(f,v)=>v>50);play('very weak chip, 60 ms',60,10,1,{len:260},(f,v)=>v>42);play('old chip, 110 ms',110,14,1,{len:400},(f,v)=>v>22);
 play('slow processor, 24 ms',12,24,1,{},(f,v)=>v>54&&f.sharp===1);play('both slow, 28 ms',28,28,1,{len:300},(f,v)=>v>45);play('six people, processor 22 ms',14,22,6,{len:300},(f,v)=>v>54&&f.sharp===1);
 play('something else is slow: never softer for nothing',14,6,1,{floor:30,len:300},f=>f.sharp>.8);
+/** A browser that takes as long as it likes, whatever is drawn (Safari on a MacBook: 21.5 ms, single seconds between 18 and 30). 40 fights of five minutes: how much of the time is the picture softer for nothing? */
+{let soft=0,all=0,ends=0;for(let k=1;k<=40;k++){const f=new Fit();f.begin(1);let t=0,s=k*7919,sec=-1,m=21.5;const r=()=>(s=s*16807%2147483647)/2147483647;while(t<300){if((t|0)!==sec){sec=t|0;m=21.5*(1+(r()+r()+r()-1.5)*.28)}f.see(m,4,16.67);t+=m/1000;all+=m;if(f.sharp<1)soft+=m}if(f.ladder[(f.saved[1]||[0])[0]].sharp)ends++}
+ const ok=ends<=2&&soft/all<.12;if(!ok)bad++;console.log((ok?'ok   ':'BAD  ')+'a browser with moods keeps its sharpness       soft',(soft/all*100).toFixed(1)+'% of the time,',ends,'of 40 fights end soft')}
 console.log(bad?bad+' BAD':'all fine');process.exit(bad?1:0);
