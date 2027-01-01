@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {EffectComposer,RenderPass,EffectPass,Effect,EffectAttribute,BlendFunction,BloomEffect,SMAAEffect,SMAAPreset,EdgeDetectionMode,FXAAEffect} from 'postprocessing';
 import {N8AOPostPass} from 'n8ao';import {Shade,LAY} from './fx/shade.js';import {due} from './fx/due.js';
-import './tidy.js';import {light as light_,rowLamps} from './still.js';import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,OLD,PHONE as ON_PHONE} from './util.js';import {Blur,COC_FN,PACK,NEW as LENS,JOIN,AROUND} from './fx/blur.js';import {Sky,SKY_GLSL,lookOf,dropSkies,GRAIN} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
+import './tidy.js';import {light as light_,rowLamps} from './still.js';import {G} from './game/state.js';import {seatOf,withSeat} from './game/seats.js';import {bus,clamp,damp,DEG,load,save,OLD,now,LIVE as LAB,PHONE as ON_PHONE} from './util.js';import {Blur,COC_FN,PACK,NEW as LENS,JOIN,AROUND} from './fx/blur.js';import {Sky,SKY_GLSL,lookOf,dropSkies,GRAIN} from './fx/sky.js';import {GpuClock,probe} from './bench.js';
 
 /* ---------- 0. Phones and tablets (util.js decides which these are; everybody can ask G.phone) ---------- */
 const PH=G.phone=ON_PHONE;
@@ -33,6 +33,7 @@ const LOOK=PH?4:6,SOFT=PH?6:12;                       // looks into the shadow m
 const FEW=!OLD('sunlook'),TURN=!OLD('turn'),DARK=!OLD('dark'),disk=(name,n,o)=>`const vec2 ${name}[${n}]=vec2[${n}](${Array.from({length:n},(_,j)=>{const i=o?o[j]:j,q=Math.sqrt((i+.5)/n),t=i*2.3999632;return`vec2(${(q*Math.cos(t)).toFixed(7)},${(q*Math.sin(t)).toFixed(7)})`}).join()});`;      // the places of the looks: worked out once here, and only turned in the shader
 const SUN_GLSL=`
 #if ${RIG}
+ float slopFar=0.,slopFlat=0.;      // 0 near, 1 far: see farDiet
  float sunNoise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
  ${disk('SUN4',4)}
  ${disk('SUNL',LOOK,FEW&&LOOK===6?[0,5,4,3,1,2]:0)}
@@ -48,6 +49,7 @@ const SUN_GLSL=`
   for(int i=0;i<${LOOK};i++){vec2 o=T*SUNL[i]*maxR;float d=unpackRGBAToDepth(texture2D(m,c.xy+o));if(d<z+dot(o,g)){n+=1.;sum+=d;}${FEW?'if(i==3&&n<.5)return 1.;':''}${FEW&&DARK&&LOOK===6?'if(i==3&&n>3.5&&(z-sum*.25)*pen<maxR*.6)return 0.;':''}}      // all four in shadow, and what throws it so near that its soft edge is narrower than their ring: dark for certain
   if(n<.5)return 1.;if(n>${LOOK-.5})return 0.;
   float r=clamp((z-sum/n)*pen,texel*1.5,maxR),s=0.;
+  ${LOOK===6?'if(slopFar>=1.){for(int i=0;i<6;i++){vec2 o=T*SUNL[i]*r;s+=step(z+dot(o,g),unpackRGBAToDepth(texture2D(m,c.xy+o)));}return s/6.;}':''}
   for(int i=0;i<${SOFT};i++){vec2 o=T*SUNS[i]*r;s+=step(z+dot(o,g),unpackRGBAToDepth(texture2D(m,c.xy+o)));}
   return s/${SOFT}.;}
  // 0 = roofed over, 1 = open sky. The map holds blurred height and height squared; z is the height of this point in metres.
@@ -78,7 +80,7 @@ ${stock}
   // a small lamp costs nothing where it does not reach or where the surface looks away from it (the flashes of guns and blasts wait at zero all the time)
   SC.lights_pars_begin=SC.lights_pars_begin.replace(/light\.color = pointLight\.color;/,'if(dot(lVector,lVector)>=pointLight.distance*pointLight.distance&&pointLight.distance>0.||pointLight.color==vec3(0.)){light.color=vec3(0.);light.visible=false;return;}$&');
   const p0=SC.lights_fragment_begin.indexOf('getPointLightInfo('),p1=SC.lights_fragment_begin.indexOf('RE_Direct(',p0);if(p0>0&&p1>0)SC.lights_fragment_begin=SC.lights_fragment_begin.slice(0,p1)+'if(directLight.visible&&dot(geometryNormal,directLight.direction)>0.)'+SC.lights_fragment_begin.slice(p1);
-  surfaceDiet();SC.lights_fragment_begin=SC.lights_fragment_begin.replace('#if defined( USE_LIGHT_PROBES )',`#if defined( USE_LIGHT_PROBES ) && !( ${RIG} )`);rowLamps(SC);
+  surfaceDiet();farDiet();SC.lights_fragment_begin=SC.lights_fragment_begin.replace('#if defined( USE_LIGHT_PROBES )',`#if defined( USE_LIGHT_PROBES ) && !( ${RIG} )`);rowLamps(SC);
   SC.lights_fragment_maps+=`
 #if ${RIG} && defined( RE_IndirectDiffuse )
  float openSky=skyOpen(),roof=mix(.62,1.,openSky);irradiance*=roof;iblIrradiance*=roof;
@@ -162,7 +164,7 @@ ${stock}
   if(material.clearcoat>0.)clearcoatRadiance+=slopMirror(geometryViewDir,geometryClearcoatNormal,material.clearcoatRoughness);
   if(matt&&material.clearcoat>.25)radiance+=clearcoatRadiance;else
  #endif
- `}if(matt&&material.roughness>=.8)radiance+=air;else radiance+=slopMirror(geometryViewDir,geometryNormal,material.roughness);}
+ `}if(matt&&material.roughness>=(slopFar>=1.?.5:.8))radiance+=air;else{vec3 see=slopMirror(geometryViewDir,geometryNormal,material.roughness);if(matt&&slopFar>0.&&material.roughness>=.5)see=mix(see,air,slopFar);radiance+=see;}}
  ${OLD('onecoat')?`#ifdef USE_CLEARCOAT
   clearcoatRadiance+=slopMirror(geometryViewDir,geometryClearcoatNormal,material.clearcoatRoughness);
  #endif`:''}
@@ -170,6 +172,31 @@ ${stock}
 `+SC.lights_fragment_maps+`
 #endif
 `}}
+
+/** FAR AWAY (?old=far, live: self.__old.far=true): past FAR metres a scratch or a pore is smaller than a dot, yet its two pictures are the dearest reads of the whole surface. There a surface keeps its colour picture and its shape, and takes its evenness from the smallest copy; the last third of the way melts from one to the other. The distance sits in two unused numbers of the third sun (skyLight.shadow.radius and .intensity), so it can differ from view to view. */
+// What is carved into a surface (its tiles, its bricks) shows for longer than scratches do: a roof 17 m away went flat without it. So that goes only at CARVED metres (melting from two thirds of the way).
+export const FAR=15,CARVED=45;
+function farDiet(){const swap=(k,a,b)=>{if(!SC[k].includes(a))return console.error('engine: three.js surface code changed: '+k);SC[k]=SC[k].replace(a,b)},far=`#if ${RIG}`;
+ swap('roughnessmap_fragment','float roughnessFactor = roughness;',`float roughnessFactor = roughness;
+${far}
+ {float s=length(vViewPosition);slopFar=smoothstep(.68,1.,s/directionalLightShadows[2].shadowRadius);slopFlat=smoothstep(.68,1.,s/directionalLightShadows[2].shadowIntensity);}
+#endif`);
+ swap('roughnessmap_fragment','vec4 texelRoughness = texture2D( roughnessMap, vRoughnessMapUv );',`${far}
+ vec4 texelRoughness;if(slopFar<1.)texelRoughness=texture2D(roughnessMap,vRoughnessMapUv);if(slopFar>0.){vec4 q=textureLod(roughnessMap,vRoughnessMapUv,99.);texelRoughness=slopFar<1.?mix(texelRoughness,q,slopFar):q;}
+#else
+ vec4 texelRoughness = texture2D( roughnessMap, vRoughnessMapUv );
+#endif`);
+ swap('normal_fragment_maps','vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',`${far}
+ if(slopFlat<1.){
+#endif
+ vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;`);
+ swap('normal_fragment_maps','normal = normalize( tbn * mapN );',`${far}
+ mapN=mix(mapN,vec3(0.,0.,1.),slopFlat);
+#endif
+ normal = normalize( tbn * mapN );
+${far}
+ }
+#endif`)}
 
 /** The blurriest picture of the sky (6 sides of 16 dots in the corner of the PMREM sheet) as nine numbers a colour, fitted by least squares. A sky changes with height (y) and toward the sun (d), so the nine go with 1, y, yy, yyy, d, dd, ddd, dy, dyy: 2 to 3 percent off, 6 in the dark Slop Palace (the usual x, y, z formula: 6 to 19). t: the sheet, sun: where it stands, out: nine vectors. Returns the mean error as a share of the mean light. */
 export function skySums(r,t,sun,out){const g=r.getContext(),pb=g.getParameter(g.PIXEL_PACK_BUFFER_BINDING),px=new Float32Array(48*32*4),A=[...Array(9)].map(()=>new Float64Array(12)),B=new Float64Array(9),all=[];r.setRenderTarget(t);if(pb)g.bindBuffer(g.PIXEL_PACK_BUFFER,null);g.readPixels(288,t.height-64,48,32,g.RGBA,g.FLOAT,px);if(pb)g.bindBuffer(g.PIXEL_PACK_BUFFER,pb);
@@ -625,6 +652,7 @@ export class Engine{
   if(!cam.parent)S.add(cam);cam.updateMatrixWorld();this.sky.update(cam,seat===G.seats[0]?k:0);if(n>1)this.sky.group.updateMatrixWorld();this.haze.aim(cam);
   const gun=G.vm?.gun;if(gun!==seat._gun||this._n%90===0){seat._gun=gun;for(const c of seat.camera.children)c.traverse(o=>{if(o.castShadow&&o.isMesh)o.castShadow=false});       // your own gun is too close to the eye for the shadow map
    if(G.vm?.guns)for(const e of G.vm.guns.values())if(e.g&&!e.g._lazy){e.g._lazy=true;e.g.updateMatrixWorld=lazyMatrix}}                                              // the 27 guns you are not holding need no sums either
+  {const s=this.skyLight.shadow,o=now('far');s.radius=o?1e6:FAR;s.intensity=o?1e6:LAB.carved||CARVED}
   if(!this.q.live){if(n<2)this._noSun()}else if(n<2&&this._n%this.q.every===0&&due(cam,dt)){       // moving-things shadow (fx/due.js: only when its lateness would show): a box ahead of the camera, snapped to whole texels so edges never crawl
    const e=cam.matrixWorld.elements;c0.set(-e[8],0,-e[10]).normalize().multiplyScalar(LIVE*.58);c0.x+=e[12];c0.y=e[13]-1;c0.z+=e[14];X.set(0,1,0).cross(this.sunDir).normalize();Y.copy(this.sunDir).cross(X);const tx=LIVE*2/this.q.live;
    const a=Math.round(c0.dot(X)/tx)*tx,b=Math.round(c0.dot(Y)/tx)*tx,d=c0.dot(this.sunDir);c0.copy(X).multiplyScalar(a).addScaledVector(Y,b).addScaledVector(this.sunDir,d);this._aim(this.sunLive,c0,LIVE,110);this.sunLive.shadow.needsUpdate=true;this.casters.look(cam,this.sunDir,this.area?this.area.min.y:-3)}

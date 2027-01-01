@@ -3,6 +3,8 @@
 export const PHONE=(()=>{const g=globalThis,q=/[?&]phone=([01])/.exec(g.location?.search||''),n=g.navigator;return q?q[1]==='1':!!(g.matchMedia?.('(hover:none) and (pointer:coarse)').matches||n?.platform==='MacIntel'&&n.maxTouchPoints>1)})();
 /** ?old=name,name in the address: the way it was before a saving was made, so a real machine can measure each saving by itself. ?old=all: none of them. */
 export const OLD=(()=>{const L=new Set((/[?&]old=([\w,-]+)/.exec(globalThis.location?.search||'')?.[1]||'').split(',').filter(Boolean));return n=>L.has(n)||L.has('all')})();
+/** The same switches while the game runs, for before-and-after measuring: self.__old.far=true puts the old way back at once. Only the savings that ask here can change live. */
+export const LIVE=globalThis.__old||(globalThis.__old={}),now=n=>LIVE[n]??OLD(n);
 /** What of an attribute goes to the graphics chip. sendTop: the first n things, nothing else counts; sendOne: also n things from number s on; sendAll: everything. Never a bare needsUpdate beside them: with ranges waiting it would send only those. ?old=ranges */
 const WHOLE=OLD('ranges');
 export const sendAll=a=>{a.clearUpdateRanges();a.needsUpdate=true;if(!WHOLE)a.addUpdateRange(0,a.array.length)};
