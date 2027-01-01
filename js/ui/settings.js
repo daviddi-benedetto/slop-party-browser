@@ -12,8 +12,8 @@ export const PRESETS={
  ultra: {shadows:'ultra', ao:'high',aa:'smaaultra',bloom:1, dof:true, effects:'high',  resScale:1}};
 // phones: engine.js counts the dots of a small screen itself, so nothing is made softer here; Balanced goes without the three things a phone pays most for (speed20's numbers)
 if(phone){for(const q of['low','medium','high'])PRESETS[q].resScale=1;Object.assign(PRESETS.medium,{ao:'off',aa:'smaa',dof:false})}
-const PART=Object.keys(PRESETS.high),VER=8,FIRST=phone?'medium':'high';      // FIRST: the quality a new player starts with. Measured on a small laptop (MacBook Neo, full screen, full sharpness): simpler steps are not faster there
-export const DEFAULTS={sens:1,aimSens:1,padSens:1,touchSens:1,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false,autoQuality:phone,invertY:false,aimAssist:1,rumble:true,pauseKey:'KeyP',
+const PART=Object.keys(PRESETS.high),VER=9,FIRST=phone?'medium':'high';      // FIRST: the quality a new player starts with. Measured on a small laptop (MacBook Neo, full screen, full sharpness): simpler steps are not faster there
+export const DEFAULTS={sens:1,aimSens:1,padSens:1,touchSens:1,touchSize:1,touchAlpha:.8,touchLeft:false,autoFire:false,autoQuality:true,invertY:false,aimAssist:1,rumble:true,pauseKey:'KeyP',
  toggleCrouch:false,toggleSprint:false,toggleAim:false,autoSprint:false,rawMouse:true,shake:1,numbers:true,crosshair:true,rude:true,firstCard:true,outline:'normal',
  quality:FIRST,...PRESETS[FIRST],resolution:'native',adaptive:phone,adaptiveMin:phone?.6:.75,frameRate:phone?'60':'display',vsync:true,      // a computer draws every dot of its screen at every refresh of it, and never gets softer by itself: clarity first, whoever wants it softer in heavy moments switches that on; a phone keeps what saves its battery
  speedBlur:0,sharpen:phone?.4:1,vignette:.5,brightness:1,contrast:1,saturation:1,fov:90,splitLayout:'side',showFps:false,textSize:1};
@@ -29,6 +29,7 @@ export function restore(o){const s={...DEFAULTS};o=o&&typeof o==='object'?{...o}
  if(!(o.v>=6))for(const k in WAS)if(o[k]===WAS[k])delete o[k];                                                      // the whole list is saved at every start, so an old default looks just like a choice. Whatever still stands on it follows to the new one, once
  if(!phone&&!(o.v>=7)){if(o.adaptiveMin===.6)delete o.adaptiveMin;if(o.adaptive===false&&o.quality!=='ultra'&&o.quality!=='custom')delete o.adaptive}      // version 6 had it off on computers: whoever plays on the default quality follows to the new default, whoever picked 'ultra' or a mix keeps what was picked
  if(!phone&&!(o.v>=8)){if(o.adaptive===true&&(o.quality||FIRST)===FIRST)delete o.adaptive}      // version 7 had it on by default: full sharpness is the default again
+ if(!phone&&!(o.v>=9)&&(o.quality||FIRST)===FIRST)delete o.autoQuality;      // until version 8 a computer never fitted itself (fit.js), and that was nobody's choice
  if(o.aa==='fxaa')o.aa='smaa';                                                                                      // one way of smoothing since 1.9.1
  if(phone&&!(o.v>=3)&&o.quality!=='custom')for(const k of PART)delete o[k];                                          // the presets got other numbers on phones: that is not a mix of your own
  if(PRESETS[o.quality])Object.assign(s,PRESETS[o.quality]);
@@ -267,6 +268,7 @@ const K={
  ao:{label:'Contact shadows',ic:'ground',cost:2,o:ops(['off','Off'],['low','Low'],['high','High']),why:'The soft dark line where things touch (ambient occlusion).'},
  aa:{label:'Anti-aliasing',ic:'stairs',cost:1,o:ops(['off','Off'],['smaa','On'],['smaaultra','Best']),why:'No jagged edges. Best looks harder and costs a good deal more.'},
  effects:{label:'Particles',ic:'flame',cost:1,o:ops(['low','Few'],['medium','Medium'],['high','All']),why:'Sparks, stuffing, smoke and stars.'},
+ autoQuality:{label:'Fits your computer',ic:'speed',cost:0,why:'On: if your computer can\'t keep up, the game drops what you would miss least, such as contact shadows and far details. Sharpness goes last. Off: it always draws exactly what you picked.'},
  bloom:{label:'Glow',ic:'bolt',f:pct,st:.1,cost:1,why:'Bright things shine past their edges (bloom).'},
  dof:{label:'Depth of field',ic:'focus',cost:2,why:'Soft focus past the edge of the arena. Where you fight stays sharp.'},
  speedBlur:{label:'Motion blur',ic:'dash',f:v=>v?pct(v):'Off',st:.1,cost:1,why:'The edges streak when you dash.'},
@@ -303,7 +305,7 @@ const PAGES={
  game(){const pad=padHere(),t=handy();return t?list('textSize','outline','crosshair','shake','numbers','rude','firstCard','sprint',wipe()):list('textSize','outline','crosshair','shake','numbers','rude','firstCard',pad&&'aimAssist',pad&&'rumble','#Hold or tap','sprint','toggleAim','toggleCrouch',wipe())},
  controls(){const pad=padHere(),t=handy();return list(!t&&'sens',!t&&'rawMouse',!t&&'pauseKey',pad&&'padSens',t&&'touchSens','aimSens','invertY',wipe(),!t&&'#What the buttons do',!t&&keys())},
  display(){info=h('div.st-plate');queueMicrotask(facts);const t=handy();return t?list(fullRow(),'frameRate','fov','brightness','contrast','saturation',padHere()&&'splitLayout','#For the curious',info,'adaptive','adaptiveMin','showFps',wipe()):list(info,'win','resolution','resScale','adaptive','adaptiveMin','frameRate','vsync','#View','fov','splitLayout','brightness','contrast','saturation','showFps',wipe())},
- graphics:()=>list('quality','#In detail','shadows','ao','aa','effects','bloom','dof','#To your taste','speedBlur','sharpen','vignette',wipe()),
+ graphics:()=>list('quality',...(phone?[]:['autoQuality']),'#In detail','shadows','ao','aa','effects','bloom','dof','#To your taste','speedBlur','sharpen','vignette',wipe()),
  sound:()=>list('vol_master','vol_sfx','vol_music','vol_ui',wipe()),
  credits};
 const OLD={aim:'controls',video:'graphics',keys:'controls',settings:null};

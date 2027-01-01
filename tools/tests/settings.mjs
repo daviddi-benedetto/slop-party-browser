@@ -40,7 +40,7 @@ const PLAY={paused:false,full:true,mouse:true,menu:false,click:false,say:'',stay
 if(!only||only==='defaults'){console.log('defaults and saved settings');
  const NEW={fov:90,adaptive:false,frameRate:'display',speedBlur:0,sharpen:1},OLD={fov:85,adaptive:true,frameRate:'60',speedBlur:1,sharpen:.4},pick=s=>Object.fromEntries(Object.keys(NEW).map(k=>[k,s[k]]));
  const a=await open(),r=(o,q=a)=>q.p.evaluate(o=>set.restore(o),o);
- ok('a new player',pick(await r({})),NEW);ok('version is written',(await r({})).v,8);
+ ok('a new player',pick(await r({})),NEW);ok('version is written',(await r({})).v,9);ok('fits itself from version 9 on, unless a quality was picked by hand',await a.p.evaluate(()=>[{},{v:8,quality:'high',autoQuality:false},{v:8,quality:'ultra',autoQuality:false},{v:8,quality:'custom',ao:'off',autoQuality:false},{v:9,quality:'high',autoQuality:false}].map(o=>set.restore(o).autoQuality)),[true,true,false,false,false]);
  ok('version 5, never touched',pick(await r({...OLD,v:5})),NEW);
  const mine={fov:104,adaptive:true,frameRate:'120',speedBlur:.5,sharpen:0};ok('version 5, everything chosen: only the row that stood on its default moves',pick(await r({...mine,v:5})),{...mine,adaptive:false});
  ok('version 5, two rows chosen',pick(await r({...OLD,fov:110,sharpen:.75,v:5})),{...NEW,fov:110,sharpen:.75});
@@ -52,7 +52,7 @@ if(!only||only==='defaults'){console.log('defaults and saved settings');
  ok('nonsense is ignored',pick(await r({v:5,fov:'x',sharpen:null,pauseKey:'KeyW'})),NEW);ok('rude jokes: on for everybody, off stays off, nonsense is on',await a.p.evaluate(()=>[{},{v:6,rude:false},{v:6,rude:'no'}].map(o=>set.restore(o).rude)),[true,false,true]);ok('a pause key that the game needs is refused',(await r({v:6,pauseKey:'KeyW'})).pauseKey,'KeyP');
  await a.c.close();
  const s=await open({saved:{settings:{...OLD,fov:85,outline:'strong',v:5}}});ok('from the browser\'s own memory, as at a real start',await s.p.evaluate(()=>[G.settings.fov,G.settings.adaptive,G.settings.frameRate,G.settings.outline]),[90,false,'display','strong']);
- ok('and written back once',await s.p.evaluate(()=>{const o=JSON.parse(localStorage.getItem('slop.settings'));return[o.v,o.fov,o.sharpen]}),[8,90,1]);await s.c.close();
+ ok('and written back once',await s.p.evaluate(()=>{const o=JSON.parse(localStorage.getItem('slop.settings'));return[o.v,o.fov,o.sharpen]}),[9,90,1]);await s.c.close();
  const t=await open({query:'?phone=1',w:844,h:390,touch:true}),TEL={fov:90,adaptive:true,frameRate:'60',speedBlur:0,sharpen:.4};ok('phone, new',pick(await r({},t)),TEL);ok('phone, version 5',pick(await r({...OLD,v:5},t)),TEL);ok('phone, 30 pictures chosen',(await r({...OLD,frameRate:'30',v:5},t)).frameRate,'30');await t.c.close()}
 
 // ---------------------------------------------------------------- 2. every refresh of every screen

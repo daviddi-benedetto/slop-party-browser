@@ -1,0 +1,38 @@
+// The game fits itself to the computer it runs on. Everybody begins with the full picture at full sharpness; only a machine that really can't keep up gives something up, in the order in which one misses it least.
+// Two ladders, because two things can be too slow: the graphics chip (every dot) and the processor (every thing that has to be asked for). A step stays only when it made the game quicker; if it did not, two more are tried together with it, and if that does not help either, all of them are taken back. Less sharpness has to prove itself twice: a quiet corner of the map also makes a game quicker.
+// Behind the loading picture the engine measures the first view (engine.js suit()); in the fight this class watches. What it found is kept per number of people for the next start. Whoever picks a quality by hand switches it off (settings: autoQuality). ?old=fit
+import {OLD,load,save} from './util.js';
+/** ao 2 fine, 1 coarse, 0 none · every: pictures one map of moving shadows serves · live: its size · dof · glow: steps less · fx: steps fewer bits · sharp: share of the dots each way · thrift: how soon far and small things get simpler. up: only when a picture takes longer than this (ms). */
+const ONE=[{},{ao:1,every:2},{ao:0,every:2,glow:1},{ao:0,every:2,glow:1,dof:0,live:1024},{ao:0,every:2,glow:1,dof:0,live:1024,fx:1,sharp:.85,up:20.5},{ao:0,every:2,glow:1,dof:0,live:1024,fx:1,sharp:.72,up:22},{ao:0,every:3,glow:2,dof:0,live:1024,fx:2,sharp:.6,up:28}],
+ MANY=[{},{every:2,glow:1},{every:3,glow:1,live:1024,fx:1},{every:3,glow:1,live:1024,fx:1,sharp:.85,up:20.5},{every:3,glow:2,live:1024,fx:1,sharp:.72,up:22},{every:3,glow:2,live:1024,fx:2,sharp:.6,up:28}],
+ PROC=[{},{thrift:1,every:2},{thrift:2,every:3,fx:1},{thrift:3,every:3,fx:2}],NONE={};
+export class Fit{
+ constructor(on=()=>true){this.ask=on;this.card=this.proc=0;this.people=1;this.saved=load('fit.1',{})||{};this.still=false;this.tell=null;this.log=[];this.reset()}
+ get on(){return !OLD('fit')&&this.ask()}
+ get ladder(){return this.people>2?MANY:ONE}
+ /** What may be drawn at most right now. */
+ get caps(){return this.on?this.ladder[this.card]||NONE:NONE}
+ get work(){return this.on?PROC[this.proc]:NONE}
+ get thrift(){return this.work.thrift||0}
+ get sharp(){return this.caps.sharp||1}
+ get fx(){return Math.max(this.caps.fx||0,this.work.fx||0)}
+ cap(k,v){for(const c of[this.caps,this.work])if(c[k]!==undefined)v=Math.min(v,c[k]);return v}
+ least(k,v){for(const c of[this.caps,this.work])if(c[k]!==undefined)v=Math.max(v,c[k]);return v}
+ reset(){this.t=this.n=this.b=0;this.slow=0;this.test=null;this.no={card:0,proc:0};this.bad={card:0,proc:0};this.up=this.proof=null;this.calm=this.ups=0;this.skip=3}
+ _key(){return this.people<2?'1':this.people<3?'2':this.people<5?'4':'6'}
+ /** A match with this many people begins: go back to what fitted last time. True when something changes. */
+ begin(people){const a=this.ladder,c=this.card,p=this.proc;this.people=people;this.reset();const s=this.saved[this._key()]||[0,0];this.card=Math.min(s[0]|0,this.ladder.length-1);this.proc=Math.min(s[1]|0,PROC.length-1);return a!==this.ladder||c!==this.card||p!==this.proc}
+ keep(){this.saved[this._key()]=[this.card,this.proc];save('fit.1',this.saved)}
+ /** One step on a ladder (1 down, -1 back up); ms = how long a picture takes now. False when there is none left, or the next one is only for slower games. */
+ step(k,d,ms=1e3){const L=k==='card'?this.ladder:PROC,i=this[k]+d;if(i<0||i>=L.length||d>0&&L[i].up>ms)return false;this[k]=i;this.tell?.();return true}
+ /** After every picture of a fight. ms since the last one, busy = how long the processor worked on it, want = what the screen gives each. Looks at four seconds at a time. */
+ see(ms,busy,want){if(!this.on||this.still)return;if(!(ms<400)){this.t=this.n=this.b=0;this.skip=Math.max(this.skip,2);return}
+  if(this.skip>0){this.skip-=ms/1000;return}for(const k in this.no)this.no[k]-=ms/1000;this.t+=ms;this.b+=busy;this.n++;if(this.t<4000)return;const a=this.t/this.n,b=this.b/this.n;this.t=this.n=this.b=0;this.now=[a,b];
+  const U=this.up;if(U){this.up=null;const good=a<want*1.05;this.log.push([U,this[U],0,+a.toFixed(1),good?'nicer':'back']);if(good)this.keep();else{this.step(U,1);this.calm=-240*++this.ups;this.skip=2;return}}
+  const V=this.proof;if(V){this.proof=null;const good=V.a<(V.was+a)/2*.965;this.log.push([V.k,this[V.k],+V.a.toFixed(1),+a.toFixed(1),good?'proved':'no use']);if(good){this.step(V.k,1);this.keep();this.slow=1;this.skip=1.5}else{this.keep();this.no[V.k]=240}return}
+  const T=this.test;if(T){this.test=null;const good=a<T.a*.965||a<want*1.04;this.log.push([T.k,this[T.k],+T.a.toFixed(1),+a.toFixed(1),good?'kept':'back']);if(this.log.length>24)this.log.shift();if(good){this.bad[T.k]=0;this.slow=1;if(T.k==='card'&&this.caps.sharp){this.step('card',-1);this.proof={k:'card',a,was:T.a};this.skip=1.5;return}this.keep()}else{if(T.more-->0&&this.step(T.k,1,a)){this.test=T;this.skip=1.5;return}this[T.k]=T.from;this.tell?.();this.no[T.k]=120*4**Math.min(3,this.bad[T.k]++);this.skip=2;return}}
+  if(a<want*1.07){this.slow=0;this._better(a,b,want);return}this.calm=Math.min(this.calm,0);if(++this.slow<2&&a<want*1.8)return;
+  const first=b>want*.72&&b>a*.7?'proc':'card',may={proc:b>want*.5,card:b<a*.93},from={card:this.card,proc:this.proc},k=[first,first==='card'?'proc':'card'].find(k=>may[k]&&!(this.no[k]>0)&&this.step(k,1,a));if(!k)return;this.test={k,a,from:from[k],more:2};this.slow=0;this.skip=1.5}
+ /** A minute of smooth pictures: try the nicer step once, four seconds long. Too much? Back, and the next try comes minutes later, then ever more rarely. */
+ _better(a,b,want){const k=this.card?'card':this.proc&&b<want*.5?'proc':'';if(!k||a>want*1.04)return;if((this.calm+=4)<60)return;this.calm=0;this.up=k;this.step(k,-1);this.skip=1.5}
+}

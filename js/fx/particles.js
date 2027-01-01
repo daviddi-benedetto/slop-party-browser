@@ -30,7 +30,7 @@ export const EYE_GLSL='uniform float uEye;bool away(float w){return w>.5?abs(w-u
 /** Teach the built-in material of an instanced mesh to read the instance attribute aWho (same numbers as `eye`). */
 export function eyeMask(m){const f=m.onBeforeCompile,own=Object.hasOwn(m,'customProgramCacheKey')?m.customProgramCacheKey():f.toString();m.onBeforeCompile=function(s,r){f.call(this,s,r);s.uniforms.uEye=EYE;s.vertexShader='attribute float aWho;'+EYE_GLSL+s.vertexShader.replace('#include <fog_vertex>','#include <fog_vertex>\nif(away(aWho))gl_Position=vec4(2.,2.,2.,1.);')};m.customProgramCacheKey=()=>'eye'+own;return m}
 /** How rich effects are: 2 high, 1 medium, 0 low (Settings), one step lower by itself with three or more people. */
-export const level=()=>{const e=G.phone&&G.engine?.opt?.effects||G.settings?.effects||G.settings?.quality;return(e==='low'?0:e==='medium'?1:2)-(G.seats?.length>2?1:0)};
+export const level=()=>Math.max(-1,rich());const rich=()=>{const e=G.phone&&G.engine?.opt?.effects||G.settings?.effects||G.settings?.quality;return(e==='low'?0:e==='medium'?1:2)-Math.max(G.seats?.length>2?1:0,G.engine?.fit?.fx||0)};
 const SHARE=[.35,.5,.75,1];
 /** The share of bits to make at this level, 0.35 to 1. */
 export const share=()=>SHARE[level()+1];
