@@ -1,0 +1,8 @@
+// Does class Hand (js/engine.js) find the quickest way of handing a picture over, and keep it? No browser. node tools/tests/hand.mjs
+import fs from 'fs';const s=fs.readFileSync(new URL('../../js/engine.js',import.meta.url),'utf8'),src=s.slice(s.indexOf('class Hand{'),s.indexOf('export class Engine{'));let bad=0;
+function play(name,CALM,n,cost,want,secs=400,first={}){const kept={...first},G={seats:Array(n),phase:'play',paused:false},H=new Function('CALM','LAB','G','load','save','navigator','document',src+';return new Hand()')(CALM,{},G,(k,d)=>kept[k]??d,(k,v)=>kept[k]=v,{},{hidden:false});
+ let t=0,sum=0,m=0,r=7;while(t<secs){r=r*16807%2147483647;const ms=Math.max(16.67,cost[H.way]*(.95+.1*(r/2147483647)));H.see(ms,16.67);t+=ms/1000;if(t>secs-60){sum+=ms;m++}}const ok=want(H,kept);if(!ok)bad++;console.log(ok?'ok  ':'BAD ',name.padEnd(46),'ends with',H.way,'|',(1e3*m/sum).toFixed(0),'fps | kept',JSON.stringify(kept))}
+play('Safari, 1 player: waiting is the best',true,1,{end:20,half:24,off:30},H=>H.way==='end');play('Safari, 1 player: neither is',true,1,{end:24,half:23.8,off:19},H=>H.way==='off');
+play('Safari, quick Mac: nothing is tried',true,1,{end:12,half:10,off:9},(H,k)=>H.way==='end'&&!k['wait.1']);play('others, 1 player: waiting helps',false,1,{off:30,end:20},H=>H.way==='end');play('others, 6 players: nothing is tried',false,6,{off:22,half:15,end:15},H=>H.way==='off');
+play('Safari, 6 players: waiting for half of it helps',true,6,{off:50,half:24,end:60},H=>H.way==='half');play('an old answer that is unknown now',true,1,{end:20,half:24,off:30},H=>H.way==='end',60,{'wait.1':'mid'});
+console.log(bad?bad+' wrong':'all fine');process.exit(bad?1:0);
