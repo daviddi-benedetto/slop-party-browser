@@ -4,7 +4,7 @@ import * as K from '../kit.js';
 import {surface} from '../surfaces.js';
 import {WEAPONS,TIERS} from '../weapons/index.js';
 import {fuse,melt} from '../level.js';import {rollGun} from './odds.js';
-import {G} from './state.js';import {worldGun} from './viewmodel.js';
+import {G} from './state.js';import {worldGun} from './viewmodel.js';import {onePiece} from './puppet.js';
 import {OLD,now,bus,clamp,damp,lerp,smooth,easeOutBack,rand,TAU,Spring,sendTop,sendAll} from '../util.js';import {seatOf} from './seats.js';
 const {THREE,C,mesh,group,rbox,cyl,ball,torus,lathe,extrude,tube,mat,plastic,matte,metal}=K;
 export const REFILL=12,HEAL_TIME=15,HEAL=50;
@@ -56,7 +56,7 @@ class Spots extends THREE.Object3D{constructor(){super();this.isLOD=this.autoUpd
 const shade=(s,n)=>{const h=s.obj.userData.sh;if(h)h.visible=!!n};
 /** A gun on show: every screw near you, a simple cast of it further away, a few hundred triangles across the map. */
 class Pick extends THREE.Object3D{constructor(full,plain,tiny){super();this.isLOD=this.autoUpdate=true;this.full=full;this.plain=plain;this.tiny=tiny;plain.visible=false;this.add(full,plain);if(tiny){tiny.visible=false;this.add(tiny)}}
- update(c){if(!c.isPerspectiveCamera)return;const a=c.matrixWorld.elements,b=this.matrixWorld.elements,d=Math.sqrt((a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2)*Math.min(1,Math.tan(c.fov*Math.PI/360)/.7)/high(c),far=d>GUNFAR,off=far&&d>GUNOFF&&!!this.tiny;this.full.visible=!far;this.plain.visible=far&&!off;if(this.tiny)this.tiny.visible=off}}
+ update(c){if(!c.isPerspectiveCamera)return;const a=c.matrixWorld.elements,b=this.matrixWorld.elements,d=Math.sqrt((a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2)*Math.min(1,Math.tan(c.fov*Math.PI/360)/.7)/high(c),far=d>GUNFAR,off=far&&!!this.tiny&&(d>GUNOFF||!!this.tiny.one&&!!G.engine?.thrift&&!now('thrift'));this.full.visible=!far;this.plain.visible=far&&!off;if(this.tiny)this.tiny.visible=off}}
 /** In a view of half the height everything is half as large, so the simpler shapes may come twice as near. */
 const high=OLD('tall')?()=>1:c=>c.userData.tall||1;
 const GUNFAR=7,GUNOFF=14,plainOf=(g,cell)=>{const o=new THREE.Group();for(const c of g.children)if(c.material!==ghost){const m=new THREE.Mesh(c.geometry,c.material);m.castShadow=false;o.add(m)}return fuse(o,{cell})},shapesOf=(g,a,b)=>OLDST?[g,plainOf(g,a),plainOf(g,b)]:[g,plainOf(g,a),plainOf(g,a*1.9),plainOf(g,b)];
@@ -242,7 +242,7 @@ function thin(g,cell){const A=g.attributes,P=A.position,N=A.normal,C=A.color,I=g
 /** The gun across the map: few corners, few orders. A spear keeps its stick: whoever loses an end when corners melt together melts less. */
 const skin=o=>{let A=0;for(const m of o.children){const p=m.geometry.attributes.position,I=m.geometry.index;if(!I)continue;m.updateMatrix();for(let i=0;i<I.count;i+=3){P.fromBufferAttribute(p,I.getX(i)).applyMatrix4(m.matrix);S.fromBufferAttribute(p,I.getX(i+1)).applyMatrix4(m.matrix).sub(P);D.fromBufferAttribute(p,I.getX(i+2)).applyMatrix4(m.matrix).sub(P);A+=S.cross(D).length()}}return A};
 export const speck=(far,k)=>{const one=!OLD('melt')&&melt(far)||far,full=skin(one);let t;for(const c of[.055,.03,.015]){t=thinOf(one,c/k);if(OLD('melt')||skin(t)>full*.65)break}return t};
-function show(id){if(id in shows)return shows[id];const d=WEAPONS[id];let o=null;try{const g=worldGun(d),h=new THREE.Group();box.setFromObject(g);const s=box.getSize(new THREE.Vector3()),k=Math.min(1.15/Math.max(s.x,s.y,s.z),3);box.getCenter(g.position).multiplyScalar(-1);const sh=shadowBody(g),far=castOf(worldGun(d,true),k);const tiny=OLDST?null:speck(far,k);h.add(new Pick(g,far,tiny));far.position.copy(g.position);tiny?.position.copy(g.position);if(sh){sh.position.copy(g.position);h.add(sh);if(!OLDST)mute(sh)}h.scale.setScalar(k);const w=new THREE.Group();w.add(h);w.userData={g,d,used:null,sh};w.visible=false;o=w}catch(e){console.warn('shrine show '+id,e.message)}return shows[id]=o}
+function show(id){if(id in shows)return shows[id];const d=WEAPONS[id];let o=null;try{const g=worldGun(d),h=new THREE.Group();box.setFromObject(g);const s=box.getSize(new THREE.Vector3()),k=Math.min(1.15/Math.max(s.x,s.y,s.z),3);box.getCenter(g.position).multiplyScalar(-1);const sh=shadowBody(g),far=castOf(worldGun(d,true),k);const tiny=OLDST?null:!OLD('onegun')&&onePiece(d)||speck(far,k);h.add(new Pick(g,far,tiny));far.position.copy(g.position);tiny?.position.copy(g.position);if(sh){sh.position.copy(g.position);h.add(sh);if(!OLDST)mute(sh)}h.scale.setScalar(k);const w=new THREE.Group();w.add(h);w.userData={g,d,used:null,sh};w.visible=false;o=w}catch(e){console.warn('shrine show '+id,e.message)}return shows[id]=o}
 /** For view.html?kind=obj&file=game/shrine.js&fn=onShow&arg=Smoothie: the gun as a circle shows it. */
 export const onShow=id=>{const o=show(id);if(o)o.visible=true;return o};
 const held=a=>a?.weapon?.def?.tier??0,own=a=>a?.weapon?.def?.id;

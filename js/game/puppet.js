@@ -134,7 +134,10 @@ function oneBody(soup){const own=b=>!b.mat.color||b.mat.transparent||b.kind!=='s
  for(const b of L){const m=b.mat,c=b.P.length/3,g=b.kind==='solid'?0:m.isMeshBasicMaterial?1:m.emissive?.getHex()&&m.emissiveIntensity>.3?m.emissiveIntensity:0,t=b.kind!=='solid'&&g>0&&!m.emissiveMap&&m.emissive||null,pic=b.kind==='tex'&&!t?printOf(m.map):null,rx=m.map?.repeat.x||1,ry=m.map?.repeat.y||1,ox=m.map?.offset.x||0,oy=m.map?.offset.y||0,flip=m.map?.flipY!==false;
   for(const[a,w]of[['P',3],['N',3],['D',1],['T',3],['S',4],['C',1]])o[a].set(b[a],v*w);if(t)for(let j=0;j<c;j++){o.T[(v+j)*3]=t.r;o.T[(v+j)*3+1]=t.g;o.T[(v+j)*3+2]=t.b}if(pic)for(let j=0;j<c;j++){let x=b.U[j*2]*rx+ox,y=b.U[j*2+1]*ry+oy;x-=Math.floor(x);y-=Math.floor(y);if(flip)y=1-y;const k=(min(31,y*32|0)*32+min(31,x*32|0))*3;for(let q=0;q<3;q++)o.T[(v+j)*3+q]*=pic[k+q]}if(b.kind!=='solid')for(let j=0;j<c;j++)o.S[(v+j)*4+3]=g;
   for(let j=0;j<b.I.length;j++)o.I[i+j]=b.I[j]+v;v+=c;i+=b.I.length}
- gunMat||=toyMat('solid',null,NOFLASH);if(L.length<2&&!keep.includes(false))return null;return{geo:weld(o,.028),shadow:o.shadow,keep}}
+ gunMat||=toyMat('solid',null,NOFLASH);if(L.length<2&&!keep.includes(false))return null;return{geo:coarse(o),shadow:o.shadow,keep}}
+/** Melts a gun until it has about 3,000 triangles, as long as it does not lose its body: a stick or a string that would vanish stays finer. */
+function coarse(o){let g=weld(o,.028);const full=skinOf(g);for(const c of[.034,.041,.05]){if(g.index.count<9000)break;const t=weld(g.soup,c);if(skinOf(t)<full*.91)break;g=t}return g}
+const skinOf=g=>{const p=g.attributes.position.array,I=g.index.array;let A=0;for(let i=0;i<I.length;i+=3){const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3,x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2],u=p[c]-p[a],w=p[c+1]-p[a+1],q=p[c+2]-p[a+2];A+=Math.hypot(y*q-z*w,z*u-x*q,x*w-y*u)}return A};
 let gunMat,starMesh,knifeTpl;
 /** Four fat stars that circle a knocked-out head, as a single mesh. */
 function stars(){if(!starMesh){const g=new THREE.Group(),y=kit.mat(kit.C.yellow,{rough:.3,glow:.7}),geo=kit.extrude(kit.star(.085,.045),.03,.014,2);for(let i=0;i<4;i++){const a=i/4*TAU;g.add(kit.mesh(geo,y,cos(a)*.34,i%2*.05,sin(a)*.34,0,-a+PI/2,.2))}starMesh=kit.bake(g).children[0];starMesh.castShadow=false}return new THREE.Mesh(starMesh.geometry,starMesh.material)}
@@ -566,6 +569,8 @@ export const tidy=()=>TOY?.tidy?.();
 /** An invited rival who does not come. */
 export function dismiss(a){const l=NEW&&TOY&&dressed(a.char,a.look);if(l)TOY.drop(l,a.team)}
 /** Load-time warm-up: melt the guns before the fight so nobody hitches when a new one appears. */
+/** The one-piece gun that far rivals carry, in the gun's own size, for the circles to hang up too (shrine.js). Null when it has none. */
+export function onePiece(def){const T=gunOf(def),O=T.one;if(!O)return null;const g=new THREE.Group(),put=(geo,m)=>{const x=new THREE.Mesh(geo,m);x.scale.setScalar(1/GUN);x.castShadow=false;g.add(x)};put(O.geo,gunMat);T.parts.forEach((p,i)=>{if(O.keep[i])put(p.far,p.mat)});g.one=true;return g}
 export function warm(ids=Object.keys(WEAPONS)){for(const id of ids)if(WEAPONS[id])gunOf(WEAPONS[id])}
 /** A soft toy for menus: like a character's build(), but one melted, springy body. {root, parts (also chest, eyes, jiggle), wob}. Set the rotation of body and head every frame, then call wob.update(dt,{spin,vy}):
  it adds the bending on top. wob.poke(x,z,power) for a click, wob.nudge(x) when the pointer brushes past. Hang the gun on parts.chest. */
